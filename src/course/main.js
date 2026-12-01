@@ -1,5 +1,6 @@
 // Course play mode: The Aerie, Red Mesa (course.html?c=redmesa) and any course in the same format.
 import { simulate } from '../physics.js';
+import { lieAdjust, lieShot as lieShotOf, slopeFromGradient } from '../lie.js';
 import { launchMonitor, mountLaunchMonitorUI } from '../launch-monitor.js';
 import { hash2, fbm, rng, sstep, islandF, edgeRadius, islandH, prepIsland, createTerrain } from './terrain.js';
 import { featureOutline } from './features.js';
@@ -1641,38 +1642,19 @@ function shotFrame(origin, yaw, live = false) { // live: the real shot, trees an
     wind: windInShot(windVec, yaw), altFt: COURSE.altFt || 0, tempF: tempF(), wallSoak: COURSE.wallSoak || 0,
   };
 }
-function lieAdjust(shot, lie) {
-  const s = { ...shot };
-  if (lie === 'firstcut') { s.Speed *= 0.98; s.TotalSpin *= 0.88; s.VLA += 0.3; }
-  else if (lie === 'rough') { s.Speed *= 0.94; s.TotalSpin *= 0.7; s.VLA += 0.8; }
-  else if (lie === 'sand') { s.Speed *= 0.86; s.TotalSpin *= 0.65; s.VLA += 2; }
-  else if (lie === 'waste') { s.Speed *= 0.94; s.TotalSpin *= 0.78; s.VLA += 0.6; }
-  else if (lie === 'desert') { s.Speed *= 0.9; s.TotalSpin *= 0.62; s.VLA += 1; }
-  else if (lie === 'powder') { s.Speed *= 0.78; s.TotalSpin *= 0.55; s.VLA += 3; }   // soft snow: the ball sits down in it
-  // links lies (Wrecker's Reach, Rhys's picks 14 November 2026): a pot's sod face and a tussock cap how hard the
-  // ball can come out, whatever the club: about 85 yd at most from a pot (greenside it plays as a bunker), about
-  // 50 from a clump of dune grass (a hack out; always found). The beach is firm wet sand: a tight lie.
-  else if (lie === 'pot') { s.Speed = Math.min(s.Speed * 0.86, 70); s.TotalSpin *= 0.65; s.VLA = Math.max(s.VLA + 2, 30); }
-  else if (lie === 'tussock') { s.Speed = Math.min(s.Speed * 0.86, 50); s.TotalSpin *= 0.65; s.VLA = Math.max(s.VLA + 2, 34); }
-  else if (lie === 'beach') { s.Speed *= 0.97; s.TotalSpin *= 0.85; s.VLA += 0.3; }
-  return s;
-}
+// the lie rules are shared with the range (src/lie.js): lieAdjust (the surface), the slope and the bad lie
 // the slope under the ball, as the golfer stands: along the aim (+ = uphill) and across it (+ = rising to
 // the right, which puts the ball above a right-hander's feet), in degrees
 function lieSlope() {
   if (!T || state.lie === 'tee' || state.lie === 'green') return { up: 0, side: 0 };
-  const g = T.slopeAt(state.ball.x, state.ball.z), sy = Math.sin(state.yaw), cy = Math.cos(state.yaw);
-  const deg = v => Math.atan(v) * 180 / Math.PI;
-  return { up: deg(g.x * sy - g.z * cy), side: deg(g.x * cy + g.z * sy) };
+  return slopeFromGradient(T.slopeAt(state.ball.x, state.ball.z), state.yaw);
 }
 // the shot as the lie lets it come off: surface, slope (uphill launches higher, ball above the feet pulls
 // left, below pushes right), and in native desert sometimes a bad lie. luck=false for previews.
 function lieShot(raw, luck = true) {
-  const s = lieAdjust(raw, state.lie), L = lieSlope();
-  if (Math.abs(L.up) > 0.6) { s.VLA = Math.max(1.5, s.VLA + 0.8 * L.up); s.TotalSpin *= 1 + 0.015 * L.up; }
-  if (Math.abs(L.side) > 0.6) { s.HLA -= 0.35 * L.side; s.SpinAxis -= 0.7 * L.side; }
-  if (luck && state.lie === 'desert' && !window.__noVar && Math.random() < 0.4) { s.Speed *= 0.82 + 0.1 * Math.random(); s.HLA += gauss() * 2.5; s.TotalSpin *= 0.7; state.badLie = true; }
-  return s;
+  const r = lieShotOf(raw, state.lie, lieSlope(), { luck: luck && !window.__noVar, gaussFn: gauss });
+  if (r.badLie) state.badLie = true;
+  return r.shot;
 }
 function clubShot(ci, pk) { return clubShotK(ci, POWERS[pk].k); }
 function clubShotK(ci, k) { // k: swing length, fraction of full

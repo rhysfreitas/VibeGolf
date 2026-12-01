@@ -24,7 +24,9 @@ const trustedClub = s => s.clubData && !(s.trust && s.trust.club);
 const spinOk = s => !s.trust || s.trust.spin !== 'ignore';
 
 // the shots that feed your numbers
-export const practiceShots = shots => shots.filter(s => s.practice && s.live !== false && s.result && isFinite(s.result.carry));
+// only shots hit flat, on fairway, in still air at the range's own air and turf (a range shot with a lie or conditions
+// set carries result.cond; it would pollute the gapping)
+export const practiceShots = shots => shots.filter(s => s.practice && s.live !== false && s.result && isFinite(s.result.carry) && !s.result.cond);
 export const courseShots = shots => shots.filter(s => s.mode === 'course' && s.live !== false && s.course);
 
 export function bagStats(shots) {

@@ -14,6 +14,9 @@ import { recordDrive } from '../drives.js';
 import { recorder } from '../recorder.js';
 import { keepAwake } from '../wake.js';
 import { createFeelRow } from './feel-row.js';
+import { DEFAULT as COND0, normalize as normCond, isSet as condSet, lieSet, windSet, applyLie, envOf, refEnv, windOf, stamp as condStamp, surfaceName } from './conditions.js';
+import { createBay } from './bay.js';
+import { createCondUI } from './cond-ui.js';
 
 THREE.ColorManagement.legacyMode = false; // hex colours below are sRGB
 /* ===================== world (shared with the mini games) ===================== */
@@ -73,13 +76,34 @@ function setTracerPts(t, arr) { if (arr.length < 6) return; setLinePositions(t.c
 function resizeLines() { const w = renderer.domElement.width, h = renderer.domElement.height; for (const t of tracers) { t.core.material.resolution.set(w, h); t.glow.material.resolution.set(w, h); } }
 const apexDot = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false }));
 apexDot.visible = false; apexDot.renderOrder = 3; scene.add(apexDot);
+// the reference: a faint dashed tracer of the same strike from a flat fairway lie in still air, and where it landed
+const refLine = (() => { const m = new THREE.LineMaterial({ color: new THREE.Color('#e9f1ff'), linewidth: 1.6 * PR(), transparent: true, opacity: 0.55, dashed: true, dashSize: 3, gapSize: 2.2, depthWrite: false, toneMapped: false }); const l = new THREE.Line2(new THREE.LineGeometry(), m); l.frustumCulled = false; l.renderOrder = 2; l.visible = false; scene.add(l); return l; })();
+const refRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xe9f1ff, transparent: true, opacity: 0.45, depthWrite: false, toneMapped: false }));
+refRing.visible = false; scene.add(refRing);
+function drawRef(r) {
+  const li = r.pts.findIndex(p => p.phase !== 'flight'), end = li < 0 ? r.pts.length - 1 : li, arr = [];
+  for (let i = 0; i < end; i += 3) arr.push(...r.pts[i].p);
+  arr.push(...r.pts[end].p);
+  if (arr.length < 6) return;
+  setLinePositions(refLine, arr); refLine.computeLineDistances(); refLine.material.linewidth = 1.6 * PR();
+  refLine.material.resolution.set(renderer.domElement.width, renderer.domElement.height); refLine.visible = true;
+  const lp = r.pts[end].p; refRing.position.set(lp[0], lp[1] + 0.03, lp[2]); refRing.visible = true;
+}
+function clearRef() { refLine.visible = refRing.visible = false; $('vRef').hidden = true; }
 
 /* ===================== state ===================== */
 const state = {
   club: 4, shotData: null, variance: true, tempF: 72, altFt: 1430, lift: 1, drag: 1,
   camMode: 'tracer', sunKey: 'golden', tracer: TRACERS[1], tracerKeep: 10, sound: true, pending: null,
   flight: null, t: 0, phase: 'idle', restTimer: 0, shots: [], seq: 0,
+  cond: { ...COND0 },  // the range's lie and conditions (the fly-out; temperature and altitude are tempF/altFt above)
 };
+// the conditions in play: the fly-out's on the Range at the tee line; Coaching (the Swing Lab) has none (Settings' air only)
+const onTee = () => !(typeof coachUI !== 'undefined' && coachUI && coachUI.active) && world.station === 'tee';
+let condUI = null;
+function cond() { return onTee() ? { ...state.cond, tempF: state.tempF, altFt: state.altFt } : { ...COND0, tempF: state.tempF, altFt: state.altFt, surface: 'fairway' }; }
+// the bay between shots: the carousel turns, the deck tilts, the next ball rises (src/range/bay.js)
+const bay = createBay();
 function loadClub(i) { const c = CLUBS[i]; state.club = i; state.custom = false; state.shotData = { Speed: c.Speed, VLA: c.VLA, HLA: 0, TotalSpin: c.TotalSpin, SpinAxis: 0 }; syncSliders(); renderClubs(); placeBallAtAddress(); launchMonitor.setPlayer({ club: c.id }); if (typeof refreshAim === 'function') refreshAim(); }
 
 /* ===================== UI ===================== */
@@ -111,7 +135,7 @@ const envFmt = () => {
   const rho = airDensity(state.tempF, state.altFt); $('oRho').textContent = `Air density ${rho.toFixed(3)} kg/m³, ${((1 - rho / 1.2041) * 100).toFixed(1)}% thinner than sea level at 68°F.`;
   $('oLift').textContent = '×' + state.lift.toFixed(2); $('oDrag').textContent = '×' + state.drag.toFixed(2);
 };
-for (const [s, k] of [['sTemp', 'tempF'], ['sAlt', 'altFt'], ['sLift', 'lift'], ['sDrag', 'drag']]) { $(s).value = state[k]; $(s).addEventListener('input', e => { state[k] = +e.target.value; envFmt(); refreshAim(); }); }
+for (const [s, k] of [['sTemp', 'tempF'], ['sAlt', 'altFt'], ['sLift', 'lift'], ['sDrag', 'drag']]) { $(s).value = state[k]; $(s).addEventListener('input', e => { state[k] = +e.target.value; envFmt(); condChanged(); }); }
 $('btnReset').onclick = () => loadClub(state.club);
 document.querySelectorAll('[data-sun]').forEach(b => b.onclick = () => { setSun(b.dataset.sun); document.querySelectorAll('[data-sun]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
 TRACERS.forEach(c => {
@@ -126,19 +150,19 @@ $('sKeep').value = state.tracerKeep;
 $('sKeep').addEventListener('change', e => { state.tracerKeep = +e.target.value; trimTracers(); });
 for (const id of ['btnClear', 'btnClear2']) $(id).onclick = () => { clearTracers(); toast('Tracers cleared'); };
 $('sound').onclick = e => { state.sound = !state.sound; e.currentTarget.setAttribute('aria-pressed', String(state.sound)); if (audio.ctx) audio.amb.gain.setTargetAtTime(state.sound ? 0.022 : 0, audio.ctx.currentTime, 0.3); };
+const SHEETS = ['adjust', 'session', 'cond'];
+const sheetBtn = id => $('btn' + id[0].toUpperCase() + id.slice(1));
 function togglePanel(id) {
-  const other = id === 'adjust' ? 'session' : 'adjust';
   const p = $(id), open = p.hidden;
   if (open) closeDetail();
-  $(other).hidden = true; $('btn' + other[0].toUpperCase() + other.slice(1)).setAttribute('aria-expanded', 'false');
-  p.hidden = !open; $('btn' + id[0].toUpperCase() + id.slice(1)).setAttribute('aria-expanded', String(open));
+  for (const o of SHEETS) if (o !== id && $(o)) { $(o).hidden = true; sheetBtn(o)?.setAttribute('aria-expanded', 'false'); }
+  p.hidden = !open; sheetBtn(id)?.setAttribute('aria-expanded', String(open));
   if (open && id === 'session') requestAnimationFrame(drawSession);
 }
 $('btnAdjust').onclick = () => togglePanel('adjust');
 $('btnSession').onclick = () => togglePanel('session');
-document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => togglePanel(b.dataset.close));
 // tapping the range closes an open sheet; tapping the readout shows the extra numbers
-renderer.domElement.addEventListener('pointerdown', () => { for (const id of ['adjust', 'session']) if (!$(id).hidden) togglePanel(id); closeDetail(); });
+renderer.domElement.addEventListener('pointerdown', () => { for (const id of SHEETS) if ($(id) && !$(id).hidden) togglePanel(id); closeDetail(); });
 $('readout').addEventListener('click', () => ($('detail').hidden ? openDetail() : closeDetail()));
 // portrait nudge (phones only; dismissible)
 const portraitPhone = matchMedia('(orientation: portrait) and (pointer: coarse)');
@@ -158,6 +182,40 @@ let toastT = 0; function toast(msg) { const t = $('toast'); t.textContent = msg;
 const yd = v => Math.round(v);
 function lr(v, unit = '') { const a = Math.abs(v); if (a < 0.5) return '0' + unit; return `${a.toFixed(a < 10 ? 1 : 0)}${unit} <span class="${v < 0 ? 'L' : 'R'}">${v < 0 ? 'L' : 'R'}</span>`; }
 // Standard readout: the numbers you glance at after every swing. Tap it for the full detail.
+// the lie and the air as they change this club's carry (Rhys at Cloudrest: say what the lie and the air do to the
+// distance), and after a shot the carry against the reference (flat fairway lie, still air, 72°F, sea level)
+const fxCache = new Map();
+function carryOf(ball, env) { const r = simulate(ball, { ...env, groundAt: () => 0, surfaceAt: () => 'fairway', coef: trim() }); return r.carry; }
+function condEffects() {
+  const c = cond(), b = toolBall(CLUBS[state.club], 1, 0, { traj: 'normal' });
+  const key = [state.club, state.lift, state.drag, JSON.stringify(c)].join('|');
+  if (fxCache.has(key)) return fxCache.get(key);
+  const air = { tempF: c.tempF, altFt: c.altFt }, base = carryOf(b, air) || 1;
+  const fx = {
+    lie: lieSet(c) ? carryOf(applyLie(b, c).shot, air) / base - 1 : 0,
+    wind: windSet(c) ? carryOf(b, { ...air, wind: windOf(c) }) / base - 1 : 0,
+    air: base / (carryOf(b, { tempF: 72, altFt: 0 }) || base) - 1,
+  };
+  fxCache.set(key, fx); return fx;
+}
+function showCondLine() {
+  const c = cond(), el = $('vLie');
+  el.hidden = !condSet(c);
+  if (el.hidden) return;
+  const fx = condEffects(), sgn = v => (v > 0 ? '+' : '−') + Math.abs(Math.round(v * 100)) + '%', sep = ' <span class="sep">·</span> ';
+  const lieName = [c.up ? `${c.up > 0 ? 'Up' : 'Down'} ${Math.abs(c.up)}%` : '', c.side ? `${c.side > 0 ? 'above' : 'below'} ${Math.abs(c.side)}%` : '', c.surface !== 'fairway' || !(c.up || c.side) ? surfaceName(c.surface) : ''].filter(Boolean).join(', ');
+  const parts = [`<span class="lbl">Lie</span> <b>${lieName}${lieSet(c) && Math.abs(fx.lie) >= 0.01 ? ' ' + sgn(fx.lie) : ''}</b>`];
+  if (windSet(c)) parts.push(`<span class="lbl">Wind</span> <b>${Math.abs(fx.wind) >= 0.01 ? sgn(fx.wind) : c.mph + ' mph'}</b>`);
+  if (Math.abs(fx.air) >= 0.01 || c.turf === 'firm') parts.push(`<span class="lbl">Air</span> <b>${Math.abs(fx.air) >= 0.01 ? sgn(fx.air) : '±0%'}${c.turf === 'firm' ? ', firm' : ''}</b>`);
+  el.innerHTML = parts.join(sep);
+  el.title = `Carry with this club against a flat fairway lie, in still air, and against sea level at 72°F (${c.altFt.toLocaleString()} ft, ${c.tempF}°F here)`;
+}
+function showRefLine(r, ref) {
+  const el = $('vRef'); el.hidden = !ref;
+  if (!ref) return;
+  const dc = r.carry - ref.carry, ds = r.offline - ref.offline;
+  el.innerHTML = `<span class="lbl">vs flat &amp; calm</span> <b>${Math.round(ref.carry)}</b> <span class="sep">·</span> <b>${dc >= 0 ? '+' : '−'}${Math.abs(Math.round(dc))} yd</b> <span class="sep">·</span> <b>${Math.abs(ds) < 0.5 ? 'same line' : lr(ds)}</b>`;
+}
 function showReadout(r, shot, partial) {
   const c = shot.Club, measured = c && +c.Speed > 0;
   const clubSpd = measured ? +c.Speed : shot.Speed / CLUB_DELIVERY[CLUBS[state.club].id].smash;
@@ -183,7 +241,7 @@ function showDetail(i = detailIdx) {
   $('dPrev').disabled = idx === 0; $('dNext').disabled = idx === n - 1;
 }
 function openDetail(i) {
-  for (const id of ['adjust', 'session']) if (!$(id).hidden) togglePanel(id);
+  for (const id of SHEETS) if ($(id) && !$(id).hidden) togglePanel(id);
   detailIdx = i ?? -1; $('detail').hidden = false; showDetail();
 }
 function closeDetail() { $('detail').hidden = true; }
@@ -331,12 +389,14 @@ function swing(s = { ...tool.settings, ideal: false }) { if (state.phase !== 'id
 // The next simulated shot's flight, dashed. Drag it left or right in the view to aim (that turns
 // auto-aim off); with auto-aim on it lands on the centre line. Your exact numbers from Settings
 // fly as they are.
-const rangeSim = b => simulate(b, { tempF: state.tempF, altFt: state.altFt, coef: { clScale: state.lift, cd0: DEFAULT_COEF.cd0 * state.drag, cdS: DEFAULT_COEF.cdS * state.drag, cdLow: DEFAULT_COEF.cdLow * state.drag }, surfaceAt, groundAt });
+function trim() { return { clScale: state.lift, cd0: DEFAULT_COEF.cd0 * state.drag, cdS: DEFAULT_COEF.cdS * state.drag, cdLow: DEFAULT_COEF.cdLow * state.drag }; }
+// the preview flies the lie (no luck) and the conditions, like the shot will
+const rangeSim = b => { const c = cond(); return simulate(applyLie(b, c).shot, { ...envOf(c, surfaceAt), coef: trim(), groundAt }); };
 const aimLine = createAimLine(world);
 const aim = { yaw: 0, base: null, turned: null, t: 0 };
 const clampYaw = v => Math.max(-45, Math.min(45, v));
 function aimBaseFor(s) {
-  const b = toolBase(s), key = [b.Speed, b.VLA, b.HLA, b.TotalSpin, b.SpinAxis, state.tempF, state.altFt, state.lift, state.drag].map(v => (+v || 0).toFixed(3)).join(',');
+  const b = toolBase(s), key = [b.Speed, b.VLA, b.HLA, b.TotalSpin, b.SpinAxis, state.tempF, state.altFt, state.lift, state.drag].map(v => (+v || 0).toFixed(3)).join(',') + JSON.stringify(cond());
   if (!aim.base || aim.base.key !== key) { const r = rangeSim(b), l = landOf(r); aim.base = { key, ball: b, r, b0: bearingOf(l[0], l[2]) }; }
   return aim.base;
 }
@@ -347,6 +407,7 @@ function aimedBase(s) {
 function takeAim() { if (tool.autoAim) { aim.yaw = 0; tool.setAutoAim(false); } }
 function drawAim(fast = false) {
   if (state.phase !== 'idle') { aimLine.hide(); return; }
+  showCondLine();
   const s = tool.settings, { B, dd, ball: b } = aimedBase(s);
   let pts = B.r.pts;
   if (Math.abs(dd) >= 0.01) {
@@ -368,15 +429,23 @@ function launch(shot, live) {
   if (!live) recorder.capture(shot, { live: false }); // only kept with ?recsim=1
   feelRow.hide();
   placeBallAtAddress();
-  const coef = { clScale: state.lift, cd0: DEFAULT_COEF.cd0 * state.drag, cdS: DEFAULT_COEF.cdS * state.drag, cdLow: DEFAULT_COEF.cdLow * state.drag };
+  bay.shot(); clearRef();
+  // the lie (as on the courses: live and simulated shots alike) and the conditions; the reference is the same strike
+  // flat, on fairway, in still air at 72°F and sea level, drawn faint once the shot is down
+  const c = cond(), lied = applyLie(shot, c, { luck: !window.__noVar });
+  if (lied.badLie) toast('Bad lie: it sat down in the native');
+  const coef = trim();
   const startY = ball.position.y;
-  const r = simulate(shot, { tempF: state.tempF, altFt: state.altFt, coef, surfaceAt, groundAt });
+  const r = simulate(lied.shot, { ...envOf(c, surfaceAt), coef, groundAt });
+  const ref = condSet(c) ? simulate(shot, { ...refEnv(surfaceAt), coef, groundAt }) : null;
   r.pts.forEach(p => p.p[1] += startY * Math.max(0, 1 - p.t * 4)); // start off the tee/mat, blend to true ground quickly
   const landIdx = r.pts.findIndex(p => p.phase !== 'flight');
   r.landIdx = landIdx < 0 ? r.pts.length - 1 : landIdx;
   const apex = r.pts.reduce((b, p, i) => p.p[1] > b.y ? { y: p.p[1], t: p.t, i } : b, { y: -1, t: 0, i: 0 });
   r.apexT = apex.t; r.apexIdx = apex.i;
-  state.flight = { r, shot, live, tracer: makeTracer(state.club), bounced: 0, sampled: [], apexShown: false };
+  if (ref) ref.pts.forEach(p => p.p[1] += startY * Math.max(0, 1 - p.t * 4));
+  state.flight = { r, shot, live, tracer: makeTracer(state.club), bounced: 0, sampled: [], apexShown: false, ref, cond: condStamp(c), lied: lied.shot };
+  showRefLine(r, null);
   apexDot.visible = false; $('tagApex').hidden = true;
   state.t = 0; state.phase = 'flight'; state.restTimer = 0;
   tool.setEnabled(false); aimLine.hide();
@@ -400,11 +469,14 @@ function finishShot() {
   $('tagRest').innerHTML = `<b>${yd(r.totalDown)}</b> total`; $('tagRest').hidden = false;
   if (!$('session').hidden) drawSession();
   const yd1 = v => Math.round(v * 10) / 10, land = r.pts[r.landIdx].p;
-  recorder.result(f.shot, { carry: yd1(r.carry), total: yd1(r.totalDown), offline: yd1(r.offline), landOffline: yd1(land[0] / 0.9144), apexFt: Math.round(r.apexFt), descent: yd1(r.descent) });
+  const res = { carry: yd1(r.carry), total: yd1(r.totalDown), offline: yd1(r.offline), landOffline: yd1(land[0] / 0.9144), apexFt: Math.round(r.apexFt), descent: yd1(r.descent) };
+  if (f.cond) res.cond = f.cond;   // the lie and conditions it was hit in: My game's Bag and Practice leave these out
+  recorder.result(f.shot, res);
+  if (f.ref) { drawRef(f.ref); showRefLine(r, f.ref); }
   if (coachUI.active) { const ce = coachUI.shot(f.shot, CLUBS[state.club].id); if (ce && ce.length) recorder.note(f.shot, { coach: ce }); }
   if (recorder.idOf(f.shot)) feelRow.show(recorder.idOf(f.shot));
   if (world.showShot) world.showShot(r, f.shot);
-  if (CLUBS[state.club].id === 'DR') recordDrive(r.total); // course tee suggestions
+  if (CLUBS[state.club].id === 'DR' && !f.cond) recordDrive(r.total); // course tee suggestions (flat and calm only)
 }
 
 function samplePos(r, t, out) {
@@ -500,7 +572,6 @@ function projectTag(el, v) {
   el.style.transform = `translate(${(tmp.x * 0.5 + 0.5) * innerWidth}px, ${(-tmp.y * 0.5 + 0.5) * innerHeight - 8}px) translate(-50%, -100%)`;
 }
 let last = performance.now(), clock = 0;
-const flagWind = 1;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (fitToScreen() && !$('session').hidden) drawSession();
@@ -539,12 +610,20 @@ function step(dt) {
     } else {
       state.restTimer += dt;
       if (state.restTimer > 3.0) {
-        state.phase = 'idle'; tool.setEnabled(true); placeBallAtAddress(); refreshAim();
         $('tagLand').hidden = $('tagRest').hidden = $('tagApex').hidden = true; apexDot.visible = false;
         if (state.camMode !== 'top') camState.cut = false;
-        if (state.pending) { const p = state.pending; state.pending = null; launch(p, true); }
+        placeBallAtAddress();
+        if (onTee()) { bay.next(); state.phase = 'setup'; } else ready();
       }
     }
+  }
+  // the bay: carousel, tilt, then the next ball rising out of the pan; a live swing that came meanwhile plays now
+  bay.step(dt); world.poseBay(bay.state);
+  if (state.phase === 'setup' && bay.ready) ready();
+  if (state.phase === 'setup' || (state.phase === 'idle' && onTee())) {
+    const k = bay.state.ball, sink = (1 - k) * 0.075;
+    ball.visible = teePeg.visible = k > 0.01; if (!CLUBS[state.club].tee) teePeg.visible = false;
+    ball.position.y = addrBall.y - sink; teePeg.position.y = 0.03 + 0.025 * (CLUBS[state.club].tee ? 1 : 0) - sink;
   }
   // ball visibility scale: keep a ~2px minimum footprint at range
   const camD = camera.position.distanceTo(ball.position);
@@ -559,17 +638,13 @@ function step(dt) {
   ballShadow.scale.set(bs, bs, 1); ballShadow.material.opacity = Math.max(0, 0.75 - hgt / 40) * (state.phase === 'idle' ? 0 : 1);
   // markers
   if (landRing.visible) { const s = THREE.MathUtils.clamp(camera.position.distanceTo(landRing.position) * 0.012, 0.6, 3.5); landRing.scale.setScalar(s * (1 + Math.max(0, 0.6 - (clock - landRing.userData.t0)) * 1.5)); }
+  if (refRing.visible) refRing.scale.setScalar(THREE.MathUtils.clamp(camera.position.distanceTo(refRing.position) * 0.009, 0.5, 2.6));
   if (restDisc.visible) restDisc.scale.setScalar(THREE.MathUtils.clamp(camera.position.distanceTo(restDisc.position) * 0.006, 0.25, 2.2));
   if (!$('tagLand').hidden && camState.landTag) projectTag($('tagLand'), camState.landTag);
   if (apexDot.visible) apexDot.scale.setScalar(Math.max(0.05, camera.position.distanceTo(apexDot.position) * 0.0035));
   if (!$('tagApex').hidden && camState.apexTag) projectTag($('tagApex'), camState.apexTag);
   if (!$('tagRest').hidden) projectTag($('tagRest'), tmp2.copy(restDisc.position).add(tmp.set(0, 0.2, 0)));
-  // flags
-  for (const fl of flags) {
-    const p = fl.geometry.attributes.position, b = fl.userData.base, ph = fl.userData.phase;
-    for (let i = 0; i < p.count; i++) { const x = b[i * 3]; p.setZ(i, Math.sin(x * 9 - clock * 5.5 * flagWind + ph) * 0.07 * x + Math.sin(x * 4 + clock * 2.3 + ph) * 0.035 * x); }
-    p.needsUpdate = true; fl.geometry.computeVertexNormals();
-  }
+  // flags, the fan towers and the streamer follow the wind (world.tick)
   if (world.tick) world.tick(clock);
   updateCamera(dt);
   // shadow box follows what the camera is looking at
@@ -578,6 +653,21 @@ function step(dt) {
   sun.target.position.copy(focus); sun.position.copy(focus).addScaledVector(sunDir, 450);
 }
 
+// the next ball is up: the tool wakes, and a swing that arrived during the setup is played (never dropped)
+function ready() {
+  state.phase = 'idle'; tool.setEnabled(true); placeBallAtAddress(); refreshAim();
+  if (state.pending) { const p = state.pending; state.pending = null; launch(p, true); }
+}
+// the fly-out changed something (or Settings' air): the props follow, the preview and the readout's line too
+function condChanged() {
+  const c = cond();
+  world.setWind(c.mph, c.from);
+  if (onTee()) {
+    bay.set(c);
+    if (state.phase === 'idle' && !bay.ready) { state.phase = 'setup'; tool.setEnabled(false); aimLine.hide(); }
+  }
+  showCondLine(); if (condUI) condUI.render(); refreshAim();
+}
 function resize() {
   const w = stage.clientWidth, h = stage.clientHeight;
   fitW = w; fitH = h;
@@ -599,6 +689,16 @@ if (window.visualViewport) visualViewport.addEventListener('resize', refit);
 if (window.ResizeObserver) new ResizeObserver(refit).observe(stage);
 addEventListener('resize', refit);
 
+/* ===================== the lie and conditions fly-out (src/range/cond-ui.js) ===================== */
+condUI = createCondUI({
+  dock: $('rightDock'), before: $('btnSession'),
+  get: () => ({ ...state.cond, tempF: state.tempF, altFt: state.altFt }),
+  set: c => { state.cond = c; state.tempF = c.tempF; state.altFt = c.altFt; $('sTemp').value = c.tempF; $('sAlt').value = c.altFt; envFmt(); condChanged(); },
+  onToggle: id => togglePanel(id),
+});
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => (b.dataset.close === 'detail' ? closeDetail() : togglePanel(b.dataset.close)));
+window.__range = { state, bay, cond, condUI, setCond(c) { state.cond = normCond({ ...state.cond, ...c }); if (c.tempF != null) state.tempF = c.tempF; if (c.altFt != null) state.altFt = c.altFt; condChanged(); } }; // test hook
+
 /* ===================== practice modes: Range, Coaching, Short game ===================== */
 // The range opens on the practice menu (unless the address says ?mode=…). Coaching mounts the
 // coach (src/range/coach-ui.js) over the same range; Range is the free range as before.
@@ -614,6 +714,7 @@ function setMode(mode) {
   state.mode = mode;
   coachUI.setActive(mode === 'coach');
   if (world.setStation) world.setStation(mode === 'coach' ? 'lab' : mode === 'short' ? 'short' : 'tee');
+  if (condUI) { condUI.setVisible(mode === 'range'); if (state.phase === 'setup' && !onTee()) ready(); condChanged(); }
   $('practice').hidden = true;
   $('btnPractice').textContent = mode === 'coach' ? 'Coaching' : 'Practice';
   document.querySelectorAll('.pr-card').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));

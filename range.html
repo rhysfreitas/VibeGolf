@@ -38,11 +38,13 @@
 <div id="rightDock">
   <button class="chip wide" id="btnSession" aria-expanded="false" aria-controls="session">Session <span class="count" id="shotCount">0 shots</span></button>
   <section id="readout" class="glass" aria-live="polite" title="Tap for shot detail">
+    <div class="vLie" id="vLie" hidden></div>
     <div class="carryRow">
       <span class="num carryNum" id="vCarry">—<small>yd</small></span>
       <span class="carryMeta"><span class="lbl">Carry</span><span class="clubName"><span id="vClub">7 iron</span> <span class="src" id="vSrc">Sim</span></span></span>
       <span class="more" aria-hidden="true">›</span>
     </div>
+    <div class="vLie vRef" id="vRef" hidden></div>
     <div class="metrics">
       <div class="m"><span class="lbl">Total</span><span class="num" id="vTotal">—</span></div>
       <div class="m"><span class="lbl">Offline</span><span class="num" id="vOff">—</span></div>

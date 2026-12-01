@@ -44,6 +44,13 @@ const SCREEN = { x: 10, z: -338, w: 62, h: 27, y0: 10 };
 const GATE = { z: -150 * YD, x: 64 };
 const GREENS = [...TARGETS, ...PODS];
 const SUNSET = [-0.24, -1];                     // where the sun went down: ahead and a little left, behind the city
+// the grander range (Rhys, 1 December 2026; claude/brief-range-grander.md): the tilting tee at your bay over its pit,
+// the turf carousel under the deck, the wind wall's fan towers down both sides, and one streamer by the tee
+const BAY = { w: 2.4, l: 3.0, pit: 0.75, win: [0.7, 1.0], deckY: 0.045, panY: 0.03, axis: 0.95 };
+const PIT = [BAY.w / 2 + 0.05, BAY.l / 2 + 0.05];   // half the pit's opening (x, z): a 5 cm gap round the deck
+const FANS = [[-76, -55], [-76, -110], [-76, -185], [-76, -255], [100, -55], [100, -130], [100, -205], [100, -280]];
+const FAN = { hub: 26, rotor: 10, nose: 1.9 };
+const STREAMER = { x: -5.5, z: -4, h: 3, len: 1.5, wid: 0.13 };
 
 export function createPracticeGround(stage, opts = {}) {
   let off = [0, 0];                      // the active station, in campus coordinates
@@ -185,6 +192,7 @@ export function createPracticeGround(stage, opts = {}) {
         float inB(vec2 p, vec4 b, float s){ return smoothstep(b.x - s, b.x + s, p.x) * (1.0 - smoothstep(b.y - s, b.y + s, p.x)) * smoothstep(b.z - s, b.z + s, p.y) * (1.0 - smoothstep(b.w - s, b.w + s, p.y)); }`)
         .replace('#include <map_fragment>', `
         vec2 p = vWPos.xz + uOff;
+        if (abs(p.x) < ${PIT[0].toFixed(3)} && abs(p.y) < ${PIT[1].toFixed(3)}) discard;     // the tilting tee's pit
         float camD = length(cameraPosition - vWPos);
         float nearF = 1.0 - smoothstep(5.0, 28.0, camD);
         float fine = mix(fb(p*3.1), 0.5, smoothstep(25.0, 90.0, camD));
@@ -503,16 +511,12 @@ export function createPracticeGround(stage, opts = {}) {
     const balls = [];
     for (let i = -15; i <= 14; i++) {
       const x = i * 3.2; if (x > 46) continue;
-      add(new THREE.BoxGeometry(1.6, 0.03, 1.6), matMat, x, 0.015, 0.45, { cast: false, recv: true });
+      if (i !== 0) add(new THREE.BoxGeometry(1.6, 0.03, 1.6), matMat, x, 0.015, 0.45, { cast: false, recv: true });
       if (i !== 0 && i !== -1) { add(new THREE.BoxGeometry(0.06, 0.8, 1.2), divMat, x - 1.6, 0.4, 2.9); add(new THREE.BoxGeometry(0.08, 0.04, 1.2), capMat, x - 1.6, 0.81, 2.9, { cast: false }); }
       if (i !== 0 && R() < 0.22) pyramid(x - 1.05, 1.0, balls);
     }
-    // your bay: a pyramid by the mat, alignment sticks on the turf, a bag on its stand
-    pyramid(-1.0, 0.95, balls);
-    for (const [x, z0, z1, c] of [[0.36, -0.45, -1.95, 0xff7a1a], [-0.84, 1.1, -0.45, 0xf2d230]]) {
-      const len = Math.abs(z1 - z0);
-      add(new THREE.CylinderGeometry(0.0055, 0.0055, len, 6).rotateX(Math.PI / 2), M(c, { roughness: 0.4, emissive: new THREE.Color(c), emissiveIntensity: 0.15 }), x, 0.008, (z0 + z1) / 2, { cast: false });
-    }
+    // your bay: a pyramid beside the tilting tee, a bag on its stand (the alignment sticks lie on the deck: buildBay)
+    pyramid(-1.75, 0.95, balls);
     { // the bag on its stand, right of the mat, leaning back
       const bx = -2.3, bz = 2.3, lean = -0.3, parts = [], sh = [];
       const bag = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.12, 0.9, 14), M(0xffffff, { map: bagTex.t, roughness: 0.6 }));
@@ -533,6 +537,191 @@ export function createPracticeGround(stage, opts = {}) {
     add(new THREE.BoxGeometry(56, 3.2, 0.2), BASIC(0xb8875a), 0, 5.4, 23.9, { cast: false });
     for (let x = -27; x <= 27; x += 2.25) add(new THREE.BoxGeometry(0.14, 3.3, 0.3), M(0x2a2420), x, 5.4, 23.85, { cast: false });
     add(new THREE.BoxGeometry(64, 0.5, 26), M(0x5a4430, { roughness: 0.8 }), 0, 9.2, 35);
+  }
+
+  /* ---------- the tilting tee: a deck over a pit on four rams, the turf carousel under it, a lit housing ---------- */
+  // The deck tilts about its centre (the ball) to the slope you set; a window round the ball shows the carousel's pan.
+  // Both are props: the shot's lie comes from the lie rules (src/lie.js), the real mat stays flat. The pit's opening
+  // is cut out of the ground shader; the physics' ground stays flat.
+  const bay = { deck: null, table: null, label: null, labelKey: '' };
+  const turfTex = (base, draw) => canvasTex(256, 256, (g, w, h) => { g.fillStyle = base; g.fillRect(0, 0, w, h); draw(g, rng(base.length * 7 + 3)); });
+  const PAN_TEX = {
+    fairway: turfTex('#3f7a36', (g, R) => { for (let y = 0; y < 256; y += 64) { g.fillStyle = 'rgba(150,200,110,0.12)'; g.fillRect(0, y, 256, 32); } for (let i = 0; i < 5000; i++) { g.fillStyle = R() < 0.5 ? 'rgba(20,45,18,0.18)' : 'rgba(160,210,120,0.14)'; g.fillRect(R() * 256, R() * 256, 1, 2 + R() * 2); } }),
+    rough: turfTex('#2c4f22', (g, R) => { for (let i = 0; i < 4200; i++) { const x = R() * 256, y = R() * 256, l = 6 + R() * 12; g.strokeStyle = R() < 0.55 ? 'rgba(10,26,8,0.5)' : 'rgba(120,170,80,0.42)'; g.lineWidth = 1 + R(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + (R() - 0.5) * 6, y - l); g.stroke(); } }),
+    sand: turfTex('#cdb88d', (g, R) => { for (let i = 0; i < 9000; i++) { g.fillStyle = R() < 0.5 ? 'rgba(110,90,55,0.22)' : 'rgba(255,245,220,0.3)'; g.fillRect(R() * 256, R() * 256, 1.4, 1.4); } for (let i = 0; i < 6; i++) { g.strokeStyle = 'rgba(120,100,65,0.25)'; g.lineWidth = 3; g.beginPath(); g.arc(R() * 256, R() * 256, 30 + R() * 50, 0, 2); g.stroke(); } }),
+    desert: turfTex('#7a6448', (g, R) => { for (let i = 0; i < 7000; i++) { g.fillStyle = R() < 0.5 ? 'rgba(60,45,30,0.3)' : 'rgba(190,165,125,0.28)'; g.fillRect(R() * 256, R() * 256, 1.5, 1.5); } for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(${150 + R() * 60},${130 + R() * 50},${100 + R() * 40},0.9)`; g.beginPath(); g.ellipse(R() * 256, R() * 256, 2 + R() * 5, 2 + R() * 4, R() * 3, 0, 7); g.fill(); } for (let i = 0; i < 26; i++) { const x = R() * 256, y = R() * 256; for (let k = 0; k < 9; k++) { g.strokeStyle = 'rgba(95,110,60,0.75)'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (R() - 0.5) * 16, y - 6 - R() * 10); g.stroke(); } } }),
+  };
+  const PAN_NAMES = { fairway: 'FAIRWAY', rough: 'ROUGH', sand: 'SAND', desert: 'NATIVE' };
+  function drawBayLabel(surface, up, side) {
+    const key = `${surface}|${Math.round(up)}|${Math.round(side)}`; if (key === bay.labelKey) return; bay.labelKey = key;
+    const g = bay.label.cv.getContext('2d'), W = 512, H = 96;
+    g.fillStyle = '#05090c'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#6ee38a'; g.font = `700 54px ${FONT}`; g.textAlign = 'left'; g.fillText(PAN_NAMES[surface] || '', 20, 68);
+    const sl = [Math.round(up) ? `${up > 0 ? '▲' : '▼'} ${Math.abs(Math.round(up))}%` : '', Math.round(side) ? `${side > 0 ? 'ABOVE' : 'BELOW'} ${Math.abs(Math.round(side))}%` : ''].filter(Boolean).join('  ') || 'FLAT';
+    g.fillStyle = '#f6c25b'; g.font = `600 36px ${FONT}`; g.textAlign = 'right'; g.fillText(sl, W - 20, 64);
+    bay.label.t.needsUpdate = true;
+  }
+  function buildBay() {
+    const [hw, hl] = [BAY.w / 2, BAY.l / 2], [ww, wl] = [BAY.win[0] / 2, BAY.win[1] / 2], d = BAY.pit;
+    const concrete = M(0x34383d, { roughness: 0.95 }), steel = M(0x6d7680, { metalness: 0.6, roughness: 0.35 }), dark = M(0x1a1f24, { roughness: 0.7 });
+    // the pit: floor, walls and a steel coping round the opening (static)
+    add(new THREE.BoxGeometry(PIT[0] * 2, 0.05, PIT[1] * 2), concrete, 0, -d, 0, { cast: false, recv: true });
+    for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.06, d, PIT[1] * 2), concrete, sx * (PIT[0] + 0.03), -d / 2, 0, { cast: false, recv: true });
+    for (const sz of [-1, 1]) add(new THREE.BoxGeometry(PIT[0] * 2, d, 0.06), concrete, 0, -d / 2, sz * (PIT[1] + 0.03), { cast: false, recv: true });
+    for (const sz of [-1, 1]) add(new THREE.BoxGeometry(PIT[0] * 2 + 0.24, 0.025, 0.12), steel, 0, 0.012, sz * (PIT[1] + 0.06), { cast: false, recv: true });
+    for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.12, 0.025, PIT[1] * 2), steel, sx * (PIT[0] + 0.06), 0.012, 0, { cast: false, recv: true });
+    for (const [x, z] of [[-0.85, -1.15], [0.85, -1.15], [-0.85, 1.15], [0.85, 1.15]]) add(new THREE.CylinderGeometry(0.11, 0.13, d - 0.3, 12), dark, x, -d + (d - 0.3) / 2, z, { cast: false });
+    // the deck: artificial turf with a white border, a steel edge, the window round the ball
+    const deck = new THREE.Group(); deck.userData.keep = true; root.add(deck); bay.deck = deck;
+    const deckTex = canvasTex(256, 320, (g, w, h) => {
+      const R = rng(53); g.fillStyle = '#2f5d2b'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 9000; i++) { g.fillStyle = R() < 0.5 ? 'rgba(10,30,10,0.18)' : 'rgba(120,170,90,0.14)'; g.fillRect(R() * w, R() * h, 1, 2 + R() * 3); }
+      g.strokeStyle = 'rgba(235,235,220,0.6)'; g.lineWidth = 4; g.strokeRect(7, 7, w - 14, h - 14);
+      g.strokeStyle = 'rgba(245,197,66,0.55)'; g.lineWidth = 3; g.beginPath(); g.moveTo(w / 2, 10); g.lineTo(w / 2, h * 0.3); g.stroke();   // a target line ahead of the window
+    });
+    const shape = new THREE.Shape([new THREE.Vector2(-hw, -hl), new THREE.Vector2(hw, -hl), new THREE.Vector2(hw, hl), new THREE.Vector2(-hw, hl)]);
+    shape.holes.push(new THREE.Path([new THREE.Vector2(-ww, -wl), new THREE.Vector2(-ww, wl), new THREE.Vector2(ww, wl), new THREE.Vector2(ww, -wl)]));
+    const top = new THREE.ShapeGeometry(shape); top.rotateX(-Math.PI / 2);
+    { const p = top.attributes.position, u = top.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, (p.getX(i) + hw) / BAY.w, 1 - (p.getZ(i) + hl) / BAY.l); }
+    const dt = new THREE.Mesh(top, M(0xffffff, { map: deckTex.t, roughness: 0.95 })); dt.position.y = BAY.deckY; dt.receiveShadow = true; deck.add(dt);
+    // the deck's steel in one mesh: its edge, the window's lip, the rams' rods
+    const sp = [];
+    for (const [gw, gl, x, z] of [[BAY.w, 0.05, 0, -hl], [BAY.w, 0.05, 0, hl], [0.05, BAY.l, -hw, 0], [0.05, BAY.l, hw, 0]]) sp.push({ geo: new THREE.BoxGeometry(gw, 0.1, gl), m: mat4(x, BAY.deckY - 0.05, z) });
+    for (const [gw, gl, x, z] of [[BAY.win[0] + 0.04, 0.02, 0, -wl], [BAY.win[0] + 0.04, 0.02, 0, wl], [0.02, BAY.win[1], -ww, 0], [0.02, BAY.win[1], ww, 0]]) sp.push({ geo: new THREE.BoxGeometry(gw, 0.012, gl), m: mat4(x, BAY.deckY + 0.004, z) });
+    for (const [x, z] of [[-0.85, -1.15], [0.85, -1.15], [-0.85, 1.15], [0.85, 1.15]]) sp.push({ geo: new THREE.CylinderGeometry(0.05, 0.05, 0.4, 10), m: mat4(x, -0.25, z) });
+    const sm = new THREE.Mesh(mergeGeos(sp), steel); sm.castShadow = true; deck.add(sm);
+    // the alignment sticks lie on the deck and tilt with it (one mesh, coloured per stick)
+    const sticks = [[0.36, -0.55, -1.45, 0xff7a1a], [-0.84, 1.1, -0.45, 0xf2d230]].map(([x, z0, z1, c]) => ({ geo: new THREE.CylinderGeometry(0.0055, 0.0055, Math.abs(z1 - z0), 6).rotateX(Math.PI / 2), m: mat4(x, BAY.deckY + 0.006, (z0 + z1) / 2), color: new THREE.Color(c) }));
+    deck.add(new THREE.Mesh(mergeGeos(sticks), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, emissive: new THREE.Color(0x332211) })));
+    // the carousel: a square drum under the window, turning about the target line, a pan on each face (only the one
+    // in the window is seen); it rides with the deck. Pan i is up when the drum has turned i quarter turns. The pans'
+    // turf is one texture, a cell each, with the hole the ball rises through.
+    const atlas = canvasTex(1024, 256, (g) => { ['fairway', 'rough', 'sand', 'desert'].forEach((k, i) => { g.drawImage(PAN_TEX[k].cv, i * 256, 0); g.fillStyle = '#050505'; g.beginPath(); g.ellipse(i * 256 + 128, 128, 9, 7, 0, 0, 7); g.fill(); }); });
+    const R = BAY.win[0] / 2 + 0.01, table = new THREE.Group(); table.position.set(0, BAY.panY - R, 0); deck.add(table); bay.table = table;
+    const metal = [{ geo: new THREE.BoxGeometry(2 * R - 0.02, 2 * R - 0.02, BAY.win[1] + 0.06), m: mat4(0, 0, 0) }], turf = [];
+    for (const sz of [-1, 1]) metal.push({ geo: new THREE.CylinderGeometry(0.05, 0.05, 0.3, 10).rotateX(Math.PI / 2), m: mat4(0, 0, sz * (BAY.win[1] / 2 + 0.15)) });
+    for (let i = 0; i < 4; i++) {
+      const pg = new THREE.PlaneGeometry(2 * R, BAY.win[1] + 0.04).rotateX(-Math.PI / 2).translate(0, R, 0), uv = pg.attributes.uv;
+      for (let j = 0; j < uv.count; j++) uv.setX(j, (i + 0.06 + uv.getX(j) * 0.88) / 4);
+      turf.push({ geo: pg, m: mat4(0, 0, 0, 0, 0, -i * Math.PI / 2) });
+    }
+    table.add(new THREE.Mesh(mergeGeos(metal), dark));
+    const tm = new THREE.Mesh(mergeGeos(turf), M(0xffffff, { map: atlas.t, roughness: 0.95 })); tm.receiveShadow = true; table.add(tm);
+    // the housing ahead and right of the bay, low, its lit strip facing you: the surface and the slope
+    add(new THREE.BoxGeometry(0.7, 0.24, 0.34), M(0x22292f, { roughness: 0.5, metalness: 0.3 }), 1.55, 0.12, -2.05);
+    bay.label = canvasTex(512, 96, () => {});
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.116), new THREE.MeshBasicMaterial({ map: bay.label.t, toneMapped: false }));
+    strip.rotation.x = -0.5; strip.position.set(1.55, 0.2, -1.87); strip.userData.keep = true; root.add(strip);
+    drawBayLabel('fairway', 0, 0);
+  }
+  function poseBay(b) {
+    if (!bay.deck) return;
+    bay.deck.rotation.set(Math.atan((b.up || 0) / 100), 0, Math.atan((b.side || 0) / 100));
+    bay.table.rotation.z = (b.angle || 0) * Math.PI / 180;
+    drawBayLabel(b.surface || 'fairway', b.up || 0, b.side || 0);
+  }
+
+  /* ---------- the wind wall: eight fan towers, heads turned into the wind, rotors turning with it ---------- */
+  const wind = { mph: 0, from: 0, yaw: 0, spin: 0, w: 0, t: null };
+  const fans = { heads: null, rotors: null };
+  function buildFans() {
+    const steel = M(0x8a939c, { metalness: 0.55, roughness: 0.4 }), deckM = M(0x3a424a, { metalness: 0.4 });
+    const parts = [], v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    const strut = (a, b, r) => { const len = v0.copy(b).sub(a).length(), q = new THREE.Quaternion().setFromUnitVectors(up, v0.normalize()); parts.push({ geo: new THREE.CylinderGeometry(r, r, len, 6), m: new THREE.Matrix4().compose(v1.copy(a).add(b).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1)) }); };
+    const H = FAN.hub - 1.4;
+    for (const [x, z] of FANS) {
+      const y = G(x, z), corner = (k, t) => { const half = 1.6 - 1.05 * t, a = (k + 0.5) * Math.PI / 2; return new THREE.Vector3(x + Math.cos(a) * half * 1.41, y + t * H, z + Math.sin(a) * half * 1.41); };
+      for (let k = 0; k < 4; k++) strut(corner(k, 0), corner(k, 1), 0.11);
+      const L = 6;
+      for (let l = 0; l < L; l++) for (let k = 0; k < 4; k++) {
+        const t0 = l / L, t1 = (l + 1) / L;
+        strut(corner(k, t1), corner((k + 1) % 4, t1), 0.05);
+        strut(corner(k, t0), corner((k + 1) % 4, t1), 0.04);
+      }
+      parts.push({ geo: new THREE.BoxGeometry(1.8, 0.2, 1.8), m: mat4(x, y + H + 0.1, z) }, { geo: new THREE.CylinderGeometry(0.45, 0.55, 1.2, 12), m: mat4(x, y + H + 0.8, z) });
+      glow(x, y + FAN.hub + 1.6, z, 2.6, 0xff3030, 0.95, 1 + (x + z) % 5);
+    }
+    const t = new THREE.Mesh(mergeGeos(parts), steel); t.castShadow = true; root.add(t); void deckM;
+    // the head: a nacelle with the rotor out front (toward the wind), built facing -z; the rotor: three blades and a spinner
+    const head = mergeGeos([
+      { geo: new THREE.CylinderGeometry(0.78, 0.7, 3.4, 16).rotateX(Math.PI / 2), m: mat4(0, 0, 0) },
+      { geo: new THREE.ConeGeometry(0.7, 1.0, 16).rotateX(-Math.PI / 2), m: mat4(0, 0, 2.2) },
+      { geo: new THREE.BoxGeometry(0.3, 0.9, 1.2), m: mat4(0, 0.75, 1.3) },
+    ]);
+    const bl = [];
+    for (let k = 0; k < 3; k++) {
+      const g = new THREE.BoxGeometry(0.62, FAN.rotor / 2 - 0.5, 0.07); g.translate(0, (FAN.rotor / 2 - 0.5) / 2 + 0.5, 0);
+      bl.push({ geo: g, m: mat4(0, 0, 0, 0, 0, k * 2.0944).multiply(new THREE.Matrix4().makeRotationY(0.32)) });
+    }
+    bl.push({ geo: new THREE.SphereGeometry(0.62, 14, 10, 0, 6.29, 0, Math.PI / 2).rotateX(-Math.PI / 2), m: mat4(0, 0, -0.05) });
+    const rotor = mergeGeos(bl);
+    fans.heads = new THREE.InstancedMesh(head, M(0xd6dadc, { roughness: 0.45, metalness: 0.3 }), FANS.length);
+    fans.rotors = new THREE.InstancedMesh(rotor, M(0xe9ecee, { roughness: 0.4, metalness: 0.2 }), FANS.length);
+    for (const m of [fans.heads, fans.rotors]) { m.castShadow = false; m.userData.keep = true; m.frustumCulled = false; root.add(m); }
+    poseFans();
+  }
+  const qY = new THREE.Quaternion(), qS = new THREE.Quaternion(), mtx = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1), hp = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
+  function poseFans() {
+    if (!fans.heads) return;
+    qY.setFromAxisAngle(Y, wind.yaw); qS.setFromAxisAngle(Z, wind.spin);
+    const fwd = new THREE.Vector3(0, 0, -FAN.nose).applyQuaternion(qY);
+    FANS.forEach(([x, z], i) => {
+      hp.set(x, G(x, z) + FAN.hub, z);
+      fans.heads.setMatrixAt(i, mtx.compose(hp, qY, one));
+      fans.rotors.setMatrixAt(i, mtx.compose(hp.clone().add(fwd), qY.clone().multiply(qS), one));
+    });
+    fans.heads.instanceMatrix.needsUpdate = fans.rotors.instanceMatrix.needsUpdate = true;
+  }
+
+  /* ---------- the streamer by the tee: one, at the left edge of the view; it hangs when calm, flies flat at 20 mph ---------- */
+  const streamer = { mesh: null, n: 18 };
+  function buildStreamer() {
+    const { x, z, h } = STREAMER;
+    add(new THREE.CylinderGeometry(0.02, 0.028, h, 8), M(0xe9e6dc, { roughness: 0.5 }), x, h / 2, z);
+    add(new THREE.CylinderGeometry(0.03, 0.03, 0.06, 8), M(0x22282e, { metalness: 0.6 }), x, h, z, { cast: false });
+    const geo = new THREE.BufferGeometry(), n = streamer.n;
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array((n + 1) * 2 * 3), 3));
+    const idx = []; for (let i = 0; i < n; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    geo.setIndex(idx);
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xff5a1f, roughness: 0.7, side: THREE.DoubleSide, emissive: new THREE.Color(0xff5a1f), emissiveIntensity: 0.35 }));
+    m.castShadow = true; m.frustumCulled = false; m.userData.keep = true; root.add(m); streamer.mesh = m;
+    poseStreamer(0);
+  }
+  function poseStreamer(clock) {
+    if (!streamer.mesh) return;
+    const { x, z, h, len, wid } = STREAMER, n = streamer.n, p = streamer.mesh.geometry.attributes.position;
+    const fr = wind.from * Math.PI / 180, d = [-Math.sin(fr), Math.cos(fr)], side = [-d[1], d[0]];   // downwind, and across it
+    const k = Math.min(1, Math.pow(wind.mph / 20, 0.75)), mph = wind.mph;
+    for (let i = 0; i <= n; i++) {
+      const f = i / n, phi = (0.06 + 1.47 * k) * (1 - 0.18 * f * (1 - k));             // angle from hanging straight down
+      const wave = Math.sin(f * 7 - clock * (3 + mph * 0.45)) * f * (0.02 + 0.06 * k) + Math.sin(f * 3 + clock * 1.3) * f * 0.03 * (1 - k);
+      const sx = Math.sin(phi), cy = Math.cos(phi), L = f * len;
+      const cx = x + d[0] * sx * L + side[0] * wave, cz = z + d[1] * sx * L + side[1] * wave, yy = h - 0.03 - cy * L;
+      const wx = d[0] * cy, wy = sx, wz = d[1] * cy;                                     // the ribbon's width: vertical when flying flat
+      const hw = wid * (1 - 0.4 * f) / 2;
+      p.setXYZ(i * 2, cx + wx * hw, yy + wy * hw, cz + wz * hw); p.setXYZ(i * 2 + 1, cx - wx * hw, yy - wy * hw, cz - wz * hw);
+    }
+    p.needsUpdate = true; streamer.mesh.geometry.computeVertexNormals();
+  }
+  // the target greens' flags fly downwind; with no wind they hang
+  function poseFlags(clock) {
+    const fr = wind.from * Math.PI / 180, dx = -Math.sin(fr), dz = Math.cos(fr), yaw = Math.atan2(-dz, dx);
+    const droop = (Math.PI / 2 - 0.15) * Math.pow(1 - Math.min(1, wind.mph / 10), 1.5), rate = 2 + wind.mph * 0.3, amp = 0.4 + 0.6 * Math.min(1, wind.mph / 8);
+    for (const fl of flags) {
+      fl.rotation.set(0, yaw, -droop);
+      const p = fl.geometry.attributes.position, b = fl.userData.base, ph = fl.userData.phase;
+      for (let i = 0; i < p.count; i++) { const x = b[i * 3]; p.setZ(i, (Math.sin(x * 9 - clock * rate + ph) * 0.07 * x + Math.sin(x * 4 + clock * 2.3 + ph) * 0.035 * x) * amp); }
+      p.needsUpdate = true; fl.geometry.computeVertexNormals();
+    }
+  }
+  function tickWind(clock) {
+    const dt = wind.t == null ? 0 : Math.min(0.1, Math.max(0, clock - wind.t)); wind.t = clock;
+    const calm = wind.mph <= 0, target = calm ? 0 : -wind.from * Math.PI / 180;          // into the wind; parked downrange
+    let dy = target - wind.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    wind.yaw += Math.sign(dy) * Math.min(Math.abs(dy), 0.45 * dt);
+    wind.w += ((calm ? 0 : 0.17 * wind.mph) - wind.w) * Math.min(1, dt * 0.7);
+    wind.spin = (wind.spin + wind.w * dt) % (Math.PI * 2);
+    poseFans(); poseStreamer(clock); poseFlags(clock);
   }
 
   /* ---------- the Swing Lab ---------- */
@@ -729,7 +918,7 @@ export function createPracticeGround(stage, opts = {}) {
     for (const { mat, cast, recv, list } of groups.values()) { const m = new THREE.Mesh(mergeGeos(list), mat); m.castShadow = cast; m.receiveShadow = recv; root.add(m); }
   }
 
-  buildGround(); buildSkyline(); buildTowers(); buildMoths(); buildGreens(); buildBalls(); buildScreen(); buildTeeLine(); buildLab(); buildGate(); buildShortGame(); buildTrees(); buildCart(); buildPlane(); buildGlows();
+  buildGround(); buildSkyline(); buildTowers(); buildMoths(); buildGreens(); buildBalls(); buildScreen(); buildTeeLine(); buildBay(); buildFans(); buildStreamer(); buildLab(); buildGate(); buildShortGame(); buildTrees(); buildCart(); buildPlane(); buildGlows();
   mergeStatic();
   moveCart(0); movePlane(0);
 
@@ -743,6 +932,11 @@ export function createPracticeGround(stage, opts = {}) {
     renderer, scene, camera, sun, sunDir, setSun, groundAt, surfaceAt, flags, signs, coarse, greens: GREENS, halfW: () => 70, RANGE_END: RANGE.z1,
     root, STATIONS, setStation, get station() { return Object.keys(STATIONS).find(k => STATIONS[k] === off) || 'tee'; },
     setGate,
+    // the grander range: the wind (mph, and the bearing it blows from: 0 = into you, 90 = from the right) for the fan
+    // towers, the streamer and the flags; the bay's pose (bay.js state: surface, carousel angle, tilt in %, ball)
+    setWind(mph, from = 0) { wind.mph = Math.max(0, +mph || 0); wind.from = +from || 0; },
+    get wind() { return { mph: wind.mph, from: wind.from }; },
+    poseBay,
     // the big screen shows your last shot; the green it landed on lights up
     showShot(r, shot) {
       drawScreen([['CARRY', String(Math.round(r.carry)), 'YD'], ['BALL', shot.Speed.toFixed(1), 'MPH'], ['LAUNCH', shot.VLA.toFixed(1) + '°', 'DEG'], ['SPIN', Math.round(shot.TotalSpin).toLocaleString(), 'RPM']]);
@@ -754,7 +948,7 @@ export function createPracticeGround(stage, opts = {}) {
       uTime.value = clock;
       uPx.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
       for (const rg of rings) { const t = now - rg.userData.hit, o = t < 4 ? 0.6 * (1 - t / 4) * (0.6 + 0.4 * Math.sin(t * 9)) : 0; rg.material.opacity = o; rg.visible = o > 0.005; }
-      moveCart(clock); movePlane(clock);
+      moveCart(clock); movePlane(clock); tickWind(clock);
     },
     animate(clock, wind = 1) {
       for (const fl of flags) {

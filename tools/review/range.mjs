@@ -7,6 +7,10 @@
 //   green    the 150 yd green from just short of it   screen the big screen from 200 yd out
 //   labout   the Swing Lab from the range, outside    sg     the short-game area from the hedge
 //   over     the whole campus from above the Academy
+//   cond     the tee view with a lie and wind set (12% up, ball above the feet, sand, 20 mph from the left), the deck tilted
+//   ui       the same with the lie and conditions fly-out open (not clean: checks it fits)
+//   ref      a 7 iron hit in those conditions, at rest, with the faint reference tracer and the readout
+//   fans     the wind wall from behind the bay, up high          deck   the tilting tee close to, tilted
 // Prints draws, triangles and a software frame time for the tee view. Writes tools/review/out/range_<view>[_tag].png;
 // `python3 tools/review/sheet.py --files ...` makes a contact sheet.
 import { createRequire } from 'module';
@@ -27,9 +31,11 @@ const POSES = {
   labout: [[44, 2.2, -26], [64, 3, 0], 45],
   sg: [[-74, 1.7, -88], [-112, 0, -150], 55],
   over: [[0, 70, 75], [0, 0, -140], 55],
+  fans: [[-20, 14, 30], [30, 12, -160], 60],
+  deck: [[2.4, 1.25, 2.2], [0, -0.15, -0.5], 50],
 };
 const args = process.argv.slice(2), flag = k => (args.find(a => a.startsWith(`--${k}=`)) || '').split('=')[1];
-const ALL = ['tee', 'lab', 'short', 'flight', ...Object.keys(POSES)];
+const ALL = ['tee', 'lab', 'short', 'flight', 'cond', 'ui', 'ref', ...Object.keys(POSES)];
 const views = args.filter(a => !a.startsWith('--')).length ? args.filter(a => !a.startsWith('--')) : ALL;
 const tag = flag('tag') ? '_' + flag('tag') : '', W = +(flag('w') || 844), H = +(flag('h') || 390);
 
@@ -70,6 +76,19 @@ if (views.includes('flight')) {
   await pg.evaluate(() => document.querySelector('.st-ideal')?.click());
   await pg.evaluate(() => __advance(2.2, 2)); const st = await clean(pg); await snap(pg, 'flight'); await st.evaluate(s => s.remove());
   await pg.evaluate(() => __advance(8, 3));
+}
+const COND = { up: 12, side: 6, surface: 'sand', mph: 20, from: 270 };
+if (views.some(v => ['cond', 'ui', 'ref', 'deck'].includes(v))) {
+  await pg.evaluate(c => { __range.setCond(c); __advance(4, 4); }, COND);
+  if (views.includes('cond')) { const st = await clean(pg); await snap(pg, 'cond'); await st.evaluate(s => s.remove()); }
+  if (views.includes('ui')) { await pg.evaluate(() => document.getElementById('btnCond').click()); await pg.waitForTimeout(300); await snap(pg, 'ui');
+    const fit = await pg.evaluate(() => { const s = document.getElementById('cond'); return { scroll: s.scrollHeight - s.clientHeight, top: s.getBoundingClientRect().top }; });
+    console.log('fly-out: overflow', fit.scroll, 'px, top', Math.round(fit.top));
+    await pg.evaluate(() => document.querySelector('#cond .x').click()); }
+  if (views.includes('ref')) {
+    await pg.evaluate(() => { window.__noVar = true; document.querySelector('.st-ideal')?.click(); __advance(14, 4); });
+    await snap(pg, 'ref'); console.log('readout:', await pg.evaluate(() => [document.getElementById('vLie').textContent, document.getElementById('vRef').textContent].join(' | ')));
+  }
 }
 const poses = views.filter(v => POSES[v]);
 if (poses.length) {

@@ -125,3 +125,12 @@ Asked in the picker, with `practice-ground-light-options.jpg` (three quick re-li
 What that changes in the brief: the sky is the afterglow (sun about 2–4° down, ahead and a little left, behind the
 city), so the skyline stands dark against a warm band with its windows lit; pools stay, but the turf between them
 is dusk-dim (about a fifth of a pool), not black; the floods are warmer than the sky and only just winning.
+
+## The grander range (1 December 2026, blockout)
+
+New props from `claude/brief-range-grander.md` (Rhys approved the concept book): the tilting tee at your bay (artificial-turf
+deck with a white border over a concrete pit, steel coping, four rams), the turf carousel's pans seen through the window
+(fairway stripes, rough, raked sand, native dirt with pebbles and scrub), a low dark housing ahead-right with a green
+and gold lit strip, eight pale fan towers (lattice masts, white nacelles, three-blade 10 m rotors, red beacons), one
+orange streamer on a white pole at the left edge of the tee view. Not yet art-passed: the towers' finish and lighting
+at dusk, the deck's materials, the housing.
