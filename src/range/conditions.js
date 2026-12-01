@@ -4,11 +4,11 @@
 import { windVector, TEMPS } from '../course/conditions.js';
 import { lieShot, slopeFromPercent } from '../lie.js';
 
-export const HOME_ALT = 1430;                      // the range's own altitude (Settings), the default
+export const HOME_ALT = 0;                         // the range's default altitude: sea level (Rhys, 1 December; it was 1,430 ft)
 export const LIMITS = { up: 12, side: 10, mph: 30, step: { up: 2, side: 2, mph: 2 } };   // the Zen Swing Stage's tilt limits
 export const SURFACES = [['fairway', 'Fairway'], ['rough', 'Rough'], ['sand', 'Sand'], ['desert', 'Native']];
 export const TEMP_CHIPS = [['cool', TEMPS.cool.label, TEMPS.cool.f], ['mild', TEMPS.mild.label, TEMPS.mild.f], ['hot', TEMPS.hot.label, TEMPS.hot.f]];
-export const ALT_CHIPS = [[0, 'Sea level'], [HOME_ALT, '1,430 ft'], [4000, '4,000 ft'], [8500, '8,500 ft']];
+export const ALT_CHIPS = [[0, 'Sea level'], [4000, '4,000 ft'], [8500, '8,500 ft']];
 export const TURFS = [['normal', 'Normal turf'], ['firm', 'Firm links turf']];
 // where the wind blows from, in degrees clockwise from straight downrange (0 = into you, 180 = helping), as the
 // 3 × 3 grid lays it out (null = the centre: calm); the arrow shows the way it blows

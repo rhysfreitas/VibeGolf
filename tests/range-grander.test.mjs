@@ -57,7 +57,7 @@ test('conditions: defaults, limits, the wind in the range frame and the recorder
   assert.ok(into.z > 4 && Math.abs(into.x) < 1e-9, 'into you blows toward the tee (+z)');
   assert.ok(help.z < -4); assert.ok(fromR.x < -4, 'from the right blows left');
   assert.equal(chipText(normalize({ up: 6, surface: 'rough', mph: 12, from: 0 })), 'Uphill 6% Rough · 12 mph into');
-  assert.deepEqual(stamp(normalize({ mph: 8, from: 90 })), { up: 0, side: 0, lie: 'fairway', mph: 8, from: 90, tempF: 72, altFt: 1430, turf: 'normal' });
+  assert.deepEqual(stamp(normalize({ mph: 8, from: 90 })), { up: 0, side: 0, lie: 'fairway', mph: 8, from: 90, tempF: 72, altFt: 0, turf: 'normal' });
   const firm = envOf(normalize({ turf: 'firm' }), () => 'fairway');
   assert.equal(firm.surfaceAt(0, -100), 'links');
 });

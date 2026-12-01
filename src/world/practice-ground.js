@@ -49,7 +49,7 @@ const SUNSET = [-0.24, -1];                     // where the sun went down: ahea
 const BAY = { w: 2.4, l: 3.0, pit: 0.75, win: [0.7, 1.0], deckY: 0.045, panY: 0.03, axis: 0.95 };
 const PIT = [BAY.w / 2 + 0.05, BAY.l / 2 + 0.05];   // half the pit's opening (x, z): a 5 cm gap round the deck
 const FANS = [[-76, -55], [-76, -110], [-76, -185], [-76, -255], [100, -55], [100, -130], [100, -205], [100, -280]];
-const FAN = { hub: 26, rotor: 10, nose: 1.9 };
+const FAN = { hub: 20, rotor: 7, nose: 1.45 };          // Rhys, 1 December: smaller than the book's 26 m and 10 m
 const STREAMER = { x: -5.5, z: -4, h: 3, len: 1.5, wid: 0.13 };
 
 export function createPracticeGround(stage, opts = {}) {
@@ -628,9 +628,9 @@ export function createPracticeGround(stage, opts = {}) {
     const steel = M(0x8a939c, { metalness: 0.55, roughness: 0.4 }), deckM = M(0x3a424a, { metalness: 0.4 });
     const parts = [], v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     const strut = (a, b, r) => { const len = v0.copy(b).sub(a).length(), q = new THREE.Quaternion().setFromUnitVectors(up, v0.normalize()); parts.push({ geo: new THREE.CylinderGeometry(r, r, len, 6), m: new THREE.Matrix4().compose(v1.copy(a).add(b).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1)) }); };
-    const H = FAN.hub - 1.4;
+    const H = FAN.hub - 1.2;
     for (const [x, z] of FANS) {
-      const y = G(x, z), corner = (k, t) => { const half = 1.6 - 1.05 * t, a = (k + 0.5) * Math.PI / 2; return new THREE.Vector3(x + Math.cos(a) * half * 1.41, y + t * H, z + Math.sin(a) * half * 1.41); };
+      const y = G(x, z), corner = (k, t) => { const half = 1.3 - 0.85 * t, a = (k + 0.5) * Math.PI / 2; return new THREE.Vector3(x + Math.cos(a) * half * 1.41, y + t * H, z + Math.sin(a) * half * 1.41); };
       for (let k = 0; k < 4; k++) strut(corner(k, 0), corner(k, 1), 0.11);
       const L = 6;
       for (let l = 0; l < L; l++) for (let k = 0; k < 4; k++) {
@@ -638,22 +638,22 @@ export function createPracticeGround(stage, opts = {}) {
         strut(corner(k, t1), corner((k + 1) % 4, t1), 0.05);
         strut(corner(k, t0), corner((k + 1) % 4, t1), 0.04);
       }
-      parts.push({ geo: new THREE.BoxGeometry(1.8, 0.2, 1.8), m: mat4(x, y + H + 0.1, z) }, { geo: new THREE.CylinderGeometry(0.45, 0.55, 1.2, 12), m: mat4(x, y + H + 0.8, z) });
-      glow(x, y + FAN.hub + 1.6, z, 2.6, 0xff3030, 0.95, 1 + (x + z) % 5);
+      parts.push({ geo: new THREE.BoxGeometry(1.5, 0.18, 1.5), m: mat4(x, y + H + 0.1, z) }, { geo: new THREE.CylinderGeometry(0.35, 0.45, 1.0, 12), m: mat4(x, y + H + 0.7, z) });
+      glow(x, y + FAN.hub + 1.2, z, 2.2, 0xff3030, 0.95, 1 + (x + z) % 5);
     }
     const t = new THREE.Mesh(mergeGeos(parts), steel); t.castShadow = true; root.add(t); void deckM;
     // the head: a nacelle with the rotor out front (toward the wind), built facing -z; the rotor: three blades and a spinner
     const head = mergeGeos([
-      { geo: new THREE.CylinderGeometry(0.78, 0.7, 3.4, 16).rotateX(Math.PI / 2), m: mat4(0, 0, 0) },
-      { geo: new THREE.ConeGeometry(0.7, 1.0, 16).rotateX(-Math.PI / 2), m: mat4(0, 0, 2.2) },
-      { geo: new THREE.BoxGeometry(0.3, 0.9, 1.2), m: mat4(0, 0.75, 1.3) },
+      { geo: new THREE.CylinderGeometry(0.58, 0.52, 2.6, 16).rotateX(Math.PI / 2), m: mat4(0, 0, 0) },
+      { geo: new THREE.ConeGeometry(0.52, 0.8, 16).rotateX(-Math.PI / 2), m: mat4(0, 0, 1.7) },
+      { geo: new THREE.BoxGeometry(0.24, 0.7, 0.9), m: mat4(0, 0.56, 1.0) },
     ]);
     const bl = [];
     for (let k = 0; k < 3; k++) {
-      const g = new THREE.BoxGeometry(0.62, FAN.rotor / 2 - 0.5, 0.07); g.translate(0, (FAN.rotor / 2 - 0.5) / 2 + 0.5, 0);
+      const g = new THREE.BoxGeometry(0.46, FAN.rotor / 2 - 0.4, 0.06); g.translate(0, (FAN.rotor / 2 - 0.4) / 2 + 0.4, 0);
       bl.push({ geo: g, m: mat4(0, 0, 0, 0, 0, k * 2.0944).multiply(new THREE.Matrix4().makeRotationY(0.32)) });
     }
-    bl.push({ geo: new THREE.SphereGeometry(0.62, 14, 10, 0, 6.29, 0, Math.PI / 2).rotateX(-Math.PI / 2), m: mat4(0, 0, -0.05) });
+    bl.push({ geo: new THREE.SphereGeometry(0.46, 14, 10, 0, 6.29, 0, Math.PI / 2).rotateX(-Math.PI / 2), m: mat4(0, 0, -0.05) });
     const rotor = mergeGeos(bl);
     fans.heads = new THREE.InstancedMesh(head, M(0xd6dadc, { roughness: 0.45, metalness: 0.3 }), FANS.length);
     fans.rotors = new THREE.InstancedMesh(rotor, M(0xe9ecee, { roughness: 0.4, metalness: 0.2 }), FANS.length);

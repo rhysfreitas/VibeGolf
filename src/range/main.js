@@ -93,7 +93,7 @@ function clearRef() { refLine.visible = refRing.visible = false; $('vRef').hidde
 
 /* ===================== state ===================== */
 const state = {
-  club: 4, shotData: null, variance: true, tempF: 72, altFt: 1430, lift: 1, drag: 1,
+  club: 4, shotData: null, variance: true, tempF: 72, altFt: 0, lift: 1, drag: 1,
   camMode: 'tracer', sunKey: 'golden', tracer: TRACERS[1], tracerKeep: 10, sound: true, pending: null,
   flight: null, t: 0, phase: 'idle', restTimer: 0, shots: [], seq: 0,
   cond: { ...COND0 },  // the range's lie and conditions (the fly-out; temperature and altitude are tempF/altFt above)
