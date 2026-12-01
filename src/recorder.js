@@ -13,6 +13,11 @@
 //   recorder.note(shot, { coach: [...] }) · recorder.tag(id, 'fat') · recorder.sessions · recorder.exportJSON() · recorder.importJSON(text)
 //
 // Live shots only. `?recsim=1` also records simulated ones (marked live: false), for testing.
+//
+// Putts are their own record (`kind: 'putt'`, mode 'putt' on the Practice Ground), kept out of the Bag and the
+// practice numbers (practice: false, no ball data): recorder.putt({ source, auto, distFt, stimp, ... }). Simulated
+// putts are kept too (live: false, source 'sim'): with the tool you still judge the pace and the line yourself;
+// `auto: true` marks the ones auto-aim played, so My game's Putting tab can leave them out.
 
 import { shotMetrics } from './coach/coach-logic.js';
 
@@ -20,7 +25,8 @@ export const STORE_KEY = 'vibegolf.sessions.v1';
 export const FEELS = ['pure', 'fat', 'thin', 'toe', 'heel'];
 export const FEEL_NAMES = { pure: 'Pure', fat: 'Fat', thin: 'Thin', toe: 'Toe', heel: 'Heel' };
 export const PRACTICE_MODES = ['range', 'coach'];      // the shots that feed your numbers
-export const MODE_NAMES = { range: 'Range', coach: 'Coaching', course: 'Course', game: 'Mini game' };
+export const MODE_NAMES = { range: 'Range', coach: 'Coaching', course: 'Course', game: 'Mini game', putt: 'Putting' };
+export const PUTT_KEYS = ['source', 'auto', 'drill', 'shape', 'distFt', 'stimp', 'speed', 'hla', 'lineDeg', 'longFt', 'sideFt', 'leaveFt', 'holed', 'gimme', 'strokes', 'cup'];
 export const GAP_MS = 30 * 60 * 1000;
 export const MAX_SHOTS = 2500;                         // oldest sessions go first past this
 
@@ -70,7 +76,17 @@ export function createRecorder({ storage = null, now = () => Date.now(), recordS
     return rec.id;
   }
 
+  // one putt, as it comes to rest (or drops)
+  function putt(p = {}) {
+    const t = now(), mode = p.mode || 'putt', S = sessionFor(t, mode);
+    const rec = { id: `${S.id}.${++seq}`, t, kind: 'putt', mode, practice: false, live: p.source === 'cam' || p.source === 'r10', club: 'Putter' };
+    for (const k of PUTT_KEYS) if (p[k] !== undefined && p[k] !== null) rec[k] = typeof p[k] === 'number' ? Math.round(p[k] * 100) / 100 : p[k];
+    S.shots.push(rec); save();
+    return rec.id;
+  }
+
   return {
+    putt,
     // what the page is: a mode and the club in hand (a function, read when each shot arrives)
     // mode may be a function, read when each shot arrives
     setContext(c) { ctx = { ...ctx, ...c }; },

@@ -26,7 +26,7 @@ export const TRAJ = [
   { id: 'stinger', name: 'Stinger' },
 ];
 const AXIS_MAX = 24;
-const PCT_MIN = 20; // shortest swing on the bar, % of full // degrees of spin axis at the ends of the shape line (− draw · + fade)
+const PCT_MIN = 20; // shortest swing on the bar, % of full (a page can lower it: `pctMin`, e.g. the putter's pace)
 
 export function shapeName(axis) {
   const a = Math.abs(axis), side = axis < 0 ? 'draw' : 'fade';
@@ -39,7 +39,7 @@ const AIM_KEY = 'vibegolf.autoAim';
 const readAim = () => { try { return localStorage.getItem(AIM_KEY) === '1'; } catch (e) { return false; } };
 const saveAim = v => { try { localStorage.setItem(AIM_KEY, v ? '1' : '0'); } catch (e) { /* storage blocked */ } };
 
-export function createSimTool(parent, { clubs = [], onShot = () => {}, onTarget = () => {}, onChange = () => {}, auto = true, aimToggle = true, autoDistance = true, seedPct = () => null, faults = null, note = 'Your R10 shots fly exactly as you hit them; these settings are only for simulated shots.', extra = null } = {}) {
+export function createSimTool(parent, { clubs = [], onShot = () => {}, onTarget = () => {}, onChange = () => {}, auto = true, aimToggle = true, autoDistance = true, seedPct = () => null, faults = null, pctMin = PCT_MIN, note = 'Your R10 shots fly exactly as you hit them; these settings are only for simulated shots.', extra = null } = {}) {
   const el = document.createElement('div');
   el.className = 'st';
   el.innerHTML = `
@@ -69,7 +69,7 @@ export function createSimTool(parent, { clubs = [], onShot = () => {}, onTarget 
           <div class="st-shapeRow"><span class="st-shapeName"></span><button type="button" class="st-reset" hidden>Reset</button></div>
         </div>
         <div class="st-pow">
-          <div class="st-powBar" role="slider" tabindex="0" aria-label="Swing length, % of full: drag up or down" aria-valuemin="${PCT_MIN}" aria-valuemax="100"><i class="st-powFill"></i><i class="st-powKnob"></i></div>
+          <div class="st-powBar" role="slider" tabindex="0" aria-label="Swing length, % of full: drag up or down" aria-valuemin="${pctMin}" aria-valuemax="100"><i class="st-powFill"></i><i class="st-powKnob"></i></div>
           <div class="st-shapeRow"><button type="button" class="st-powVal" title="Back to a full swing"></button></div>
         </div>
       </div>
@@ -91,7 +91,7 @@ export function createSimTool(parent, { clubs = [], onShot = () => {}, onTarget 
   function setAutoAim(v) {
     if (S.autoAim === !!v) return;
     S.autoAim = !!v; saveAim(S.autoAim);
-    if (!v && autoDistance) { const p = seedPct(); if (p != null && isFinite(p)) S.pct = Math.max(PCT_MIN, Math.min(100, p)); }
+    if (!v && autoDistance) { const p = seedPct(); if (p != null && isFinite(p)) S.pct = Math.max(pctMin, Math.min(100, p)); }
     changed();
   }
   const club = () => (S.club ?? S.sugg.club);
@@ -118,7 +118,7 @@ export function createSimTool(parent, { clubs = [], onShot = () => {}, onTarget 
   $('.st-reset').onclick = () => { S.axis = null; changed(); };
   /* swing length: drag the bar up or down (taking it over from auto-aim) */
   const bar = $('.st-powBar'); let pdrag = false;
-  const clampPct = v => Math.max(PCT_MIN, Math.min(100, v));
+  const clampPct = v => Math.max(pctMin, Math.min(100, v));
   const pctFrom = e => { const r = bar.getBoundingClientRect(); const v = Math.round((1 - (e.clientY - r.top) / r.height) * 100); return v >= 98 ? 100 : clampPct(v); };
   const takePct = v => { if (autoPct()) { S.autoAim = false; saveAim(false); } S.pct = v; };
   bar.addEventListener('pointerdown', e => { pdrag = true; try { bar.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointer */ } takePct(pctFrom(e)); render(); });

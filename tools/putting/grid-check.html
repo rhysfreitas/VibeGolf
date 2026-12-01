@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Putting grid check</title>
+<style>html,body{margin:0;height:100%;background:#111;overflow:hidden}#v{position:fixed;inset:0}</style>
+</head>
+<body>
+<div id="v"></div>
+<script src="../../vendor/three-r147/three.min.js"></script>
+<script src="../../vendor/three-r147/lines/LineSegmentsGeometry.js"></script>
+<script src="../../vendor/three-r147/lines/LineGeometry.js"></script>
+<script src="../../vendor/three-r147/lines/LineMaterial.js"></script>
+<script src="../../vendor/three-r147/lines/LineSegments2.js"></script>
+<script type="module">
+// A headless check of the putting grid on the grid sample's synthetic green (uphill tilt, a diagonal ridge, a
+// hollow), seen from the stance camera behind the ball. tools/putting/grid-check.mjs drives it.
+import { createPuttGrid } from '../../src/putting/putt-grid.js';
+import { stanceView } from '../../src/stance.js';
+import { solvePutt, rollPutt } from '../../src/putting/putt.js';
+THREE.ColorManagement.legacyMode = false;
+// the sample's green, in x-right, −z-forward coordinates (the sample's z runs forward)
+const h = (x, z) => { z = -z; return 0.02 * z + 0.22 * Math.exp(-((z - 14 - 0.25 * x) ** 2) / 3) - 0.18 * Math.exp(-((x - 5) ** 2 + (z - 23) ** 2) / 12) + 0.012 * x * Math.exp(-((z - 6) ** 2) / 40); };
+const ins = (x, z, s = 1) => { z = -z; const a = Math.atan2((z - 15) / 15, x / 11), r = (1 + 0.06 * Math.sin(3 * a) + 0.04 * Math.cos(5 * a)) * s; return (x / 11) ** 2 + ((z - 15) / 15) ** 2 < r * r; };
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(1); renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
+document.getElementById('v').appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x2b3140); scene.fog = new THREE.Fog(0x2b3140, 60, 160);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 500);
+scene.add(new THREE.HemisphereLight(0xbfd2ff, 0x2a3320, 0.7));
+const key = new THREE.DirectionalLight(0xffe2c0, 1.6); key.position.set(-30, 12, 10); scene.add(key);
+// the ground: green inside, fringe ring, darker rough
+const N = 160, geo = new THREE.PlaneGeometry(60, 60, N, N); geo.rotateX(-Math.PI / 2); geo.translate(0, 0, -15);
+const pos = geo.attributes.position, col = [];
+for (let i = 0; i < pos.count; i++) {
+  const x = pos.getX(i), z = pos.getZ(i); pos.setY(i, h(x, z));
+  const c = ins(x, z) ? [0.16, 0.36, 0.1] : ins(x, z, 1.08) ? [0.11, 0.27, 0.06] : [0.06, 0.15, 0.04]; col.push(...c);
+}
+geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
+scene.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })));
+const ball = new THREE.Mesh(new THREE.SphereGeometry(0.0213, 16, 12), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 })); scene.add(ball);
+const cup = new THREE.Mesh(new THREE.CircleGeometry(0.054, 24), new THREE.MeshBasicMaterial({ color: 0x0b1a05 })); cup.rotation.x = -Math.PI / 2; scene.add(cup);
+const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 2.2), new THREE.MeshStandardMaterial({ color: 0xf1efe8 })); scene.add(pin);
+const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.32), new THREE.MeshBasicMaterial({ color: 0xe24b4a, side: THREE.DoubleSide })); scene.add(flag);
+const grid = createPuttGrid(scene, { groundAt: h, inside: (x, z) => ins(x, z), renderer });
+const track = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5 })); scene.add(track);
+// the sample's four putts ([x, z_forward] ball, hole)
+const SC = [{ n: '8 ft uphill', b: [-2, 6], h: [-2, 8.4] }, { n: '20 ft sidehill', b: [-7, 9], h: [-1, 9.5] }, { n: '35 ft downhill', b: [-3, 26], h: [-2, 15.5] }, { n: '40 ft over a ridge', b: [2, 6], h: [4, 18] }];
+window.__show = (i, { stimp = 10, projector = false, showTrack = false } = {}) => {
+  const s = SC[i], B = [s.b[0], -s.b[1]], H = [s.h[0], -s.h[1]];
+  const w = innerWidth, ht = innerHeight; renderer.setSize(w, ht); camera.aspect = w / ht; camera.updateProjectionMatrix();
+  ball.position.set(B[0], h(...B) + 0.0213, B[1]);
+  cup.position.set(H[0], h(...H) + 0.004, H[1]); pin.position.set(H[0], h(...H) + 1.1, H[1]); flag.position.set(H[0] + 0.25, h(...H) + 2.0, H[1]);
+  grid.setProjector(projector);
+  const info = grid.show(B, H, { stimp });
+  const dir = new THREE.Vector3(H[0] - B[0], 0, H[1] - B[1]).normalize();
+  const v = stanceView(ball.position, dir, camera.fov, { groundAt: h });
+  camera.position.copy(v.pos); camera.lookAt(v.look);
+  track.visible = false;
+  if (showTrack) {
+    const sol = solvePutt({ from: B, cup: H, groundAt: h, stimp });
+    const r = rollPutt({ from: B, heading: sol.heading, speed: sol.speed, groundAt: h, cup: H, stimp });
+    track.geometry.setFromPoints(r.pts.filter((_, k) => k % 6 === 0).map(q => new THREE.Vector3(q.p[0], q.p[1] + 0.02, q.p[2])));
+    track.visible = true; info.holed = r.outcome; info.speed = sol.speed;
+  }
+  for (let k = 0; k < 60; k++) grid.tick(1 / 30);
+  renderer.render(scene, camera);
+  return { name: s.n, ...info, draws: renderer.info.render.calls };
+};
+window.__ready = true;
+</script>
+</body>
+</html>

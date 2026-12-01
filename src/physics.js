@@ -1,6 +1,8 @@
 // Golf ball flight + bounce + roll. Pure functions, SI units, no rendering deps.
 // Coordinates: x = right, y = up, -z = downrange (Three.js convention).
 // Shot input follows GSPro Open Connect BallData naming (mph, deg, rpm).
+import { stimpToCrr } from './putting/green-speed.js';
+import { crossCup } from './putting/capture.js';
 
 const G = 9.80665;
 const BALL_R = 0.021335;       // m (1.68 in)
@@ -110,7 +112,11 @@ function cor(vn) { return vn < 20 ? Math.max(0.12, 0.510 - 0.0375 * vn + 0.00090
 // opts.surfaceAt(x, z) -> 'fairway' | 'green' | 'rough' | 'sand'
 // opts.groundAt(x, z)  -> height in metres, or null over open air (floating-island courses)
 // opts.voidY           -> stop and report `void` once the ball falls below this height
-// opts.cup             -> { x, z } hole position; the ball drops if it reaches it slowly enough
+// opts.cup             -> { x, z } hole position; a rolling ball drops when it crosses the cup slowly enough for how
+//                         far off centre it is, else lips out or runs over (src/putting/capture.js)
+// opts.stimp           -> the green speed (stimp, 8 to 13) for 'green': its rolling resistance from the stimpmeter's
+//                         definition (src/putting/green-speed.js). Omitted: crr 0.065, about stimp 8.6, as always
+// opts.putt            -> start rolling on the ground at the ball's spot (a putt: Speed is the rolling speed, VLA 0)
 // opts.wind            -> { x, z } air velocity in m/s, in the shot's frame (calm when omitted)
 // opts.solidAt(x,y,z)  -> outward normal [nx,ny,nz] (optional .soak: the chance a hit kills the ball's
 //                         speed so it drops at the face) when the point is inside rock that isn't
@@ -131,14 +137,20 @@ function simulate(shot, opts = {}) {
   const surfaceAt = opts.surfaceAt || (() => 'fairway');
   const groundAt = opts.groundAt || (() => 0);
   const voidY = opts.voidY ?? -1e9;
+  const greenSurf = opts.stimp ? { ...SURFACES.green, crr: stimpToCrr(opts.stimp) } : SURFACES.green;
+  const surfOf = (x, z) => { const n = surfaceAt(x, z); return n === 'green' ? greenSurf : SURFACES[n] || SURFACES.rough; };
   const cup = opts.cup || null;
   const CUP_R = 0.054;
   const dt = 1 / 240;
   let s = launchState(shot);
   const pts = [{ t: 0, p: s.pos.slice(), phase: 'flight' }];
   let t = 0, landed = null, apex = 0, bounces = 0, phase = 'flight';
-  let firstDescent = 0, landSpeed = 0, outcome = 'rest', wallHits = 0, rockHits = 0, treeHits = 0;
+  let firstDescent = 0, landSpeed = 0, outcome = 'rest', wallHits = 0, rockHits = 0, treeHits = 0, overCup = false;
   const nearCup = (x, z) => cup && Math.hypot(x - cup.x, z - cup.z) < CUP_R;
+  if (opts.putt) { // a putt starts rolling where the ball sits
+    s.pos[1] = groundAt(0, 0) ?? 0; s.vel[1] = 0; s.spin = [0, 0, 0];
+    phase = 'roll'; landed = { t: 0, p: s.pos.slice() }; pts[0].p = s.pos.slice();
+  }
 
   while (t < 40) {
     if (phase !== 'roll') {
@@ -212,7 +224,7 @@ function simulate(shot, opts = {}) {
           landSpeed = Math.hypot(...s.vel);
         }
         if (nearCup(s.pos[0], s.pos[2]) && vh < 3) { outcome = 'holed'; pts.push({ t, p: s.pos.slice(), phase: 'bounce' }); break; }
-        const surf = SURFACES[surfaceAt(s.pos[0], s.pos[2])] || SURFACES.rough;
+        const surf = surfOf(s.pos[0], s.pos[2]);
         // --- bounce: impulse model with sliding/rolling friction, about the ground's own normal, so a
         // sidehill kicks the ball down the slope and an upslope stands it up (flat ground: n = straight up) ---
         let n = [0, 1, 0];
@@ -250,7 +262,7 @@ function simulate(shot, opts = {}) {
     } else {
       const vh = Math.hypot(s.vel[0], s.vel[2]);
       const x = s.pos[0], z = s.pos[2];
-      const surf = SURFACES[surfaceAt(x, z)] || SURFACES.rough;
+      const surf = surfOf(x, z);
       // slope pull (rolling sphere: 5/7 g sin θ) then rolling resistance
       const e1 = 0.25;
       const h = (a, b) => { const v = groundAt(a, b); return v === null ? s.pos[1] : v; };
@@ -259,7 +271,7 @@ function simulate(shot, opts = {}) {
       // at rest when the slope's pull on a rolling ball (5/7 g sin θ) can't beat the rolling resistance: the
       // same line the roll below uses, so a ball never sits at zero speed waiting for the clock to run out
       const holds = (5 / 7) * Math.hypot(gx, gz) < surf.crr;
-      if (vh < 0.05 && holds) break;
+      if (vh < 0.05 && holds) { if (nearCup(x, z)) outcome = 'holed'; break; }
       let vx = s.vel[0] - (5 / 7) * G * gx * dt, vz = s.vel[2] - (5 / 7) * G * gz * dt;
       const v2 = Math.hypot(vx, vz) || 1e-9;
       // above about 9 m/s a ball isn't rolling on turf but skimming and hopping through it, and the ground takes far
@@ -267,7 +279,7 @@ function simulate(shot, opts = {}) {
       // run-outs enter the roll slower than that and are unchanged.
       const fast = v2 > 9 ? 1 + ((v2 - 9) / 7) ** 2 : 1;
       const nv = Math.max(0, v2 - surf.crr * fast * G * dt), f = nv / v2;
-      if (nv < 0.05 && holds) break;
+      if (nv < 0.05 && holds) { if (nearCup(x, z)) outcome = 'holed'; break; }
       s.vel = [vx * f, 0, vz * f];
       const nx = x + s.vel[0] * dt, nz = z + s.vel[2] * dt;
       const ng = groundAt(nx, nz);
@@ -296,7 +308,13 @@ function simulate(shot, opts = {}) {
       }
       s.pos = [nx, ng, nz];
       pts.push({ t, p: s.pos.slice(), phase: 'roll' });
-      if (nearCup(nx, nz) && nv < 1.6) { outcome = 'holed'; break; }
+      const inCup = nearCup(nx, nz);
+      if (inCup && !overCup) { // just came over the hole: drop, lip out or run over
+        const c = crossCup([x, z], [s.vel[0], s.vel[2]], [cup.x, cup.z]);
+        if (c.drop) { outcome = 'holed'; break; }
+        s.vel = [c.vel[0], 0, c.vel[1]];
+      }
+      overCup = inCup;
     }
   }
   const end = s.pos; apex = Math.max(apex, 0);
