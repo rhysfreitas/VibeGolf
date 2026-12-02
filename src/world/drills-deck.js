@@ -13,7 +13,7 @@
 // cups each with a short practice pin (the hole in play's pennant yellow), and low lamps either side raking across the turf so the contour reads without the grid.
 import * as DG from '../putting/drills-green.js';
 
-export function createDrillsDeck({ root, M, BASIC, padY = 0, coarse = false, glsl = '', glow = () => {} }) {
+export function createDrillsDeck({ root, M, BASIC, padY = 0, coarse = false, glsl = '', glow = () => {}, floods = [] }) {
   const SX = DG.SITE.x, SZ = DG.SITE.z, TOP = padY + DG.SITE.deck;
   let cur = DG.namedShape('tour', 'tour'), prev = null, t0 = 0, busy = false, tNow = 0;   // tNow: the world's clock
   const DUR = 2.0;
@@ -34,23 +34,35 @@ export function createDrillsDeck({ root, M, BASIC, padY = 0, coarse = false, gls
   geo.setAttribute('aEdge', new THREE.BufferAttribute(edge, 1));
   const hA = new Float32Array(N), hB = new Float32Array(N);
   const turf = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, envMapIntensity: 0.25 });
+  const cupU = DG.CUPS.map(c => new THREE.Vector2(c.x, c.z));
   turf.onBeforeCompile = sh => {
+    sh.uniforms.uCups = { value: cupU };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aEdge; varying float vEdge; varying vec2 vLoc; varying vec3 vN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEdge = aEdge; vLoc = position.xz; vN = normal;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying float vEdge; varying vec2 vLoc; varying vec3 vN;
+      varying float vEdge; varying vec2 vLoc; varying vec3 vN; uniform vec2 uCups[${DG.CUPS.length}];
       ${glsl}`)
       .replace('#include <map_fragment>', `
       vec2 p = vLoc;
-      float fine = fb(p * 6.0), mot = vn(p * 0.7);
-      // the putting surface mown in 1.5 m stripes with a faint cross-cut; the collar a longer, darker cut
-      float st = smoothstep(-0.6, 0.6, sin(p.x * 2.094)), cc = smoothstep(-0.5, 0.5, sin(p.y * 2.094 + 0.8));
-      vec3 g = mix(lin(vec3(0.27, 0.48, 0.21)), lin(vec3(0.31, 0.54, 0.24)), st * 0.45 + cc * 0.12) * (0.93 + 0.1 * fine + 0.05 * mot);
-      vec3 fr = lin(vec3(0.20, 0.36, 0.15)) * (0.88 + 0.18 * fine);
-      vec3 col = mix(fr, g, smoothstep(-0.12, 0.12, vEdge));
-      col *= 1.0 - 0.18 * (1.0 - smoothstep(0.0, 0.1, abs(vEdge + 0.05)));      // a crisp line where the green meets the collar
-      // the low lamps rake across from the west and east: a slope facing them catches more light, one facing away less,
-      // so a few per cent of fall reads on the turf without the grid
+      // art pass 3 (Rhys: tour bentgrass): a fine, dense grain; the green double-cut on the two diagonals in mower-width
+      // passes (0.56 m), so it reads as a soft diamond check that fades to an even sheen far off; faint wear round each cup
+      float camD = length(vViewPosition), nearF = 1.0 - smoothstep(4.0, 18.0, camD), farF = smoothstep(14.0, 40.0, camD);
+      float fine = fb(p * 6.0), mot = vn(p * 0.7), grain = mix(0.5, vn(p * 38.0) * 0.6 + vn(p * 83.0) * 0.4, nearF);
+      float ua = (p.x + p.y) * 0.7071, ub = (p.x - p.y) * 0.7071;
+      float sa = smoothstep(-0.35, 0.35, sin(ua * 5.61)), sb = smoothstep(-0.35, 0.35, sin(ub * 5.61 + 1.1));
+      float chk = mix(abs(sa - sb), 0.5, farF);                        // light where the passes cross the same way
+      vec3 g = mix(lin(vec3(0.28, 0.48, 0.21)), lin(vec3(0.31, 0.53, 0.235)), chk * 0.6) * (0.95 + 0.07 * fine + 0.04 * mot) * (0.93 + 0.14 * grain);
+      for (int i = 0; i < ${DG.CUPS.length}; i++) {                     // a scuffed, paler ring where feet go round the hole
+        float d = length(p - uCups[i]);
+        float w = smoothstep(0.22, 0.45, d) * (1.0 - smoothstep(0.7, 1.5, d));
+        g = mix(g, g * vec3(1.06, 1.04, 0.9), w * (0.55 + 0.45 * vn(p * 9.0 + float(i))));
+      }
+      // the collar: a longer, darker, coarser cut, its blades catching the light close to
+      vec3 fr = lin(vec3(0.19, 0.35, 0.14)) * (0.86 + 0.2 * fine) * (0.86 + 0.28 * mix(0.5, vn(p * 29.0), nearF));
+      vec3 col = mix(fr, g, smoothstep(-0.08, 0.08, vEdge));
+      col *= 1.0 - 0.16 * (1.0 - smoothstep(0.0, 0.09, abs(vEdge + 0.04)));      // a crisp line where the green meets the collar
+      // a slope facing west (toward the Swing Lab) catches more light, one facing away less, so a few per cent of fall
+      // reads on the turf without the grid (the floods come from high up, so this does the raking)
       vec3 n = normalize(vN); float rake = n.x * 0.8 + n.z * 0.25;
       col *= clamp(1.0 + 8.0 * rake - 2.0 * (1.0 - n.y), 0.5, 1.6);
       diffuseColor.rgb = col;`);
@@ -60,16 +72,27 @@ export function createDrillsDeck({ root, M, BASIC, padY = 0, coarse = false, gls
   /* ---------- the steel edge, its LED line, and the pad round it ---------- */
   const NE = 240, edgeAt = k => { const th = k / NE * Math.PI * 2, r = DG.edgeRadius(th) + DG.COLLAR; return [r * Math.cos(th), r * Math.sin(th)]; };
   const ribbon = (lo, hi) => { const g = new THREE.BufferGeometry(), P = new Float32Array((NE + 1) * 6), I = []; for (let k = 0; k < NE; k++) { const a = k * 2; I.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(I); return { g, lo, hi }; };
-  const steel = ribbon(padY - 0.05, 0), led = ribbon(-0.1, -0.07);
-  const steelMesh = new THREE.Mesh(steel.g, new THREE.MeshStandardMaterial({ color: 0x2a3036, metalness: 0.75, roughness: 0.35, side: THREE.DoubleSide }));
-  const ledMesh = new THREE.Mesh(led.g, new THREE.MeshBasicMaterial({ color: 0xbfe6ff, toneMapped: false, side: THREE.DoubleSide }));
-  steelMesh.castShadow = true; group.add(steelMesh, ledMesh);
+  // art pass 3 (Rhys: match the range): a slim brushed-aluminium frame like the tilting tee's, a dark shadow gap where
+  // the turf meets it, and a softer LED line under the lip
+  const brush = (() => {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 32; const g = cv.getContext('2d');
+    let sd = 83; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    g.fillStyle = '#b9c0c5'; g.fillRect(0, 0, 256, 32);
+    for (let i = 0; i < 500; i++) { g.fillStyle = R() < 0.5 ? 'rgba(80,88,95,0.22)' : 'rgba(255,255,255,0.25)'; g.fillRect(R() * 256, R() * 32, 20 + R() * 120, 1); }
+    const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; return t;
+  })();
+  const steel = ribbon(padY - 0.05, -0.035), gap = ribbon(-0.035, 0.012), led = ribbon(-0.16, -0.135);
+  { const uv = new Float32Array((NE + 1) * 4); for (let k = 0; k <= NE; k++) uv.set([k * 0.6, 0, k * 0.6, 0.08], k * 4); steel.g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
+  const steelMesh = new THREE.Mesh(steel.g, new THREE.MeshStandardMaterial({ color: 0xc4cbd0, map: brush, metalness: 0.45, roughness: 0.42, side: THREE.DoubleSide }));
+  const gapMesh = new THREE.Mesh(gap.g, new THREE.MeshBasicMaterial({ color: 0x050607, side: THREE.DoubleSide }));
+  const ledMesh = new THREE.Mesh(led.g, new THREE.MeshBasicMaterial({ color: 0x6aa6c4, toneMapped: false, side: THREE.DoubleSide }));
+  steelMesh.castShadow = true; group.add(steelMesh, gapMesh, ledMesh);
   function edgeRibbons(hAt) {
-    for (const rb of [steel, led]) {
+    for (const rb of [steel, gap, led]) {
       const P = rb.g.attributes.position.array;
       for (let k = 0; k <= NE; k++) {
-        const [x, z] = edgeAt(k % NE), top = TOP + hAt(x * 1.002, z * 1.002), o = 1.004;   // a hair outside the turf
-        const y0 = rb === steel ? rb.lo : top + rb.lo, y1 = rb === steel ? top + 0.01 : top + rb.hi;
+        const [x, z] = edgeAt(k % NE), top = TOP + hAt(x * 1.002, z * 1.002), o = rb === led ? 1.0045 : 1.004;   // a hair outside the turf
+        const y0 = rb === steel ? rb.lo : top + rb.lo, y1 = top + rb.hi;
         P.set([x * o, y0, z * o, x * o, y1, z * o], k * 6);
       }
       rb.g.attributes.position.needsUpdate = true; rb.g.computeVertexNormals(); rb.g.computeBoundingSphere();
@@ -177,15 +200,51 @@ export function createDrillsDeck({ root, M, BASIC, padY = 0, coarse = false, gls
     }
   }
 
-  /* ---------- the lamps: low posts either side raking light across the turf, and the shape's panel ---------- */
-  for (const [lx, lz, tx, tz, col, k] of [[-27.5, 5, 6, -4, 0xffe6c4, 1.5], [27, -9, -6, 4, 0xe6f0ff, 0.6]]) {
-    const sp = new THREE.SpotLight(col, k, 75, 0.75, 0.9, 1.0);
-    sp.position.set(lx, TOP + 2.3, lz); sp.target.position.set(tx, TOP, tz); group.add(sp, sp.target);
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, TOP + 2.4, 8), new THREE.MeshStandardMaterial({ color: 0x2f353b, metalness: 0.6, roughness: 0.4 }));
-    post.position.set(lx, (TOP + 2.4) / 2, lz); group.add(post);
-    const hood = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.3), new THREE.MeshStandardMaterial({ color: 0x1d2227, metalness: 0.5 }));
-    hood.position.set(lx, TOP + 2.45, lz); hood.rotation.y = Math.atan2(tx - lx, tz - lz); group.add(hood);
-    glow(SX + lx, TOP + 2.3, SZ + lz, 1.4, col, 0.8);
+  /* ---------- the light: the floods from the green's two masts (campus metres in, the green's frame here) ---------- */
+  // art pass 3 (Rhys: "I like the range flood light"); the low lamp posts are gone
+  for (const { pos: [x, y, z], aim: [tx, tz], k } of floods) {
+    const sp = new THREE.SpotLight(0xfff1de, k, 120, 0.6, 0.55, 1.0);
+    sp.position.set(x - SX, y, z - SZ); sp.target.position.set(tx - SX, TOP, tz - SZ); group.add(sp, sp.target);
+  }
+
+  /* ---------- the terrace on the Swing Lab side: two benches facing the green, practice gear by the lane's end ---------- */
+  // (the terrace's paving is painted by the campus ground shader; local x -33.5 to -27.5, z -2 to 10)
+  {
+    // in its own group under the campus root (not the deck's kept group), so the campus merges it into a few draws
+    const gear = new THREE.Group(); gear.position.set(SX, 0, SZ); root.add(gear);
+    const wood = new THREE.MeshStandardMaterial({ color: 0x7a5636, roughness: 0.7 }), iron = new THREE.MeshStandardMaterial({ color: 0x23272b, metalness: 0.6, roughness: 0.45 });
+    const box = (w, h, d, mat, x, y, z, ry = 0, rx = 0, rz = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, padY + y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; gear.add(m); return m; };
+    for (const bz of [1.6, 6.2]) {                                    // a bench: slatted seat and back on two iron frames
+      const bx = -32.4;
+      for (let k = 0; k < 4; k++) box(0.09, 0.035, 1.9, wood, bx - 0.15 + k * 0.105, 0.45, bz);
+      for (let k = 0; k < 3; k++) box(0.03, 0.08, 1.9, wood, bx - 0.29, 0.62 + k * 0.11, bz, 0, 0, -0.18);
+      for (const dz of [-0.8, 0.8]) { box(0.05, 0.45, 0.05, iron, bx + 0.13, 0.22, bz + dz); box(0.05, 0.86, 0.05, iron, bx - 0.24, 0.43, bz + dz, 0, 0, -0.12); box(0.44, 0.04, 0.05, iron, bx - 0.02, 0.42, bz + dz); }
+    }
+    // a putter rack: a low frame with four putters standing in it, alignment sticks leaning on its end
+    const rx = -28.7, rz = 8.6;
+    box(0.06, 0.8, 0.06, iron, rx, 0.4, rz - 0.5); box(0.06, 0.8, 0.06, iron, rx, 0.4, rz + 0.5); box(0.06, 0.05, 1.06, iron, rx, 0.78, rz); box(0.3, 0.04, 1.06, iron, rx + 0.05, 0.06, rz);
+    const shaft = new THREE.MeshStandardMaterial({ color: 0xc9d0d6, metalness: 0.9, roughness: 0.25 }), grip = new THREE.MeshStandardMaterial({ color: 0x15181b, roughness: 0.8 }), headM = new THREE.MeshStandardMaterial({ color: 0x8c949b, metalness: 0.8, roughness: 0.3 });
+    for (let k = 0; k < 4; k++) {
+      const pz = rz - 0.36 + k * 0.24, lean = 0.12;
+      const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.86, 6), shaft); sh.position.set(rx + 0.03, padY + 0.48, pz); sh.rotation.z = lean; gear.add(sh);
+      const gr = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.012, 0.26, 8), grip); gr.position.set(rx - 0.04, padY + 0.95, pz); gr.rotation.z = lean; gear.add(gr);
+      box(0.1, 0.03, k % 2 ? 0.1 : 0.06, headM, rx + 0.08, 0.1, pz);
+    }
+    const stick = new THREE.MeshStandardMaterial({ color: 0xf0d23a, roughness: 0.5 }), stick2 = new THREE.MeshStandardMaterial({ color: 0xe8483b, roughness: 0.5 });
+    for (const [k, mat] of [[0, stick], [1, stick2]]) { const s2 = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 1.22, 6), mat); s2.position.set(rx + 0.35 + k * 0.06, padY + 0.58, rz + 0.62); s2.rotation.set(0.05, 0, 0.32 + k * 0.05); gear.add(s2); }
+    // two more lying on the paving, crossed, and a bucket of balls
+    for (const [a, mat] of [[0.3, stick], [-0.4, stick2]]) { const s3 = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 1.22, 6), mat); s3.position.set(-30.3, padY + 0.008, 4.2); s3.rotation.set(Math.PI / 2, 0, a); gear.add(s3); }
+    const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.14, 0.3, 14, 1, true), new THREE.MeshStandardMaterial({ color: 0x1f5f9c, roughness: 0.6, side: THREE.DoubleSide }));
+    bucket.position.set(-28.4, padY + 0.15, 7.3); bucket.castShadow = true; gear.add(bucket);
+    const ballGeo = new THREE.SphereGeometry(0.0214, 10, 7), ballM = new THREE.MeshStandardMaterial({ color: 0xf6f6f2, roughness: 0.35 });
+    let sd = 5; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    const balls = new THREE.InstancedMesh(ballGeo, ballM, 30), q = new THREE.Matrix4();
+    for (let i = 0; i < 30; i++) {
+      const a = R() * 6.28, r = Math.sqrt(R()) * (i < 24 ? 0.13 : 0.5), up = i < 24 ? 0.27 + R() * 0.05 : 0.021;
+      q.makeTranslation(-28.4 + Math.cos(a) * r + (i < 24 ? 0 : 0.35), padY + up, 7.3 + Math.sin(a) * r);
+      balls.setMatrixAt(i, q);
+    }
+    gear.add(balls);
   }
   const panelCv = document.createElement('canvas'); panelCv.width = 512; panelCv.height = 160;
   const panelTex = new THREE.CanvasTexture(panelCv); panelTex.encoding = THREE.sRGBEncoding;

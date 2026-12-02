@@ -77,7 +77,7 @@ for (const [w, h] of (process.env.SIZES || '844x390,667x375,1280x800').split(','
     for (const [i, t] of [[1, 0.7], [2, 0.7], [3, 0.8]]) { await pg.evaluate(t => window.__advance(t, 3), t); await shot(pg, `shape-${i}-${w}x${h}`); }
   }
   if (w === 1280 && want('overview')) {
-    for (const [name, pos, look] of [['over', [-30, 22, 30], [2, 0, -2]], ['machinery', [4, 2.4, 25], [0, 0.4, 8]], ['side', [-36, 4, -2], [0, 0, -2]]]) {
+    for (const [name, pos, look] of [['over', [-30, 22, 30], [2, 0, -2]], ['machinery', [4, 2.4, 25], [0, 0.4, 8]], ['side', [-36, 4, -2], [0, 0, -2]], ['terrace', [-41, 2.2, 15], [-27, 0.6, 2]], ['path', [-56, 2.4, 33], [-34, 0.4, 14]], ['rack', [-26.5, 1.4, 10.5], [-29.5, 0.4, 7.5]]]) {
       for (const sh of ['tour', 'shuffle']) {
         await pg.evaluate(([pos, look, sh]) => { window.__pose = { pos, look, fov: 50 }; window.__putt.setMode('free'); window.__putt.setShape(sh, 'wild', 7); window.__putt.pose(); window.__advance(0.2); }, [pos, look, sh]);
         await shot(pg, `${name}-${sh}`);

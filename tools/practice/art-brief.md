@@ -185,3 +185,32 @@ props crowding the tee view.
 - **Pans: real turf, close up** (recommended): fairway in a checked cut, rough clumpy and darker with blades
   standing up round the ball, raked sand the ball sits down in, dry native with pebbles and scrub.
 - **Details: none picked** (skipped): no wind gauge on the housing, no lit lip, no tower floodlights, no dust.
+
+## Art pass 3: the drills green and the campus paths (2 December 2026)
+
+**The feel.** A tour practice green under the floods at dusk, set in a campus you could walk round: paved paths
+from the tee line to the Academy, the Swing Lab, the short game and the drills green, soft warm lamps along them.
+
+**References.** TGL's GreenZone (SoFi Center: a 3,800 then 5,270 sq ft SYNLawn surface over Full Swing's
+actuator grids, lit by arena spotlights; golf.com, Golf Digest, tglgolf.com); tour practice greens double-cut on the
+diagonals with a 22 in walk-behind mower.
+
+**Rhys's picks (picker, 2 December):**
+- **Turf: tour bentgrass** (recommended): fine grain, a soft two-way diagonal mowing pattern, a darker longer collar,
+  faint wear rings round the cups. Built: 0.56 m passes on both diagonals (a soft diamond check, fading to an even
+  sheen past about 25 m), grain close to, a paler scuffed ring 0.45 to 1.5 m round each cup, the collar coarser.
+- **Deck: match the range** (recommended): the edge is the tilting tee's slim brushed-aluminium frame, a dark
+  shadow gap where the turf meets it, a softer LED line under the lip, and a paved walkway round it (2.4 m).
+- **Light: the range floodlight, plus campus paths and street lamps** (his own answer: "I like the range flood light,
+  but it would be good if surrounding areas around the campus had paths that make sense and some of the soft glow
+  street lamp style lamps to light the campus area around"). Built: two masts for the green (SE at (151, 12) and
+  NW at (96, -44), 26 m, LED heads aimed at it, their pools in the campus light map), whose heads are the green's two
+  real lights (the low lamp posts are gone); paths painted by the ground shader from a distance field in the light
+  map's B channel (concrete pavers 0.6 m, staggered, a pale kerb, worn grass at the edge): the promenade between the
+  tee line and the Academy, spurs to the Academy's door and the Swing Lab, east to the drills green's terrace, west
+  along the hedge to the short game; bronze post-top lanterns about every 20 m (3.8 m, a warm glow), their warm pools
+  in the light map's G channel.
+- **Details: practice gear, bench and terrace.** A paved terrace on the Swing Lab side of the green with two slatted
+  benches facing it, a putter rack with four putters, alignment sticks (leaning and lying crossed), a bucket of balls.
+- Not picked: TGL synthetic turf, straight stripes, an arena plinth with a cyan band, a grassy bank, warm lamp
+  pools round the green, an arena truss, the drill scoreboard, dew trails.

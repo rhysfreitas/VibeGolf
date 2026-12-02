@@ -43,7 +43,45 @@ for (const t of TARGETS) for (const [a, k] of t.bk) {
 }
 const FAIR = { x0: -24, x1: 26, z0: -185 * YD, z1: -330 };
 const TOWERS = [[-66, -20], [-66, -150], [-66, -220], [-66, -290], [89, -20], [94, -95], [94, -170], [94, -245],
-  [-150, -110], [-150, -185], [-40, 30], [40, 30]];
+  [-150, -110], [-150, -185], [-40, 30], [40, 30],
+  // the drills green's own two masts (art pass 3, Rhys: "I like the range flood light"), aimed at the green: x, z, aim x, aim z
+  [151, 12, 124, -14], [96, -44, 117, -10]];
+// the paths that tie the campus together (art pass 3): segments [ax, az, bx, bz, half-width], and the terrace beside the
+// drills green as a rounded box; the walkway round the deck is the band 2.4 m out from its edge (pathDist below)
+const PATHS = [
+  [-64, 17, 70, 17, 1.5],                                         // the promenade between the tee line and the Academy
+  [0, 17, 0, 24, 1.4],                                            // to the Academy's door
+  [64, 17, 64, 6.4, 1.2],                                         // to the Swing Lab
+  [70, 17, 80, 12, 1.2], [80, 12, 86, 4, 1.2], [86, 4, 88.5, -2.5, 1.2],     // east, to the drills green's terrace
+  [-64, 17, -72, 8, 1.2], [-72, 8, -74, -40, 1.2], [-74, -40, -78, -83, 1.2], // west, along the hedge to the short game
+];
+const TERRACE = { x0: 86.5, x1: 92.5, z0: -14, z1: -2 };        // campus metres (local x -33.5 to -27.5, z -2 to 10)
+const WALK = 2.4;
+// soft-glow street lamps along the paths: x, z (every 20 m or so, alternating sides)
+const LAMPS = (() => {
+  const out = [];
+  PATHS.forEach(([ax, az, bx, bz, hw], i) => {
+    const L = Math.hypot(bx - ax, bz - az); if (L < 9) return;
+    const n = Math.max(1, Math.round(L / 20)), ux = (bx - ax) / L, uz = (bz - az) / L;
+    for (let k = 0; k < n; k++) { const t = (k + 0.5) / n, sd = (k + i) % 2 ? 1 : -1; out.push([ax + (bx - ax) * t - uz * sd * (hw + 0.9), az + (bz - az) * t + ux * sd * (hw + 0.9)]); }
+  });
+  out.push([TERRACE.x0 - 0.9, TERRACE.z0 + 1.5], [TERRACE.x0 - 2.6, TERRACE.z1 - 3]);   // two by the terrace
+  return out;
+})();
+// how far outside a path (or the terrace, or the walkway round the deck) a spot is: < 0 on it
+function pathDist(x, z) {
+  let d = 1e9;
+  for (const [ax, az, bx, bz, hw] of PATHS) {
+    const vx = bx - ax, vz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
+    d = Math.min(d, Math.hypot(x - ax - vx * t, z - az - vz * t) - hw);
+  }
+  const cx = (TERRACE.x0 + TERRACE.x1) / 2, cz = (TERRACE.z0 + TERRACE.z1) / 2, hx = (TERRACE.x1 - TERRACE.x0) / 2 - 0.8, hz = (TERRACE.z1 - TERRACE.z0) / 2 - 0.8;
+  const qx = Math.abs(x - cx) - hx, qz = Math.abs(z - cz) - hz;
+  d = Math.min(d, Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - 0.8);
+  const lx = x - DG.SITE.x, lz = z - DG.SITE.z;
+  if (Math.abs(lx) < 40 && Math.abs(lz) < 34) d = Math.min(d, -(DG.edgeDist(lx, lz) + DG.COLLAR) - WALK);
+  return d;
+}
 const SCREEN = { x: 10, z: -338, w: 62, h: 27, y0: 10 };
 const GATE = { z: -150 * YD, x: 64 };
 const GREENS = [...TARGETS, ...PODS];
@@ -168,14 +206,16 @@ export function createPracticeGround(stage, opts = {}) {
   /* ---------- ground: turf lit in pools under the masts ---------- */
   // where each mast throws its light
   const poolOf = (x, z) => z > 0 ? [x * 0.5, -30] : x < -100 ? [x + 40, z - 8] : x < 0 ? [x + 26, z - 10] : [x - 30, z - 10];
+  const aimOf = t => (t.length > 2 ? [t[2], t[3]] : poolOf(t[0], t[1]));
   const POOLS = [ // light pools: x, z, radius, strength
-    ...TOWERS.map(([x, z]) => [...poolOf(x, z), z > 0 ? 44 : 50, z > 0 ? 0.55 : 0.75]),
+    ...TOWERS.map(t => [...aimOf(t), t.length > 2 ? 34 : t[1] > 0 ? 44 : 50, t.length > 2 ? 0.8 : t[1] > 0 ? 0.55 : 0.75]),
     [0, 1, 26, 0.45], [-26, 1, 22, 0.3], [26, 1, 22, 0.3], [64, 0, 18, 1.1],
     ...PODS.map(p => [p.x, p.z, p.r + 7, 0.95]), [CHIP.x, CHIP.z, 20, 0.9], [-80, -90, 16, 0.6],
     ...TARGETS.map(t => [t.x, t.z, t.r + 7, 0.85]), [0, -300, 70, 0.5], [SCREEN.x, SCREEN.z + 20, 40, 0.5],
   ];
   const uOff = { value: new THREE.Vector2() };
   const cartPool = new THREE.Vector4(0, 0, 1, 0);
+  const lampL = (x, z) => { let W = 0; for (const [lx, lz] of LAMPS) { const d2 = ((x - lx) ** 2 + (z - lz) ** 2) / 49; if (d2 < 9) W += 0.75 * Math.exp(-d2 * 1.6); } return Math.min(W, 1.25); };
   const poolL = (x, z) => { let L = 0.17; for (const [px, pz, r, w] of POOLS) { const d = Math.hypot(x - px, z - pz) / r; L += w * Math.exp(-d * d * 1.6); } return Math.min(L, 1.25); };
   function buildGround() {
     const N = coarse ? 260 : 340;
@@ -190,7 +230,12 @@ export function createPracticeGround(stage, opts = {}) {
     const box = B => new THREE.Vector4(B.x0, B.x1, B.z1, B.z0);
     // the static pools baked into a 2 m map over the campus (outside it the turf is dusk-dim); the cart's pool is added live
     const LM = { x0: -230, z0: -480, w: 400, h: 570, n: 2 }, lw = LM.w / LM.n, lh = LM.h / LM.n, ld = new Uint8Array(lw * lh * 4);
-    for (let j = 0; j < lh; j++) for (let i = 0; i < lw; i++) { const k = (j * lw + i) * 4; ld[k] = Math.round(poolL(LM.x0 + (i + 0.5) * LM.n, LM.z0 + (j + 0.5) * LM.n) / 1.25 * 255); ld[k + 3] = 255; }
+    // R: the floods; G: the street lamps' warm pools; B: how far off a path (-3 to 13 m), so its edge stays sharp
+    for (let j = 0; j < lh; j++) for (let i = 0; i < lw; i++) {
+      const k = (j * lw + i) * 4, x = LM.x0 + (i + 0.5) * LM.n, z = LM.z0 + (j + 0.5) * LM.n;
+      ld[k] = Math.round(poolL(x, z) / 1.25 * 255); ld[k + 1] = Math.round(lampL(x, z) / 1.25 * 255);
+      ld[k + 2] = Math.round(Math.max(0, Math.min(1, (pathDist(x, z) + 3) / 16)) * 255); ld[k + 3] = 255;
+    }
     const lmap = new THREE.DataTexture(ld, lw, lh, THREE.RGBAFormat); lmap.magFilter = lmap.minFilter = THREE.LinearFilter; lmap.needsUpdate = true;
     mat.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, { uLmap: { value: lmap }, uLbox: { value: new THREE.Vector4(LM.x0, LM.z0, LM.w, LM.h) }, uCart: { value: cartPool }, uOff, uG: { value: gU }, uB: { value: bU }, uRange: { value: box(RANGE) }, uTee: { value: box(TEE) }, uGT: { value: box(GT) }, uSG: { value: box(SG) }, uSGT: { value: box(SG_TEE) }, uFair: { value: box(FAIR) }, uLab: { value: new THREE.Vector4(LAB.x0, LAB.x1, LAB.z1, LAB.z0) } });
@@ -255,11 +300,22 @@ export function createPracticeGround(stage, opts = {}) {
           col = mix(col, lin(vec3(0.80, 0.72, 0.54)) * (0.9 + 0.12*fine + 0.06*vn(p*7.0)) * (0.92 + 0.1 * smoothstep(0.3, 1.0, d)), 1.0 - smoothstep(0.92, 1.03, d));
         }
         col = mix(col, lin(vec3(0.62, 0.65, 0.67)), inB(p, uLab, 0.05));
-        // floodlight pools on dusk-dim turf
+        // floodlight pools on dusk-dim turf; the paths in concrete pavers; the street lamps' warm pools
         vec2 lu = (p - uLbox.xy) / uLbox.zw;
-        float L = (lu.x > 0.0 && lu.x < 1.0 && lu.y > 0.0 && lu.y < 1.0) ? texture2D(uLmap, lu).r * 1.25 : 0.17;
+        bool inMap = lu.x > 0.0 && lu.x < 1.0 && lu.y > 0.0 && lu.y < 1.0;
+        vec4 lm = inMap ? texture2D(uLmap, lu) : vec4(0.17 / 1.25, 0.0, 1.0, 1.0);
+        float L = lm.r * 1.25, W = lm.g * 1.25, pd = lm.b * 16.0 - 3.0;
+        if (pd < 0.6) {
+          // 0.6 m slabs in staggered courses, each a shade apart, darker joints, a pale kerb along the edge, worn grass at it
+          vec2 q = vec2(p.x + step(0.5, fract(p.y / 1.2)) * 0.3, p.y);
+          vec2 sl = floor(q / 0.6), f = fract(q / 0.6);
+          float joint = 1.0 - smoothstep(0.0, 0.05, min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)));
+          vec3 pav = lin(vec3(0.47, 0.45, 0.41)) * (0.9 + 0.14 * h21(sl)) * (0.94 + 0.1 * fine) * (1.0 - 0.28 * joint * (1.0 - smoothstep(10.0, 40.0, camD)));
+          pav = mix(pav, lin(vec3(0.58, 0.56, 0.52)), smoothstep(-0.3, -0.2, pd) * 0.7);
+          col = mix(col * (1.0 - 0.18 * smoothstep(0.6, 0.0, pd)), pav, 1.0 - smoothstep(-0.04, 0.04, pd));
+        }
         float cd = length(p - uCart.xy) / uCart.z; L += uCart.w * exp(-cd*cd*1.6);
-        col *= clamp(L, 0.0, 1.25);
+        col *= clamp(L, 0.0, 1.25) + vec3(1.0, 0.66, 0.36) * min(W, 1.0) * 0.9;
         diffuseColor.rgb = col;`);
     };
     const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.userData.keep = true; root.add(mesh);
@@ -368,11 +424,11 @@ export function createPracticeGround(stage, opts = {}) {
   function buildTowers() {
     const pole = M(0x6b7682, { metalness: 0.6, roughness: 0.4 }), frame = M(0x22282f, { metalness: 0.5 }), lamp = BASIC(0xffffff, { map: ledTex.t });
     const beams = [];
-    for (const [x, z] of TOWERS) {
-      const hgt = x < -100 ? 20 : 26, y = G(x, z), top = y + hgt + 0.6;
+    for (const t of TOWERS) {
+      const [x, z] = t, hgt = x < -100 ? 20 : 26, y = G(x, z), top = y + hgt + 0.6;
       add(new THREE.CylinderGeometry(0.22, 0.42, hgt, 10), pole, x, y + hgt / 2, z);
-      add(new THREE.BoxGeometry(5.6, 0.18, 0.18), pole, x, top - 1.5, z, { ry: Math.atan2(...poolOf(x, z).map((v, i) => v - [x, z][i])) });
-      const [tx, tz] = poolOf(x, z), ry = Math.atan2(tx - x, tz - z), dist = Math.hypot(tx - x, tz - z), tilt = Math.atan2(hgt, dist);
+      add(new THREE.BoxGeometry(5.6, 0.18, 0.18), pole, x, top - 1.5, z, { ry: Math.atan2(...aimOf(t).map((v, i) => v - [x, z][i])) });
+      const [tx, tz] = aimOf(t), ry = Math.atan2(tx - x, tz - z), dist = Math.hypot(tx - x, tz - z), tilt = Math.atan2(hgt, dist);
       const fr = new THREE.Mesh(new THREE.BoxGeometry(5.2, 2.2, 0.4), frame); fr.position.set(x, top, z); fr.rotation.set(0, 0, 0); fr.rotation.order = 'YXZ'; fr.rotation.y = ry; fr.rotation.x = tilt * 0.9; fr.castShadow = true; root.add(fr);
       const l = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 2.0), lamp); l.position.z = 0.21; fr.add(l);
       const gp = new THREE.Vector3(0, 0, 1.2).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry);
@@ -887,6 +943,21 @@ export function createPracticeGround(stage, opts = {}) {
     for (const p of PODS) { const x = p.x + (p.x < -80 ? -p.r - 4 : p.r + 4), z = p.z + 3; add(new THREE.CylinderGeometry(0.1, 0.14, 9), M(0x6b7682, { metalness: 0.6 }), x, 4.5, z); add(new THREE.BoxGeometry(0.9, 0.4, 0.5), M(0x22282f), x, 9.1, z); glow(x, 9, z, 8, 0xffdcae, 0.6); }
   }
 
+  /* ---------- street lamps along the paths (art pass 3): slim bronze posts, a lantern with a soft warm glow ---------- */
+  function buildLamps() {
+    const post = M(0x2c2620, { metalness: 0.55, roughness: 0.45 }), cap = M(0x1f1b17, { metalness: 0.5, roughness: 0.5 });
+    const lens = BASIC(0xffd7a0), H = 3.8;
+    for (const [x, z] of LAMPS) {
+      const y = G(x, z);
+      add(new THREE.CylinderGeometry(0.16, 0.2, 0.35, 10), post, x, y + 0.17, z);
+      add(new THREE.CylinderGeometry(0.045, 0.06, H, 8), post, x, y + H / 2, z);
+      add(new THREE.CylinderGeometry(0.16, 0.12, 0.34, 10), lens, x, y + H + 0.17, z, { cast: false });
+      add(new THREE.ConeGeometry(0.26, 0.2, 10), cap, x, y + H + 0.44, z);
+      glow(x, y + H + 0.18, z, 2.4, 0xffc890, 0.85);
+      glow(x, y + H + 0.18, z, 7, 0xffb070, 0.16);
+    }
+  }
+
   /* ---------- tree belts round the campus: pines and broadleaves in layers, a low belt across the far end ---------- */
   function buildTrees() {
     const R = rng(4), spots = [];
@@ -900,6 +971,8 @@ export function createPracticeGround(stage, opts = {}) {
     for (let x = -190; x < 220; x += 11) if (R() < 0.7) put(x + R() * 6, -380 - R() * 50, 0.45 + R() * 0.3, R() < 0.6);
     // the drills green's clearing: no tree within 9 m of its deck
     for (let i = spots.length - 1; i >= 0; i--) if (DG.edgeDist(spots[i][0] - DG.SITE.x, spots[i][1] - DG.SITE.z) > -(DG.COLLAR + 9)) spots.splice(i, 1);
+    // and none on a path, a lamp or a mast
+    for (let i = spots.length - 1; i >= 0; i--) { const [x, z] = spots[i]; if (pathDist(x, z) < 4 || LAMPS.some(([lx, lz]) => Math.hypot(x - lx, z - lz) < 5) || TOWERS.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < 5)) spots.splice(i, 1); }
     // a pine: trunk and three cones; a broadleaf: trunk and three lumpy crowns (both about 14 m at scale 1)
     const pine = mergeGeos([{ geo: new THREE.CylinderGeometry(0.22, 0.3, 4, 6), m: mat4(0, 2, 0) },
       { geo: new THREE.ConeGeometry(2.6, 5, 8), m: mat4(0, 5.5, 0) }, { geo: new THREE.ConeGeometry(2.0, 4.4, 8), m: mat4(0, 8.4, 0) }, { geo: new THREE.ConeGeometry(1.3, 4, 8), m: mat4(0, 11.4, 0) }]);
@@ -993,8 +1066,10 @@ export function createPracticeGround(stage, opts = {}) {
     for (const { mat, cast, recv, list } of groups.values()) { const m = new THREE.Mesh(mergeGeos(list), mat); m.castShadow = cast; m.receiveShadow = recv; root.add(m); }
   }
 
-  buildGround(); buildSkyline(); buildTowers(); buildMoths(); buildGreens(); buildBalls(); buildScreen(); buildTeeLine(); buildBay(); buildFans(); buildStreamer(); buildLab(); buildGate(); buildShortGame(); buildTrees(); buildCart(); buildPlane();
-  deck = createDrillsDeck({ root, M, BASIC, padY: PAD_Y, coarse, glsl: GLSL_NOISE, glow });
+  buildGround(); buildSkyline(); buildTowers(); buildMoths(); buildGreens(); buildBalls(); buildScreen(); buildTeeLine(); buildBay(); buildFans(); buildStreamer(); buildLab(); buildGate(); buildShortGame(); buildLamps(); buildTrees(); buildCart(); buildPlane();
+  // the green's floods are real lights from its two masts' heads (the only lights it has)
+  const floods = TOWERS.filter(t => t.length > 2).map(([x, z, tx, tz], i) => ({ pos: [x, G(x, z) + 26.6, z], aim: [tx, tz], k: i === 0 ? 1.45 : 0.7 }));
+  deck = createDrillsDeck({ root, M, BASIC, padY: PAD_Y, coarse, glsl: GLSL_NOISE, glow, floods });
   buildGlows();
   mergeStatic();
   moveCart(0); movePlane(0);
