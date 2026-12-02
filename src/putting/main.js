@@ -1,0 +1,294 @@
+// The drills green (putting.html): putting on the Practice Ground's reshaping green, with the putting core in
+// src/putting/ (claude/brief-putting-green.md, Stages 2 and 3). The ball, the hole, the line and the pace are yours:
+// the grid shows the slope with no numbers, and the numbers come after the putt (how far long or short, the start
+// line against your aim). Simulated putts only for now: the R10 doesn't read a putt; the cameras will.
+import { createPracticeGround } from '../world/practice-ground.js';
+import * as DG from './drills-green.js';
+import { rollPutt, gimme, puttResult, readout, puttMiss, pctToSpeed, PUTT_PCT_MIN, GIMME_FT, headingOf, dirOf, FT } from './putt.js';
+import { STIMP_MIN, DEFAULT_STIMP } from './green-speed.js';
+import { createPuttGrid } from './putt-grid.js';
+import { createDrill, MODES } from './drills.js';
+import { createSimTool } from '../sim-tool.js';
+import { createAimLine } from '../aim-line.js';
+import { stanceView, STANCE } from '../stance.js';
+import { launchMonitor, mountLaunchMonitorUI } from '../launch-monitor.js';
+import { recorder } from '../recorder.js';
+import { keepAwake } from '../wake.js';
+
+THREE.ColorManagement.legacyMode = false;
+const $ = id => document.getElementById(id);
+const stage = $('stage');
+const world = createPracticeGround(stage, { station: 'putt' });
+const { renderer, scene, camera, groundAt, surfaceAt } = world;
+const deck = world.drills;
+window.__world = world;
+
+/* ---------- the ball ---------- */
+const BALL_R = 0.02135;
+const ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 24, 16), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, envMapIntensity: 0.9 }));
+ball.castShadow = true; scene.add(ball);
+const ground = (x, z) => groundAt(x, z) ?? deck.TOP;
+
+/* ---------- state ---------- */
+const state = {
+  mode: 'free', drill: createDrill('free'),
+  phase: 'address',                 // address | rolling | shaping | done
+  ball: [-2, 6], from: [-2, 6], cup: 3, aim: 0,
+  shape: 'tour', strength: 'tour', seed: 1, recent: [],
+  stimp: Math.round(DEFAULT_STIMP * 2) / 2, gimmeFt: GIMME_FT, grid: true,
+  roll: null, last: null,
+};
+const cupAt = i => [DG.CUPS[i].x, DG.CUPS[i].z];
+const maxStimp = () => DG.SEVERITY[state.strength].maxStimp;
+
+/* ---------- the grid and the aim line ---------- */
+const grid = createPuttGrid(scene, { groundAt: ground, inside: DG.inside, renderer });
+const aim = createAimLine({ renderer, scene, camera }, { opacity: 0.7 });
+function showAim() {
+  if (state.phase !== 'address') { aim.hide(); return; }
+  const [dx, dz] = dirOf(state.aim), P = [];
+  for (let s = 0.08; s <= 2.6; s += 0.1) { const x = state.ball[0] + dx * s, z = state.ball[1] + dz * s; P.push(x, ground(x, z) + 0.02, z); }
+  aim.show(P, null);
+}
+aim.onDrag({ enabled: () => state.phase === 'address', move: d => { state.aim += d * Math.PI / 180; showAim(); } });
+
+/* ---------- the camera stands behind the ball, reading the line to the hole ---------- */
+const camDir = new THREE.Vector3();
+function placeCamera() {
+  const c = cupAt(state.cup), b = new THREE.Vector3(state.ball[0], ground(...state.ball), state.ball[1]);
+  const h = headingOf(state.ball, c); camDir.set(Math.sin(h), 0, -Math.cos(h));
+  const v = stanceView(b, camDir, camera.fov, { back: 2.2, up: 1.35, ballAt: 0.84, groundAt: ground });
+  camera.position.copy(v.pos); camera.lookAt(v.look);
+  const P = window.__pose; // test hook: a fixed camera { pos, look, fov }
+  if (P) { camera.position.set(...P.pos); if (P.fov) { camera.fov = P.fov; camera.updateProjectionMatrix(); } camera.lookAt(...P.look); }
+  world.aimShadows(b);
+}
+function placeBall() { ball.position.set(state.ball[0], ground(...state.ball) + BALL_R, state.ball[1]); }
+
+/* ---------- a new lie: the ball at rest, the grid laid out, the camera behind it ---------- */
+function address({ keepAim = false } = {}) {
+  if (state.phase === 'shaping') { $('rResult').textContent = ''; $('rResult').className = 'pResult'; }
+  state.phase = 'address';
+  if (!keepAim) state.aim = headingOf(state.ball, cupAt(state.cup));
+  deck.setActive(state.cup);
+  placeBall(); placeCamera(); showAim();
+  if (state.grid) grid.show(state.ball, cupAt(state.cup), { stimp: state.stimp }); else grid.hide();
+  tool.setEnabled(true);
+  $('rMode').textContent = modeLine();
+}
+const modeLine = () => (state.mode === 'free' ? `Free putting · hole ${state.cup + 1}` : state.drill.status());
+
+/* ---------- the putt: pace from the bar, the start line from the aim (Hit adds a decent amateur's miss) ---------- */
+function putt(s) {
+  if (state.phase !== 'address' || deck.busy) return;
+  let heading = state.aim, speed = pctToSpeed(s.pct);
+  if (!s.ideal) { const m = puttMiss(); heading += m.turn; speed *= m.pace; }
+  const cup = cupAt(state.cup);
+  const r = rollPutt({ from: state.ball, heading, speed, groundAt, surfaceAt, cup, stimp: state.stimp, voidY: deck.TOP - 3 });
+  state.from = state.ball.slice();
+  state.roll = { r, t: 0, heading, speed, ideal: !!s.ideal, pct: s.pct };
+  state.phase = 'rolling'; tool.setEnabled(false); grid.hide(); aim.hide();
+  $('rResult').textContent = ''; $('rResult').className = 'pResult';
+}
+function finish() {
+  const { r, heading, speed, ideal, pct } = state.roll, cup = cupAt(state.cup);
+  const end = r.end, off = r.outcome === 'void' || !DG.onDeck(end[0], end[2]);
+  let holed = r.outcome === 'holed', given = false;
+  if (!holed && !off && state.mode === 'free' && gimme(end, cup, state.gimmeFt)) { holed = true; given = true; }
+  const res = puttResult({ from: state.from, cup, aim: state.aim, heading, end: holed ? [cup[0], 0, cup[1]] : end, holed });
+  res.gimme = given;
+  const sc = state.drill.score(res);
+  recorder.putt({ source: 'sim', auto: false, drill: state.mode, shape: deck.shape.id === 'shuffle' ? `shuffle ${deck.shape.seed}` : deck.shape.id, distFt: res.distFt, stimp: state.stimp,
+    speed, hla: (heading - state.aim) * 180 / Math.PI, lineDeg: res.lineDeg, longFt: res.longFt, sideFt: res.sideFt, leaveFt: res.leaveFt, holed: res.holed, gimme: given, cup: state.cup + 1 });
+  // the readout, only now: how far long or short, the start line against the aim
+  const txt = off ? `Off the deck · ${readout(res).split(' · ').pop()}` : given ? `Gimme · ${readout({ ...res, holed: false })}` : readout(res);
+  $('rResult').textContent = sc.text && state.mode !== 'free' ? `${sc.text} · ${txt}` : txt;
+  $('rResult').className = `pResult${holed || sc.counts ? ' good' : ''}`;
+  state.last = { res, pct, ideal };
+  $('btnAgain').hidden = false;
+  state.phase = 'done';
+  setTimeout(() => nextBall(holed, off, end), holed ? 1400 : 900);
+}
+function nextBall(holed, off, end) {
+  if (state.phase !== 'done') return;
+  if (state.mode === 'free') {
+    if (holed || off) state.ball = state.from.slice();                 // back where you putted from, to go again
+    else state.ball = [end[0], end[2]];                                 // or putt out from where it stopped
+    if (holed) state.drill.restart();
+    address();
+    return;
+  }
+  const n = state.drill.next();
+  if (!n) { state.phase = 'address'; tool.setEnabled(false); $('rMode').textContent = state.drill.status(); toast(`${MODES[state.mode].name} done`); return; }
+  state.ball = n.from; state.cup = n.cup; address();
+}
+
+/* ---------- the modes; the pace ladder and make circle call the green's shape ---------- */
+function shapeFor(drill) {
+  const dr = MODES[state.mode].drill || drill || null;
+  if (state.shape === 'shuffle') return DG.makeShape({ seed: state.seed, severity: state.strength, drill: dr, recent: state.recent.slice(-3) });
+  return DG.namedShape(state.shape, state.strength, dr);
+}
+function reshape({ instant = false } = {}) {
+  const S = shapeFor();
+  state.stimp = Math.min(state.stimp, S.maxStimp);
+  deck.setShape(S, { instant });
+  deck.marks({ lane: S.drills.includes('lane'), circles: S.drills.includes('circles') });
+  if (state.shape === 'shuffle') state.recent.push(S);
+  renderGreen();
+  if (instant) return;
+  state.phase = 'shaping'; tool.setEnabled(false); grid.hide(); aim.hide();
+  $('rResult').textContent = 'The green is moving…'; $('rResult').className = 'pResult';
+}
+function setMode(m) {
+  if (state.phase === 'rolling') return;
+  const prevDrill = MODES[state.mode].drill;
+  state.mode = m;
+  state.drill = createDrill(m, { ok: (x, z) => DG.inside(x, z) && DG.edgeDist(x, z) > 1.5 && !DG.isFace(x, z, deck.shape) });
+  $('gimmeGrp').hidden = m !== 'free';
+  document.querySelectorAll('#practice .pr-card').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
+  $('btnAgain').hidden = true;
+  if (m !== 'free') { const n = state.drill.next(); state.ball = n.from; state.cup = n.cup; }
+  state.aim = headingOf(state.ball, cupAt(state.cup));
+  if (prevDrill !== MODES[m].drill) reshape(); else address();
+}
+
+/* ---------- the shot tool: only the putter's pace bar, Ideal and Hit ---------- */
+const tool = createSimTool($('hitbar'), {
+  clubs: [{ id: 'Putter', name: 'Putter' }], auto: false, aimToggle: false, autoDistance: false, pctMin: PUTT_PCT_MIN,
+  note: 'The bar is the pace of your stroke, the dashed line your start line: drag across the view to turn it. Ideal is exact; Hit misses a little, like a good amateur. Your R10 can\'t read a putt yet: the cameras will.',
+  onShot: s => putt(s),
+});
+tool.setClub(0); tool.setPct(22, { silent: true });
+
+/* ---------- the green's fly-out ---------- */
+function renderGreen() {
+  const S = deck.shape;
+  $('greenText').textContent = `${S.id === 'shuffle' ? `Shuffle ${S.seed}` : S.name} · ${DG.SEVERITY[state.strength].name} · ${state.stimp}`;
+  const press = (k, v) => document.querySelectorAll(`#green .cchips[data-k="${k}"] button`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+  press('shape', state.shape); press('strength', state.strength); press('grid', state.grid ? 'on' : 'off');
+  $('btnShuffle').setAttribute('aria-pressed', String(state.shape === 'shuffle'));
+  $('btnShuffle').textContent = state.shape === 'shuffle' ? `Shuffle ${state.seed} · again for a new one` : 'Shuffle: a new shape';
+  const out = k => document.querySelector(`#green .cstep[data-k="${k}"] output`);
+  out('stimp').textContent = `Stimp ${state.stimp}`; out('gimme').textContent = state.gimmeFt ? `${state.gimmeFt} ft` : 'Off';
+  const [sd, su] = document.querySelectorAll('#green .cstep[data-k="stimp"] button'); sd.disabled = state.stimp <= STIMP_MIN; su.disabled = state.stimp >= maxStimp();
+  const [gd, gu] = document.querySelectorAll('#green .cstep[data-k="gimme"] button'); gd.disabled = state.gimmeFt <= 0; gu.disabled = state.gimmeFt >= 8;
+}
+const canChange = () => { if (state.phase === 'rolling' || state.phase === 'shaping') { toast('Wait for the ball, or the green, to stop'); return false; } return true; };
+document.querySelectorAll('#green .cchips[data-k="shape"] button').forEach(b => b.onclick = () => { if (!canChange()) return; state.shape = b.dataset.v; reshape(); });
+$('btnShuffle').onclick = () => { if (!canChange()) return; if (state.shape === 'shuffle') state.seed++; state.shape = 'shuffle'; reshape(); };
+document.querySelectorAll('#green .cchips[data-k="strength"] button').forEach(b => b.onclick = () => { if (!canChange()) return; state.strength = b.dataset.v; reshape(); });
+document.querySelectorAll('#green .cchips[data-k="grid"] button').forEach(b => b.onclick = () => { state.grid = b.dataset.v === 'on'; renderGreen(); if (state.phase === 'address') address({ keepAim: true }); });
+document.querySelectorAll('#green .cstep button').forEach(b => b.onclick = () => {
+  const k = b.parentElement.dataset.k, d = +b.dataset.d;
+  if (k === 'stimp') { state.stimp = Math.max(STIMP_MIN, Math.min(maxStimp(), state.stimp + d * 0.5)); grid.setStimp(state.stimp); }
+  else state.gimmeFt = d < 0 ? (state.gimmeFt <= 2 ? 0 : state.gimmeFt - 1) : (state.gimmeFt === 0 ? 2 : Math.min(8, state.gimmeFt + 1));
+  renderGreen();
+});
+function togglePanel(id, open) {
+  const el = $(id), v = open ?? el.hidden;
+  el.hidden = !v; if (id === 'green') $('btnGreen').setAttribute('aria-expanded', String(v));
+}
+$('btnGreen').onclick = () => togglePanel('green');
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => togglePanel(b.dataset.close, false));
+$('btnDrills').onclick = () => togglePanel('practice');
+document.querySelectorAll('#practice .pr-card').forEach(b => b.onclick = () => { togglePanel('practice', false); setMode(b.dataset.mode); });
+$('practice').addEventListener('click', e => { if (e.target === $('practice')) togglePanel('practice', false); });
+$('btnAgain').onclick = () => {
+  if (state.phase === 'rolling' || state.phase === 'shaping') return;
+  state.ball = state.from.slice(); state.phase = 'address'; address();
+};
+
+/* ---------- free putting: tap the green to drop the ball, tap a hole to putt to it ---------- */
+{
+  const el = renderer.domElement, ray = new THREE.Raycaster(); let down = null;
+  el.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+  el.addEventListener('pointerup', e => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8) return;
+    down = null;
+    if (state.mode !== 'free' || state.phase !== 'address') return;
+    const r = el.getBoundingClientRect();
+    ray.setFromCamera({ x: (e.clientX - r.left) / r.width * 2 - 1, y: -(e.clientY - r.top) / r.height * 2 + 1 }, camera);
+    // march along the ray to the green
+    const o = ray.ray.origin, d = ray.ray.direction; let hit = null;
+    for (let t = 0.3; t < 80; t += 0.05) { const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t; if (y <= ground(x, z)) { hit = [x, z]; break; } }
+    if (!hit || !DG.onDeck(hit[0], hit[1])) return;
+    const near = DG.CUPS.findIndex(c => Math.hypot(c.x - hit[0], c.z - hit[1]) < 1.1);
+    if (near >= 0 && near !== state.cup) { state.cup = near; state.drill.restart(); address(); return; }
+    if (!DG.inside(hit[0], hit[1]) && DG.edgeDist(hit[0], hit[1]) < -0.8) return;
+    state.ball = hit; state.drill.restart(); $('btnAgain').hidden = true; address();
+  });
+}
+
+/* ---------- a live swing: not a putt, so say so (never drop one silently) ---------- */
+mountLaunchMonitorUI({ dot: $('lmDot'), text: $('lmText'), button: $('lmBtn') });
+launchMonitor.addEventListener('shot', () => toast('The R10 can\'t read a putt: use the shot tool for now'));
+
+/* ---------- toast, portrait nudge ---------- */
+let toastT = 0; function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400); }
+{
+  const portrait = matchMedia('(orientation: portrait) and (pointer: coarse)'); let dismissed = false;
+  const check = () => { $('rotate').hidden = dismissed || !portrait.matches; };
+  $('rotateOk').onclick = () => { dismissed = true; check(); };
+  portrait.addEventListener ? portrait.addEventListener('change', check) : portrait.addListener(check); check();
+}
+addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input, select, textarea')) return;
+  if (e.code === 'Space' || e.key === 'h' || e.key === 'H') { e.preventDefault(); tool.shoot(false); }
+  if (e.key === 'i' || e.key === 'I') tool.shoot(true);
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { if (state.phase === 'address') { state.aim += (e.key === 'ArrowLeft' ? -0.25 : 0.25) * Math.PI / 180; showAim(); } }
+});
+
+/* ---------- the loop ---------- */
+let clock = 0;
+function step(dt) {
+  clock += dt;
+  world.tick(clock); world.animate(clock, 0.6);
+  if (state.phase === 'rolling') {
+    const R = state.roll; R.t += dt;
+    const P = R.r.pts; let i = R.i || 0;
+    while (i < P.length - 1 && P[i + 1].t <= R.t) i++;
+    R.i = i;
+    const a = P[i], b = P[Math.min(i + 1, P.length - 1)], f = b.t > a.t ? Math.min(1, (R.t - a.t) / (b.t - a.t)) : 1;
+    const x = a.p[0] + (b.p[0] - a.p[0]) * f, y = a.p[1] + (b.p[1] - a.p[1]) * f, z = a.p[2] + (b.p[2] - a.p[2]) * f;
+    ball.position.set(x, y + BALL_R, z);
+    if (i >= P.length - 1) {
+      if (R.r.outcome === 'holed') ball.position.y -= 0.08;
+      finish();
+    }
+  } else if (state.phase === 'shaping') {
+    placeBall(); if (!deck.busy) address({ keepAim: true });
+  }
+  if (state.grid && state.phase === 'address') grid.tick(dt);
+}
+let fitW = 0, fitH = 0;
+function fit() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  if (!w || !h || (w === fitW && h === fitH)) return;
+  fitW = w; fitH = h; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  grid.resize(); if (state.phase === 'address') placeCamera();
+}
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  fit(); step(dt); renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+// test hooks: step the sim; render every Nth step like real play
+window.__advance = (sec, every) => { for (let i = 0; i < sec * 30; i++) { step(1 / 30); if (every && i % every === 0) renderer.render(scene, camera); } renderer.render(scene, camera); };
+window.__putt = {
+  state, deck, grid, tool, setMode, reshape,
+  shoot(pct, ideal = true) { tool.setPct(pct, { silent: true }); putt({ pct, ideal }); },
+  setShape(shape, strength = state.strength, seed = state.seed) { state.shape = shape; state.strength = strength; state.seed = seed; reshape({ instant: true }); address(); },
+  place(x, z, cup = state.cup) { state.ball = [x, z]; state.cup = cup; address(); },
+  pose() { placeCamera(); },
+};
+
+keepAwake();
+fit();
+reshape({ instant: true });
+address();
+renderGreen();
+togglePanel('practice', !/[?&]mode=/.test(location.search));
+{ const m = (location.search.match(/[?&]mode=(free|pace|circle|lag)\b/) || [])[1]; if (m) setMode(m); }
+requestAnimationFrame(t => { last = t; frame(t); });

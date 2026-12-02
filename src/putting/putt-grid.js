@@ -21,9 +21,9 @@ function dotTexture() {
   return dotTex;
 }
 
-export function createPuttGrid(scene, { groundAt, inside, renderer, lift = 0.012, width = 0.02, beadSize = 0.18, projector = false, spacing = 4 } = {}) {
+export function createPuttGrid(scene, { groundAt, inside, renderer, lift = 0.012, width = 0.012, beadSize = 0.16, projector = false, spacing = 4 } = {}) {
   const root = new THREE.Group(); root.name = 'puttGrid'; root.visible = false; scene.add(root);
-  const lineMat = new THREE.LineMaterial({ vertexColors: true, worldUnits: true, linewidth: width * (projector ? 1.8 : 1), transparent: true, opacity: 0.92, depthWrite: false, toneMapped: false });
+  const lineMat = new THREE.LineMaterial({ vertexColors: true, worldUnits: true, linewidth: width * (projector ? 1.8 : 1), transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false });
   const beadMat = new THREE.PointsMaterial({ size: beadSize * (projector ? 1.5 : 1), sizeAttenuation: true, map: dotTexture(), vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, fog: false });
   let lines = null, beads = null, pts = null, stimp = 8.6, frame = null;
   const h = (x, z) => groundAt(x, z) ?? 0;

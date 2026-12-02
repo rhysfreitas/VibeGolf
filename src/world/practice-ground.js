@@ -3,6 +3,7 @@
 //   'tee'   the main tee line (Range, Bag Mapping)          ball at (0, 0)
 //   'lab'   the Swing Lab, a glass studio at the right end   ball at (64, -0.4)
 //   'short' the short-game tee behind the lit hedge          ball at (-80, -92)
+//   'putt'  the drills green beside the Swing Lab            its middle at (120, -12): putting.html moves the ball
 // The world is built in campus coordinates; setStation() slides it so the active station's ball sits at the
 // origin, so the range code (ball at the origin, aiming down -z) works unchanged at every station.
 // The range page's world: renderer, scene, camera, sun, sunDir, setSun, groundAt, surfaceAt, flags, signs.
@@ -11,9 +12,12 @@
 // tee with divot strips, target greens with fringes and bunkers, range balls, bay props, LED masts with faint beams
 // and moths, layered tree belts, a layered skyline with a lit-crown tower, the ball picker cart and a passing plane.
 import { fbm, rng, sstep, GLSL_NOISE } from './stage.js';
+import * as DG from '../putting/drills-green.js';
+import { createDrillsDeck } from './drills-deck.js';
 
 const YD = 0.9144;
-export const STATIONS = { tee: [0, 0], lab: [64, -0.4], short: [-80, -92] };
+export const STATIONS = { tee: [0, 0], lab: [64, -0.4], short: [-80, -92], putt: [DG.SITE.x, DG.SITE.z] };
+const PAD_Y = 0;                                    // the levelled pad under the drills green's deck
 const RANGE = { x0: -62, x1: 82, z0: -1, z1: -330 };
 const TEE = { x0: -50, x1: 46, z0: 10, z1: -1 };
 const GT = { x0: -50, x1: 46, z0: -0.6, z1: -9.5 };          // the grass tee in front of the mats (divot strips)
@@ -38,7 +42,7 @@ for (const t of TARGETS) for (const [a, k] of t.bk) {
   BUNKERS.push([t.x + Math.sin(r) * d, t.z + Math.cos(r) * d, rx, rz]);
 }
 const FAIR = { x0: -24, x1: 26, z0: -185 * YD, z1: -330 };
-const TOWERS = [[-66, -20], [-66, -150], [-66, -220], [-66, -290], [94, -20], [94, -95], [94, -170], [94, -245],
+const TOWERS = [[-66, -20], [-66, -150], [-66, -220], [-66, -290], [89, -20], [94, -95], [94, -170], [94, -245],
   [-150, -110], [-150, -185], [-40, 30], [40, 30]];
 const SCREEN = { x: 10, z: -338, w: 62, h: 27, y0: 10 };
 const GATE = { z: -150 * YD, x: 64 };
@@ -65,6 +69,9 @@ export function createPracticeGround(stage, opts = {}) {
     h += sstep(0, 60, o) * (o * 0.08 + 6 * fbm(x / 70, z / 70 + 9) - 1.5);
     for (const g of GREENS) { const d = Math.hypot(x - g.x, z - g.z); if (d < g.r + 9) { const w = sstep(g.r + 9, g.r + 1.2, d); h = h * (1 - w) + w * 0.25; } }
     for (let i = 3; i < BUNKERS.length; i++) { const [bx, bz, rx, rz] = BUNKERS[i], e = ((x - bx) / rx) ** 2 + ((z - bz) / rz) ** 2; if (e < 1.3) h -= 0.32 * sstep(1.3, 0.55, e); }
+    // the drills green's pad: levelled under the deck and 5 m round it, blending out over 11 m more
+    const lx = x - DG.SITE.x, lz = z - DG.SITE.z;
+    if (Math.abs(lx) < 50 && Math.abs(lz) < 42) { const w = sstep(-(DG.COLLAR + 16), -(DG.COLLAR + 5), DG.edgeDist(lx, lz)); h = h * (1 - w) + PAD_Y * w; }
     return h;
   }
   function S(x, z) {
@@ -74,8 +81,13 @@ export function createPracticeGround(stage, opts = {}) {
     if (inBox(x, z, RANGE) || inBox(x, z, TEE) || inBox(x, z, SG) || (x > LAB.x0 && x < LAB.x1 && z < LAB.z0 + 2 && z > LAB.z1)) return 'fairway';
     return 'rough';
   }
-  const groundAt = (x, z) => G(x + off[0], z + off[1]);
-  const surfaceAt = (x, z) => S(x + off[0], z + off[1]);
+  // the drills green: its deck stands on the pad, the green reshaping on it (src/world/drills-deck.js)
+  let deck = null;
+  const onDrills = (x, z) => { const lx = x - DG.SITE.x, lz = z - DG.SITE.z; return Math.abs(lx) < 28 && Math.abs(lz) < 22 && DG.onDeck(lx, lz); };
+  const GA = (x, z) => (deck && onDrills(x, z) ? deck.TOP + deck.height(x - DG.SITE.x, z - DG.SITE.z) : G(x, z));
+  const SA = (x, z) => (onDrills(x, z) ? (DG.inside(x - DG.SITE.x, z - DG.SITE.z) ? 'green' : 'firstcut') : S(x, z));
+  const groundAt = (x, z) => GA(x + off[0], z + off[1]);
+  const surfaceAt = (x, z) => SA(x + off[0], z + off[1]);
 
   const coarse = matchMedia('(pointer: coarse)').matches || !!window.__lowq;
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -886,6 +898,8 @@ export function createPracticeGround(stage, opts = {}) {
     }
     for (let z = -40; z < 60; z += 7) put(HEDGE_X - 18 - R() * 30, z, 0.9 + R() * 0.5, R() < 0.5);
     for (let x = -190; x < 220; x += 11) if (R() < 0.7) put(x + R() * 6, -380 - R() * 50, 0.45 + R() * 0.3, R() < 0.6);
+    // the drills green's clearing: no tree within 9 m of its deck
+    for (let i = spots.length - 1; i >= 0; i--) if (DG.edgeDist(spots[i][0] - DG.SITE.x, spots[i][1] - DG.SITE.z) > -(DG.COLLAR + 9)) spots.splice(i, 1);
     // a pine: trunk and three cones; a broadleaf: trunk and three lumpy crowns (both about 14 m at scale 1)
     const pine = mergeGeos([{ geo: new THREE.CylinderGeometry(0.22, 0.3, 4, 6), m: mat4(0, 2, 0) },
       { geo: new THREE.ConeGeometry(2.6, 5, 8), m: mat4(0, 5.5, 0) }, { geo: new THREE.ConeGeometry(2.0, 4.4, 8), m: mat4(0, 8.4, 0) }, { geo: new THREE.ConeGeometry(1.3, 4, 8), m: mat4(0, 11.4, 0) }]);
@@ -979,7 +993,9 @@ export function createPracticeGround(stage, opts = {}) {
     for (const { mat, cast, recv, list } of groups.values()) { const m = new THREE.Mesh(mergeGeos(list), mat); m.castShadow = cast; m.receiveShadow = recv; root.add(m); }
   }
 
-  buildGround(); buildSkyline(); buildTowers(); buildMoths(); buildGreens(); buildBalls(); buildScreen(); buildTeeLine(); buildBay(); buildFans(); buildStreamer(); buildLab(); buildGate(); buildShortGame(); buildTrees(); buildCart(); buildPlane(); buildGlows();
+  buildGround(); buildSkyline(); buildTowers(); buildMoths(); buildGreens(); buildBalls(); buildScreen(); buildTeeLine(); buildBay(); buildFans(); buildStreamer(); buildLab(); buildGate(); buildShortGame(); buildTrees(); buildCart(); buildPlane();
+  deck = createDrillsDeck({ root, M, BASIC, padY: PAD_Y, coarse, glsl: GLSL_NOISE, glow });
+  buildGlows();
   mergeStatic();
   moveCart(0); movePlane(0);
 
@@ -993,6 +1009,8 @@ export function createPracticeGround(stage, opts = {}) {
     renderer, scene, camera, sun, sunDir, setSun, groundAt, surfaceAt, flags, signs, coarse, greens: GREENS, halfW: () => 70, RANGE_END: RANGE.z1,
     root, STATIONS, setStation, get station() { return Object.keys(STATIONS).find(k => STATIONS[k] === off) || 'tee'; },
     setGate,
+    // the drills green (src/world/drills-deck.js): reshape it, the hole in play, the drill marks; heights by local spot
+    get drills() { return deck; },
     // the grander range: the wind (mph, and the bearing it blows from: 0 = into you, 90 = from the right) for the fan
     // towers, the streamer and the flags; the bay's pose (bay.js state: surface, carousel angle, tilt in %, ball)
     setWind(mph, from = 0) { wind.mph = Math.max(0, +mph || 0); wind.from = +from || 0; },
@@ -1009,7 +1027,7 @@ export function createPracticeGround(stage, opts = {}) {
       uTime.value = clock;
       uPx.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
       for (const rg of rings) { const t = now - rg.userData.hit, o = t < 4 ? 0.6 * (1 - t / 4) * (0.6 + 0.4 * Math.sin(t * 9)) : 0; rg.material.opacity = o; rg.visible = o > 0.005; }
-      moveCart(clock); movePlane(clock); tickWind(clock);
+      moveCart(clock); movePlane(clock); tickWind(clock); deck.tick(clock);
     },
     animate(clock, wind = 1) {
       for (const fl of flags) {

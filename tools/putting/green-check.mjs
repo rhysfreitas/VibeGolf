@@ -1,0 +1,65 @@
+// Headless check of the drills green (putting.html): renders at phone and desktop sizes, putts in each mode, a
+// reshape, and the draw cost.   node tools/putting/green-check.mjs [outDir]   (CHROME=/path/to/chrome if needed)
+import { createRequire } from 'module';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const OUT = path.resolve(process.argv[2] || path.join(REPO, 'tools/putting/out'));
+fs.mkdirSync(OUT, { recursive: true });
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json' };
+const only = (process.env.ONLY || '').split(',').filter(Boolean);
+const b = await chromium.launch({ ...(process.env.CHROME ? { executablePath: process.env.CHROME } : {}),
+  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+async function open(w, h, q = '?mode=free') {
+  const pg = await b.newPage({ viewport: { width: w, height: h } }); pg.setDefaultTimeout(600000);
+  const errs = []; pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  await pg.addInitScript(() => { window.__lowq = true; });
+  await pg.route('**/*', r => {
+    const u = new URL(r.request().url()), f = path.join(REPO, decodeURIComponent(u.pathname));
+    if (u.hostname !== 'vibegolf.local' || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: '' });
+    r.fulfill({ body: fs.readFileSync(f), contentType: MIME[path.extname(f)] || 'application/octet-stream' });
+  });
+  await pg.goto('http://vibegolf.local/putting.html' + q);
+  await pg.waitForFunction(() => window.__putt);
+  return { pg, errs };
+}
+const shot = async (pg, name) => { await pg.screenshot({ path: path.join(OUT, name + '.png') }); console.log('wrote', name); };
+const draws = pg => pg.evaluate(() => { const r = window.__world.renderer; r.info.reset(); r.render(window.__world.scene, window.__world.camera); return { calls: r.info.render.calls, tris: r.info.render.triangles }; });
+const want = k => !only.length || only.includes(k);
+
+for (const [w, h] of (process.env.SIZES || '844x390,667x375,1280x800').split(',').map(s => s.split('x').map(Number))) {
+  const { pg, errs } = await open(w, h);
+  await pg.evaluate(() => window.__advance(0.5));
+  if (want('views')) {
+    await shot(pg, `free-${w}x${h}`);
+    console.log(w, h, 'draws', JSON.stringify(await draws(pg)));
+    await pg.click('#btnGreen'); await shot(pg, `flyout-${w}x${h}`); await pg.click('#green .x');
+    await pg.click('#btnDrills'); await shot(pg, `menu-${w}x${h}`); await pg.click('#practice .pr-card[data-mode=free]');
+    await pg.locator('.st-btn').click(); await shot(pg, `tool-${w}x${h}`); await pg.locator('.st-x').click();
+  }
+  if (w === 844 && want('putts')) {
+    // an Ideal putt from a known spot, then the readout
+    const r = await pg.evaluate(() => { const P = window.__putt; P.place(-2, 6, 3); P.shoot(30, true); window.__advance(9, 3); return { phase: P.state.phase, result: document.getElementById('rResult').textContent }; });
+    console.log('putt:', JSON.stringify(r)); await shot(pg, `after-putt-${w}x${h}`);
+    for (const m of ['pace', 'circle', 'lag']) {
+      await pg.evaluate(m => { window.__putt.setMode(m); window.__advance(3, 6); }, m);
+      await shot(pg, `${m}-${w}x${h}`);
+      const r2 = await pg.evaluate(() => { const P = window.__putt; P.shoot(35, false); window.__advance(10, 4); window.__advance(2); return { mode: document.getElementById('rMode').textContent, result: document.getElementById('rResult').textContent }; });
+      console.log(m, JSON.stringify(r2));
+    }
+  }
+  if (w === 1280 && want('overview')) {
+    for (const [name, pos, look] of [['over', [-30, 22, 30], [2, 0, -2]], ['machinery', [4, 2.4, 25], [0, 0.4, 8]], ['side', [-36, 4, -2], [0, 0, -2]]]) {
+      for (const sh of ['tour', 'shuffle']) {
+        await pg.evaluate(([pos, look, sh]) => { window.__pose = { pos, look, fov: 50 }; window.__putt.setMode('free'); window.__putt.setShape(sh, 'wild', 7); window.__putt.pose(); window.__advance(0.2); }, [pos, look, sh]);
+        await shot(pg, `${name}-${sh}`);
+      }
+    }
+    await pg.evaluate(() => { window.__pose = null; window.__putt.pose(); });
+  }
+  if (errs.length) console.log('ERRORS', w, h, errs.slice(0, 5));
+  await pg.close();
+}
+await b.close();
