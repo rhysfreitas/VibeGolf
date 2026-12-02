@@ -5,7 +5,7 @@
 import { createPracticeGround } from '../world/practice-ground.js';
 import * as DG from './drills-green.js';
 import { rollPutt, gimme, puttResult, readout, puttMiss, pctToSpeed, PUTT_PCT_MIN, GIMME_FT, headingOf, dirOf, FT } from './putt.js';
-import { STIMP_MIN, DEFAULT_STIMP } from './green-speed.js';
+import { STIMP_MIN, DEFAULT_STIMP, restSlope } from './green-speed.js';
 import { createPuttGrid } from './putt-grid.js';
 import { createDrill, MODES } from './drills.js';
 import { createSimTool } from '../sim-tool.js';
@@ -32,7 +32,7 @@ const ground = (x, z) => groundAt(x, z) ?? deck.TOP;
 /* ---------- state ---------- */
 const state = {
   mode: 'free', drill: createDrill('free'),
-  phase: 'address',                 // address | rolling | shaping | done
+  phase: 'address',                 // address | rolling | shaping | settling | done
   ball: [-2, 6], from: [-2, 6], cup: 3, aim: 0,
   shape: 'tour', strength: 'tour', seed: 1, recent: [],
   stimp: Math.round(DEFAULT_STIMP * 2) / 2, gimmeFt: GIMME_FT, grid: true,
@@ -194,6 +194,28 @@ function reshape({ instant = false } = {}) {
   hum(2.0);
 }
 
+/* ---------- after a reshape: a ball left on ground too steep to hold it runs down to rest, as a real one would ---------- */
+// Rhys (2 December). Also a ball dropped by a tap, or put back by Again, on such ground. The rest rule is the physics' own (5/7 · slope < the green's crr, restSlope), so a ball that
+// rolls here is one the putt would have started rolling anyway. It rolls over the holes (they are protected from
+// steep ground, so it rarely comes near one) and the camera waits, then glides to where it stopped.
+function settle({ keepAim = false } = {}) {
+  const [x, z] = state.ball, sl = DG.slopeAt(x, z, deck.shape);
+  if (!DG.onDeck(x, z) || sl.s < restSlope(state.stimp) * 1.02) { address({ keepAim }); return; }
+  const heading = headingOf([0, 0], [-sl.gx, -sl.gz]);             // straight down the fall line
+  const r = rollPutt({ from: state.ball, heading, speed: 0.05, groundAt, surfaceAt, cup: null, stimp: state.stimp, voidY: deck.TOP - 3 });
+  if (Math.hypot(r.end[0] - x, r.end[2] - z) < 0.05) { address({ keepAim }); return; }
+  state.settle = { r, t: 0 }; state.phase = 'settling';
+  $('rResult').textContent = 'The ball runs down the slope…'; $('rResult').className = 'pResult';
+}
+function settled() {
+  const P = state.settle.r.pts;
+  // off the deck (very rare: a ball near the edge on a bank): back to the last spot well on it
+  let k = P.length - 1;
+  while (k > 0 && !(DG.onDeck(P[k].p[0], P[k].p[2]) && DG.edgeDist(P[k].p[0], P[k].p[2]) > 0.4)) k--;
+  state.ball = [P[k].p[0], P[k].p[2]];
+  $('rResult').textContent = ''; state.phase = 'shaping'; address();
+}
+
 /* ---------- the actuators' hum while the green moves (synthesised; Sound in the Green panel) ---------- */
 const audio = { ctx: null };
 addEventListener('pointerdown', () => {
@@ -218,7 +240,7 @@ function hum(sec) {
   n.connect(bp).connect(ng).connect(ctx.destination); n.start(t);
 }
 function setMode(m) {
-  if (state.phase === 'rolling') return;
+  if (state.phase === 'rolling' || state.phase === 'settling') return;
   const prevDrill = MODES[state.mode].drill;
   state.mode = m;
   state.drill = createDrill(m, { ok: (x, z) => DG.inside(x, z) && DG.edgeDist(x, z) > 1.5 && !DG.isFace(x, z, deck.shape) });
@@ -252,7 +274,7 @@ function renderGreen() {
   const [sd, su] = document.querySelectorAll('#green .cstep[data-k="stimp"] button'); sd.disabled = state.stimp <= STIMP_MIN; su.disabled = state.stimp >= maxStimp();
   const [gd, gu] = document.querySelectorAll('#green .cstep[data-k="gimme"] button'); gd.disabled = state.gimmeFt <= 0; gu.disabled = state.gimmeFt >= 8;
 }
-const canChange = () => { if (state.phase === 'rolling' || state.phase === 'shaping') { toast('Wait for the ball, or the green, to stop'); return false; } return true; };
+const canChange = () => { if (state.phase === 'rolling' || state.phase === 'shaping' || state.phase === 'settling') { toast('Wait for the ball, or the green, to stop'); return false; } return true; };
 document.querySelectorAll('#green .cchips[data-k="shape"] button').forEach(b => b.onclick = () => { if (!canChange()) return; state.shape = b.dataset.v; reshape(); });
 $('btnShuffle').onclick = () => { if (!canChange()) return; if (state.shape === 'shuffle') state.seed++; state.shape = 'shuffle'; reshape(); };
 document.querySelectorAll('#green .cchips[data-k="strength"] button').forEach(b => b.onclick = () => { if (!canChange()) return; state.strength = b.dataset.v; reshape(); });
@@ -274,8 +296,8 @@ $('btnDrills').onclick = () => togglePanel('practice');
 document.querySelectorAll('#practice .pr-card').forEach(b => b.onclick = () => { togglePanel('practice', false); setMode(b.dataset.mode); });
 $('practice').addEventListener('click', e => { if (e.target === $('practice')) togglePanel('practice', false); });
 $('btnAgain').onclick = () => {
-  if (state.phase === 'rolling' || state.phase === 'shaping') return;
-  state.ball = state.from.slice(); state.phase = 'address'; address();
+  if (state.phase === 'rolling' || state.phase === 'shaping' || state.phase === 'settling') return;
+  state.ball = state.from.slice(); state.phase = 'address'; settle();   // the green may have changed since
 };
 
 /* ---------- free putting: tap the green to drop the ball, tap a hole to putt to it ---------- */
@@ -295,7 +317,7 @@ $('btnAgain').onclick = () => {
     const near = DG.CUPS.findIndex(c => Math.hypot(c.x - hit[0], c.z - hit[1]) < 1.1);
     if (near >= 0 && near !== state.cup) { state.cup = near; state.drill.restart(); address(); return; }
     if (!DG.inside(hit[0], hit[1]) && DG.edgeDist(hit[0], hit[1]) < -0.8) return;
-    state.ball = hit; state.drill.restart(); $('btnAgain').hidden = true; address();
+    state.ball = hit; state.drill.restart(); $('btnAgain').hidden = true; settle();   // dropped on a steep face it runs down
   });
 }
 
@@ -323,8 +345,8 @@ let clock = 0;
 function step(dt) {
   clock += dt;
   world.tick(clock); world.animate(clock, 0.6);
-  if (state.phase === 'rolling') {
-    const R = state.roll; R.t += dt;
+  if (state.phase === 'rolling' || state.phase === 'settling') {
+    const R = state.phase === 'rolling' ? state.roll : state.settle; R.t += dt;
     const P = R.r.pts; let i = R.i || 0;
     while (i < P.length - 1 && P[i + 1].t <= R.t) i++;
     R.i = i;
@@ -332,12 +354,12 @@ function step(dt) {
     const x = a.p[0] + (b.p[0] - a.p[0]) * f, y = a.p[1] + (b.p[1] - a.p[1]) * f, z = a.p[2] + (b.p[2] - a.p[2]) * f;
     ball.position.set(x, y + BALL_R, z);
     if (i >= P.length - 1) {
-      if (R.r.outcome === 'holed') ball.position.y -= 0.08;
-      finish();
+      if (state.phase === 'settling') settled();
+      else { if (R.r.outcome === 'holed') ball.position.y -= 0.08; finish(); }
     }
   } else if (state.phase === 'shaping') {
     placeBall();
-    if (!deck.busy) address({ keepAim: true }); else holdStance();
+    if (!deck.busy) settle({ keepAim: true }); else holdStance();
   }
   tickCam(dt); deck.facePins(camera.position.x, camera.position.z);
   if (state.grid && state.phase === 'address') grid.tick(dt);
@@ -362,6 +384,7 @@ window.__putt = {
   shoot(pct, ideal = true) { tool.setPct(pct, { silent: true }); putt({ pct, ideal }); },
   setShape(shape, strength = state.strength, seed = state.seed) { state.shape = shape; state.strength = strength; state.seed = seed; reshape({ instant: true }); address(); },
   place(x, z, cup = state.cup) { state.ball = [x, z]; state.cup = cup; address(); },
+  settle,
   pose() { placeCamera({ instant: true }); },
   get moving() { return moving(); }, prefs,
 };
