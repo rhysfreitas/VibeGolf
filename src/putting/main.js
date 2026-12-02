@@ -39,9 +39,9 @@ const state = {
   roll: null, last: null,
 };
 const cupAt = i => [DG.CUPS[i].x, DG.CUPS[i].z];
-// remembered: the camera lifting to watch a reshape (Rhys isn't sure he'll keep it) and the hum
+// remembered: the actuators' hum on or off
 const PREFS = 'vibegolf.putt.prefs';
-const prefs = (() => { try { return { watch: true, sound: true, ...JSON.parse(localStorage.getItem(PREFS) || '{}') }; } catch (e) { return { watch: true, sound: true }; } })();
+const prefs = (() => { try { const p = JSON.parse(localStorage.getItem(PREFS) || '{}'); return { sound: p.sound !== false }; } catch (e) { return { sound: true }; } })();
 const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)); } catch (e) { /* private mode */ } };
 const maxStimp = () => DG.SEVERITY[state.strength].maxStimp;
 
@@ -84,11 +84,14 @@ function tickCam(dt) {
 }
 const moving = () => !!cam.from;
 const camDir = new THREE.Vector3();
-function placeCamera({ instant = false, done = null } = {}) {
+function stancePose() {
   const c = cupAt(state.cup), b = new THREE.Vector3(state.ball[0], ground(...state.ball), state.ball[1]);
   const h = headingOf(state.ball, c); camDir.set(Math.sin(h), 0, -Math.cos(h));
-  const v = stanceView(b, camDir, camera.fov, { back: 2.2, up: 1.35, ballAt: 0.84, groundAt: ground });
-  world.aimShadows(b);
+  return { b, ...stanceView(b, camDir, camera.fov, { back: 2.2, up: 1.35, ballAt: 0.84, groundAt: ground }) };
+}
+function placeCamera({ instant = false, done = null } = {}) {
+  const v = stancePose();
+  world.aimShadows(v.b);
   const P = window.__pose; // test hook: a fixed camera { pos, look, fov }
   if (P) {
     if (P.fov) { camera.fov = P.fov; camera.updateProjectionMatrix(); }
@@ -96,12 +99,15 @@ function placeCamera({ instant = false, done = null } = {}) {
   }
   camTo(v.pos, v.look, { instant, done });
 }
-// the view while the green reshapes: up and back over your side of the green, looking across it
-function overview() {
-  const b = state.ball, r = Math.hypot(b[0], b[1]);
-  let ox = r > 3 ? b[0] / r : -camDir.x, oz = r > 3 ? b[1] / r : -camDir.z;
-  const R = Math.min(31, r + 16);
-  return { pos: new THREE.Vector3(ox * R, deck.TOP + 12.5, oz * R), look: new THREE.Vector3(-ox * 2, deck.TOP, -oz * 2) };
+// while the green reshapes the camera keeps its place behind the ball, looking at the hole, and rides up and down
+// with the ground (Rhys, 2 December: stay at the same perspective to the hole as things move). If it is still
+// gliding to a new ball, the glide's end follows the moving ground instead.
+function holdStance() {
+  if (window.__pose) return;
+  const v = stancePose();
+  if (cam.from) { cam.to.pos.copy(v.pos); cam.to.look.copy(v.look); cam.to.q.copy(quatOf(v.pos, v.look)); }
+  else if (cam.pos.distanceTo(v.pos) > 0.3) camTo(v.pos, v.look);
+  else { cam.pos.copy(v.pos); cam.look.copy(v.look); applyCam(); }
 }
 function placeBall() { ball.position.set(state.ball[0], ground(...state.ball) + BALL_R, state.ball[1]); }
 
@@ -178,17 +184,14 @@ function reshape({ instant = false } = {}) {
   const S = shapeFor();
   state.stimp = Math.min(state.stimp, S.maxStimp);
   if (state.shape === 'shuffle') state.recent.push(S);
-  const go = () => {
-    deck.setShape(S, { instant }); state.moved = true;
-    deck.marks({ lane: S.drills.includes('lane'), circles: S.drills.includes('circles') });
-    renderGreen();
-    if (!instant) hum(2.0);
-  };
-  if (instant) { go(); return; }
-  state.phase = 'shaping'; state.moved = false; tool.setEnabled(false); grid.hide(); aim.hide();
+  deck.setShape(S, { instant });
+  deck.marks({ lane: S.drills.includes('lane'), circles: S.drills.includes('circles') });
+  renderGreen();
+  if (instant) return;
+  // the green moves under you to the actuators' hum; the camera stays behind the ball (holdStance in step)
+  state.phase = 'shaping'; tool.setEnabled(false); grid.hide(); aim.hide();
   $('rResult').textContent = 'The green is moving…'; $('rResult').className = 'pResult';
-  // the camera lifts to watch it move (a setting), then glides back down behind the ball
-  if (prefs.watch) { const o = overview(); camTo(o.pos, o.look, { dur: 1.7, lift: 0, done: go }); } else go();
+  hum(2.0);
 }
 
 /* ---------- the actuators' hum while the green moves (synthesised; Sound in the Green panel) ---------- */
@@ -241,7 +244,7 @@ function renderGreen() {
   $('greenText').textContent = `${S.id === 'shuffle' ? `Shuffle ${S.seed}` : S.name} · ${DG.SEVERITY[state.strength].name} · ${state.stimp}`;
   const press = (k, v) => document.querySelectorAll(`#green .cchips[data-k="${k}"] button`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
   press('shape', state.shape); press('strength', state.strength); press('grid', state.grid ? 'on' : 'off');
-  press('watch', prefs.watch ? 'on' : 'off'); press('sound', prefs.sound ? 'on' : 'off');
+  press('sound', prefs.sound ? 'on' : 'off');
   $('btnShuffle').setAttribute('aria-pressed', String(state.shape === 'shuffle'));
   $('btnShuffle').textContent = state.shape === 'shuffle' ? `Shuffle ${state.seed} · again for a new one` : 'Shuffle: a new shape';
   const out = k => document.querySelector(`#green .cstep[data-k="${k}"] output`);
@@ -254,7 +257,7 @@ document.querySelectorAll('#green .cchips[data-k="shape"] button').forEach(b => 
 $('btnShuffle').onclick = () => { if (!canChange()) return; if (state.shape === 'shuffle') state.seed++; state.shape = 'shuffle'; reshape(); };
 document.querySelectorAll('#green .cchips[data-k="strength"] button').forEach(b => b.onclick = () => { if (!canChange()) return; state.strength = b.dataset.v; reshape(); });
 document.querySelectorAll('#green .cchips[data-k="grid"] button').forEach(b => b.onclick = () => { state.grid = b.dataset.v === 'on'; renderGreen(); if (state.phase === 'address') address({ keepAim: true }); });
-for (const k of ['watch', 'sound']) document.querySelectorAll(`#green .cchips[data-k="${k}"] button`).forEach(b => b.onclick = () => { prefs[k] = b.dataset.v === 'on'; savePrefs(); renderGreen(); });
+document.querySelectorAll('#green .cchips[data-k="sound"] button').forEach(b => b.onclick = () => { prefs.sound = b.dataset.v === 'on'; savePrefs(); renderGreen(); });
 document.querySelectorAll('#green .cstep button').forEach(b => b.onclick = () => {
   const k = b.parentElement.dataset.k, d = +b.dataset.d;
   if (k === 'stimp') { state.stimp = Math.max(STIMP_MIN, Math.min(maxStimp(), state.stimp + d * 0.5)); grid.setStimp(state.stimp); }
@@ -333,9 +336,10 @@ function step(dt) {
       finish();
     }
   } else if (state.phase === 'shaping') {
-    placeBall(); if (state.moved && !deck.busy) address({ keepAim: true });
+    placeBall();
+    if (!deck.busy) address({ keepAim: true }); else holdStance();
   }
-  tickCam(dt);
+  tickCam(dt); deck.facePins(camera.position.x, camera.position.z);
   if (state.grid && state.phase === 'address') grid.tick(dt);
 }
 let fitW = 0, fitH = 0;

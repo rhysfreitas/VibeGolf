@@ -51,7 +51,8 @@ for (const [w, h] of (process.env.SIZES || '844x390,667x375,1280x800').split(','
     }
   }
   if (want('camera')) {
-    // the camera never cuts: step a mode change (lift, reshape, glide back) and a new spot, frame by frame
+    // the camera never cuts: step a mode change (reshape and glide to the new ball) and a new spot, frame by frame;
+    // then a reshape in place: the camera should hold its place behind the ball (its offset from the ball steady)
     const r = await pg.evaluate(() => {
       const P = window.__putt, cam = window.__world.camera, out = { steps: [], frames: [] };
       const run = (sec, tag) => { let last = cam.position.clone(), max = 0, t = 0;
@@ -61,12 +62,19 @@ for (const [w, h] of (process.env.SIZES || '844x390,667x375,1280x800').split(','
       P.setMode('free'); window.__advance(3); P.state.phase = 'address';
       P.setMode('pace'); run(7, 'paceReadyAt');
       P.place(5, -6, 7); run(3, 'placeReadyAt');
+      P.state.shape = 'shuffle'; P.state.strength = 'wild'; P.reshape();
+      const b = P.state.ball; let dx = 0, dy = [Infinity, -Infinity];
+      const off0 = cam.position.clone().sub(new THREE.Vector3(b[0], 0, b[1]));
+      for (let i = 0; i < 75; i++) { window.__advance(1 / 30); const o = cam.position.clone().sub(new THREE.Vector3(b[0], 0, b[1]));
+        dx = Math.max(dx, Math.hypot(o.x - off0.x, o.z - off0.z)); dy = [Math.min(dy[0], o.y), Math.max(dy[1], o.y)]; }
+      out.reshapeHold = { horiz: +dx.toFixed(3), heightRange: dy.map(v => +v.toFixed(3)), phase: P.state.phase };
       return out;
     });
     console.log('camera', JSON.stringify(r));
-    // frames of the lift for a look: free putting, then make circle called
-    await pg.evaluate(() => { window.__putt.setMode('free'); window.__advance(6); window.__putt.place(8, 8, 6); window.__advance(3); window.__putt.setMode('circle'); });
-    for (const [i, t] of [[1, 0.7], [2, 0.9], [3, 1.4], [4, 2.0]]) { await pg.evaluate(t => window.__advance(t, 3), t); await shot(pg, `lift-${i}-${w}x${h}`); }
+    // frames of a reshape from behind the ball: free putting, then a wild shuffle
+    await pg.evaluate(() => { const P = window.__putt; P.setMode('free'); window.__advance(6); P.place(-6, 6, 4); window.__advance(3); P.state.shape = 'shuffle'; P.state.strength = 'wild'; P.state.seed = 11; P.reshape(); });
+    await shot(pg, `shape-0-${w}x${h}`);
+    for (const [i, t] of [[1, 0.7], [2, 0.7], [3, 0.8]]) { await pg.evaluate(t => window.__advance(t, 3), t); await shot(pg, `shape-${i}-${w}x${h}`); }
   }
   if (w === 1280 && want('overview')) {
     for (const [name, pos, look] of [['over', [-30, 22, 30], [2, 0, -2]], ['machinery', [4, 2.4, 25], [0, 0.4, 8]], ['side', [-36, 4, -2], [0, 0, -2]]]) {

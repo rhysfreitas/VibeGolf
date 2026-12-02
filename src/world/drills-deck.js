@@ -6,11 +6,11 @@
 //   deck.height(lx, lz)              the surface over the deck top, local metres (what groundAt adds)
 //   deck.setShape(S, { instant })    reshape: a two-second blend (never with a ball rolling: the page's job)
 //   deck.busy                        true while it moves
-//   deck.setActive(i) · deck.marks({ lane, circles }) · deck.tick(now)
+//   deck.setActive(i) · deck.facePins(x, z) · deck.marks({ lane, circles }) · deck.tick(now)
 //
 // The look: a raised deck with a steel edge 0.6 m over the pad, a cool LED line under its lip, a service trench along
 // the south side where the actuator heads rise and fall with the green, a lit panel naming the shape, nine white-lined
-// cups, and low lamps either side raking across the turf so the contour reads without the grid.
+// cups each with a short practice pin (the hole in play's pennant yellow), and low lamps either side raking across the turf so the contour reads without the grid.
 import * as DG from '../putting/drills-green.js';
 
 export function createDrillsDeck({ root, M, BASIC, padY = 0, coarse = false, glsl = '', glow = () => {} }) {
@@ -110,24 +110,53 @@ export function createDrillsDeck({ root, M, BASIC, padY = 0, coarse = false, gls
     rods.instanceMatrix.needsUpdate = heads.instanceMatrix.needsUpdate = lamps.instanceMatrix.needsUpdate = true;
   }
 
-  /* ---------- the cups: white liners, dark holes; the pin on the one in play ---------- */
-  const holes = new THREE.InstancedMesh(new THREE.CircleGeometry(DG.CUP_R ?? 0.054, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x050805 }), DG.CUPS.length);
-  const liners = new THREE.InstancedMesh(new THREE.RingGeometry(0.054, 0.062, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xe8ece6, toneMapped: false }), DG.CUPS.length);
+  /* ---------- the cups: white liners, dark holes, and a short practice-green pin in every one ---------- */
+  // Rhys (2 December): little pins in all nine holes so it reads as a practice green. Knee-high sticks with a
+  // small pennant (two instanced draws); the hole in play gets a yellow pennant, the others white.
+  const NC = DG.CUPS.length;
+  const holes = new THREE.InstancedMesh(new THREE.CircleGeometry(DG.CUP_R ?? 0.054, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x050805 }), NC);
+  const liners = new THREE.InstancedMesh(new THREE.RingGeometry(0.054, 0.062, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xe8ece6, toneMapped: false }), NC);
   holes.renderOrder = liners.renderOrder = 1; group.add(holes, liners);
-  const pin = new THREE.Group();
-  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.0065, 2.13, 8), new THREE.MeshStandardMaterial({ color: 0xf4f2ea, roughness: 0.4 })); stick.position.y = 1.065;
-  const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.28), new THREE.MeshStandardMaterial({ color: 0xe8483b, side: THREE.DoubleSide, roughness: 0.8 })); flag.position.set(0.21, 1.98, 0);
-  pin.add(stick, flag); group.add(pin);
-  let active = 0;
+  const STICK = 0.6;
+  const sticks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0055, 0.0055, STICK, 6).translate(0, STICK / 2, 0),
+    new THREE.MeshStandardMaterial({ color: 0xf2f0e8, roughness: 0.45 }), NC);
+  // a pennant: a small triangle off the top of the stick with a ripple through it, so it has some body from any side
+  const pg = new THREE.BufferGeometry(), T = STICK - 0.004, L = 0.2, Hh = 0.12;
+  const P = (u, f) => [u * L, T - Hh / 2 + f * (Hh / 2) * (1 - u), 0.022 * Math.sin(u * Math.PI * 1.6)];
+  const pv = [];
+  for (let k = 0; k < 4; k++) { const u0 = k / 4, u1 = (k + 1) / 4; pv.push(...P(u0, 1), ...P(u0, -1), ...P(u1, -1), ...P(u0, 1), ...P(u1, -1), ...P(u1, 1)); }
+  pg.setAttribute('position', new THREE.Float32BufferAttribute(pv, 3)); pg.computeVertexNormals();
+  const flags = new THREE.InstancedMesh(pg, new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide, roughness: 0.85 }), NC);
+  const WHITE = new THREE.Color(0xf4f3ee), YELLOW = new THREE.Color(0xf2c81e);
+  for (let i = 0; i < NC; i++) flags.setColorAt(i, WHITE);
+  group.add(sticks, flags);
+  // the pennants turn to stay readable from where you stand (never edge-on): facePins(x, z) from the page each frame
+  const qf = new THREE.Quaternion(), yAx = new THREE.Vector3(0, 1, 0), pinY = new Float32Array(NC);
+  let active = 0, eye = [0, 30];
+  function flagsAt() {
+    DG.CUPS.forEach((c, i) => {
+      const yaw = Math.atan2(eye[0] - c.x, eye[1] - c.z) + (i % 2 ? 0.55 : -0.55);
+      qf.setFromAxisAngle(yAx, yaw);
+      flags.setMatrixAt(i, mq.compose(v.set(c.x, pinY[i], c.z), qf, one));
+    });
+    flags.instanceMatrix.needsUpdate = true;
+  }
   function cups(hAt) {
     DG.CUPS.forEach((c, i) => {
-      const y = TOP + hAt(c.x, c.z) + 0.003;
+      const g = TOP + hAt(c.x, c.z), y = g + 0.003;
       holes.setMatrixAt(i, mq.compose(v.set(c.x, y + 0.001, c.z), q0, one));
       liners.setMatrixAt(i, mq.compose(v.set(c.x, y, c.z), q0, one));
+      pinY[i] = g - 0.02;
+      sticks.setMatrixAt(i, mq.compose(v.set(c.x, pinY[i], c.z), q0, one));
     });
-    holes.instanceMatrix.needsUpdate = liners.instanceMatrix.needsUpdate = true;
-    const c = DG.CUPS[active]; pin.position.set(c.x, TOP + hAt(c.x, c.z), c.z);
+    holes.instanceMatrix.needsUpdate = liners.instanceMatrix.needsUpdate = sticks.instanceMatrix.needsUpdate = true;
+    flagsAt();
   }
+  function paintFlags() {
+    for (let i = 0; i < NC; i++) flags.setColorAt(i, i === active ? YELLOW : WHITE);
+    flags.instanceColor.needsUpdate = true;
+  }
+  paintFlags();
 
   /* ---------- the drill marks: paint dots across the lane every 10 ft, and round the circles at 3, 6, 9 ft ---------- */
   const markPts = { lane: [], circles: [] };
@@ -202,7 +231,8 @@ export function createDrillsDeck({ root, M, BASIC, padY = 0, coarse = false, gls
   return {
     height, setShape, tick, SITE: DG.SITE, TOP,
     get busy() { return busy; }, get shape() { return cur; },
-    setActive(i) { active = i; cups(height); },
+    setActive(i) { active = i; paintFlags(); },
+    facePins(x, z) { if (Math.abs(x - eye[0]) + Math.abs(z - eye[1]) < 0.05) return; eye = [x, z]; flagsAt(); },
     marks({ lane = false, circles = false } = {}) { markObj.lane.visible = lane; markObj.circles.visible = circles; },
     // test hook: finish a reshape now (headless checks step time themselves)
     finish() { if (busy) { busy = false; prev = null; all(height, 1); } },
