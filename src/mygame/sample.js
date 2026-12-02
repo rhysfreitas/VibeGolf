@@ -45,5 +45,24 @@ export function sampleShots(now = Date.now()) {
       });
     }
   }
+  // two sessions on the drills green: a player who leaves lag putts short and starts putts a touch right
+  const putt = (t, drill, distFt, extra = {}) => {
+    const p = distFt < 4.5 ? 0.93 : Math.max(0.05, 1.05 * Math.exp(-distFt / 9));
+    const holed = R() < p, line = g() * 1.1 + 0.4, longFt = holed ? 0 : distFt * (g() * 0.09 - 0.05), sideFt = holed ? 0 : g() * distFt * 0.05 + distFt * 0.012;
+    out.push({ id: `demo.${++n}`, t, kind: 'putt', mode: 'putt', practice: false, live: false, club: 'Putter', source: 'sim', auto: false, drill, shape: 'tour', stimp: 10,
+      distFt: Math.round(distFt * 100) / 100, lineDeg: Math.round(line * 100) / 100, longFt: Math.round(longFt * 100) / 100, sideFt: Math.round(sideFt * 100) / 100,
+      leaveFt: holed ? 0 : Math.round(Math.hypot(longFt, sideFt) * 100) / 100, holed, ideal: false, ...extra });
+    return out[out.length - 1];
+  };
+  for (const days of [6, 1]) {
+    let t = now - days * 864e5;
+    for (let h = 0; h < 9; h++) {                               // free putting: nine holes from 8 to 45 ft, putted out
+      let d = 8 + R() * 37;
+      for (let k = 1; k <= 5; k++) { t += 25e3; const r = putt(t, 'free', d, { strokes: k }); if (r.holed) break; d = Math.max(0.6, r.leaveFt); if (k === 4) { t += 20e3; putt(t, 'free', d, { strokes: 5, holed: true, leaveFt: 0, longFt: 0, sideFt: 0 }); break; } }
+    }
+    for (let i = 0; i < 10; i++) { t += 30e3; putt(t, 'lag', 25 + R() * 25); }
+    for (const ft of [10, 10, 10, 20, 20, 20, 20, 30, 30, 30]) { t += 25e3; putt(t, 'pace', ft); }
+    for (const ft of [3, 3, 3, 3, 6, 6, 6, 6, 9, 9, 9, 9]) { t += 20e3; putt(t, 'circle', ft); }
+  }
   return out.sort((a, b) => a.t - b.t);
 }

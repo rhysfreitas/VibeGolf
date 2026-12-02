@@ -148,9 +148,10 @@ function finish() {
   if (!holed && !off && state.mode === 'free' && gimme(end, cup, state.gimmeFt)) { holed = true; given = true; }
   const res = puttResult({ from: state.from, cup, aim: state.aim, heading, end: holed ? [cup[0], 0, cup[1]] : end, holed });
   res.gimme = given;
+  const stroke = state.mode === 'free' ? state.drill.stroke : null;
   const sc = state.drill.score(res);
   recorder.putt({ source: 'sim', auto: false, drill: state.mode, shape: deck.shape.id === 'shuffle' ? `shuffle ${deck.shape.seed}` : deck.shape.id, distFt: res.distFt, stimp: state.stimp,
-    speed, hla: (heading - state.aim) * 180 / Math.PI, lineDeg: res.lineDeg, longFt: res.longFt, sideFt: res.sideFt, leaveFt: res.leaveFt, holed: res.holed, gimme: given, cup: state.cup + 1 });
+    speed, hla: (heading - state.aim) * 180 / Math.PI, lineDeg: res.lineDeg, longFt: res.longFt, sideFt: res.sideFt, leaveFt: res.leaveFt, holed: res.holed, gimme: given, cup: state.cup + 1, strokes: stroke, ideal: !!ideal });
   // the readout, only now: how far long or short, the start line against the aim
   const txt = off ? `Off the deck · ${readout(res).split(' · ').pop()}` : given ? `Gimme · ${readout({ ...res, holed: false })}` : readout(res);
   $('rResult').textContent = sc.text && state.mode !== 'free' ? `${sc.text} · ${txt}` : txt;

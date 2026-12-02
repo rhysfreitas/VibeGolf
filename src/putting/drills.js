@@ -112,6 +112,7 @@ function free() {
     next: () => null,
     // strokes on the current hole, for three-putts: a new hole or a new spot starts again
     restart() { onThis = 0; },
+    get stroke() { return onThis + 1; },   // this putt's number on the hole (for the record)
     score(r) { putts++; onThis++; if (r.holed) { holed++; if (onThis >= 3) three++; onThis = 0; } return { counts: !!r.holed, text: r.holed ? (r.gimme ? 'Gimme' : 'Holed') : '', done: false }; },
     status() { return `Free putting · ${holed} holed of ${putts}`; },
     summary() { return { putts, holed, threePutts: three }; },

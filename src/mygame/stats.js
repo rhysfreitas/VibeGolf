@@ -108,3 +108,43 @@ export function compare(bag, practice, course) {
   }
   return out;
 }
+
+// ---------- Putting (the drills green; course putts join when the courses get the putting core) ----------
+// puttStats(shots) from the putt records (recorder.putt: kind 'putt'):
+//   makes     make rate by distance (3, 6, 9 ft, 10 to 20, 20 and over); a gimme is not a make
+//   lag       putts of 25 ft or more: how close they finish, inside 3 ft, the pace (short or long)
+//   free      free putting's holes: putts per hole, three-putts, three-putts by the first putt's length
+//   line      the start line against your aim (Ideal putts left out: they start exactly on it)
+//   drills    pace ladder and make circle at a glance
+export const MAKE_BUCKETS = [
+  { id: '3', name: '3 ft', lo: 0, hi: 4.5 }, { id: '6', name: '6 ft', lo: 4.5, hi: 7.5 }, { id: '9', name: '9 ft', lo: 7.5, hi: 10 },
+  { id: '10', name: '10–20 ft', lo: 10, hi: 20 }, { id: '20', name: '20 ft +', lo: 20, hi: Infinity },
+];
+export const LAG_FT = 25;
+export const puttShots = shots => shots.filter(s => s.kind === 'putt' && s.mode === 'putt' && isFinite(s.distFt));
+const made = s => !!s.holed && !s.gimme;
+
+export function puttStats(shots) {
+  const P = puttShots(shots);
+  const makes = MAKE_BUCKETS.map(b => { const A = P.filter(s => s.distFt >= b.lo && s.distFt < b.hi); return { ...b, n: A.length, made: A.filter(made).length, rate: A.length ? share(A, made) : null }; });
+  const L = P.filter(s => s.distFt >= LAG_FT);
+  const leave = s => (s.holed ? 0 : s.leaveFt);
+  const lag = { n: L.length, leave: med(L.map(leave)), inside3: share(L, s => s.holed || s.leaveFt <= 3), long: med(L.filter(s => !s.holed).map(s => s.longFt)),
+    short: share(L.filter(s => !s.holed), s => s.longFt < 0) };
+  // free putting's holes: a run of putts numbered 1, 2, 3 … (strokes) ending in a holed putt
+  const holes = []; let cur = null;
+  for (const s of P.filter(s => s.drill === 'free' && isFinite(s.strokes))) {
+    if (s.strokes === 1 || !cur) cur = { first: s.distFt, putts: 0 };
+    cur.putts = s.strokes;
+    if (s.holed) { holes.push(cur); cur = null; }
+  }
+  const byFirst = [[0, 20], [20, 40], [40, Infinity]].map(([lo, hi]) => { const H = holes.filter(h => h.first >= lo && h.first < hi); return { lo, hi, n: H.length, three: H.filter(h => h.putts >= 3).length }; });
+  const free = { holes: holes.length, putts: mean(holes.map(h => h.putts)), three: holes.filter(h => h.putts >= 3).length, byFirst };
+  const S = P.filter(s => !s.ideal && isFinite(s.lineDeg));
+  const line = { n: S.length, bias: med(S.map(s => s.lineDeg)), spread: sd(S.map(s => s.lineDeg)), left: share(S, s => s.lineDeg < -1), right: share(S, s => s.lineDeg > 1),
+    live: S.filter(s => s.live).length };
+  const pace = P.filter(s => s.drill === 'pace'), circ = P.filter(s => s.drill === 'circle');
+  const drills = { pace: { n: pace.length, best: pace.length ? Math.max(...pace.map(s => s.distFt)) : null, zone: share(pace, s => made(s) || (s.longFt >= 0 && s.longFt <= 3)) },
+    circle: { n: circ.length, made: circ.filter(made).length } };
+  return { n: P.length, live: P.filter(s => s.live).length, makes, lag, free, line, drills };
+}

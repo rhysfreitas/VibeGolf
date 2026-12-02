@@ -90,3 +90,9 @@ tr.thin td { color: var(--mist); }
 @media (max-width: 760px) { .hide-s { display: none; } .tabs button { padding: 7px 8px; font-size: 12px; } }
 @media (max-width: 520px) { .sess { grid-template-columns: 1fr auto; } .sess .meta { grid-column: 1; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Putting: make-rate bars, three-up stat blocks */
+.compass.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.row.mk { display: grid; grid-template-columns: 5.5em 1fr auto; gap: 10px; align-items: center; }
+.mbar { height: 8px; border-radius: 4px; background: rgba(255,255,255,0.06); overflow: hidden; }
+.mbar i { display: block; height: 100%; background: rgba(127,220,138,0.6); border-radius: 4px; }

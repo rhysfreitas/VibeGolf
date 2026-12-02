@@ -1,7 +1,7 @@
-// My game: Bag, Practice, On the course and Sessions, all read from the session record.
+// My game: Bag, Practice, On the course, Putting and Sessions, all read from the session record.
 // ?demo=1 shows example data instead (nothing is saved).
 import { recorder, MODE_NAMES, FEEL_NAMES } from '../recorder.js';
-import { bagStats, practiceTendencies, courseTendencies, compare, SHAPE_NAMES, MIN_SHOTS } from './stats.js';
+import { bagStats, practiceTendencies, courseTendencies, compare, puttStats, SHAPE_NAMES, MIN_SHOTS, LAG_FT } from './stats.js';
 import { sampleShots } from './sample.js';
 import { CONDITIONS } from '../coach/conditions.js';
 
@@ -21,7 +21,7 @@ const demoShots = DEMO ? sampleShots() : [];
 if (DEMO) $('demo').hidden = false;
 
 /* ---------- tabs (remembered per device) ---------- */
-const TABS = ['bag', 'practice', 'course', 'sessions'];
+const TABS = ['bag', 'practice', 'course', 'putting', 'sessions'];
 let tab = 'bag';
 try { const t = localStorage.getItem('vibegolf.mygame.tab'); if (TABS.includes(t)) tab = t; } catch (e) { /* storage off */ }
 const fromHash = location.hash.slice(1); if (TABS.includes(fromHash)) tab = fromHash;
@@ -118,6 +118,45 @@ function renderCourse() {
 
 const groupDiff = d => { const m = new Map(); for (const x of d) { if (!m.has(x.name)) m.set(x.name, []); m.get(x.name).push(x); } return [...m]; };
 
+/* ---------- Putting ---------- */
+const ft1 = v => (v === null || v === undefined ? '—' : `${Math.abs(v) < 10 ? Math.abs(v).toFixed(1) : Math.round(Math.abs(v))}`);
+function renderPutting() {
+  const P = puttStats(shots());
+  if (!P.n) { $('putting').innerHTML = empty('Your putting shows here', 'Putt on the drills green and every putt is kept: how often you hole them from each distance, how close your lag putts finish, three-putts in free putting, and whether you start the ball left or right of your aim.', ['putting.html', 'Go to the drills green']); return; }
+  const sim = P.n - P.live, M = P.makes, L = P.lag, F = P.free, S = P.line, D = P.drills;
+  const pace = v => (v === null ? '—' : Math.abs(v) < 0.25 ? 'about right' : `${ft1(v)} ft ${v < 0 ? 'short' : 'long'}`);
+  $('putting').innerHTML = `
+    <p class="lede">From ${P.n} putt${P.n === 1 ? '' : 's'} on the drills green${sim ? (P.live ? `, ${sim} of them simulated` : ', all simulated with the putter tool') : ''}. A gimme isn't a make. Course putts join in once the courses use the same putting.</p>
+    <div class="cards">
+      <div class="card glass">
+        <div class="head"><b>Makes by distance</b><span class="lbl">holed, gimmes left out</span></div>
+        ${M.map(b => `<div class="row mk"><span>${b.name}</span><span class="mbar">${b.n ? `<i style="width:${Math.round(b.rate * 100)}%"></i>` : ''}</span><span class="v">${b.n ? `${pct(b.rate)} <span class="lbl">${b.made}/${b.n}</span>` : '<span class="lbl">none yet</span>'}</span></div>`).join('')}
+      </div>
+      <div class="card glass">
+        <div class="head"><b>Lag putts</b><span class="lbl">${L.n} from ${LAG_FT} ft or more</span></div>
+        ${L.n ? `<div class="compass three"><div><span class="lbl">Typical leave</span><span class="num">${ft1(L.leave)} ft</span></div><div><span class="lbl">Inside 3 ft</span><span class="num ok">${pct(L.inside3)}</span></div><div><span class="lbl">Finish short</span><span class="num">${pct(L.short)}</span></div></div>
+        <div class="row"><span class="lbl">Typical pace</span><span class="v">${pace(L.long)}</span></div>` : `<p class="note">No putts of ${LAG_FT} ft or more yet. Lag putting gives you ten.</p>`}
+      </div>
+      <div class="card glass">
+        <div class="head"><b>Free putting</b><span class="lbl">${F.holes} hole${F.holes === 1 ? '' : 's'} putted out</span></div>
+        ${F.holes ? `<div class="compass three"><div><span class="lbl">Putts a hole</span><span class="num">${F.putts.toFixed(2)}</span></div><div><span class="lbl">Three-putts</span><span class="num bad">${F.three}</span></div><div><span class="lbl">Rate</span><span class="num">${pct(F.three / F.holes)}</span></div></div>
+        ${F.byFirst.map(b => `<div class="row"><span class="lbl">First putt ${b.hi === Infinity ? `${b.lo} ft +` : `${b.lo}–${b.hi} ft`}</span><span class="v">${b.n ? `${b.three} three-putt${b.three === 1 ? '' : 's'} in ${b.n}` : '—'}</span></div>`).join('')}` : '<p class="note">Drop a ball and putt it out; each hole you finish counts here.</p>'}
+      </div>
+      <div class="card glass">
+        <div class="head"><b>Start line</b><span class="lbl">against your aim</span></div>
+        ${S.n ? `<div class="split" role="img" aria-label="${pct(S.left)} left, ${pct(S.right)} right"><i class="l" style="width:${S.left * 100}%"></i><i class="r" style="width:${S.right * 100}%"></i></div>
+        <div class="row"><span><span class="L">${pct(S.left)} left</span> · <span class="ok">${pct(1 - S.left - S.right)} within 1°</span> · <span class="R">${pct(S.right)} right</span></span></div>
+        <div class="row"><span class="lbl">Typical start · spread</span><span class="v">${Math.abs(S.bias) < 0.1 ? 'on your aim' : `${Math.abs(S.bias).toFixed(1)}° ${S.bias < 0 ? '<span class="L">left</span>' : '<span class="R">right</span>'}`} · ${S.spread === null ? '—' : `±${S.spread.toFixed(1)}°`}</span></div>
+        ${S.live < S.n ? '<p class="note">Simulated Hit putts start off line by the tool\'s own miss; your stroke\'s start line shows here once the camera reads it. Ideal putts are left out.</p>' : ''}` : '<p class="note">Every putt so far was an Ideal putt, which starts exactly on your aim.</p>'}
+      </div>
+      <div class="card glass">
+        <div class="head"><b>Drills</b><span class="lbl">pace ladder and make circle</span></div>
+        <div class="row"><span class="lbl">Pace ladder</span><span class="v">${D.pace.n ? `up to ${Math.round(D.pace.best)} ft · ${pct(D.pace.zone)} in the zone` : '—'}</span></div>
+        <div class="row"><span class="lbl">Make circle</span><span class="v">${D.circle.n ? `${D.circle.made} of ${D.circle.n} holed` : '—'}</span></div>
+      </div>
+    </div>`;
+}
+
 /* ---------- Sessions ---------- */
 let confirmDelete = false, importNote = '';
 const importBar = () => `<input type="file" accept=".json,application/json" id="impFile" hidden>${importNote ? `<p class="lede" id="impNote">${esc(importNote)}</p>` : ''}`;
@@ -165,7 +204,7 @@ async function exportFile(json, tag) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 
-function render() { ({ bag: renderBag, practice: renderPractice, course: renderCourse, sessions: renderSessions })[tab](); }
+function render() { ({ bag: renderBag, practice: renderPractice, course: renderCourse, putting: renderPutting, sessions: renderSessions })[tab](); }
 recorder.onChange(() => render());
 addEventListener('storage', e => { if (e.key && e.key.startsWith('vibegolf.sessions')) location.reload(); });
 show(tab);
