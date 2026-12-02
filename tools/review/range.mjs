@@ -11,6 +11,8 @@
 //   ui       the same with the lie and conditions fly-out open (not clean: checks it fits)
 //   ref      a 7 iron hit in those conditions, at rest, with the faint reference tracer and the readout
 //   fans     the wind wall from behind the bay, up high          deck   the tilting tee close to, tilted
+//   pans     the four pans close up in the window (fairway, rough, sand, native), flat, with a 7 iron at address
+//   fan      one fan tower close to, from the range
 // Prints draws, triangles and a software frame time for the tee view. Writes tools/review/out/range_<view>[_tag].png;
 // `python3 tools/review/sheet.py --files ...` makes a contact sheet.
 import { createRequire } from 'module';
@@ -33,9 +35,10 @@ const POSES = {
   over: [[0, 70, 75], [0, 0, -140], 55],
   fans: [[-20, 14, 30], [30, 12, -160], 60],
   deck: [[2.4, 1.25, 2.2], [0, -0.15, -0.5], 50],
+  fan: [[-66, 14, -82], [-76, 19, -55], 45],
 };
 const args = process.argv.slice(2), flag = k => (args.find(a => a.startsWith(`--${k}=`)) || '').split('=')[1];
-const ALL = ['tee', 'lab', 'short', 'flight', 'cond', 'ui', 'ref', ...Object.keys(POSES)];
+const ALL = ['tee', 'lab', 'short', 'flight', 'cond', 'ui', 'ref', 'pans', ...Object.keys(POSES)];
 const views = args.filter(a => !a.startsWith('--')).length ? args.filter(a => !a.startsWith('--')) : ALL;
 const tag = flag('tag') ? '_' + flag('tag') : '', W = +(flag('w') || 844), H = +(flag('h') || 390);
 
@@ -89,6 +92,21 @@ if (views.some(v => ['cond', 'ui', 'ref', 'deck'].includes(v))) {
     await pg.evaluate(() => { window.__noVar = true; document.querySelector('.st-ideal')?.click(); __advance(14, 4); });
     await snap(pg, 'ref'); console.log('readout:', await pg.evaluate(() => [document.getElementById('vLie').textContent, document.getElementById('vRef').textContent].join(' | ')));
   }
+}
+if (views.includes('pans')) {
+  const st = await clean(pg);
+  for (const surface of ['fairway', 'rough', 'sand', 'desert']) {
+    await pg.evaluate(c => { __range.setCond({ up: 0, side: 0, mph: 0, surface: c }); __advance(4, 4); }, surface);
+    await pg.evaluate(() => {
+      const c = __world.camera, R = __world.renderer;
+      if (!window.__origRender) window.__origRender = R.render.bind(R);
+      R.render = (s, cam) => { if (cam === c) { cam.position.set(0.55, 0.5, 0.75); cam.lookAt(0, 0, -0.15); cam.fov = 40; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); } window.__origRender(s, cam); };
+      __world.aimShadows(new THREE.Vector3(0, 0, -50)); R.render(__world.scene, c);
+    });
+    await pg.waitForTimeout(200); await snap(pg, 'pan_' + surface);
+    await pg.evaluate(() => { __world.renderer.render = window.__origRender; });
+  }
+  await st.evaluate(s => s.remove());
 }
 const poses = views.filter(v => POSES[v]);
 if (poses.length) {

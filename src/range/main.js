@@ -621,9 +621,10 @@ function step(dt) {
   bay.step(dt); world.poseBay(bay.state);
   if (state.phase === 'setup' && bay.ready) ready();
   if (state.phase === 'setup' || (state.phase === 'idle' && onTee())) {
-    const k = bay.state.ball, sink = (1 - k) * 0.075;
-    ball.visible = teePeg.visible = k > 0.01; if (!CLUBS[state.club].tee) teePeg.visible = false;
-    ball.position.y = addrBall.y - sink; teePeg.position.y = 0.03 + 0.025 * (CLUBS[state.club].tee ? 1 : 0) - sink;
+    // the ball sits down a little in the rough and the sand (art pass 2); the tee only goes in the fairway pan
+    const k = bay.state.ball, lie = bay.state.surface, sink = (1 - k) * 0.075 + (lie === 'rough' || lie === 'sand' ? 0.012 : lie === 'desert' ? 0.004 : 0);
+    ball.visible = teePeg.visible = k > 0.01; if (!CLUBS[state.club].tee || lie !== 'fairway') teePeg.visible = false;
+    ball.position.y = addrBall.y - sink - (CLUBS[state.club].tee && lie !== 'fairway' ? 0.025 : 0); teePeg.position.y = 0.03 + 0.025 * (CLUBS[state.club].tee ? 1 : 0) - sink;
   }
   // ball visibility scale: keep a ~2px minimum footprint at range
   const camD = camera.position.distanceTo(ball.position);

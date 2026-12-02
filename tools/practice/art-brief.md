@@ -134,3 +134,54 @@ deck with a white border over a concrete pit, steel coping, four rams), the turf
 and gold lit strip, eight pale fan towers (lattice masts, white nacelles, three-blade 10 m rotors, red beacons), one
 orange streamer on a white pole at the left edge of the tee view. Not yet art-passed: the towers' finish and lighting
 at dusk, the deck's materials, the housing.
+
+## Art pass 2: the grander range's props (1 December 2026)
+
+Rhys: "It looks great, I think we could do the art pass." No reference photos, so researched.
+
+**The feel.** Tour-venue engineering at dusk: kit you'd find at a top academy (TGL's arena, The Belfry's Zen
+Swing Stage), clean and purposeful, lit just enough to read against the afterglow. The props belong to the
+campus (same steel, same lamps), not a theme park.
+
+**Palette** (sRGB, a little desaturated):
+- galvanized steel `#9aa3a8`, darkened at dusk to read mid-grey, a cool sheen toward the glow
+- fan blades `#e6e8e6`, satin; nacelle `#cfd4d6`; tips banded `#d8452f` (aviation style)
+- deck frame brushed aluminium `#8d969c`, deck turf `#2f5d2b` as the mats, border line `#ebe8dc`
+- pit concrete `#3a3e42`, rams black `#1a1f24` with chrome rods `#c9d1d8`
+- housing charcoal `#22292f`, its strip text green `#6ee38a` and gold `#f6c25b` (the campus's sign colours)
+- streamer safety orange `#ff5a1f`; beacons `#ff3030`
+
+**Materials and scale.**
+- Towers: real frost fans (Orchard-Rite and others) stand a hot-dipped galvanized tapered tube 10–11 m to the fan
+  shaft, the fan tilted 6° down, two or three slow blades about 6 m across. Ours are twice the height (20 m, 7 m
+  rotor), so a tapered tube about 0.9 m at the foot, 0.45 m at the head, on a concrete plinth, reads right; the
+  blockout's lattice reads as a wind turbine. Galvanizing: a soft mottled grey, darker drips near the welds.
+- Deck: the Zen Swing Stage is a 6 × 8 ft hydraulic stage, flush in the floor at The Belfry, its turf to the
+  frame. Ours: deck turf to a slim brushed frame, flush with a 5 cm shadow gap; the window's lip polished.
+- Carousel pans: TGL plays off real turf pallets (fairway 0.5 in cut, rough 3 in, sand), replaced weekly; our
+  pans should read as real turf, not mat: fairway with a check, rough clumpy and darker, sand raked, native dry.
+- Housing: a low charcoal console, rounded top edge, the strip as a small LED panel.
+
+**Light.** The masts behind are still the key. The props add little light of their own: red beacons on the
+towers, the strip's glow, the window lip catching the floods. Nothing that competes with the target greens.
+
+**Avoid.** Turbine look (lattice, long thin blades, high-speed spin); cartoon saturation; bright emissive props;
+props crowding the tee view.
+
+**References.**
+- Orchard-Rite / frost fan pages (pggwrightson.co.nz, ncsu.edu): 10–11 m galvanized towers, 6° down-tilted
+  fan shaft, two- or three-blade slow fans about 19 ft across.
+- Golf Monthly, Zen Swing Stage review; shopindoorgolf.com: a 6 × 8 ft stage, up to 12% up/downhill and 10%
+  sidehill, on or in the floor, a touch-panel controller; installed at The Belfry and Grove XXIII.
+- TGL SoFi Center (golf.com, Golf Digest): hitting boxes of real fairway, rough and sand on turf pallets.
+
+**Rhys's picks (picker, 1 December):**
+- **Towers: a sleek white pylon, modern**, with a minimal shroud round the fan "to make it not crazy
+  overpowering", **no lit ring** (not the recommended galvanized frost-fan tube). So: a smooth tapered pylon in a
+  soft satin white-grey (not bright white at dusk) on a concrete plinth, a smooth nacelle, three tapered blades
+  inside a thin, unlit duct ring, the red beacon kept.
+- **Deck: flush, slim brushed frame** (recommended): turf to a thin brushed aluminium frame, the dark gap round
+  it, concrete pit and black rams with chrome rods.
+- **Pans: real turf, close up** (recommended): fairway in a checked cut, rough clumpy and darker with blades
+  standing up round the ball, raked sand the ball sits down in, dry native with pebbles and scrub.
+- **Details: none picked** (skipped): no wind gauge on the housing, no lit lip, no tower floodlights, no dust.
