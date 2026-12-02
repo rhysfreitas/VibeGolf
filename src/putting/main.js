@@ -39,6 +39,10 @@ const state = {
   roll: null, last: null,
 };
 const cupAt = i => [DG.CUPS[i].x, DG.CUPS[i].z];
+// remembered: the camera lifting to watch a reshape (Rhys isn't sure he'll keep it) and the hum
+const PREFS = 'vibegolf.putt.prefs';
+const prefs = (() => { try { return { watch: true, sound: true, ...JSON.parse(localStorage.getItem(PREFS) || '{}') }; } catch (e) { return { watch: true, sound: true }; } })();
+const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)); } catch (e) { /* private mode */ } };
 const maxStimp = () => DG.SEVERITY[state.strength].maxStimp;
 
 /* ---------- the grid and the aim line ---------- */
@@ -53,15 +57,51 @@ function showAim() {
 aim.onDrag({ enabled: () => state.phase === 'address', move: d => { state.aim += d * Math.PI / 180; showAim(); } });
 
 /* ---------- the camera stands behind the ball, reading the line to the hole ---------- */
+// Rhys (1 December): a new spot or a new green should feel like moving to it, not a cut. So the camera glides
+// along a path between poses (eased, rising a little over a long move), and takes 0.7 to 2.4 s by the distance.
+const cam = { pos: new THREE.Vector3(), look: new THREE.Vector3(), from: null, to: null, t: 0, dur: 0, lift: 0, done: null, ready: false };
+const ease = k => k * k * k * (k * (k * 6 - 15) + 10);
+const qm = new THREE.Matrix4(), qUp = new THREE.Vector3(0, 1, 0);
+const quatOf = (pos, look) => new THREE.Quaternion().setFromRotationMatrix(qm.lookAt(pos, look, qUp));
+function applyCam() { camera.position.copy(cam.pos); camera.lookAt(cam.look); }
+function camTo(pos, look, { dur, lift, instant = false, done = null } = {}) {
+  const d = cam.pos.distanceTo(pos) + 0.5 * cam.look.distanceTo(look);
+  if (instant || !cam.ready || d < 0.05) {
+    cam.pos.copy(pos); cam.look.copy(look); cam.from = null; cam.ready = true; applyCam(); if (done) done(); return;
+  }
+  // the view turns smoothly (a slerp between the two orientations) while the camera travels
+  cam.from = { pos: cam.pos.clone(), look: cam.look.clone(), q: camera.quaternion.clone() }; cam.to = { pos: pos.clone(), look: look.clone(), q: quatOf(pos, look) };
+  cam.t = 0; cam.dur = dur ?? Math.min(2.4, 0.7 + d / 14); cam.lift = lift ?? Math.min(3.5, d * 0.1); cam.done = done;
+}
+function tickCam(dt) {
+  if (!cam.from) return;
+  cam.t += dt;
+  const k = Math.min(1, cam.t / cam.dur), e = ease(k);
+  cam.pos.lerpVectors(cam.from.pos, cam.to.pos, e); cam.pos.y += cam.lift * Math.sin(Math.PI * k);
+  cam.look.lerpVectors(cam.from.look, cam.to.look, e);
+  camera.position.copy(cam.pos); camera.quaternion.slerpQuaternions(cam.from.q, cam.to.q, e);
+  if (k >= 1) { cam.from = null; applyCam(); const f = cam.done; cam.done = null; if (f) f(); }
+}
+const moving = () => !!cam.from;
 const camDir = new THREE.Vector3();
-function placeCamera() {
+function placeCamera({ instant = false, done = null } = {}) {
   const c = cupAt(state.cup), b = new THREE.Vector3(state.ball[0], ground(...state.ball), state.ball[1]);
   const h = headingOf(state.ball, c); camDir.set(Math.sin(h), 0, -Math.cos(h));
   const v = stanceView(b, camDir, camera.fov, { back: 2.2, up: 1.35, ballAt: 0.84, groundAt: ground });
-  camera.position.copy(v.pos); camera.lookAt(v.look);
-  const P = window.__pose; // test hook: a fixed camera { pos, look, fov }
-  if (P) { camera.position.set(...P.pos); if (P.fov) { camera.fov = P.fov; camera.updateProjectionMatrix(); } camera.lookAt(...P.look); }
   world.aimShadows(b);
+  const P = window.__pose; // test hook: a fixed camera { pos, look, fov }
+  if (P) {
+    if (P.fov) { camera.fov = P.fov; camera.updateProjectionMatrix(); }
+    camTo(new THREE.Vector3(...P.pos), new THREE.Vector3(...P.look), { instant: true, done }); return;
+  }
+  camTo(v.pos, v.look, { instant, done });
+}
+// the view while the green reshapes: up and back over your side of the green, looking across it
+function overview() {
+  const b = state.ball, r = Math.hypot(b[0], b[1]);
+  let ox = r > 3 ? b[0] / r : -camDir.x, oz = r > 3 ? b[1] / r : -camDir.z;
+  const R = Math.min(31, r + 16);
+  return { pos: new THREE.Vector3(ox * R, deck.TOP + 12.5, oz * R), look: new THREE.Vector3(-ox * 2, deck.TOP, -oz * 2) };
 }
 function placeBall() { ball.position.set(state.ball[0], ground(...state.ball) + BALL_R, state.ball[1]); }
 
@@ -71,10 +111,15 @@ function address({ keepAim = false } = {}) {
   state.phase = 'address';
   if (!keepAim) state.aim = headingOf(state.ball, cupAt(state.cup));
   deck.setActive(state.cup);
-  placeBall(); placeCamera(); showAim();
-  if (state.grid) grid.show(state.ball, cupAt(state.cup), { stimp: state.stimp }); else grid.hide();
-  tool.setEnabled(true);
+  placeBall(); aim.hide(); grid.hide(); tool.setEnabled(false);
   $('rMode').textContent = modeLine();
+  // the grid, the line and the tool come up once the camera has arrived
+  placeCamera({ done: () => {
+    if (state.phase !== 'address') return;
+    showAim();
+    if (state.grid) grid.show(state.ball, cupAt(state.cup), { stimp: state.stimp });
+    tool.setEnabled(true);
+  } });
 }
 const modeLine = () => (state.mode === 'free' ? `Free putting · hole ${state.cup + 1}` : state.drill.status());
 
@@ -132,13 +177,42 @@ function shapeFor(drill) {
 function reshape({ instant = false } = {}) {
   const S = shapeFor();
   state.stimp = Math.min(state.stimp, S.maxStimp);
-  deck.setShape(S, { instant });
-  deck.marks({ lane: S.drills.includes('lane'), circles: S.drills.includes('circles') });
   if (state.shape === 'shuffle') state.recent.push(S);
-  renderGreen();
-  if (instant) return;
-  state.phase = 'shaping'; tool.setEnabled(false); grid.hide(); aim.hide();
+  const go = () => {
+    deck.setShape(S, { instant }); state.moved = true;
+    deck.marks({ lane: S.drills.includes('lane'), circles: S.drills.includes('circles') });
+    renderGreen();
+    if (!instant) hum(2.0);
+  };
+  if (instant) { go(); return; }
+  state.phase = 'shaping'; state.moved = false; tool.setEnabled(false); grid.hide(); aim.hide();
   $('rResult').textContent = 'The green is moving…'; $('rResult').className = 'pResult';
+  // the camera lifts to watch it move (a setting), then glides back down behind the ball
+  if (prefs.watch) { const o = overview(); camTo(o.pos, o.look, { dur: 1.7, lift: 0, done: go }); } else go();
+}
+
+/* ---------- the actuators' hum while the green moves (synthesised; Sound in the Green panel) ---------- */
+const audio = { ctx: null };
+addEventListener('pointerdown', () => {
+  try { if (!audio.ctx) audio.ctx = new (window.AudioContext || window.webkitAudioContext)(); else if (audio.ctx.state === 'suspended') audio.ctx.resume(); } catch (e) { audio.ctx = null; }
+}, { passive: true });
+function hum(sec) {
+  const ctx = audio.ctx; if (!ctx || !prefs.sound || window.__lowq) return;
+  const t = ctx.currentTime, out = ctx.createGain(), lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass'; lp.frequency.value = 260; lp.Q.value = 0.7;
+  out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(0.07, t + 0.3); out.gain.setValueAtTime(0.07, t + sec - 0.35); out.gain.linearRampToValueAtTime(0, t + sec + 0.2);
+  lp.connect(out).connect(ctx.destination);
+  for (const [f, type, g] of [[52, 'sawtooth', 0.6], [78.5, 'sawtooth', 0.35], [104, 'triangle', 0.25]]) {
+    const o = ctx.createOscillator(), og = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f * 0.94, t); o.frequency.linearRampToValueAtTime(f, t + 0.5);
+    og.gain.value = g; o.connect(og).connect(lp); o.start(t); o.stop(t + sec + 0.3);
+  }
+  // a soft hydraulic hiss under it
+  const len = Math.floor(ctx.sampleRate * (sec + 0.3)), buf = ctx.createBuffer(1, len, ctx.sampleRate), dd = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) dd[i] = Math.random() * 2 - 1;
+  const n = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), ng = ctx.createGain();
+  n.buffer = buf; bp.type = 'bandpass'; bp.frequency.value = 1100; bp.Q.value = 0.8;
+  ng.gain.setValueAtTime(0, t); ng.gain.linearRampToValueAtTime(0.012, t + 0.4); ng.gain.linearRampToValueAtTime(0, t + sec + 0.2);
+  n.connect(bp).connect(ng).connect(ctx.destination); n.start(t);
 }
 function setMode(m) {
   if (state.phase === 'rolling') return;
@@ -167,6 +241,7 @@ function renderGreen() {
   $('greenText').textContent = `${S.id === 'shuffle' ? `Shuffle ${S.seed}` : S.name} · ${DG.SEVERITY[state.strength].name} · ${state.stimp}`;
   const press = (k, v) => document.querySelectorAll(`#green .cchips[data-k="${k}"] button`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
   press('shape', state.shape); press('strength', state.strength); press('grid', state.grid ? 'on' : 'off');
+  press('watch', prefs.watch ? 'on' : 'off'); press('sound', prefs.sound ? 'on' : 'off');
   $('btnShuffle').setAttribute('aria-pressed', String(state.shape === 'shuffle'));
   $('btnShuffle').textContent = state.shape === 'shuffle' ? `Shuffle ${state.seed} · again for a new one` : 'Shuffle: a new shape';
   const out = k => document.querySelector(`#green .cstep[data-k="${k}"] output`);
@@ -179,6 +254,7 @@ document.querySelectorAll('#green .cchips[data-k="shape"] button').forEach(b => 
 $('btnShuffle').onclick = () => { if (!canChange()) return; if (state.shape === 'shuffle') state.seed++; state.shape = 'shuffle'; reshape(); };
 document.querySelectorAll('#green .cchips[data-k="strength"] button').forEach(b => b.onclick = () => { if (!canChange()) return; state.strength = b.dataset.v; reshape(); });
 document.querySelectorAll('#green .cchips[data-k="grid"] button').forEach(b => b.onclick = () => { state.grid = b.dataset.v === 'on'; renderGreen(); if (state.phase === 'address') address({ keepAim: true }); });
+for (const k of ['watch', 'sound']) document.querySelectorAll(`#green .cchips[data-k="${k}"] button`).forEach(b => b.onclick = () => { prefs[k] = b.dataset.v === 'on'; savePrefs(); renderGreen(); });
 document.querySelectorAll('#green .cstep button').forEach(b => b.onclick = () => {
   const k = b.parentElement.dataset.k, d = +b.dataset.d;
   if (k === 'stimp') { state.stimp = Math.max(STIMP_MIN, Math.min(maxStimp(), state.stimp + d * 0.5)); grid.setStimp(state.stimp); }
@@ -257,8 +333,9 @@ function step(dt) {
       finish();
     }
   } else if (state.phase === 'shaping') {
-    placeBall(); if (!deck.busy) address({ keepAim: true });
+    placeBall(); if (state.moved && !deck.busy) address({ keepAim: true });
   }
+  tickCam(dt);
   if (state.grid && state.phase === 'address') grid.tick(dt);
 }
 let fitW = 0, fitH = 0;
@@ -266,7 +343,7 @@ function fit() {
   const w = stage.clientWidth, h = stage.clientHeight;
   if (!w || !h || (w === fitW && h === fitH)) return;
   fitW = w; fitH = h; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
-  grid.resize(); if (state.phase === 'address') placeCamera();
+  grid.resize(); if (state.phase === 'address' && !moving()) placeCamera({ instant: true });
 }
 let last = performance.now();
 function frame(now) {
@@ -281,7 +358,8 @@ window.__putt = {
   shoot(pct, ideal = true) { tool.setPct(pct, { silent: true }); putt({ pct, ideal }); },
   setShape(shape, strength = state.strength, seed = state.seed) { state.shape = shape; state.strength = strength; state.seed = seed; reshape({ instant: true }); address(); },
   place(x, z, cup = state.cup) { state.ball = [x, z]; state.cup = cup; address(); },
-  pose() { placeCamera(); },
+  pose() { placeCamera({ instant: true }); },
+  get moving() { return moving(); }, prefs,
 };
 
 keepAwake();

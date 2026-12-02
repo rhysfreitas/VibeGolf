@@ -44,11 +44,29 @@ for (const [w, h] of (process.env.SIZES || '844x390,667x375,1280x800').split(','
     const r = await pg.evaluate(() => { const P = window.__putt; P.place(-2, 6, 3); P.shoot(30, true); window.__advance(9, 3); return { phase: P.state.phase, result: document.getElementById('rResult').textContent }; });
     console.log('putt:', JSON.stringify(r)); await shot(pg, `after-putt-${w}x${h}`);
     for (const m of ['pace', 'circle', 'lag']) {
-      await pg.evaluate(m => { window.__putt.setMode(m); window.__advance(3, 6); }, m);
+      await pg.evaluate(m => { window.__putt.setMode(m); window.__advance(6.5, 6); }, m);
       await shot(pg, `${m}-${w}x${h}`);
       const r2 = await pg.evaluate(() => { const P = window.__putt; P.shoot(35, false); window.__advance(10, 4); window.__advance(2); return { mode: document.getElementById('rMode').textContent, result: document.getElementById('rResult').textContent }; });
       console.log(m, JSON.stringify(r2));
     }
+  }
+  if (want('camera')) {
+    // the camera never cuts: step a mode change (lift, reshape, glide back) and a new spot, frame by frame
+    const r = await pg.evaluate(() => {
+      const P = window.__putt, cam = window.__world.camera, out = { steps: [], frames: [] };
+      const run = (sec, tag) => { let last = cam.position.clone(), max = 0, t = 0;
+        for (let i = 0; i < sec * 30; i++) { window.__advance(1 / 30); t += 1 / 30; const d = cam.position.distanceTo(last); max = Math.max(max, d); last = cam.position.clone();
+          if (P.state.phase === 'address' && !P.moving && !out[tag]) out[tag] = +t.toFixed(2); }
+        out.steps.push({ tag, maxStep: +max.toFixed(3) }); };
+      P.setMode('free'); window.__advance(3); P.state.phase = 'address';
+      P.setMode('pace'); run(7, 'paceReadyAt');
+      P.place(5, -6, 7); run(3, 'placeReadyAt');
+      return out;
+    });
+    console.log('camera', JSON.stringify(r));
+    // frames of the lift for a look: free putting, then make circle called
+    await pg.evaluate(() => { window.__putt.setMode('free'); window.__advance(6); window.__putt.place(8, 8, 6); window.__advance(3); window.__putt.setMode('circle'); });
+    for (const [i, t] of [[1, 0.7], [2, 0.9], [3, 1.4], [4, 2.0]]) { await pg.evaluate(t => window.__advance(t, 3), t); await shot(pg, `lift-${i}-${w}x${h}`); }
   }
   if (w === 1280 && want('overview')) {
     for (const [name, pos, look] of [['over', [-30, 22, 30], [2, 0, -2]], ['machinery', [4, 2.4, 25], [0, 0.4, 8]], ['side', [-36, 4, -2], [0, 0, -2]]]) {
