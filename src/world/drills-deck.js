@@ -30,6 +30,7 @@ export function createDrillsDeck({ root, M, BASIC, padY = 0, coarse = false, gls
     let x = pos.getX(i) + X0 + NX * STEP / 2, z = pos.getZ(i) + Z0 + NZ * STEP / 2;
     if (!DG.onDeck(x, z)) { const th = Math.atan2(z, x), r = DG.edgeRadius(th) + DG.COLLAR; x = r * Math.cos(th); z = r * Math.sin(th); }
     LX[i] = x; LZ[i] = z; edge[i] = DG.edgeDist(x, z);
+    pos.setX(i, x); pos.setZ(i, z);       // the corners outside the outline fold onto it (they used to stay put: a turf rectangle)
   }
   geo.setAttribute('aEdge', new THREE.BufferAttribute(edge, 1));
   const hA = new Float32Array(N), hB = new Float32Array(N);
@@ -67,7 +68,9 @@ export function createDrillsDeck({ root, M, BASIC, padY = 0, coarse = false, gls
       col *= clamp(1.0 + 8.0 * rake - 2.0 * (1.0 - n.y), 0.5, 1.6);
       diffuseColor.rgb = col;`);
   };
-  const turfMesh = new THREE.Mesh(geo, turf); turfMesh.receiveShadow = true; group.add(turfMesh);
+  // no sun shadows on the putting surface: the campus key light is the masts behind the range's tee, and the shadows of
+  // trees and poles 100 m off lay dark bands across the green that read as contour
+  const turfMesh = new THREE.Mesh(geo, turf); group.add(turfMesh);
 
   /* ---------- the steel edge, its LED line, and the pad round it ---------- */
   const NE = 240, edgeAt = k => { const th = k / NE * Math.PI * 2, r = DG.edgeRadius(th) + DG.COLLAR; return [r * Math.cos(th), r * Math.sin(th)]; };
