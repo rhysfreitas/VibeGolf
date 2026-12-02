@@ -8,9 +8,10 @@
 //   deck.busy                        true while it moves
 //   deck.setActive(i) · deck.facePins(x, z) · deck.marks({ lane, circles }) · deck.tick(now)
 //
-// The look: a raised deck with a steel edge 0.6 m over the pad, a cool LED line under its lip, a service trench along
-// the south side where the actuator heads rise and fall with the green, a lit panel naming the shape, nine white-lined
-// cups each with a short practice pin (the hole in play's pennant yellow), and low lamps either side raking across the turf so the contour reads without the grid.
+// The look: a raised deck with a slim brushed-aluminium frame 0.6 m over the pad, a dark gap at the turf and a soft LED
+// line under its lip, a paved walkway round it, nine white-lined cups each with a short practice pin (the hole in play's
+// pennant yellow), a lit panel naming the shape, and the floods from its own two masts. The actuators are under the
+// deck: heard when it moves, not seen (Rhys, 2 December: the trench that showed their heads was taken out).
 import * as DG from '../putting/drills-green.js';
 
 export function createDrillsDeck({ root, M, BASIC, padY = 0, coarse = false, glsl = '', glow = () => {}, floods = [] }) {
@@ -102,39 +103,8 @@ export function createDrillsDeck({ root, M, BASIC, padY = 0, coarse = false, gls
     }
   }
 
-  /* ---------- the service trench along the south side, the actuator heads on show ---------- */
-  const southEdge = x => { // the deck's outer edge on the south side at local x (bisection on the angle)
-    let a = 0.05, b = Math.PI - 0.05; const f = th => (DG.edgeRadius(th) + DG.COLLAR) * Math.cos(th) - x;
-    for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (f(m) > 0) a = m; else b = m; }
-    const th = (a + b) / 2; return (DG.edgeRadius(th) + DG.COLLAR) * Math.sin(th);
-  };
-  const ACT = []; for (let x = -15; x <= 17; x += 1.6) ACT.push([x, southEdge(x)]);
-  { // the trench: a dark grated strip following the edge
-    const P = [], I = [];
-    ACT.forEach(([x, z], i) => { P.push(x, padY + 0.015, z + 0.15, x, padY + 0.015, z + 1.55); if (i) { const a = (i - 1) * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } });
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
-    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64; const c = cv.getContext('2d');
-    c.fillStyle = '#0d1114'; c.fillRect(0, 0, 64, 64); c.fillStyle = '#2a3238'; for (let i = 0; i < 64; i += 8) c.fillRect(i, 0, 3, 64);
-    const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.encoding = THREE.sRGBEncoding;
-    const uv = []; ACT.forEach((_, i) => uv.push(i * 4, 0, i * 4, 4)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, metalness: 0.5 })); m.receiveShadow = true; group.add(m);
-  }
-  const rodGeo = new THREE.CylinderGeometry(0.07, 0.07, 1, 10); rodGeo.translate(0, 0.5, 0);
-  const headGeo = new THREE.BoxGeometry(0.42, 0.14, 0.42);
-  const rods = new THREE.InstancedMesh(rodGeo, new THREE.MeshStandardMaterial({ color: 0x7d868e, metalness: 0.6, roughness: 0.35 }), ACT.length);
-  const heads = new THREE.InstancedMesh(headGeo, new THREE.MeshStandardMaterial({ color: 0x1b2127, metalness: 0.6, roughness: 0.4, emissive: new THREE.Color(0x0c2a3a) }), ACT.length);
-  const lamps = new THREE.InstancedMesh(new THREE.BoxGeometry(0.3, 0.02, 0.05), new THREE.MeshBasicMaterial({ color: 0x5fd0ff, toneMapped: false }), ACT.length);
-  rods.castShadow = heads.castShadow = true; group.add(rods, heads, lamps);
+  // (no service trench: Rhys, 2 December, the actuators are under the green, so they're inferred, heard not seen)
   const mq = new THREE.Matrix4(), q0 = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
-  function actuators(hAt) {
-    ACT.forEach(([x, z], i) => {
-      const h = Math.min(0.5, 0.12 + (hAt(x, z - 1.2) + 0.5) * 0.4), zz = z + 0.85;   // the heads ride with the green's edge, under its lip
-      rods.setMatrixAt(i, mq.compose(v.set(x, padY, zz), q0, new THREE.Vector3(1, h, 1)));
-      heads.setMatrixAt(i, mq.compose(v.set(x, padY + h + 0.07, zz), q0, one));
-      lamps.setMatrixAt(i, mq.compose(v.set(x, padY + h + 0.07, zz - 0.215), q0, one));
-    });
-    rods.instanceMatrix.needsUpdate = heads.instanceMatrix.needsUpdate = lamps.instanceMatrix.needsUpdate = true;
-  }
 
   /* ---------- the cups: white liners, dark holes, and a short practice-green pin in every one ---------- */
   // Rhys (2 December): little pins in all nine holes so it reads as a practice green. Knee-high sticks with a
@@ -272,7 +242,7 @@ export function createDrillsDeck({ root, M, BASIC, padY = 0, coarse = false, gls
     for (let i = 0; i < N; i++) pos.setY(i, TOP + hA[i] + (hB[i] - hA[i]) * k);
     pos.needsUpdate = true; geo.computeVertexNormals(); geo.computeBoundingSphere();
   }
-  function all(hAt, k) { applyMesh(k); edgeRibbons(hAt); actuators(hAt); cups(hAt); marks(hAt); }
+  function all(hAt, k) { applyMesh(k); edgeRibbons(hAt); cups(hAt); marks(hAt); }
   function setShape(S, { instant = false } = {}) {
     if (busy) { fill(hA, cur); prev = null; busy = false; }       // a reshape mid-move finishes at once first
     prev = cur; cur = S; drawPanel(S);
