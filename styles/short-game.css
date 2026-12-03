@@ -24,3 +24,21 @@
 #rotate[hidden] { display: none; }
 #rotate b { font-family: var(--f-data); font-size: 18px; letter-spacing: 0.06em; text-transform: uppercase; }
 #rotate span { font-size: 13.5px; line-height: 1.45; }
+/* the corner map: the grouping round the target */
+.gmap { position: fixed; left: max(12px, env(safe-area-inset-left, 0px)); top: calc(env(safe-area-inset-top, 0px) + 52px); width: 128px; padding: 3px; z-index: 4; cursor: pointer; display: flex; flex-direction: column; gap: 3px; }
+.gmap canvas { display: block; width: 100%; height: 104px; border-radius: 6px; }
+.gmap.big { width: 232px; }
+.gmap.big canvas { height: 196px; }
+.gmCap { display: flex; align-items: flex-start; gap: 4px; padding: 0 3px 2px; font-family: var(--f-data); font-size: 10.5px; line-height: 1.25; letter-spacing: 0.02em; color: #e8ebe6; }
+.gmCap span { flex: 1 1 auto; }
+.gmCap button { flex: none; font: inherit; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--sage); background: none; border: 0; padding: 0 0 0 2px; cursor: pointer; }
+.gmCap button[hidden] { display: none; }
+@media (max-height: 380px) { .gmap canvas { height: 88px; } .gmap.big canvas { height: 170px; } }
+@media (min-width: 1000px) and (min-height: 600px) { .gmap { width: 180px; top: calc(env(safe-area-inset-top, 0px) + 66px); } .gmap canvas { height: 150px; } .gmap.big { width: 300px; } .gmap.big canvas { height: 260px; } }
+/* the pin picker: one of the five holes (the full flagstick moves to it); hidden in Landing spot */
+.pinRow { display: flex; align-items: center; gap: 4px; padding: 3px 4px 3px 9px; border-radius: 999px; }
+.pinRow[hidden] { display: none; }
+.pinRow span { font-family: var(--f-data); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sage); margin-right: 2px; }
+.pinRow button { flex: 1 1 0; min-width: 26px; height: 26px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.06); color: #e8ebe6; font-family: var(--f-data); font-size: 13px; font-weight: 600; cursor: pointer; padding: 0; }
+.pinRow button[aria-pressed="true"] { background: #f2c81e; border-color: #f2c81e; color: #14201a; }
+@media (max-height: 380px) { .pinRow button { height: 23px; font-size: 12px; } }

@@ -7,7 +7,8 @@
 // The page's frame is the campus slid so the table's centre is the origin (STATIONS.short): x east, z south.
 import { createPracticeGround } from '../world/practice-ground.js';
 import * as T from './table.js';
-import { createSession, lookOf, pickLook, pickRing, ringAt, freeResult, freeText, landingResult, landingText, releaseOf, toolOnly, MODES } from './session.js';
+import { createSession, lookOf, pickLook, pickRing, ringAt, freeResult, freeText, landingResult, landingText, releaseOf, toolOnly, groupPoint, MODES } from './session.js';
+import { createGroupMap } from './group-map.js';
 import { simulate } from '../physics.js';
 import { lieShot } from '../lie.js';
 import { amateurMiss } from '../minigames/aim.js';
@@ -49,6 +50,7 @@ const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs
 const state = {
   mode: 'free', spot: 35, pin: 0, lie: 'fairway', stimp: 10, severity: 'tour', shapeId: 'tour', seed: 1,
   ring: null, aim: 0, flight: null, last: null, shots: [], tracers: [], prevLook: null, resultT: 0, lookN: 1,
+  group: [],                                   // every shot this visit against its own target (the corner map)
 };
 const MOVING_TXT = 'The table is turning…';
 const R_ = T.rng((Date.now() & 0xffff) + 7);
@@ -145,7 +147,7 @@ function placeBall() {
     ballSpot = [x, z];
   }
   state.aim = 0;
-  table.setActive(state.pin);
+  table.setActive(state.pin); renderPins();
   seedSwing();
   refreshAim();
 }
@@ -255,6 +257,13 @@ function finishShot() {
     $('rNote').hidden = true;
   }
   $('rResult').textContent = txt; $('rResult').className = `pResult${good ? ' good' : ''}`;
+  // the grouping: where it finished (or came down, in Landing spot) against this shot's own target and line
+  {
+    const tg = state.mode === 'landing' && f.ring ? [f.ring.x, f.ring.z] : T.holeAt(f.pin, f.look.ang), R2 = [rest[0], rest[2]];
+    const g = { id: ++groupN, spot: f.spot, mode: state.mode, club: f.club, holed, p: holed ? { along: 0, side: 0 } : groupPoint(start, tg, R2) };
+    if (state.mode === 'landing') { g.land = groupPoint(start, tg, [land[0], land[2]]); g.inRing = !!res.inRing; }
+    state.group.push(g); if (state.group.length > 300) state.group.shift();
+  }
   restDisc.position.set(rest[0], rest[1] + 0.03, rest[2]); restDisc.visible = !holed;
   const yd1 = v => Math.round(v * 10) / 10;
   const out = { carry: yd1(Math.hypot(land[0] - start[0], land[2] - start[1]) / YD), total: yd1(Math.hypot(rest[0] - start[0], rest[2] - start[1]) / YD), offline: 0,
@@ -265,6 +274,20 @@ function finishShot() {
   session.done();
   state.resultT = 0;
   $('btnAgain').hidden = false;
+}
+
+let groupN = 0;
+
+/* ---------- the corner map: the group at this spot in this mode, round what you're aiming at now ---------- */
+const GROUP_N = 12;
+const groupNow = () => state.group.filter(g => g.spot === state.spot && g.mode === state.mode).slice(-GROUP_N);
+const gmap = createGroupMap({ wrap: $('gmap'), canvas: $('gmapC'), caption: $('gmapCap'), onClear: () => { state.group = state.group.filter(g => !(g.spot === state.spot && g.mode === state.mode)); } });
+function drawMap(ang) {
+  const look = { ...session.look, ang }, sp = ballSpot || (() => { const s = T.spotAt(state.spot, look); return [s.x, s.z]; })();
+  const ring = state.mode === 'landing' && state.ring ? ringAt(state.ring, ang) : null;
+  const target = ring ? [ring.x, ring.z] : T.holeAt(state.pin, ang);
+  const holes = T.HOLES.map((h, i) => { const [x, z] = T.holeAt(i, ang); return { n: i + 1, x, z, active: !ring && i === state.pin }; });
+  gmap.draw({ ang, from: sp, target, mode: state.mode, ring: ring && ring.r, shots: groupNow(), holes });
 }
 
 /* ---------- between shots: Again (the same shot) or a New look (the table turns and reshapes) ---------- */
@@ -312,7 +335,16 @@ function setSpot(yd, { keepLook = false } = {}) {
   if (!keepLook && session.phase !== 'moving') { if (session.phase === 'result') session.next(); arrive(); }
   holdStance(); renderTable();
 }
-function setPin(i) { state.pin = i; table.setActive(i); state.aim = 0; holdStance(); seedSwing(); refreshAim(); }
+function setPin(i) {
+  if (session.phase === 'flight') return;
+  if (session.phase === 'result') session.next();            // a new target: back to the ball now (no 3 s wait)
+  state.pin = i; table.setActive(i); state.aim = 0; renderPins(); holdStance(); seedSwing(); refreshAim();
+}
+function renderPins() {
+  $('pinRow').hidden = state.mode === 'landing';
+  document.querySelectorAll('#pinRow button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.pin === state.pin)));
+}
+document.querySelectorAll('#pinRow button').forEach(b => b.onclick = () => { if (!busy() && +b.dataset.pin !== state.pin) setPin(+b.dataset.pin); });
 
 /* ---------- the readout's mode line ---------- */
 function renderMode() {
@@ -386,7 +418,7 @@ function setMode(m) {
   state.mode = m;
   document.querySelectorAll('#practice .pr-card').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
   state.ring = m === 'landing' ? pickRing(spotNow(), session.look, R_) : null;
-  table.setRing(state.ring); state.aim = 0; solveCache.clear();
+  table.setRing(state.ring); state.aim = 0; solveCache.clear(); renderPins();
   holdStance(); seedSwing(); refreshAim();
   try { const q = new URLSearchParams(location.search); q.set('mode', m); history.replaceState(null, '', `?${q}`); } catch (e) { /* file: */ }
 }
@@ -405,7 +437,7 @@ function setMode(m) {
     for (let t = 0.5; t < 160; t += 0.08 + t * 0.004) { const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t; if (y <= ground(x, z)) { hit = [x, z]; break; } }
     if (!hit) return;
     const ang = lookNow().ang;
-    let best = -1, bd = 2.2;
+    let best = -1, bd = 3.0;
     T.HOLES.forEach((h, i) => { const [x, z] = T.holeAt(i, ang), dd = Math.hypot(x - hit[0], z - hit[1]); if (dd < bd) { bd = dd; best = i; } });
     if (best >= 0) { if (best !== state.pin) setPin(best); return; }
     for (const yd of T.SPOTS.slice(1)) if (Math.hypot(hit[0], hit[1] - yd * YD) < 3) { if (yd !== state.spot) setSpot(yd); return; }
@@ -506,6 +538,7 @@ function step(dt) {
   const camD = camera.position.distanceTo(ball.position), pxPerM = innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camD);
   ball.scale.setScalar(Math.max(1, 1.6 / (BALL_R * 2 * pxPerM)));
   tickCam(dt); table.facePins(camera.position.x, camera.position.z);
+  drawMap(cur.ang);
   void tmp;
 }
 let fitW = 0, fitH = 0;
@@ -525,7 +558,7 @@ function frame(now) {
 // test hooks: step the sim; render every Nth step like real play
 window.__advance = (sec, every) => { for (let i = 0; i < sec * 30; i++) { step(1 / 30); if (every && i % every === 0) renderer.render(scene, camera); } renderer.render(scene, camera); };
 window.__short = {
-  state, session, table, prefs, tool, setSpot, setPin, setMode, newLook, again,
+  state, session, table, prefs, tool, gmap, setSpot, setPin, setMode, newLook, again,
   shoot(pct, ideal = true, club = 3) { tool.setAutoAim(false); tool.setClub(club); tool.setPct(pct, { silent: true }); swing({ ...tool.settings, club, pct, ideal }); },
   auto(ideal = true) { tool.setAutoAim(true); swing({ ...tool.settings, ideal }); },
   live(shot) { return session.live(shot); },

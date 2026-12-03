@@ -179,3 +179,22 @@ test('short-game shots go to the recorder as such and stay out of the Bag and Pr
   assert.equal(r.mode, 'short'); assert.equal(r.practice, false); assert.equal(r.result.short.spot, 35);
   assert.equal(practiceShots(rec.shots).length, 0);
 });
+
+test('the grouping: long is up, right is right, against each shot\'s own line', async () => {
+  const S = await import('../src/short/session.js');
+  // hitting north (start south of the pin): a ball east of the pin is right, north of it is long
+  let g = S.groupPoint([0, 30], [0, 0], [2, 0]); assert.ok(Math.abs(g.side - 2) < 1e-9 && Math.abs(g.along) < 1e-9);
+  g = S.groupPoint([0, 30], [0, 0], [0, -1.5]); assert.ok(Math.abs(g.along - 1.5) < 1e-9 && Math.abs(g.side) < 1e-9);
+  // hitting east: a ball south of the pin is right
+  g = S.groupPoint([-30, 0], [0, 0], [0, 1]); assert.ok(Math.abs(g.side - 1) < 1e-9);
+  // the readout agrees (it had left and right swapped)
+  const r = S.freeResult({ start: [0, 30], land: [2, 0], rest: [2, 0], pin: [0, 0] });
+  assert.ok(r.rightFt > 6 && Math.abs(r.longFt) < 0.1);
+  assert.match(S.freeText(r), /right/);
+  // the group's numbers and the line under the map
+  const st = S.groupStats([{ along: 1, side: 0 }, { along: 1, side: 1 }, { along: 1, side: -1 }]);
+  assert.equal(st.n, 3); assert.ok(Math.abs(st.along - 1) < 1e-9 && Math.abs(st.side) < 1e-9);
+  assert.match(S.groupText(st), /3 shots · avg .* ft · centre 3\.3 long/);
+  assert.equal(S.groupText(S.groupStats([])), 'Your group shows here');
+  assert.match(S.groupText(S.groupStats([{ along: -0.9144, side: 0 }]), { mode: 'landing', inRing: 0 }), /0 of 1 in the ring · centre 1\.0 short/);
+});

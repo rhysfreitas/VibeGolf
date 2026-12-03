@@ -29,6 +29,11 @@
     <button class="tbtn" id="btnModes" title="Free practice or Landing spot">Modes</button>
   </div>
 </div>
+<!-- the corner map: your grouping round the pin (or the ring), the line from your ball straight up (src/short/group-map.js) -->
+<div class="gmap glass" id="gmap" title="Your grouping. Tap to enlarge.">
+  <canvas id="gmapC" aria-label="Your grouping round the target: long is up, right is right"></canvas>
+  <div class="gmCap" id="gmapCap"><span data-gm-text></span><button type="button" data-gm-clear hidden title="Clear this group">Clear</button></div>
+</div>
 <!-- the simulated-shot tool (src/sim-tool.js): the wedges and short irons, the swing-length bar down to a short chip -->
 <div id="hitbar"></div>
 <div id="rightDock">
@@ -36,6 +41,7 @@
     <button class="chip wide" id="btnLook" type="button" title="Turn the table and give the green a new shape">New look</button>
     <button class="chip wide" id="btnAgain" type="button" title="The same shot again: the same spot, the same look" hidden>Again</button>
   </div>
+  <div class="pinRow glass" id="pinRow" role="group" aria-label="The pin you're aiming at"><span>Pin</span><button type="button" data-pin="0">1</button><button type="button" data-pin="1">2</button><button type="button" data-pin="2">3</button><button type="button" data-pin="3">4</button><button type="button" data-pin="4">5</button></div>
   <button class="chip wide condChip" id="btnTable" type="button" aria-expanded="false" aria-controls="table" title="The spot, the lie and the table"><span>Table</span><span class="count" id="tableText"></span></button>
   <section id="readout" class="glass sg" aria-live="polite">
     <div class="pMode" id="rMode"></div>

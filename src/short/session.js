@@ -94,6 +94,36 @@ export function pickRing(spot, look, R_) {
 }
 export const ringAt = (ring, ang) => { const [x, z] = T.toWorld(ring.u, ring.w, ang); return { x, z, r: ring.r }; };
 
+/* ---------- the grouping: each shot against its own target, in its own line (long up, right right) ---------- */
+// where p lies from target, along the line from start to target: along + = long, side + = right as you face the target.
+// The map draws every shot this way round the target you're aiming at now, so a group stays a group through new looks.
+export function groupPoint(start, target, p) {
+  const lx = target[0] - start[0], lz = target[1] - start[1], L = Math.hypot(lx, lz) || 1, fx = lx / L, fz = lz / L;
+  const dx = p[0] - target[0], dz = p[1] - target[1];
+  return { along: dx * fx + dz * fz, side: dx * -fz + dz * fx };   // right of (fx, fz) in x east, z south is (-fz, fx)
+}
+// the group's numbers: its centre (the average miss), how far shots finish from the target on average, and the spread
+// about the centre (the average distance from it)
+export function groupStats(pts) {
+  const n = pts.length;
+  if (!n) return { n: 0, along: 0, side: 0, avg: 0, spread: 0 };
+  const along = pts.reduce((a, q) => a + q.along, 0) / n, side = pts.reduce((a, q) => a + q.side, 0) / n;
+  const avg = pts.reduce((a, q) => a + Math.hypot(q.along, q.side), 0) / n;
+  const spread = pts.reduce((a, q) => a + Math.hypot(q.along - along, q.side - side), 0) / n;
+  return { n, along, side, avg, spread };
+}
+// the line under the map: free practice in feet from the pin, landing spot in yards from the ring
+export function groupText(st, { mode = 'free', inRing = 0 } = {}) {
+  if (!st.n) return mode === 'landing' ? 'Land a few in the ring' : 'Your group shows here';
+  const u = mode === 'landing' ? T.YD : FT, unit = mode === 'landing' ? 'yd' : 'ft', f = v => (v / u).toFixed(1);
+  const way = [];
+  if (Math.abs(st.along) / u >= 0.5) way.push(`${f(Math.abs(st.along))} ${st.along > 0 ? 'long' : 'short'}`);
+  if (Math.abs(st.side) / u >= 0.5) way.push(`${f(Math.abs(st.side))} ${st.side > 0 ? 'right' : 'left'}`);
+  const centre = way.length ? `centre ${way.join(', ')}` : 'centred';
+  const head = mode === 'landing' ? `${inRing} of ${st.n} in the ring` : `${st.n} shot${st.n > 1 ? 's' : ''} · avg ${f(st.avg)} ${unit}`;
+  return `${head} · ${centre}`;
+}
+
 /* ---------- the readouts ---------- */
 const FT = 0.3048, yd = m => m / T.YD;
 const r1 = v => Math.round(v * 10) / 10;
@@ -101,10 +131,9 @@ const r1 = v => Math.round(v * 10) / 10;
 export function freeResult({ start, land, rest, pin }) {
   const carry = Math.hypot(land[0] - start[0], land[1] - start[1]), total = Math.hypot(rest[0] - start[0], rest[1] - start[1]);
   const left = Math.hypot(rest[0] - pin[0], rest[1] - pin[1]), roll = Math.hypot(rest[0] - land[0], rest[1] - land[1]);
-  // long or short of the pin along the line from the ball, and which side
-  const lx = pin[0] - start[0], lz = pin[1] - start[1], L = Math.hypot(lx, lz) || 1, along = ((rest[0] - pin[0]) * lx + (rest[1] - pin[1]) * lz) / L;
-  const side = ((rest[0] - pin[0]) * -lz + (rest[1] - pin[1]) * lx) / L;
-  return { leftFt: r1(left / FT), carryYd: r1(yd(carry)), rollYd: r1(yd(roll)), totalYd: r1(yd(total)), longFt: r1(along / FT), rightFt: r1(-side / FT), pinYd: r1(yd(L)) };
+  // long or short of the pin along the line from the ball, and which side (+ right as you look at the pin)
+  const g = groupPoint(start, pin, rest), L = Math.hypot(pin[0] - start[0], pin[1] - start[1]) || 1;
+  return { leftFt: r1(left / FT), carryYd: r1(yd(carry)), rollYd: r1(yd(roll)), totalYd: r1(yd(total)), longFt: r1(g.along / FT), rightFt: r1(g.side / FT), pinYd: r1(yd(L)) };
 }
 export function freeText(r, holed = false) {
   if (holed) return `In the hole · carry ${Math.round(r.carryYd)} · rolled ${r.rollYd.toFixed(1)}`;
