@@ -195,6 +195,6 @@ test('the grouping: long is up, right is right, against each shot\'s own line', 
   const st = S.groupStats([{ along: 1, side: 0 }, { along: 1, side: 1 }, { along: 1, side: -1 }]);
   assert.equal(st.n, 3); assert.ok(Math.abs(st.along - 1) < 1e-9 && Math.abs(st.side) < 1e-9);
   assert.match(S.groupText(st), /3 shots · avg .* ft · centre 3\.3 long/);
-  assert.equal(S.groupText(S.groupStats([])), 'Your group shows here');
+  assert.match(S.groupText(S.groupStats([])), /^Your group for this pin and look/);
   assert.match(S.groupText(S.groupStats([{ along: -0.9144, side: 0 }]), { mode: 'landing', inRing: 0 }), /0 of 1 in the ring · centre 1\.0 short/);
 });

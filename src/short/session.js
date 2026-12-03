@@ -96,7 +96,7 @@ export const ringAt = (ring, ang) => { const [x, z] = T.toWorld(ring.u, ring.w, 
 
 /* ---------- the grouping: each shot against its own target, in its own line (long up, right right) ---------- */
 // where p lies from target, along the line from start to target: along + = long, side + = right as you face the target.
-// The map draws every shot this way round the target you're aiming at now, so a group stays a group through new looks.
+// The map groups exact repeats (the same spot, look and pin or ring) and draws them this way round the target.
 export function groupPoint(start, target, p) {
   const lx = target[0] - start[0], lz = target[1] - start[1], L = Math.hypot(lx, lz) || 1, fx = lx / L, fz = lz / L;
   const dx = p[0] - target[0], dz = p[1] - target[1];
@@ -114,7 +114,7 @@ export function groupStats(pts) {
 }
 // the line under the map: free practice in feet from the pin, landing spot in yards from the ring
 export function groupText(st, { mode = 'free', inRing = 0 } = {}) {
-  if (!st.n) return mode === 'landing' ? 'Land a few in the ring' : 'Your group shows here';
+  if (!st.n) return mode === 'landing' ? 'Your group for this ring shows here' : 'Your group for this pin and look shows here';
   const u = mode === 'landing' ? T.YD : FT, unit = mode === 'landing' ? 'yd' : 'ft', f = v => (v / u).toFixed(1);
   const way = [];
   if (Math.abs(st.along) / u >= 0.5) way.push(`${f(Math.abs(st.along))} ${st.along > 0 ? 'long' : 'short'}`);

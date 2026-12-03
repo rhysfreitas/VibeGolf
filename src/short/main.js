@@ -260,7 +260,7 @@ function finishShot() {
   // the grouping: where it finished (or came down, in Landing spot) against this shot's own target and line
   {
     const tg = state.mode === 'landing' && f.ring ? [f.ring.x, f.ring.z] : T.holeAt(f.pin, f.look.ang), R2 = [rest[0], rest[2]];
-    const g = { id: ++groupN, spot: f.spot, mode: state.mode, club: f.club, holed, p: holed ? { along: 0, side: 0 } : groupPoint(start, tg, R2) };
+    const g = { id: ++groupN, key: groupKey(f.look, f.spot, f.pin, state.mode === 'landing' ? state.ring : null, state.mode), spot: f.spot, mode: state.mode, club: f.club, holed, p: holed ? { along: 0, side: 0 } : groupPoint(start, tg, R2) };
     if (state.mode === 'landing') { g.land = groupPoint(start, tg, [land[0], land[2]]); g.inRing = !!res.inRing; }
     state.group.push(g); if (state.group.length > 300) state.group.shift();
   }
@@ -279,9 +279,16 @@ function finishShot() {
 let groupN = 0;
 
 /* ---------- the corner map: the group at this spot in this mode, round what you're aiming at now ---------- */
+// exact repeats only (Rhys, 2 December): the same spot, the same look (angle and shape) and the same pin (or ring), so a
+// new look, a new pin or a new spot starts a new group; Again goes back to the last one's
 const GROUP_N = 12;
-const groupNow = () => state.group.filter(g => g.spot === state.spot && g.mode === state.mode).slice(-GROUP_N);
-const gmap = createGroupMap({ wrap: $('gmap'), canvas: $('gmapC'), caption: $('gmapCap'), onClear: () => { state.group = state.group.filter(g => !(g.spot === state.spot && g.mode === state.mode)); } });
+function groupKey(look, spot, pin, ring, mode) {
+  const sh = look.shape;
+  return [mode, spot, Math.round(look.ang * 10), sh.id, sh.seed, sh.severity, ring ? `r${ring.u.toFixed(2)},${ring.w.toFixed(2)}` : `p${pin}`].join('|');
+}
+const keyNow = () => groupKey(session.look, state.spot, state.pin, state.mode === 'landing' ? state.ring : null, state.mode);
+const groupNow = () => { const k = keyNow(); return state.group.filter(g => g.key === k).slice(-GROUP_N); };
+const gmap = createGroupMap({ wrap: $('gmap'), canvas: $('gmapC'), caption: $('gmapCap'), onClear: () => { const k = keyNow(); state.group = state.group.filter(g => g.key !== k); } });
 function drawMap(ang) {
   const look = { ...session.look, ang }, sp = ballSpot || (() => { const s = T.spotAt(state.spot, look); return [s.x, s.z]; })();
   const ring = state.mode === 'landing' && state.ring ? ringAt(state.ring, ang) : null;

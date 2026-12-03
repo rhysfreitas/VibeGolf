@@ -1,8 +1,8 @@
 // The short game's corner map (Rhys, 2 December 2026: "a minimap that also displays your grouping relative to the
 // pin"). Top down, centred on what you're aiming at (the pin, or the ring in Landing spot), turned so the line from
 // your ball runs straight up: long is up, short is down, right is right. Each shot is drawn where it finished (or, in
-// Landing spot, where it came down, with a thin line to where it rolled) against its own target and its own line
-// (session.js groupPoint), so a group stays a group through new looks, turns and pins. The green round the target is
+// Landing spot, where it came down, with a thin line to where it rolled) against its target and line (session.js
+// groupPoint). The page passes only exact repeats (the same spot, look and pin or ring), so a new look starts a new group. The green round the target is
 // the table as it stands now, turning in the map while the table turns. A 2D canvas, no Three.js.
 import * as T from './table.js';
 import { groupPoint, groupStats, groupText } from './session.js';
