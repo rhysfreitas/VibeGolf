@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
-import { SETS, COURSES, GAMES, shuffled, order } from '../src/menu-bg.js';
+import { SETS, COURSES, GAMES, PRACTICE, shuffled, order } from '../src/menu-bg.js';
 
 const REPO = new URL('..', import.meta.url).pathname;
 
@@ -14,6 +14,8 @@ test('every picture exists and home holds everything', () => {
   }
   assert.equal(SETS.courses.length, COURSES.length);
   assert.equal(SETS.games.length, GAMES.length);
+  assert.equal(SETS.practice.length, PRACTICE.length);
+  assert.ok(PRACTICE.length > 1); // Rhys: the Practice Ground cycles through several shots of the campus
   for (const f of [...SETS.practice, ...SETS.courses, ...SETS.games]) assert.ok(SETS.home.includes(f), f);
 });
 

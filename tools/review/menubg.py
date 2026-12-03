@@ -1,7 +1,8 @@
 # Menu backgrounds (src/menu-bg.js), saved from renders of the game into assets/bg/ at 1600x900:
 #   python3 tools/review/menubg.py [--sheet]
 # Render first (software GL, a minute or so each; one browser at a time):
-#   node tools/review/range.mjs airF myA --w=1600 --h=900 --tag=bg            the Practice Ground (from the air) and My game
+#   node tools/review/range.mjs airF airE airG pgTee pgDrills pgPutt pgShort2 pgLab myA --w=1600 --h=900 --tag=bg
+#                                                                              the Practice Ground's shots and My game
 #   node tools/review/thumbs.mjs <course> <hole>:<view> --w=1600 --h=900      each course, at its tile's pick (thumbs.mjs PICKS)
 #   node tools/review/games.mjs --only=wide --w=1600 --h=900 --tag=bg --noaim  every mini game, wide, without the aim line
 # Re-run a course's or a game's after its art pass, then this. --sheet writes tools/review/out/menu-bg-sheet.jpg.
@@ -28,7 +29,9 @@ def games():
   src = open(os.path.join(REPO, 'src/menu-bg.js')).read()
   return re.findall(r"'([\w-]+)'", re.search(r'export const GAMES = \[([^\]]+)\]', src).group(1))
 
-JOBS = [('practice', 'range_airF_bg.png'), ('my-game', 'range_myA_bg.png')]
+PRACTICE = {'practice': 'airF', 'practice-air-west': 'airE', 'practice-air-east': 'airG', 'practice-range': 'pgTee',
+  'practice-drills': 'pgDrills', 'practice-putting-course': 'pgPutt', 'practice-short-game': 'pgShort2', 'practice-swing-lab': 'pgLab'}
+JOBS = [(k, f'range_{v}_bg.png') for k, v in PRACTICE.items()] + [('my-game', 'range_myA_bg.png')]
 JOBS += [(f'course-{c}', pick_view(c)) for c in courses()]
 JOBS += [(f'game-{g}', f'game_{g}_wide_bg.png') for g in games()]
 

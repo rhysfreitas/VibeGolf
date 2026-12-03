@@ -4,19 +4,22 @@
 // them on a timer, in a shuffled order that starts somewhere new each visit and never shows the same one twice
 // running. Two fixed layers sit behind the page (z-index -1, under each page's darkening body::before), so it
 // works on iOS too, where a fixed body background doesn't.
-//   home, online   everything: the Practice Ground, every course, every mini game
-//   practice       the campus from the air at dusk          my-game  the tee line and the big screen
+//   home, online   everything: the Practice Ground's shots, every course, every mini game
+//   practice       the campus at dusk: three from the air, the range, the drills green, the putting course,
+//                  the short game and the Swing Lab          my-game  the tee line and the big screen
 //   courses        every course's vista                      games    every mini game, wide
 // No DOM is touched at import, so node tests can read the sets and the order.
 
 export const COURSES = ['aerie', 'redmesa', 'hollowmere', 'reclaim', 'rimeholm', 'emberfell', 'lostvalley', 'halcyon',
   'buriedkingdom', 'wreckersreach', 'eldergrove', 'cloudrest', 'emeraldbay'];
+export const PRACTICE = ['practice', 'practice-air-west', 'practice-air-east', 'practice-range', 'practice-drills',
+  'practice-putting-course', 'practice-short-game', 'practice-swing-lab'];
 export const GAMES = ['shape-it', 'zombie-siege', 'island-hopper', 'horse', 'carnival-booth', 'wedge-ladder', 'golf-bowling'];
 const bg = n => `assets/bg/${n}.jpg`;
-const ALL = [bg('practice'), ...COURSES.map(c => bg('course-' + c)), ...GAMES.map(g => bg('game-' + g))];
+const ALL = [...PRACTICE.map(bg), ...COURSES.map(c => bg('course-' + c)), ...GAMES.map(g => bg('game-' + g))];
 export const SETS = {
   home: ALL, online: ALL,
-  practice: [bg('practice')], 'my-game': [bg('my-game')],
+  practice: PRACTICE.map(bg), 'my-game': [bg('my-game')],
   courses: COURSES.map(c => bg('course-' + c)), games: GAMES.map(g => bg('game-' + g)),
 };
 export const HOLD = 9000, FADE = 2200, FIRST = 700; // ms a picture stays, ms a crossfade takes, ms the first one fades in
