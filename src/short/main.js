@@ -8,7 +8,7 @@
 import { createPracticeGround } from '../world/practice-ground.js';
 import * as T from './table.js';
 import { createSession, lookOf, pickLook, pickRing, ringAt, freeResult, freeText, landingResult, landingText, releaseOf, toolOnly, groupPoint, MODES } from './session.js';
-import { createGroupMap } from './group-map.js';
+import { createGroupMap, CLUB_COLOURS } from './group-map.js';
 import { simulate } from '../physics.js';
 import { lieShot } from '../lie.js';
 import { amateurMiss } from '../minigames/aim.js';
@@ -70,8 +70,9 @@ const landMark = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x
 const restDisc = new THREE.Mesh(new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf5c542, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false }));
 landMark.visible = restDisc.visible = false; landMark.renderOrder = restDisc.renderOrder = 3; scene.add(landMark, restDisc);
 const PR = () => renderer.getPixelRatio();
-function makeTracer() {
-  const mk = (w, o) => { const m = new THREE.LineMaterial({ color: new THREE.Color('#f5c542'), linewidth: w * PR(), transparent: true, opacity: o, depthWrite: false, toneMapped: false }); const l = new THREE.Line2(new THREE.LineGeometry(), m); l.frustumCulled = false; l.renderOrder = 2; l.visible = false; scene.add(l); return l; };
+// a tracer in its club's colour, as on the corner map
+function makeTracer(colour = '#f5c542') {
+  const mk = (w, o) => { const m = new THREE.LineMaterial({ color: new THREE.Color(colour), linewidth: w * PR(), transparent: true, opacity: o, depthWrite: false, toneMapped: false }); const l = new THREE.Line2(new THREE.LineGeometry(), m); l.frustumCulled = false; l.renderOrder = 2; l.visible = false; scene.add(l); return l; };
   const t = { core: mk(2.4, 1), glow: mk(6.5, 0.3) };
   state.tracers.unshift(t);
   while (state.tracers.length > 4) { const o = state.tracers.pop(); for (const l of [o.core, o.glow]) { scene.remove(l); l.geometry.dispose(); l.material.dispose(); } }
@@ -235,7 +236,7 @@ function launch(shot, live, { club = null } = {}) {
   const F = shotFrame(), lie = lieNow(), r = fly(shot, F, true);
   for (const p of r.pts) { p.p[0] += F.bx; p.p[1] += F.by; p.p[2] += F.bz; }
   const li = r.pts.findIndex(p => p.phase !== 'flight');
-  state.flight = { r, t: 0, shot, live, lie, club: clubId, landIdx: li < 0 ? r.pts.length - 1 : li, tracer: makeTracer(), arr: [], from: [F.bx, F.bz], look: { ...session.look }, spot: state.spot, pin: state.pin, ring: state.ring && ringAt(state.ring, lookNow().ang) };
+  state.flight = { r, t: 0, shot, live, lie, club: clubId, landIdx: li < 0 ? r.pts.length - 1 : li, tracer: makeTracer(CLUB_COLOURS[clubId]), arr: [], from: [F.bx, F.bz], look: { ...session.look }, spot: state.spot, pin: state.pin, ring: state.ring && ringAt(state.ring, lookNow().ang) };
   if (spotNow().fixed) bay.shot();
   tool.setEnabled(false); aimLine.hide(); landMark.visible = restDisc.visible = false; $('tagLand').hidden = $('tagRest').hidden = true;
   $('btnAgain').hidden = true; $('rResult').textContent = ''; $('rResult').className = 'pResult';

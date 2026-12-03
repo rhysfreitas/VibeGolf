@@ -10,6 +10,10 @@ import { groupPoint, groupStats, groupText } from './session.js';
 const CELL = 0.25, N = Math.round((2 * T.R) / CELL);
 const PAINT = { green: [96, 160, 72], fringe: [70, 128, 56], runoff: [78, 124, 58], apron: [62, 104, 50], rough: [46, 78, 40], sand: [222, 208, 160] };
 const FT = 0.3048;
+// one colour a club, readable on the green and apart from each other (Rhys, 2 December: "different clubs a different color")
+export const CLUB_COLOURS = { '9i': '#ff6f59', PW: '#ffc23c', GW: '#4fd1ff', SW: '#c77dff', LW: '#ffffff' };
+const clubColour = c => CLUB_COLOURS[c] || '#9fe870';
+const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 
 // the table's surfaces in its own frame, painted once (u across, w down the image)
 function tableImage() {
@@ -91,34 +95,44 @@ export function createGroupMap({ wrap, canvas, caption, onClear = null }) {
       g.strokeStyle = 'rgba(255,255,255,0.32)'; g.lineWidth = 1; g.setLineDash([2, 3]);
       for (const ft of [3, 6]) { g.beginPath(); g.arc(cx, cy, ft * FT * s, 0, Math.PI * 2); g.stroke(); }
       g.setLineDash([]);
-      g.fillStyle = '#0b0f0c'; g.strokeStyle = '#f2c81e'; g.lineWidth = 1.6;
+      g.fillStyle = '#0b0f0c'; g.strokeStyle = '#ffffff'; g.lineWidth = 1.6;
       g.beginPath(); g.arc(cx, cy, 3, 0, Math.PI * 2); g.fill(); g.stroke();
       const act = holes.find(h => h.active);
-      if (act) { g.font = '700 9px system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#f2c81e'; g.fillText(String(act.n), cx + 6, cy - 6); }
+      if (act) { g.font = '700 9px system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff'; g.fillText(String(act.n), cx + 6, cy - 6); }
     }
-    // the shots: older ones fade, the latest in yellow; one off the map sits on its edge
+    // the shots in their club's colour: older ones fade, the latest larger with a white ring; one off the map sits on
+    // its edge
     const clampIn = ([x, y]) => [Math.max(4, Math.min(W - 4, x)), Math.max(4, Math.min(H - 4, y))];
     shots.forEach((sh, i) => {
-      const latest = i === shots.length - 1, age = shots.length - 1 - i, alpha = latest ? 1 : Math.max(0.35, 0.85 - age * 0.05);
-      const p = clampIn(at(sh.p));
+      const latest = i === shots.length - 1, age = shots.length - 1 - i, alpha = latest ? 1 : Math.max(0.45, 0.9 - age * 0.05);
+      const col = clubColour(sh.club), p = clampIn(at(sh.p));
       if (sh.land) {                                    // landing spot: where it came down, a line to where it rolled
         const l = clampIn(at(sh.land));
-        g.strokeStyle = latest ? 'rgba(245,197,66,0.7)' : `rgba(255,255,255,${alpha * 0.35})`; g.lineWidth = 1;
+        g.strokeStyle = rgba(col, alpha * 0.6); g.lineWidth = 1;
         g.beginPath(); g.moveTo(l[0], l[1]); g.lineTo(p[0], p[1]); g.stroke();
-        g.fillStyle = latest ? 'rgba(245,197,66,0.6)' : `rgba(255,255,255,${alpha * 0.4})`;
+        g.fillStyle = rgba(col, alpha * 0.6);
         g.beginPath(); g.arc(p[0], p[1], 1.6, 0, Math.PI * 2); g.fill();
       }
       const q = sh.land ? clampIn(at(sh.land)) : p;
-      g.fillStyle = latest ? '#f5c542' : `rgba(255,255,255,${alpha})`;
-      g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = 1;
-      g.beginPath(); g.arc(q[0], q[1], latest ? 3.4 : 2.6, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = rgba(col, alpha);
+      g.strokeStyle = latest ? '#ffffff' : 'rgba(0,0,0,0.6)'; g.lineWidth = latest ? 1.6 : 1;
+      g.beginPath(); g.arc(q[0], q[1], latest ? 3.8 : 2.7, 0, Math.PI * 2); g.fill(); g.stroke();
     });
-    // the group's centre
-    const cpts = mode === 'landing' ? shots.map(sh => sh.land || sh.p) : pts, cst = groupStats(cpts);
-    if (cst.n >= 3) {
-      const [x, y] = at(cst); g.strokeStyle = '#ff8a5c'; g.lineWidth = 1.8;
-      g.beginPath(); g.moveTo(x - 4, y - 4); g.lineTo(x + 4, y + 4); g.moveTo(x + 4, y - 4); g.lineTo(x - 4, y + 4); g.stroke();
+    // each club's centre, once it has three shots: a cross in its colour
+    const spot = sh => (mode === 'landing' ? sh.land || sh.p : sh.p);
+    const clubs = [...new Set(shots.map(sh => sh.club))];
+    for (const c of clubs) {
+      const cs = groupStats(shots.filter(sh => sh.club === c).map(spot));
+      if (cs.n < 3) continue;
+      const [x, y] = at(cs), cross = () => { g.beginPath(); g.moveTo(x - 4.5, y - 4.5); g.lineTo(x + 4.5, y + 4.5); g.moveTo(x + 4.5, y - 4.5); g.lineTo(x - 4.5, y + 4.5); g.stroke(); };
+      g.strokeStyle = 'rgba(0,0,0,0.7)'; g.lineWidth = 3.6; cross();
+      g.strokeStyle = clubColour(c); g.lineWidth = 1.8; cross();
     }
+    const cst = groupStats(shots.map(spot));
+    // the key: each club in the group, its colour and how many
+    const keyEl = caption.querySelector('[data-gm-key]');
+    keyEl.hidden = !clubs.length;
+    keyEl.innerHTML = clubs.map(c => `<span><i style="background:${clubColour(c)}"></i>${c} ${shots.filter(sh => sh.club === c).length}</span>`).join('');
     const inRing = shots.filter(sh => sh.inRing).length;
     caption.querySelector('[data-gm-text]').textContent = groupText(mode === 'landing' ? cst : st, { mode, inRing });
     caption.querySelector('[data-gm-clear]').hidden = !shots.length;
