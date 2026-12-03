@@ -1,0 +1,26 @@
+/* The short-game turntable (short-game.html): range.css's frame and fly-out, the drills green's readout. */
+#hitbar .st-seg { display: none; }                 /* Normal / Punch / Stinger: a chip is a chip */
+#readout.sg { cursor: default; gap: 4px; min-height: 0; }
+.pMode { font-family: var(--f-data); font-size: 11.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sage); line-height: 1.3; }
+.pResult { font-family: var(--f-data); font-size: 15px; font-weight: 600; line-height: 1.3; min-height: 1.3em; }
+.pResult.good { color: var(--flag); }
+.pNote { font-family: var(--f-data); font-size: 11px; letter-spacing: 0.04em; color: #9fd3ff; line-height: 1.3; }
+.sgRow { display: flex; gap: 6px; }
+.sgRow .chip { flex: 1 1 0; justify-content: center; }
+#table { box-sizing: border-box; width: min(640px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))); }
+.ccols.three { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.cchips.wrap { flex-wrap: wrap; }
+.cchips.wrap button { flex: 1 0 calc(33% - 4px); }
+#table .cgrp { gap: 3px; }
+#table .ccol { gap: 6px; }
+#table .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#table .hint { font-size: 11px; color: var(--sage); line-height: 1.3; }
+@media (max-height: 420px) {
+  #table .cchips button { height: 24px; font-size: 11px; }
+  #table .cstep button { height: 24px; }
+  #table h2 { font-size: 12.5px; }
+}
+#rotate { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(300px, calc(100% - 32px)); z-index: 30; padding: 18px; display: flex; flex-direction: column; gap: 8px; text-align: center; }
+#rotate[hidden] { display: none; }
+#rotate b { font-family: var(--f-data); font-size: 18px; letter-spacing: 0.06em; text-transform: uppercase; }
+#rotate span { font-size: 13.5px; line-height: 1.45; }

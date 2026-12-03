@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1b17">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="VibeGolf">
+<title>Short game · VibeGolf</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@400;500;600;700&family=Hanken+Grotesk:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="styles/range.css">
+<link rel="stylesheet" href="styles/shared.css">
+<link rel="stylesheet" href="styles/coach.css">
+<link rel="stylesheet" href="styles/short-game.css">
+</head>
+<body>
+<div id="stage"></div>
+<div id="top">
+  <div class="brand glass">
+    <b>Short game</b>
+    <button class="lm-btn status" id="lmBtn" title="Launch monitor"><i class="dot" id="lmDot"></i><span id="lmText">R10 offline · simulated shots</span></button>
+  </div>
+  <div class="tools glass">
+    <a class="menu-link" href="practice.html" title="Back to the Practice Ground" aria-label="Practice"><span class="mlong">Practice</span><span class="mshort" aria-hidden="true">‹</span></a>
+    <button class="tbtn" id="btnModes" title="Free practice or Landing spot">Modes</button>
+  </div>
+</div>
+<!-- the simulated-shot tool (src/sim-tool.js): the wedges and short irons, the swing-length bar down to a short chip -->
+<div id="hitbar"></div>
+<div id="rightDock">
+  <div class="sgRow">
+    <button class="chip wide" id="btnLook" type="button" title="Turn the table and give the green a new shape">New look</button>
+    <button class="chip wide" id="btnAgain" type="button" title="The same shot again: the same spot, the same look" hidden>Again</button>
+  </div>
+  <button class="chip wide condChip" id="btnTable" type="button" aria-expanded="false" aria-controls="table" title="The spot, the lie and the table"><span>Table</span><span class="count" id="tableText"></span></button>
+  <section id="readout" class="glass sg" aria-live="polite">
+    <div class="pMode" id="rMode"></div>
+    <div class="pResult" id="rResult"></div>
+    <div class="pNote" id="rNote" hidden></div>
+  </section>
+</div>
+
+<!-- the table's fly-out: discreet, chips and steppers (no wheel to turn on screen) -->
+<aside class="sheet right glass cond" id="table" hidden aria-label="The table">
+  <h2>The table <button class="x" data-close="table" aria-label="Close">×</button></h2>
+  <div class="ccols three">
+    <div class="ccol">
+      <div class="cgrp"><span class="lbl">Spot</span><div class="cchips wrap" data-k="spot"></div></div>
+      <div class="cgrp" id="lieGrp"><span class="lbl">Lie</span><div class="cchips wrap" data-k="lie"><button type="button" data-v="fairway">Fairway</button><button type="button" data-v="rough">Rough</button><button type="button" data-v="sand">Sand</button><button type="button" data-v="desert">Native</button></div><span class="hint" id="lieHint" hidden>On the table's apron: the lie is what the turn leaves.</span></div>
+    </div>
+    <div class="ccol">
+      <div class="cgrp"><span class="lbl">Turn</span><div class="cstep" data-k="turn"><button type="button" data-d="-1" aria-label="Turn left">‹</button><output></output><button type="button" data-d="1" aria-label="Turn right">›</button></div></div>
+      <div class="cgrp"><span class="lbl">Shape</span>
+        <div class="cchips wrap" data-k="shape"><button type="button" data-v="flat">Flat</button><button type="button" data-v="tour">Tour</button><button type="button" data-v="biarritz">Biarritz</button><button type="button" data-v="plateau">Plateau</button><button type="button" data-v="shuffle" id="btnShuffle">Shuffle</button></div></div>
+      <div class="cgrp"><span class="lbl">Strength</span><div class="cchips" data-k="strength"><button type="button" data-v="gentle">Gentle</button><button type="button" data-v="tour">Tour</button><button type="button" data-v="wild">Wild</button></div></div>
+    </div>
+    <div class="ccol">
+      <div class="cgrp"><span class="lbl">Green speed</span><div class="cstep" data-k="stimp"><button type="button" data-d="-1" aria-label="Slower">−</button><output></output><button type="button" data-d="1" aria-label="Faster">+</button></div></div>
+      <div class="cgrp"><span class="lbl">New look after every shot</span><div class="cchips" data-k="auto"><button type="button" data-v="off">Off</button><button type="button" data-v="on">On</button></div></div>
+      <div class="cgrp"><span class="lbl">New look moves the spot</span><div class="cchips" data-k="move"><button type="button" data-v="off">Off</button><button type="button" data-v="on">On</button></div></div>
+      <div class="cgrp"><span class="lbl">R10 reads chips from</span><div class="cchips" data-k="r10"><button type="button" data-v="0">Any</button><button type="button" data-v="10">10</button><button type="button" data-v="15">15</button><button type="button" data-v="20">20 yd</button></div></div>
+      <div class="cgrp"><span class="lbl">Actuator hum</span><div class="cchips" data-k="sound"><button type="button" data-v="on">On</button><button type="button" data-v="off">Off</button></div></div>
+    </div>
+  </div>
+</aside>
+
+<!-- the modes -->
+<div id="practice" hidden>
+  <div class="pr-box">
+    <h2>Short game</h2>
+    <div class="pr-cards">
+      <button class="pr-card glass" data-mode="free" aria-pressed="false">
+        <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="13" fill="none" stroke="#a3b59c" stroke-width="1.6" stroke-dasharray="3 3"/><path d="M6 28c6-10 12-14 18-15" fill="none" stroke="#f5c542" stroke-width="2" stroke-linecap="round"/><path d="M24 14V4l6 2.5-6 2.5" fill="none" stroke="#f2c81e" stroke-width="2" stroke-linejoin="round"/></svg>
+        <b>Free practice</b><span>Pick a spot and a pin, hit. New look turns the table and reshapes the green for a different shot.</span></button>
+      <button class="pr-card glass" data-mode="landing" aria-pressed="false">
+        <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><ellipse cx="19" cy="22" rx="10" ry="5" fill="none" stroke="#8fdcff" stroke-width="2"/><path d="M4 26c5-14 10-20 15-20" fill="none" stroke="#f5c542" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 3"/></svg>
+        <b>Landing spot</b><span>Land it in the lit ring. The readout gives the carry against the ring and how far each club rolls out.</span></button>
+    </div>
+  </div>
+</div>
+
+<div class="tag" id="tagLand" hidden></div>
+<div class="tag" id="tagRest" hidden></div>
+<div id="rotate" class="glass" hidden>
+  <b>Turn your phone sideways</b>
+  <span>VibeGolf is laid out for landscape, like a launch monitor setup.</span>
+  <button class="ghost" id="rotateOk">Continue anyway</button>
+</div>
+<div id="toast" class="glass"></div>
+
+<script src="vendor/three-r147/three.min.js"></script>
+<script src="vendor/three-r147/lines/LineSegmentsGeometry.js"></script>
+<script src="vendor/three-r147/lines/LineGeometry.js"></script>
+<script src="vendor/three-r147/lines/LineMaterial.js"></script>
+<script src="vendor/three-r147/lines/LineSegments2.js"></script>
+<script src="vendor/three-r147/lines/Line2.js"></script>
+<script type="module" src="src/short/main.js"></script>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>

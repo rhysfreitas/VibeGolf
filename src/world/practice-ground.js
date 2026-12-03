@@ -2,7 +2,7 @@
 // One campus holds every practice mode, each at its own station:
 //   'tee'   the main tee line (Range, Bag Mapping)          ball at (0, 0)
 //   'lab'   the Swing Lab, a glass studio at the right end   ball at (64, -0.4)
-//   'short' the short-game tee behind the lit hedge          ball at (-80, -92)
+//   'short' the short-game turntable behind the lit hedge    its centre at (-124, -185): short-game.html moves the ball
 //   'putt'  the drills green beside the Swing Lab            its middle at (120, -12): putting.html moves the ball
 //   'course' the putting course in its hollow west of the tee  its middle at (-146, -8): putting-course.html moves the ball
 // The world is built in campus coordinates; setStation() slides it so the active station's ball sits at the
@@ -17,9 +17,11 @@ import * as DG from '../putting/drills-green.js';
 import { createDrillsDeck } from './drills-deck.js';
 import { courseGround } from '../putting/course-ground.js';
 import { createPuttingCourse } from './putting-course.js';
+import * as SGT from '../short/table.js';
+import { createShortTable } from './short-table.js';
 
 const YD = 0.9144;
-export const STATIONS = { tee: [0, 0], lab: [64, -0.4], short: [-80, -92], putt: [DG.SITE.x, DG.SITE.z], course: [-146, -8] };
+export const STATIONS = { tee: [0, 0], lab: [64, -0.4], short: [SGT.SITE.x, SGT.SITE.z], putt: [DG.SITE.x, DG.SITE.z], course: [-146, -8] };
 // the putting course (claude/brief-putting-course.md): its ground, baked from the plan book's Peaks and Troughs
 const CG = courseGround(), CB = CG.FIELD;
 const inCourse = (x, z) => x > CB.x0 && x < CB.x1 && z > CB.z0 && z < CB.z1;
@@ -30,18 +32,23 @@ const GT = { x0: -50, x1: 46, z0: -0.6, z1: -9.5 };          // the grass tee in
 const LAB = { x0: 60, x1: 68, z0: 6, z1: -5, h: 7.5, hb: 3.6 };
 const HEDGE_X = -66;
 const SG = { x0: -146, x1: -68, z0: -76, z1: -214 };
-const SG_TEE = { x0: -94, x1: -68, z0: -84, z1: -98 };
+const SG_TEE = SGT.OLD_TEE;                                     // the old short-game tee: scenery now (Rhys, 2 December)
+// the short-game turntable (claude/brief-short-game.md): the area east of the line stays mown; the line of spots is a
+// crisp mown strip with rough on its west side; a turf drum at each fixed spot (the range bay's carousel, its window flush)
+const SG_MOWN = { x0: -120, x1: -68, z0: -86, z1: -214 };
+const STRIP = { x0: SGT.SITE.x - SGT.STRIP.half, x1: SGT.SITE.x + SGT.STRIP.half, z0: SGT.SITE.z + SGT.STRIP.z1, z1: SGT.SITE.z + SGT.STRIP.z0 };
+const DRUMS = SGT.SPOTS.slice(1).map(yd => ({ yd, x: SGT.SITE.x, z: SGT.SITE.z + yd * SGT.YD }));
+const DRUM = { win: [0.7, 1.0], panY: 0.03 };
+const onShort = (x, z) => (x - SGT.SITE.x) ** 2 + (z - SGT.SITE.z) ** 2 < SGT.R * SGT.R;
 const tg = (yd, x, r, flag, bk) => ({ yd, x, z: -yd * YD, r, flag, bk });
 // target greens; bk: bunkers as [angle° (0 = the tee side, + = right), size]
 export const TARGETS = [tg(50, 14, 6, '#e8483b', [[-45, 2.2]]), tg(75, -16, 7, '#f2f2ee', [[50, 2.4]]),
   tg(100, 10, 8, '#2f6fd8', [[-40, 2.6], [95, 2.2]]), tg(125, -12, 9, '#f5c542', [[45, 2.8]]),
   tg(150, 16, 10, '#e8483b', [[-35, 3.0], [100, 2.4]]), tg(175, -8, 11, '#f2f2ee', [[40, 3.1], [-100, 2.4]]),
   tg(200, 20, 12, '#2f6fd8', [[-30, 3.3], [90, 2.8]]), tg(250, -10, 13, '#f5c542', [[-45, 3.6], [40, 3.4]])];
-const pod = (yd, dx, r) => ({ yd, x: -80 + dx, z: -92 - yd * YD, r, flag: '#e8483b', pod: true });
-export const PODS = [pod(30, -8, 4.5), pod(50, 10, 5.5), pod(70, -14, 6.5), pod(90, 6, 7), pod(110, -12, 8)];
-const CHIP = { x: -112, z: -100, rx: 13, rz: 10 };
-// bunkers as [x, z, rx, rz]: the short-game area's three, then each target green's
-const BUNKERS = [[-124, -94, 4.2, 2.6], [-104, -111, 4.6, 2.4], [-121, -110, 3.4, 2.2]];
+export const PODS = SGT.PODS;                                  // the five wedge pods: scenery round the short game
+// bunkers as [x, z, rx, rz]: each target green's (the short-game area's three went with its chipping green)
+const BUNKERS = [];
 for (const t of TARGETS) for (const [a, k] of t.bk) {
   const r = a * Math.PI / 180, side = Math.abs(Math.sin(r)), rx = k * (1.6 - 0.6 * side), rz = k * (1 + 0.6 * side);
   const d = t.r + 1.2 + Math.max(rx, rz) * 0.85;
@@ -62,6 +69,7 @@ const PATHS = [
   [64, 17, 64, 6.4, 1.2],                                         // to the Swing Lab
   [70, 17, 80, 12, 1.2], [80, 12, 86, 4, 1.2], [86, 4, 88.5, -2.5, 1.2],     // east, to the drills green's terrace
   [-64, 17, -72, 8, 1.2], [-72, 8, -74, -40, 1.2], [-74, -40, -78, -83, 1.2], // west, along the hedge to the short game
+  [-78, -83, -97, -80.5, 1.2], [-97, -80.5, -113, -84, 1.2], [-113, -84, -119.5, -91.5, 1.2],   // on past the old tee to the farthest spot
 ];
 const TERRACE = { x0: 86.5, x1: 92.5, z0: -14, z1: -2 };        // campus metres (local x -33.5 to -27.5, z -2 to 10)
 const WALK = 2.4;
@@ -116,7 +124,7 @@ export function createPracticeGround(stage, opts = {}) {
     const o = Math.hypot(side, back, front);
     h += sstep(0, 60, o) * (o * 0.08 + 6 * fbm(x / 70, z / 70 + 9) - 1.5);
     for (const g of GREENS) { const d = Math.hypot(x - g.x, z - g.z); if (d < g.r + 9) { const w = sstep(g.r + 9, g.r + 1.2, d); h = h * (1 - w) + w * 0.25; } }
-    for (let i = 3; i < BUNKERS.length; i++) { const [bx, bz, rx, rz] = BUNKERS[i], e = ((x - bx) / rx) ** 2 + ((z - bz) / rz) ** 2; if (e < 1.3) h -= 0.32 * sstep(1.3, 0.55, e); }
+    for (let i = 0; i < BUNKERS.length; i++) { const [bx, bz, rx, rz] = BUNKERS[i], e = ((x - bx) / rx) ** 2 + ((z - bz) / rz) ** 2; if (e < 1.3) h -= 0.32 * sstep(1.3, 0.55, e); }
     // the drills green's pad: levelled under the deck and 5 m round it, blending out over 11 m more
     const lx = x - DG.SITE.x, lz = z - DG.SITE.z;
     if (Math.abs(lx) < 50 && Math.abs(lz) < 42) { const w = sstep(-(DG.COLLAR + 16), -(DG.COLLAR + 5), DG.edgeDist(lx, lz)); h = h * (1 - w) + PAD_Y * w; }
@@ -127,16 +135,17 @@ export function createPracticeGround(stage, opts = {}) {
   function S(x, z) {
     if (inCourse(x, z) && CG.edgeAt(x, z) > CB.bank[1] - 1) return CG.surfaceAt(x, z);
     for (const g of GREENS) if (Math.hypot(x - g.x, z - g.z) < g.r) return 'green';
-    if (ell(x, z, CHIP) < 1) return 'green';
     for (const [bx, bz, rx, rz] of BUNKERS) if (((x - bx) / rx) ** 2 + ((z - bz) / rz) ** 2 < 1) return 'sand';
-    if (inBox(x, z, RANGE) || inBox(x, z, TEE) || inBox(x, z, SG) || (x > LAB.x0 && x < LAB.x1 && z < LAB.z0 + 2 && z > LAB.z1)) return 'fairway';
+    if (inBox(x, z, RANGE) || inBox(x, z, TEE) || inBox(x, z, SG_MOWN) || inBox(x, z, STRIP) || inBox(x, z, SG_TEE) || (x > LAB.x0 && x < LAB.x1 && z < LAB.z0 + 2 && z > LAB.z1)) return 'fairway';
     return 'rough';
   }
   // the drills green: its deck stands on the pad, the green reshaping on it (src/world/drills-deck.js)
   let deck = null;
   const onDrills = (x, z) => { const lx = x - DG.SITE.x, lz = z - DG.SITE.z; return Math.abs(lx) < 28 && Math.abs(lz) < 22 && DG.onDeck(lx, lz); };
-  const GA = (x, z) => (deck && onDrills(x, z) ? deck.TOP + deck.height(x - DG.SITE.x, z - DG.SITE.z) : G(x, z));
-  const SA = (x, z) => (onDrills(x, z) ? (DG.inside(x - DG.SITE.x, z - DG.SITE.z) ? 'green' : 'firstcut') : S(x, z));
+  // the short-game turntable: its own ground and surfaces (src/world/short-table.js, src/short/table.js)
+  let shortT = null;
+  const GA = (x, z) => (deck && onDrills(x, z) ? deck.TOP + deck.height(x - DG.SITE.x, z - DG.SITE.z) : shortT && onShort(x, z) ? shortT.height(x - SGT.SITE.x, z - SGT.SITE.z) : G(x, z));
+  const SA = (x, z) => (onDrills(x, z) ? (DG.inside(x - DG.SITE.x, z - DG.SITE.z) ? 'green' : 'firstcut') : shortT && onShort(x, z) ? shortT.surface(x - SGT.SITE.x, z - SGT.SITE.z) : S(x, z));
   const groundAt = (x, z) => GA(x + off[0], z + off[1]);
   const surfaceAt = (x, z) => SA(x + off[0], z + off[1]);
 
@@ -223,7 +232,8 @@ export function createPracticeGround(stage, opts = {}) {
   const POOLS = [ // light pools: x, z, radius, strength
     ...TOWERS.map(t => [...aimOf(t), t[4] === 'course' ? 48 : t.length > 2 ? 34 : t[1] > 0 ? 44 : 50, t[4] === 'course' ? 0.85 : t.length > 2 ? 0.8 : t[1] > 0 ? 0.55 : 0.75]),
     [0, 1, 26, 0.45], [-26, 1, 22, 0.3], [26, 1, 22, 0.3], [64, 0, 18, 1.1],
-    ...PODS.map(p => [p.x, p.z, p.r + 7, 0.95]), [CHIP.x, CHIP.z, 20, 0.9], [-80, -90, 16, 0.6],
+    ...PODS.map(p => [p.x, p.z, p.r + 7, 0.95]), [-80, -90, 16, 0.6],
+    [SGT.SITE.x, SGT.SITE.z, 30, 1.05], [SGT.SITE.x, SGT.SITE.z + 38, 16, 0.8], [SGT.SITE.x, SGT.SITE.z + 62, 16, 0.75], [SGT.SITE.x, SGT.SITE.z + 90, 16, 0.75],
     ...TARGETS.map(t => [t.x, t.z, t.r + 7, 0.85]), [0, -300, 70, 0.5], [SCREEN.x, SCREEN.z + 20, 40, 0.5],
   ];
   const uOff = { value: new THREE.Vector2() };
@@ -239,8 +249,9 @@ export function createPracticeGround(stage, opts = {}) {
     for (let i = 0; i < pos.count; i++) { const x = mx(pos.getX(i)), z = mz(pos.getZ(i)); pos.setXYZ(i, x, G0(x, z), z); }
     geo.computeVertexNormals();
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, envMapIntensity: 0.3 });
-    const gU = GREENS.map(g => new THREE.Vector4(g.x, g.z, g.r, 0)).concat([new THREE.Vector4(CHIP.x, CHIP.z, CHIP.rx, CHIP.rz)]);
+    const gU = GREENS.map(g => new THREE.Vector4(g.x, g.z, g.r, 0));
     const bU = BUNKERS.map(([x, z, rx, rz]) => new THREE.Vector4(x, z, rx, rz));
+    const dU = DRUMS.map(d => new THREE.Vector4(d.x, d.z, DRUM.win[0] / 2 + 0.05, DRUM.win[1] / 2 + 0.05));
     const box = B => new THREE.Vector4(B.x0, B.x1, B.z1, B.z0);
     // the static pools baked into a 2 m map over the campus (outside it the turf is dusk-dim); the cart's pool is added live
     const LM = { x0: -230, z0: -480, w: 400, h: 570, n: 2 }, lw = LM.w / LM.n, lh = LM.h / LM.n, ld = new Uint8Array(lw * lh * 4);
@@ -252,19 +263,21 @@ export function createPracticeGround(stage, opts = {}) {
     }
     lmap = new THREE.DataTexture(ld, lw, lh, THREE.RGBAFormat); lbox = new THREE.Vector4(LM.x0, LM.z0, LM.w, LM.h); lmap.magFilter = lmap.minFilter = THREE.LinearFilter; lmap.needsUpdate = true;
     mat.onBeforeCompile = sh => {
-      Object.assign(sh.uniforms, { uLmap: { value: lmap }, uLbox: { value: lbox }, uCart: { value: cartPool }, uOff, uG: { value: gU }, uB: { value: bU }, uRange: { value: box(RANGE) }, uTee: { value: box(TEE) }, uGT: { value: box(GT) }, uSG: { value: box(SG) }, uSGT: { value: box(SG_TEE) }, uFair: { value: box(FAIR) }, uLab: { value: new THREE.Vector4(LAB.x0, LAB.x1, LAB.z1, LAB.z0) } });
+      Object.assign(sh.uniforms, { uLmap: { value: lmap }, uLbox: { value: lbox }, uCart: { value: cartPool }, uOff, uG: { value: gU }, uB: { value: bU }, uRange: { value: box(RANGE) }, uTee: { value: box(TEE) }, uGT: { value: box(GT) }, uSG: { value: box(SG_MOWN) }, uSGT: { value: box(SG_TEE) }, uStrip: { value: box(STRIP) }, uDrum: { value: dU }, uFair: { value: box(FAIR) }, uLab: { value: new THREE.Vector4(LAB.x0, LAB.x1, LAB.z1, LAB.z0) } });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
         varying vec3 vWPos;
         uniform vec4 uG[${gU.length}]; uniform vec4 uB[${bU.length}]; uniform sampler2D uLmap; uniform vec4 uLbox, uCart;
-        uniform vec4 uRange, uTee, uGT, uSG, uSGT, uFair, uLab; uniform vec2 uOff;
+        uniform vec4 uRange, uTee, uGT, uSG, uSGT, uStrip, uFair, uLab; uniform vec2 uOff; uniform vec4 uDrum[${dU.length}];
         ${GLSL_NOISE}
         float inB(vec2 p, vec4 b, float s){ return smoothstep(b.x - s, b.x + s, p.x) * (1.0 - smoothstep(b.y - s, b.y + s, p.x)) * smoothstep(b.z - s, b.z + s, p.y) * (1.0 - smoothstep(b.w - s, b.w + s, p.y)); }`)
         .replace('#include <map_fragment>', `
         vec2 p = vWPos.xz + uOff;
         if (abs(p.x) < ${PIT[0].toFixed(3)} && abs(p.y) < ${PIT[1].toFixed(3)}) discard;     // the tilting tee's pit
         if (p.x > ${CB.x0.toFixed(1)} && p.x < ${CB.x1.toFixed(1)} && p.y > ${CB.z0.toFixed(1)} && p.y < ${CB.z1.toFixed(1)}) discard;   // the putting course draws its own
+        if (length(p - vec2(${SGT.SITE.x.toFixed(1)}, ${SGT.SITE.z.toFixed(1)})) < ${(SGT.R + 0.03).toFixed(3)}) discard;   // the short-game table draws its own
+        for (int i = 0; i < ${dU.length}; i++) if (abs(p.x - uDrum[i].x) < uDrum[i].z && abs(p.y - uDrum[i].y) < uDrum[i].w) discard;   // the drums' windows
         float camD = length(cameraPosition - vWPos);
         float nearF = 1.0 - smoothstep(5.0, 28.0, camD);
         float fine = mix(fb(p*3.1), 0.5, smoothstep(25.0, 90.0, camD));
@@ -283,7 +296,7 @@ export function createPracticeGround(stage, opts = {}) {
         float trk = abs(fract(p.x / 6.5 + 0.12 * sin(p.y * 0.021)) - 0.5);
         col *= 1.0 - 0.06 * (1.0 - smoothstep(0.0, 0.03, trk)) * inB(p, uRange, 2.0) * smoothstep(-70.0, -130.0, p.y);
         // tee boxes, and the grass tee in front of the mats with lines of divots where players hit
-        float tee = max(inB(p, uTee, 0.3), inB(p, uSGT, 0.3));
+        float tee = max(max(inB(p, uTee, 0.3), inB(p, uSGT, 0.3)), inB(p, uStrip, 0.2));
         col = mix(col, lin(vec3(0.27, 0.43, 0.19)) * (0.94 + 0.12*fine) * (0.86 + 0.28*blades), tee);
         float gt = inB(p, uGT, 0.25);
         if (gt > 0.001) {
@@ -951,12 +964,53 @@ export function createPracticeGround(stage, opts = {}) {
   function buildShortGame() {
     const hedge = M(0x1f3a20, { roughness: 1 }), up = BASIC(0xffd9a0);
     for (let z = -60; z > -232; z -= 4) { add(new THREE.BoxGeometry(1.4, 1.2, 4.1), hedge, HEDGE_X, 0.6, z - 2, { recv: true }); if (Math.round(z) % 12 === 0) { add(new THREE.BoxGeometry(0.2, 0.08, 0.2), up, HEDGE_X + 0.9, 0.04, z - 2, { cast: false }); glow(HEDGE_X + 0.9, 0.5, z - 2, 2.2, 0xffd9a0, 0.5); } }
-    // lie-station plaques on the tee pad
-    const plaque = (txt, x, z) => { const p = add(new THREE.PlaneGeometry(0.6, 0.24).rotateX(-1.2), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, map: signTexture(txt, '', '#0e2236', '#f6c25b') }), x, 0.12, z, { cast: false }); p.userData.keep = true; };
-    plaque('FW', -88, -96); plaque('RGH', -86, -96); plaque('SAND', -74, -96); plaque('UP', -72, -96);
+    // (the old tee's lie plaques came off with the turntable: the tee is scenery now)
+    buildDrums();
     // small pole lights over the pods
     for (const p of PODS) { const x = p.x + (p.x < -80 ? -p.r - 4 : p.r + 4), z = p.z + 3; add(new THREE.CylinderGeometry(0.1, 0.14, 9), M(0x6b7682, { metalness: 0.6 }), x, 4.5, z); add(new THREE.BoxGeometry(0.9, 0.4, 0.5), M(0x22282f), x, 9.1, z); glow(x, 9, z, 8, 0xffdcae, 0.6); }
   }
+
+  /* ---------- the short game's turf drums: the range bay's carousel at each fixed spot, its window flush in the strip ---------- */
+  // Rhys (2 December): "How about our lie drum picker like before?" A square drum under a 0.7 x 1.0 m window, a pan on
+  // each face (fairway, rough, sand, native), turning about the line of play; the ball rises out of the pan in the window.
+  const drums = [], drumSet = new THREE.Group();
+  drumSet.userData.keep = true;
+  function buildDrums() {
+    root.add(drumSet);   // the drums' moving parts and the plaques: drawn only at the short game's station
+    const concrete = M(0x3a3e42, { roughness: 0.95 }), dark = M(0x1a1f24, { roughness: 0.7 });
+    const brushTex = canvasTex(256, 32, (g, w, h) => { const R = rng(83); g.fillStyle = '#b9c0c5'; g.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { g.fillStyle = R() < 0.5 ? 'rgba(80,88,95,0.22)' : 'rgba(255,255,255,0.25)'; g.fillRect(R() * w, R() * h, 20 + R() * 120, 1); } });
+    brushTex.t.wrapS = brushTex.t.wrapT = THREE.RepeatWrapping;
+    const steel = M(0xc4cbd0, { map: brushTex.t, metalness: 0.45, roughness: 0.42 });
+    const atlas = canvasTex(2048, 512, (g) => { ['fairway', 'rough', 'sand', 'desert'].forEach((k, i) => { g.drawImage(PAN_TEX[k].cv, i * 512, 0); g.fillStyle = '#050505'; g.beginPath(); g.ellipse(i * 512 + 256, 256, 16, 12, 0, 0, 7); g.fill(); }); });
+    atlas.t.anisotropy = 8;
+    const panMat = M(0xffffff, { map: atlas.t, roughness: 0.95 });
+    const ww = DRUM.win[0] / 2, wl = DRUM.win[1] / 2, R = ww + 0.01, PD = 0.85;
+    for (const d of DRUMS) {
+      const y = G(d.x, d.z);
+      // the pit under the window (static): floor, walls, and a slim brushed frame round the opening, flush
+      add(new THREE.BoxGeometry(2 * ww + 0.1, 0.05, 2 * wl + 0.1), concrete, d.x, y - PD, d.z, { cast: false, recv: true });
+      for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.06, PD, 2 * wl + 0.1), concrete, d.x + sx * (ww + 0.08), y - PD / 2, d.z, { cast: false, recv: true });
+      for (const sz of [-1, 1]) add(new THREE.BoxGeometry(2 * ww + 0.1, PD, 0.06), concrete, d.x, y - PD / 2, d.z + sz * (wl + 0.08), { cast: false, recv: true });
+      for (const sz of [-1, 1]) add(new THREE.BoxGeometry(2 * ww + 0.22, 0.012, 0.06), steel, d.x, y + 0.006, d.z + sz * (wl + 0.08), { cast: false, recv: true });
+      for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.06, 0.012, 2 * wl + 0.1), steel, d.x + sx * (ww + 0.08), y + 0.006, d.z, { cast: false, recv: true });
+      // the drum: a dark core and four pans, turning about the line (rotation.z: pan i up at i quarter turns)
+      const g = new THREE.Group(); g.position.set(d.x, y + DRUM.panY - R, d.z); drumSet.add(g);
+      const metal = [{ geo: new THREE.BoxGeometry(2 * R - 0.02, 2 * R - 0.02, DRUM.win[1] + 0.06), m: mat4(0, 0, 0) }], turf = [];
+      for (let i = 0; i < 4; i++) {
+        const pg = new THREE.PlaneGeometry(2 * R, DRUM.win[1] + 0.04).rotateX(-Math.PI / 2).translate(0, R, 0), uv = pg.attributes.uv;
+        for (let j = 0; j < uv.count; j++) uv.setX(j, (i + 0.06 + uv.getX(j) * 0.88) / 4);
+        turf.push({ geo: pg, m: mat4(0, 0, 0, 0, 0, -i * Math.PI / 2) });
+      }
+      g.add(new THREE.Mesh(mergeGeos(metal), dark));
+      const tm = new THREE.Mesh(mergeGeos(turf), panMat); tm.receiveShadow = true; g.add(tm);
+      drums.push({ g, yd: d.yd, x: d.x, z: d.z });
+      // the spot's yardage on a low lit plaque beside it
+      const pl = add(new THREE.PlaneGeometry(0.42, 0.26).rotateX(-1.05), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, map: signTexture(String(d.yd), 'YARDS') }), d.x + 1.25, y + 0.13, d.z - 0.5, { cast: false });
+      root.remove(pl); drumSet.add(pl);
+      add(new THREE.BoxGeometry(0.46, 0.11, 0.1), M(0x22282f), d.x + 1.25, y + 0.055, d.z - 0.45);
+    }
+  }
+  function poseDrum(i, angle) { if (drums[i]) drums[i].g.rotation.z = (angle || 0) * Math.PI / 180; }
 
   /* ---------- street lamps along the paths (art pass 3): slim bronze posts, a lantern with a soft warm glow ---------- */
   function buildLamps() {
@@ -1088,6 +1142,7 @@ export function createPracticeGround(stage, opts = {}) {
   const floods = TOWERS.filter(t => t.length === 4).map(([x, z, tx, tz], i) => ({ pos: [x, G(x, z) + 26.6, z], aim: [tx, tz], k: i === 0 ? 1.45 : 0.7 }));
   deck = createDrillsDeck({ root, M, BASIC, padY: PAD_Y, coarse, glsl: GLSL_NOISE, glow, floods });
   const course = createPuttingCourse({ root, glsl: GLSL_NOISE, lmap, lbox, uOff, coarse });
+  shortT = createShortTable({ root, coarse, glsl: GLSL_NOISE, lmap, lbox, uOff });
   buildGlows();
   mergeStatic();
   moveCart(0); movePlane(0);
@@ -1096,6 +1151,7 @@ export function createPracticeGround(stage, opts = {}) {
     off = STATIONS[id] || STATIONS.tee;
     root.position.set(-off[0], 0, -off[1]); uOff.value.set(off[0], off[1]);
     course.setDetail(off === STATIONS.course);
+    drumSet.visible = off === STATIONS.short;
   }
   setStation(opts.station || 'tee');
 
@@ -1107,6 +1163,9 @@ export function createPracticeGround(stage, opts = {}) {
     get drills() { return deck; },
     // the putting course (src/world/putting-course.js): setActive(cup), setStarts(list, k), facePins(x, z)
     course,
+    // the short-game turntable (src/world/short-table.js): pose(ang, shape), setActive(i), setRing(r), facePins(x, z);
+    // and its turf drums at the fixed spots: poseDrum(i, angle), drums (the spots' yards and campus metres)
+    get short() { return shortT; }, poseDrum, drums: DRUMS,
     // the grander range: the wind (mph, and the bearing it blows from: 0 = into you, 90 = from the right) for the fan
     // towers, the streamer and the flags; the bay's pose (bay.js state: surface, carousel angle, tilt in %, ball)
     setWind(mph, from = 0) { wind.mph = Math.max(0, +mph || 0); wind.from = +from || 0; },
@@ -1123,7 +1182,7 @@ export function createPracticeGround(stage, opts = {}) {
       uTime.value = clock;
       uPx.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
       for (const rg of rings) { const t = now - rg.userData.hit, o = t < 4 ? 0.6 * (1 - t / 4) * (0.6 + 0.4 * Math.sin(t * 9)) : 0; rg.material.opacity = o; rg.visible = o > 0.005; }
-      moveCart(clock); movePlane(clock); tickWind(clock); deck.tick(clock);
+      moveCart(clock); movePlane(clock); tickWind(clock); deck.tick(clock); shortT.tick(clock);
     },
     animate(clock, wind = 1) {
       for (const fl of flags) {

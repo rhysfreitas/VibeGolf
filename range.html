@@ -116,7 +116,7 @@
   <div id="detailBody"></div>
 </aside>
 
-<!-- the practice menu: free range, the coach, or (soon) the short game area -->
+<!-- the practice menu: free range, the coach, the short game (its own page) -->
 <div id="practice" hidden>
   <div class="pr-box">
     <h2>Practice Ground</h2>
@@ -128,9 +128,9 @@
       <button class="pr-card glass" data-mode="coach" aria-pressed="false">
         <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="7" r="4" fill="#6ee38a"/><path d="M17 11v11M17 22l-5 9M17 22l5 9M10 16l7-3 7 3" fill="none" stroke="#6ee38a" stroke-width="2.2" stroke-linecap="round"/></svg>
         <b>Coaching</b><span>The coach reads your shots, shows the fault on a 3D golfer, and tracks the fix.</span></button>
-      <button class="pr-card glass" data-mode="short" disabled>
-        <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><path d="M8 28h20" stroke="#a3b59c" stroke-width="2" stroke-linecap="round"/><path d="M22 28V8l8 3-8 3" fill="none" stroke="#a3b59c" stroke-width="2" stroke-linejoin="round"/></svg>
-        <b>Short game</b><span>Wedge pods from 30 to 110 yd, a chipping green and lies.</span><em>Coming soon</em></button>
+      <a class="pr-card glass" href="short-game.html">
+        <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><ellipse cx="17" cy="22" rx="13" ry="6" fill="none" stroke="#a3b59c" stroke-width="2"/><path d="M20 22V7l7 2.5-7 2.5" fill="none" stroke="#f2c81e" stroke-width="2" stroke-linejoin="round"/></svg>
+        <b>Short game</b><span>Chips and pitches onto the turntable green: it turns and reshapes for a new look.</span></a>
       <a class="pr-card glass" href="my-game.html">
         <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><path d="M6 28V18M12 28V13M18 28V9M24 28V6" fill="none" stroke="#f5c542" stroke-width="3" stroke-linecap="round"/></svg>
         <b>My game</b><span>Your bag, practice and course tendencies, from your real shots.</span></a>
