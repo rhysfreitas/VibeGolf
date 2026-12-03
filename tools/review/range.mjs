@@ -36,6 +36,20 @@ const POSES = {
   fans: [[-20, 14, 30], [30, 12, -160], 60],
   deck: [[2.4, 1.25, 2.2], [0, -0.15, -0.5], 50],
   fan: [[-66, 14, -82], [-76, 19, -55], 45],
+  // aerial views of the whole campus, for the Practice Ground menu's background (render at --w=1600 --h=900)
+  airA: [[-40, 115, 150], [-40, 0, -110], 55],
+  airB: [[-320, 95, 70], [-10, 0, -110], 50],
+  airC: [[230, 85, 40], [-70, 0, -110], 50],
+  airD: [[30, 75, -300], [-30, 0, 0], 55],
+  airE: [[-190, 48, 95], [10, 0, -170], 55],
+  airF: [[-30, 52, 120], [-30, 4, -220], 52],
+  airG: [[210, 46, 40], [-40, 0, -170], 55],
+  airH: [[-60, 38, 80], [40, 0, -120], 60],
+  airI: [[-35, 46, 45], [-35, 2, -240], 56],
+  airJ: [[-175, 44, 75], [25, 0, -175], 52],
+  // the tee line and the big screen, for My game
+  myA: [[-14, 5, 16], [12, 10, -300], 50],
+  myB: [[30, 3.2, 6], [-8, 9, -320], 48],
 };
 const args = process.argv.slice(2), flag = k => (args.find(a => a.startsWith(`--${k}=`)) || '').split('=')[1];
 const ALL = ['tee', 'lab', 'short', 'flight', 'cond', 'ui', 'ref', 'pans', ...Object.keys(POSES)];
@@ -115,7 +129,13 @@ if (poses.length) {
     await pg.evaluate(([p, l, fov]) => { // the range re-places its camera every frame, so hold the pose at render time
       const c = __world.camera, R = __world.renderer;
       if (!window.__origRender) window.__origRender = R.render.bind(R);
-      R.render = (s, cam) => { if (cam === c) { cam.position.set(...p); cam.lookAt(...l); cam.fov = fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); } window.__origRender(s, cam); };
+      R.render = (s, cam) => {
+        if (cam === c) {
+          cam.position.set(...p); cam.lookAt(...l); cam.fov = fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+          s.traverse(o => { if ((o.isLine2 && o.renderOrder === 3) || (o.isSprite && o.renderOrder === 6)) o.visible = false; }); // the aim line and its marker
+        }
+        window.__origRender(s, cam);
+      };
       __world.aimShadows(new THREE.Vector3(l[0], 0, l[2]));
       __world.renderer.render(__world.scene, c);
     }, POSES[v]);

@@ -2,7 +2,7 @@
 
 A golf simulator, vibe-coded with Claude, for the **Garmin Approach R10**, built as a plain web app with no build step. You can play it in a browser, install it to a PC or phone home screen, and host it on GitHub Pages.
 
-![The Aerie](assets/menu-bg.jpg)
+![The Practice Ground at dusk](assets/bg/practice.jpg)
 
 | Mode | What it is |
 |---|---|
@@ -156,6 +156,7 @@ src/course/round-save.js the round in progress, saved after each stroke (pure)
 src/course/field-code.js how sampled ground is packed in the generated course files (pure)
 src/live-queue.js     holds a real swing that arrives a moment early (pure)
 src/wake.js           keeps the screen on during play
+src/menu-bg.js        each menu's background: its own picture, or a slow crossfade through the courses, the games or all of it
 src/adaptive-res.js   lowers the resolution when frames run long (the course)
 src/course/conditions.js time of day, wind, weather, temperature, tee suggestion (pure)
 src/course/aerie.js   The Aerie's holes; red-mesa.js Red Mesa's (the course builder's format)

@@ -1,7 +1,7 @@
 // Renders of the mini games for an art review: for each game, the play view with its UI, the same view clean,
 // a wide view (the camera pulled back and up from where it stands), the ball in flight after an Ideal shot,
 // and the payoff a few seconds later. No server needed (served straight from the repo, like page.mjs).
-//   node tools/review/games.mjs [game ...] [--only=play,clean,wide,flight,land] [--tag=after]
+//   node tools/review/games.mjs [game ...] [--only=play,clean,wide,flight,land] [--tag=after] [--w=844 --h=390] [--noaim] (only the 3D view, no aim line: menu backgrounds)
 // Games: shape-it zombie-siege island-hopper horse carnival-booth wedge-ladder golf-bowling (default: all).
 // Writes tools/review/out/game_<game>_<view>[_tag].png; sheet.py --files makes a contact sheet of them.
 import { createRequire } from 'module';
@@ -18,11 +18,12 @@ const CLEAN = '.mg-tl,.mg-tr,.mg-play,.mg-result,.mg-splash,.mg-board,.st,#rotat
 const args = process.argv.slice(2), flag = k => (args.find(a => a.startsWith(`--${k}=`)) || '').split('=')[1];
 const games = args.filter(a => !a.startsWith('--')).length ? args.filter(a => !a.startsWith('--')) : GAMES;
 const only = (flag('only') || 'play,clean,wide,flight,land').split(','), tag = flag('tag') ? '_' + flag('tag') : '';
+const W = +(flag('w') || 844), H = +(flag('h') || 390); // --w=1600 --h=900 for the Mini games menu's background
 
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const errs = [];
 for (const g of games) {
-  const t0 = Date.now(), pg = await b.newPage({ viewport: { width: 844, height: 390 } }); pg.setDefaultTimeout(900000);
+  const t0 = Date.now(), pg = await b.newPage({ viewport: { width: W, height: H } }); pg.setDefaultTimeout(900000);
   pg.on('pageerror', e => errs.push(`${g}: ${e.message}`));
   await pg.route('**/*', r => {
     const u = new URL(r.request().url());
@@ -42,6 +43,15 @@ for (const g of games) {
     const gl = R.getContext(), px = new Uint8Array(4), t = performance.now(); for (let i = 0; i < 4; i++) { R.render(__world.scene, __world.camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return { calls, tris, ms: Math.round((performance.now() - t) / 4) };
   });
   const style = await pg.addStyleTag({ content: CLEAN });
+  if (args.includes('--noaim')) { // nothing but the 3D view (no corner maps, no HUD)
+    await pg.addStyleTag({ content: 'body *{visibility:hidden!important}' });
+    await pg.evaluate(() => __world.renderer.domElement.style.setProperty('visibility', 'visible', 'important'));
+  }
+  if (args.includes('--noaim')) await pg.evaluate(() => { // hide the aim line and its marker (for menu backgrounds)
+    const R = __world.renderer, orig = R.render.bind(R);
+    R.render = (s, cam) => { s.traverse(o => { if ((o.isLine2 && o.renderOrder === 3) || (o.isSprite && o.renderOrder === 6)) o.visible = false; }); orig(s, cam); };
+    __advance(0);
+  });
   await shot('clean');
   if (only.includes('wide')) {
     await pg.evaluate(() => { // the game re-places its camera every frame, so hold the wide pose at render time

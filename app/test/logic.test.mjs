@@ -47,7 +47,7 @@ test('the window comes back where it was, unless that display is gone', () => {
 });
 
 test('the site is the game without tools, tests, bridge, docs or the app', () => {
-  for (const p of ['index.html', 'app.html', 'manifest.webmanifest', 'sw.js', 'src/hub.js', 'src/course/aerie.js', 'styles/shared.css', 'assets/menu-bg.jpg', 'vendor/three-r147/three.min.js']) assert.ok(isSiteFile(p), p);
+  for (const p of ['index.html', 'app.html', 'manifest.webmanifest', 'sw.js', 'src/hub.js', 'src/course/aerie.js', 'styles/shared.css', 'assets/bg/practice.jpg', 'vendor/three-r147/three.min.js']) assert.ok(isSiteFile(p), p);
   for (const p of ['README.md', 'CLAUDE.md', 'package.json', 'tools/r10/check.mjs', 'tests/hub.test.mjs', 'bridge/bridge.js', 'docs/MINIGAMES.md', 'app/main.js', '.github/workflows/app.yml', '../x.html']) assert.ok(!isSiteFile(p), p);
 });
 
