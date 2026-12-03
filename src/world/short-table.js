@@ -27,9 +27,26 @@ export function createShortTable({ root, coarse = false, glsl = '', lmap = null,
   const U = new Float32Array(N), W = new Float32Array(N), base = new Float32Array(N), gk = new Float32Array(N), sh = new Float32Array(N);
   const paintA = new Float32Array(N * 4), paintB = new Float32Array(N * 4);
   const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  // art pass 1: vertices near a bunker's rim are moved onto rings round it (in the bunker's own frame), so a wall curves
+  // with the outline instead of stepping on the 0.3 m grid (the pot's sod wall was jagged close up). Drawing only: the
+  // ball plays on table.js's ground.
+  const RINGS = [0.55, 0.64, 0.72, 0.79, 0.86, 0.93, 1.0, 1.07, 1.15, 1.25];
+  const snapBunker = (u, w) => {
+    for (const B of T.BUNKERS) {
+      const r = B.rot * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), du = u - B.u, dw = w - B.w;
+      const a = (du * c + dw * s) / B.rx, b = (-du * s + dw * c) / B.rw, k = Math.hypot(a, b);
+      if (k < 0.5 || k > 1.3) continue;
+      let best = RINGS[0]; for (const q of RINGS) if (Math.abs(q - k) < Math.abs(best - k)) best = q;
+      const f = best / k, a2 = a * f * B.rx, b2 = b * f * B.rw;
+      return [B.u + a2 * c - b2 * s, B.w + a2 * s + b2 * c];
+    }
+    return [u, w];
+  };
+  const rake = new Float32Array(N * 2);   // the rake lines: across each bunker's long axis (metres), and how much
   for (let i = 0; i < N; i++) {
     let u = pos.getX(i), w = pos.getZ(i); const r = Math.hypot(u, w);
     if (r > RIN) { u *= RIN / r; w *= RIN / r; }
+    else [u, w] = snapBunker(u, w);
     U[i] = u; W[i] = w; pos.setX(i, u); pos.setZ(i, w);
     const e = T.greenEdge(u, w);
     base[i] = T.surroundY(u, w) - T.bunkerDip(u, w);
@@ -38,35 +55,45 @@ export function createShortTable({ root, coarse = false, glsl = '', lmap = null,
     const s = T.surfaceLocal(u, w), B = T.bunkerAt(u, w);
     paintA.set([s === 'green' ? 1 : 0, s === 'fringe' ? 1 : 0, s === 'sand' ? 1 : 0, s === 'rough' ? 1 : 0], i * 4);
     paintB.set([s === 'runoff' ? 1 : 0, s === 'apron' ? 1 : 0, B && B.id === 'pot' ? 1 : 0, 0], i * 4);
+    if (B) { const rr = B.rot * Math.PI / 180, long = B.rx >= B.rw; rake[i * 2] = long ? -(u - B.u) * Math.sin(rr) + (w - B.w) * Math.cos(rr) : (u - B.u) * Math.cos(rr) + (w - B.w) * Math.sin(rr); rake[i * 2 + 1] = B.lip ? 0.4 : 1; }
   }
+  geo.setAttribute('aRake', new THREE.BufferAttribute(rake, 2));
   geo.setAttribute('aPA', new THREE.BufferAttribute(paintA, 4)); geo.setAttribute('aPB', new THREE.BufferAttribute(paintB, 4));
   const turf = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, envMapIntensity: 0.25 });
   turf.onBeforeCompile = shd => {
     Object.assign(shd.uniforms, { uLmap: { value: lmap }, uLbox: { value: lbox }, uOff: uOff || { value: new THREE.Vector2() } });
-    shd.vertexShader = shd.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aPA, aPB; varying vec4 vPA, vPB; varying vec2 vLoc; varying vec3 vWN, vWPos;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPA = aPA; vPB = aPB; vLoc = position.xz; vWN = normalize((modelMatrix * vec4(normal, 0.0)).xyz);')
+    shd.vertexShader = shd.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aPA, aPB; attribute vec2 aRake; varying vec4 vPA, vPB; varying vec2 vLoc, vRake; varying vec3 vWN, vWPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPA = aPA; vPB = aPB; vRake = aRake; vLoc = position.xz; vWN = normalize((modelMatrix * vec4(normal, 0.0)).xyz);')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shd.fragmentShader = shd.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vPA, vPB; varying vec2 vLoc; varying vec3 vWN, vWPos; uniform sampler2D uLmap; uniform vec4 uLbox; uniform vec2 uOff;
+      varying vec4 vPA, vPB; varying vec2 vLoc, vRake; varying vec3 vWN, vWPos; uniform sampler2D uLmap; uniform vec4 uLbox; uniform vec2 uOff;
       ${glsl}`)
       .replace('#include <map_fragment>', `
       vec2 p = vLoc;
-      float camD = length(vViewPosition), nearF = 1.0 - smoothstep(4.0, 18.0, camD), farF = smoothstep(14.0, 40.0, camD);
+      float camD = length(vViewPosition), nearF = 1.0 - smoothstep(4.0, 18.0, camD), farF = smoothstep(40.0, 120.0, camD);
       float fine = fb(p * 6.0), mot = vn(p * 0.7), grain = mix(0.5, vn(p * 38.0) * 0.6 + vn(p * 83.0) * 0.4, nearF);
-      // the green: the drills green's tour bentgrass, double cut on both diagonals
+      // art pass 1 (Rhys's pick: match the drills green), each surface a step apart so they read from the spots.
+      // The green: the drills green's tour bentgrass, double cut on both diagonals in 0.56 m passes; the check carries
+      // out to the far spots (a real green's mowing reads from the fairway), fading to an even sheen past ~100 m
       float ua = (p.x + p.y) * 0.7071, ub = (p.x - p.y) * 0.7071;
       float sa = smoothstep(-0.35, 0.35, sin(ua * 5.61)), sb = smoothstep(-0.35, 0.35, sin(ub * 5.61 + 1.1));
-      vec3 gr = mix(lin(vec3(0.28, 0.48, 0.21)), lin(vec3(0.31, 0.53, 0.235)), mix(abs(sa - sb), 0.5, farF) * 0.6) * (0.95 + 0.07 * fine + 0.04 * mot) * (0.93 + 0.14 * grain);
-      vec3 col = lin(vec3(0.19, 0.35, 0.14)) * (0.86 + 0.2 * fine) * (0.86 + 0.28 * mix(0.5, vn(p * 29.0), nearF));  // the collar
-      // the apron, a first cut mown in 1.5 m stripes across the table; the run-off cut shorter and paler
-      float stp = smoothstep(-0.6, 0.6, sin(p.y * 2.09));
-      vec3 ap = mix(lin(vec3(0.22, 0.39, 0.16)), lin(vec3(0.26, 0.44, 0.19)), stp * 0.7) * (0.9 + 0.14 * fine) * (0.86 + 0.26 * grain);
-      vec3 ro = lin(vec3(0.27, 0.46, 0.2)) * (0.92 + 0.12 * fine) * (0.9 + 0.2 * grain);
-      vec3 rg = lin(vec3(0.15, 0.25, 0.1)) * (0.74 + 0.4 * fb(p * 0.6)) * (0.82 + 0.36 * mix(0.5, vn(p * 41.0) * 0.6 + vn(p * 97.0) * 0.4, nearF));
-      vec3 sd = lin(vec3(0.8, 0.72, 0.54)) * (0.9 + 0.12 * fine + 0.06 * vn(p * 7.0));
-      // the pot's wall: stacked sods, dark bands of turf between the layers, where the ground is steep
+      vec3 gr = mix(lin(vec3(0.29, 0.5, 0.215)), lin(vec3(0.345, 0.575, 0.255)), mix(abs(sa - sb), 0.5, farF) * 0.8) * (0.95 + 0.07 * fine + 0.04 * mot) * (0.93 + 0.14 * grain);
+      vec3 col = lin(vec3(0.17, 0.32, 0.125)) * (0.86 + 0.2 * fine) * (0.86 + 0.28 * mix(0.5, vn(p * 29.0), nearF));  // the collar
+      // the apron mown in 4.5 m passes across the table (they turn with it); the run-off cut short in one direction
+      float stp = smoothstep(-0.55, 0.55, sin(p.y * 0.698 + 0.4));
+      vec3 ap = mix(lin(vec3(0.2, 0.36, 0.145)), lin(vec3(0.27, 0.45, 0.195)), stp) * (0.9 + 0.14 * fine) * (0.86 + 0.26 * grain);
+      float rs = smoothstep(-0.6, 0.6, sin(p.x * 0.9));
+      vec3 ro = mix(lin(vec3(0.25, 0.43, 0.18)), lin(vec3(0.3, 0.5, 0.22)), rs * 0.6) * (0.92 + 0.12 * fine) * (0.9 + 0.2 * grain);
+      // the rough: longer, clumped and darker, a touch bluer
+      float clump = fb(p * 0.9) * 0.6 + fb(p * 2.7) * 0.4;
+      vec3 rg = lin(vec3(0.12, 0.215, 0.095)) * (0.62 + 0.62 * clump) * (0.8 + 0.4 * mix(0.5, vn(p * 41.0) * 0.6 + vn(p * 97.0) * 0.4, nearF));
+      // the sand: white, raked in lines 0.25 m apart across the long axis (smoother on the flashed face), soft far off
+      float rk = smoothstep(-0.2, 0.9, sin(vRake.x * 25.13)) * vRake.y * (1.0 - smoothstep(10.0, 30.0, camD));
+      vec3 sd = lin(vec3(0.88, 0.85, 0.76)) * (0.92 + 0.08 * fine + 0.05 * vn(p * 7.0)) * (1.0 - 0.1 * rk);
+      // the pot's wall: stacked sods 0.12 m a layer, dark bands of soil between them, where the ground is steep
       float steep = 1.0 - smoothstep(0.45, 0.8, vWN.y);
-      vec3 sod = mix(lin(vec3(0.17, 0.13, 0.08)), lin(vec3(0.16, 0.28, 0.11)), step(0.5, fract(vWPos.y * 9.0))) * (0.85 + 0.2 * fine);
+      float lay = fract(vWPos.y * 8.33);
+      vec3 sod = mix(lin(vec3(0.15, 0.115, 0.07)), lin(vec3(0.15, 0.27, 0.1)), smoothstep(0.35, 0.5, lay)) * (0.82 + 0.22 * fine);
       col = mix(col, ap, vPB.y); col = mix(col, ro, vPB.x); col = mix(col, rg, vPA.w); col = mix(col, gr, vPA.x);
       col = mix(col, sd, vPA.z * (1.0 - steep * 0.85));
       col = mix(col, sod, max(vPB.z, vPA.z * 0.6) * steep);
@@ -77,7 +104,9 @@ export function createShortTable({ root, coarse = false, glsl = '', lmap = null,
       vec2 q = vWPos.xz + uOff, lu = (q - uLbox.xy) / uLbox.zw;
       vec4 lm = texture2D(uLmap, lu);
       col *= clamp(lm.r * 1.25, 0.0, 1.25) + vec3(1.0, 0.66, 0.36) * min(lm.g * 1.25, 1.0) * 0.9;
-      diffuseColor.rgb = col;`);
+      diffuseColor.rgb = col;`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      roughnessFactor = mix(roughnessFactor, 0.72, vPB.x); roughnessFactor = mix(roughnessFactor, 0.8, vPA.x); roughnessFactor = mix(roughnessFactor, 1.0, vPA.w);`);
   };
   const turfMesh = new THREE.Mesh(geo, turf); turfMesh.receiveShadow = true; disc.add(turfMesh);
 
@@ -90,10 +119,40 @@ export function createShortTable({ root, coarse = false, glsl = '', lmap = null,
     const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; t.repeat.set(24, 1); return t;
   })();
   const ringGeo = (r0, r1, y, n = 256) => { const g = new THREE.RingGeometry(r0, r1, n, 1); g.rotateX(-Math.PI / 2); g.translate(0, y, 0); return g; };
-  const frame = new THREE.Mesh(ringGeo(RIN - 0.02, T.R, 0.006), new THREE.MeshStandardMaterial({ color: 0xc4cbd0, map: brush, metalness: 0.45, roughness: 0.42 }));
+  // art pass 1 (match the drills green): a satin brushed frame (it was a bright ring from the spots), a dark shadow gap
+  // where the turf meets it, and a soft warm LED line set into its outer edge
+  const frame = new THREE.Mesh(ringGeo(RIN + 0.035, T.R - 0.045, 0.006), new THREE.MeshStandardMaterial({ color: 0x9aa2a8, map: brush, metalness: 0.5, roughness: 0.5 }));
   frame.receiveShadow = true; disc.add(frame);
-  const seam = new THREE.Mesh(ringGeo(T.R, T.R + 0.035, 0.002), new THREE.MeshBasicMaterial({ color: 0x050607 }));
+  const gapRing = new THREE.Mesh(ringGeo(RIN - 0.02, RIN + 0.035, 0.004), new THREE.MeshBasicMaterial({ color: 0x060708 }));
+  const ledRing = new THREE.Mesh(ringGeo(T.R - 0.045, T.R - 0.015, 0.007), new THREE.MeshBasicMaterial({ color: 0xc9b48c, toneMapped: false }));
+  disc.add(gapRing, ledRing);
+  const seam = new THREE.Mesh(ringGeo(T.R - 0.015, T.R + 0.035, 0.002), new THREE.MeshBasicMaterial({ color: 0x050607 }));
   group.add(seam);
+
+  /* ---------- the lit panel by the table naming the look (Rhys's pick), as the drills green's does ---------- */
+  const PANEL = { x: 13.5, z: 16.5 };          // just outside the frame, front right as you look from the spots
+  const panelCv = document.createElement('canvas'); panelCv.width = 512; panelCv.height = 160;
+  const panelTex = new THREE.CanvasTexture(panelCv); panelTex.encoding = THREE.sRGBEncoding;
+  const panel = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.75), new THREE.MeshBasicMaterial({ map: panelTex, toneMapped: false }));
+  const panelYaw = Math.atan2(-PANEL.x, 60 - PANEL.z);
+  panel.position.set(PANEL.x, 1.35, PANEL.z); panel.rotation.y = panelYaw; group.add(panel);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.85, 0.08), new THREE.MeshStandardMaterial({ color: 0x1d2328, metalness: 0.5, roughness: 0.5 }));
+  back.position.set(PANEL.x - Math.sin(panelYaw) * 0.05, 1.35, PANEL.z - Math.cos(panelYaw) * 0.05); back.rotation.y = panelYaw; back.castShadow = true; group.add(back);
+  const panelPost = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.0, 0.12), new THREE.MeshStandardMaterial({ color: 0x2f353b, metalness: 0.6 }));
+  panelPost.position.set(PANEL.x - Math.sin(panelYaw) * 0.1, 0.5, PANEL.z - Math.cos(panelYaw) * 0.1); group.add(panelPost);
+  let panelKey = '';
+  function drawPanel() {
+    const S = shape.blend ? shape.blend[1] : shape, turn = Math.round(T.wrap(ang) / 5) * 5 % 360;
+    const key = `${S.id}|${S.seed}|${S.severity}|${turn}`; if (key === panelKey) return; panelKey = key;
+    const g = panelCv.getContext('2d');
+    g.fillStyle = '#0a1217'; g.fillRect(0, 0, 512, 160); g.strokeStyle = '#2f7fa8'; g.lineWidth = 4; g.strokeRect(4, 4, 504, 152);
+    g.fillStyle = '#7fd3ff'; g.font = '600 26px "Saira Semi Condensed", sans-serif'; g.fillText('TURNTABLE', 22, 42);
+    g.fillStyle = '#f2f6f8'; g.font = '700 54px "Saira Semi Condensed", sans-serif';
+    g.fillText(S.id === 'shuffle' ? `SHUFFLE ${S.seed}` : S.name.toUpperCase(), 22, 104);
+    g.fillStyle = '#9fb3bd'; g.font = '500 26px "Saira Semi Condensed", sans-serif';
+    g.fillText(`TURNED ${turn}° · ${T.SEVERITY[S.severity].name.toUpperCase()}`, 22, 140);
+    panelTex.needsUpdate = true;
+  }
 
   /* ---------- the holes: white liners, dark cups, knee-high practice pins and one full flagstick ---------- */
   const NC = T.HOLES.length, mq = new THREE.Matrix4(), q0 = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
@@ -196,8 +255,9 @@ export function createShortTable({ root, coarse = false, glsl = '', lmap = null,
     disc.rotation.y = -a * Math.PI / 180;
     if (changed && (!S.blend || frameN++ % 2 === 0 || S.blend[2] >= 1)) { geo.computeVertexNormals(); placePins(); drapeRing(); }
     else if (changed) { placePins(); }
-    facePennants();
+    facePennants(); drawPanel();
   }
+  if (document.fonts) document.fonts.ready.then(() => { panelKey = ''; drawPanel(); });
   pose(0, shape); geo.computeVertexNormals(); geo.computeBoundingSphere(); placePins();
 
   return {

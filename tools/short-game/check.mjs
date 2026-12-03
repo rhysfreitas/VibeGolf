@@ -65,9 +65,9 @@ for (const [w, h] of (process.env.SIZES || '844x390,667x375,1280x800').split(','
     // the Practice Ground tile's picture (assets/thumb-short.jpg): low over the strip toward the table, the pods beyond
     await pg.evaluate(() => { const S = window.__short; S.setMode('landing'); S.setSpot(35); S.newLook({ look: { ang: 30, shape: { id: 'tour', severity: 'tour' } } }); S.finish();
       window.__pose = { pos: [7, 4.6, 46], look: [-1, -1.2, -2], fov: 44 }; S.pose(); window.__advance(1, 30); S.hideAim();
-      for (const id of ['top', 'rightDock', 'hitbar']) document.getElementById(id).style.visibility = 'hidden'; });
+      for (const id of ['top', 'rightDock', 'hitbar', 'gmap']) document.getElementById(id).style.visibility = 'hidden'; });
     await shot(pg, `thumb-${w}x${h}`);
-    await pg.evaluate(() => { window.__pose = null; for (const id of ['top', 'rightDock', 'hitbar']) document.getElementById(id).style.visibility = ''; window.__short.pose(); });
+    await pg.evaluate(() => { window.__pose = null; for (const id of ['top', 'rightDock', 'hitbar', 'gmap']) document.getElementById(id).style.visibility = ''; window.__short.pose(); });
   }
   if (want('ui')) {
     await pg.evaluate(() => { window.__short.setSpot(35); window.__short.finish(); window.__advance(3, 10); });
