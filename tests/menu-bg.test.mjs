@@ -1,9 +1,13 @@
 // Menu backgrounds: every picture a set names exists, home holds them all, the order never repeats a picture
 // twice running, and every menu page calls menuBackground with its set and no longer uses the old single picture.
+// And they keep up with the game (Rhys, 3 December 2026): every course, mini game and Practice Ground station has a
+// picture, and no picture is older than the files that draw it (tools/review/menubg-deps.mjs); if this fails, run
+//   node tools/review/menubg.mjs --write
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
 import { SETS, COURSES, GAMES, PRACTICE, shuffled, order } from '../src/menu-bg.js';
+import { gameCourses, menuGames, stations, pick, PRACTICE_SHOTS, stale } from '../tools/review/menubg-deps.mjs';
 
 const REPO = new URL('..', import.meta.url).pathname;
 
@@ -19,11 +23,21 @@ test('every picture exists and home holds everything', () => {
   for (const f of [...SETS.practice, ...SETS.courses, ...SETS.games]) assert.ok(SETS.home.includes(f), f);
 });
 
-test('every playable course and mini game is in the sets', () => {
-  const main = fs.readFileSync(REPO + 'src/course/main.js', 'utf8');
-  const ids = [...main.match(/const COURSES = \{([^}]+)\}/)[1].matchAll(/(\w+):/g)].map(m => m[1]).filter(c => c !== 'aerie2');
-  assert.deepEqual([...ids].sort(), [...COURSES].sort()); // a new course needs its picture (tools/review/menubg.py)
-  for (const g of GAMES) assert.ok(fs.existsSync(`${REPO}${g}.html`), g);
+test('every playable course, mini game and Practice Ground station has a picture', () => {
+  // a new course: add it to COURSES in src/menu-bg.js (and give it a tile pick in thumbs.mjs), then run menubg.mjs --write
+  assert.deepEqual(Object.keys(gameCourses()).sort(), [...COURSES].sort());
+  for (const c of COURSES) assert.ok(pick(c), `${c}: no tile pick in tools/review/thumbs.mjs PICKS`);
+  // a new mini game: a tile on games.html, its id in GAMES
+  assert.deepEqual(menuGames().sort(), [...GAMES].sort());
+  // a new Practice Ground area: a pose in range.mjs and a shot in PRACTICE_SHOTS (menubg-deps.mjs) and PRACTICE
+  assert.deepEqual(Object.keys(PRACTICE_SHOTS).sort(), [...PRACTICE].sort());
+  const shown = new Set(Object.values(PRACTICE_SHOTS).map(s => s[1]));
+  for (const s of stations()) assert.ok(shown.has(s), `the Practice Ground's ${s} station has no background shot`);
+});
+
+test('no background is older than what it shows', async () => {
+  const old = await stale();
+  assert.deepEqual(old, [], `out of date or missing: ${old.join(', ')}. Run: node tools/review/menubg.mjs --write`);
 });
 
 test('the order covers every picture each pass and never shows one twice running', () => {

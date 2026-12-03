@@ -1,0 +1,105 @@
+// What each menu background (src/menu-bg.js) is rendered from, and a stamp of it, so the tests can tell when a picture
+// has gone out of date (Rhys, 3 December 2026: when things get updated, the background pictures should be too; a new
+// course, mini game or Practice Ground area gets its picture). tools/review/menubg.mjs renders and stamps them;
+// tests/menu-bg.test.mjs fails for a picture whose stamp no longer matches, and for anything with no picture.
+//
+// A picture's stamp hashes the files that draw it and the view it's taken from:
+//   course-<id>   the course's module (as main.js loads it), its world drawer(s) by theme, and its tile pick (thumbs.mjs)
+//   game-<id>     the game's module (as <id>.html loads it) and the scene it imports
+//   practice-*    practice-ground.js and the modules it imports (bar stage.js), and the shot's pose in range.mjs
+//   my-game       the same, with its pose
+// main.js and the shared stage.js are left out: they change for everything, nearly every day. An art change made only
+// in main.js's shader (a course's define block) needs `node tools/review/menubg.mjs course-<id> --write` by hand.
+import fs from 'fs';
+import path from 'path';
+import crypto from 'crypto';
+import { fileURLToPath } from 'url';
+
+export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const read = f => fs.readFileSync(path.join(REPO, f), 'utf8');
+
+// the Practice Ground's shots: picture -> [pose in range.mjs, the station it shows (STATIONS in practice-ground.js)]
+// (the three aerials show the whole campus). Every station needs one: a new area gets its shot.
+export const PRACTICE_SHOTS = {
+  practice: ['airF', 'all'], 'practice-air-west': ['airE', 'all'], 'practice-air-east': ['airG', 'all'],
+  'practice-range': ['pgTee', 'tee'], 'practice-drills': ['pgDrills', 'putt'], 'practice-putting-course': ['pgPutt', 'course'],
+  'practice-short-game': ['pgShort2', 'short'], 'practice-swing-lab': ['pgLab', 'lab'],
+};
+export const MYGAME_SHOT = 'myA';
+
+// the world drawers each course theme is drawn by (every course runs through mesa-world's playfield)
+const THEME_FILES = {
+  sky: ['sky-props.js'], mesa: [], cave: ['cave-world.js'], city: ['city-world.js'], ice: ['ice-world.js'],
+  ember: ['ember-world.js'], valley: ['valley-world.js'], ring: ['ring-world.js'], kingdom: ['kingdom-world.js'],
+  links: ['links-world.js'], grove: ['grove-world.js'], cloud: ['cloud-world.js'], bay: ['bay-world.js'],
+};
+
+// every playable course in main.js: id -> module file
+export function gameCourses() {
+  const m = read('src/course/main.js').match(/const COURSES = \{([^}]+)\}/)[1];
+  return Object.fromEntries([...m.matchAll(/(\w+): '\.\/([\w-]+\.js)'/g)].filter(x => x[1] !== 'aerie2').map(x => [x[1], 'src/course/' + x[2]]));
+}
+// every playable mini game on games.html (its tiles that link a page)
+export function menuGames() {
+  return [...read('games.html').matchAll(/<a class="tile[^"]*" href="([\w-]+)\.html"/g)].map(x => x[1]);
+}
+// the Practice Ground's stations
+export function stations() {
+  return [...read('src/world/practice-ground.js').match(/export const STATIONS = \{([^}]+)\}/)[1].matchAll(/(\w+): \[/g)].map(x => x[1]);
+}
+// the tile pick (thumbs.mjs PICKS) for a course: [hole, view]
+export function pick(course) {
+  const m = read('tools/review/thumbs.mjs').match(new RegExp(`\\b${course}: \\[(\\d+), '([^']+)'\\]`));
+  return m && [+m[1], m[2]];
+}
+const posesSrc = () => read('tools/review/range.mjs');
+export function pose(name) {
+  const m = posesSrc().match(new RegExp(`\\n  ${name}: (\\[\\[[^\\n]*\\]),`));
+  return m && m[1];
+}
+
+// what a picture depends on: { files, view }
+export function deps(name) {
+  if (name.startsWith('course-')) {
+    const id = name.slice(7), mod = gameCourses()[id];
+    if (!mod) return null;
+    const theme = (read(mod).match(/["']?theme["']?: ?["'](\w+)["']/) || [])[1];
+    const files = [mod, 'src/course/mesa-world.js', ...(THEME_FILES[theme] || []).map(f => 'src/course/' + f)];
+    return { files: [...new Set(files)], view: JSON.stringify(pick(id)) };
+  }
+  if (name.startsWith('game-')) {
+    const id = name.slice(5), html = id + '.html';
+    if (!fs.existsSync(path.join(REPO, html))) return null;
+    const mod = read(html).match(/src="(src\/minigames\/[\w-]+\.js)"/)[1];
+    const scene = (read(mod).match(/scenes\/([\w-]+\.js)/) || [])[1];
+    return { files: [mod, ...(scene ? ['src/minigames/scenes/' + scene] : [])], view: 'wide' };
+  }
+  const shot = name === 'my-game' ? MYGAME_SHOT : (PRACTICE_SHOTS[name] || [])[0];
+  if (!shot) return null;
+  const pg = 'src/world/practice-ground.js';
+  const imports = [...read(pg).matchAll(/^import .* from '(\.[^']+)';/gm)].map(x => path.posix.join('src/world', x[1]))
+    .filter(f => !f.endsWith('/stage.js'));
+  return { files: [pg, ...imports], view: pose(shot) };
+}
+
+export function stamp(name) {
+  const d = deps(name);
+  if (!d) return null;
+  const h = crypto.createHash('sha1');
+  for (const f of d.files) h.update(f + '\n').update(read(f));
+  h.update('view ' + d.view);
+  return h.digest('hex').slice(0, 12);
+}
+
+export const STAMPS = 'tools/review/menubg-stamps.json';
+export const readStamps = () => fs.existsSync(path.join(REPO, STAMPS)) ? JSON.parse(read(STAMPS)) : {};
+// the names of every picture src/menu-bg.js asks for
+export async function pictures() {
+  const M = await import(path.join(REPO, 'src/menu-bg.js'));
+  return [...new Set([...M.SETS.practice, ...M.SETS['my-game'], ...M.SETS.courses, ...M.SETS.games].map(f => path.basename(f, '.jpg')))];
+}
+// pictures whose stamp is missing or no longer matches
+export async function stale() {
+  const S = readStamps();
+  return (await pictures()).filter(n => S[n] !== stamp(n));
+}
