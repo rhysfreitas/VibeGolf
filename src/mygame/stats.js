@@ -109,7 +109,7 @@ export function compare(bag, practice, course) {
   return out;
 }
 
-// ---------- Putting (the drills green; course putts join when the courses get the putting core) ----------
+// ---------- Putting (the drills green and the putting course; course putts join when the courses get the putting core) ----------
 // puttStats(shots) from the putt records (recorder.putt: kind 'putt'):
 //   makes     make rate by distance (3, 6, 9 ft, 10 to 20, 20 and over); a gimme is not a make
 //   lag       putts of 25 ft or more: how close they finish, inside 3 ft, the pace (short or long)
@@ -131,9 +131,9 @@ export function puttStats(shots) {
   const leave = s => (s.holed ? 0 : s.leaveFt);
   const lag = { n: L.length, leave: med(L.map(leave)), inside3: share(L, s => s.holed || s.leaveFt <= 3), long: med(L.filter(s => !s.holed).map(s => s.longFt)),
     short: share(L.filter(s => !s.holed), s => s.longFt < 0) };
-  // free putting's holes: a run of putts numbered 1, 2, 3 … (strokes) ending in a holed putt
+  // free putting's holes (and the putting course's): a run of putts numbered 1, 2, 3 … (strokes) ending in a holed putt
   const holes = []; let cur = null;
-  for (const s of P.filter(s => s.drill === 'free' && isFinite(s.strokes))) {
+  for (const s of P.filter(s => (s.drill === 'free' || s.drill === 'course') && isFinite(s.strokes))) {
     if (s.strokes === 1 || !cur) cur = { first: s.distFt, putts: 0 };
     cur.putts = s.strokes;
     if (s.holed) { holes.push(cur); cur = null; }

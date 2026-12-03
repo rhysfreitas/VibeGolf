@@ -4,6 +4,7 @@
 //   'lab'   the Swing Lab, a glass studio at the right end   ball at (64, -0.4)
 //   'short' the short-game tee behind the lit hedge          ball at (-80, -92)
 //   'putt'  the drills green beside the Swing Lab            its middle at (120, -12): putting.html moves the ball
+//   'course' the putting course in its hollow west of the tee  its middle at (-146, -8): putting-course.html moves the ball
 // The world is built in campus coordinates; setStation() slides it so the active station's ball sits at the
 // origin, so the range code (ball at the origin, aiming down -z) works unchanged at every station.
 // The range page's world: renderer, scene, camera, sun, sunDir, setSun, groundAt, surfaceAt, flags, signs.
@@ -14,9 +15,14 @@
 import { fbm, rng, sstep, GLSL_NOISE } from './stage.js';
 import * as DG from '../putting/drills-green.js';
 import { createDrillsDeck } from './drills-deck.js';
+import { courseGround } from '../putting/course-ground.js';
+import { createPuttingCourse } from './putting-course.js';
 
 const YD = 0.9144;
-export const STATIONS = { tee: [0, 0], lab: [64, -0.4], short: [-80, -92], putt: [DG.SITE.x, DG.SITE.z] };
+export const STATIONS = { tee: [0, 0], lab: [64, -0.4], short: [-80, -92], putt: [DG.SITE.x, DG.SITE.z], course: [-146, -8] };
+// the putting course (claude/brief-putting-course.md): its ground, baked from the plan book's Peaks and Troughs
+const CG = courseGround(), CB = CG.FIELD;
+const inCourse = (x, z) => x > CB.x0 && x < CB.x1 && z > CB.z0 && z < CB.z1;
 const PAD_Y = 0;                                    // the levelled pad under the drills green's deck
 const RANGE = { x0: -62, x1: 82, z0: -1, z1: -330 };
 const TEE = { x0: -50, x1: 46, z0: 10, z1: -1 };
@@ -45,7 +51,9 @@ const FAIR = { x0: -24, x1: 26, z0: -185 * YD, z1: -330 };
 const TOWERS = [[-66, -20], [-66, -150], [-66, -220], [-66, -290], [89, -20], [94, -95], [94, -170], [94, -245],
   [-150, -110], [-150, -185], [-40, 30], [40, 30],
   // the drills green's own two masts (art pass 3, Rhys: "I like the range flood light"), aimed at the green: x, z, aim x, aim z
-  [151, 12, 124, -14], [96, -44, 117, -10]];
+  [151, 12, 124, -14], [96, -44, 117, -10],
+  // the putting course's four, on the rim of its hollow (pools only: no real lights), aimed at its quarters
+  [-218, 52, -172, 18, 'course'], [-218, -72, -172, -34, 'course'], [-84, 56, -118, 20, 'course'], [-84, -64, -120, -38, 'course']];
 // the paths that tie the campus together (art pass 3): segments [ax, az, bx, bz, half-width], and the terrace beside the
 // drills green as a rounded box; the walkway round the deck is the band 2.4 m out from its edge (pathDist below)
 const PATHS = [
@@ -99,10 +107,12 @@ export function createPracticeGround(stage, opts = {}) {
   const ell = (x, z, E) => ((x - E.x) / E.rx) ** 2 + ((z - E.z) / E.rz) ** 2;
   const inBox = (x, z, B) => x > B.x0 && x < B.x1 && z < B.z0 && z > B.z1;
   // campus ground: flat where you play, soft mounds in the landing area, dark berms beyond the lights
-  function G(x, z) {
+  // the campus ground without the putting course (its own mesh draws the hollow): the campus mesh is built from this
+  function G0(x, z) {
     let h = 0;
     if (inBox(x, z, RANGE)) h += (fbm(x / 38 + 40, z / 38) - 0.47) * 1.3 * sstep(-50, -100, z);
-    const side = Math.max(x - (RANGE.x1 + 26), SG.x0 - 14 - x, 0), back = Math.max(RANGE.z1 - 30 - z, 0) * 0.25, front = Math.max(z - 70, 0);
+    // the west berm begins past the putting course's banks north of the short game (it used to begin at x -160)
+    const side = Math.max(x - (RANGE.x1 + 26), (SG.x0 - 14) + (CB.x0 - 12 - (SG.x0 - 14)) * sstep(-112, -86, z) - x, 0), back = Math.max(RANGE.z1 - 30 - z, 0) * 0.25, front = Math.max(z - 70, 0);
     const o = Math.hypot(side, back, front);
     h += sstep(0, 60, o) * (o * 0.08 + 6 * fbm(x / 70, z / 70 + 9) - 1.5);
     for (const g of GREENS) { const d = Math.hypot(x - g.x, z - g.z); if (d < g.r + 9) { const w = sstep(g.r + 9, g.r + 1.2, d); h = h * (1 - w) + w * 0.25; } }
@@ -112,7 +122,10 @@ export function createPracticeGround(stage, opts = {}) {
     if (Math.abs(lx) < 50 && Math.abs(lz) < 42) { const w = sstep(-(DG.COLLAR + 16), -(DG.COLLAR + 5), DG.edgeDist(lx, lz)); h = h * (1 - w) + PAD_Y * w; }
     return h;
   }
+  // the campus ground: the putting course's hollow and banks inside its box (they meet the campus at 0 on its edges)
+  const G = (x, z) => (inCourse(x, z) ? CG.heightAt(x, z) : G0(x, z));
   function S(x, z) {
+    if (inCourse(x, z) && CG.edgeAt(x, z) > CB.bank[1] - 1) return CG.surfaceAt(x, z);
     for (const g of GREENS) if (Math.hypot(x - g.x, z - g.z) < g.r) return 'green';
     if (ell(x, z, CHIP) < 1) return 'green';
     for (const [bx, bz, rx, rz] of BUNKERS) if (((x - bx) / rx) ** 2 + ((z - bz) / rz) ** 2 < 1) return 'sand';
@@ -208,7 +221,7 @@ export function createPracticeGround(stage, opts = {}) {
   const poolOf = (x, z) => z > 0 ? [x * 0.5, -30] : x < -100 ? [x + 40, z - 8] : x < 0 ? [x + 26, z - 10] : [x - 30, z - 10];
   const aimOf = t => (t.length > 2 ? [t[2], t[3]] : poolOf(t[0], t[1]));
   const POOLS = [ // light pools: x, z, radius, strength
-    ...TOWERS.map(t => [...aimOf(t), t.length > 2 ? 34 : t[1] > 0 ? 44 : 50, t.length > 2 ? 0.8 : t[1] > 0 ? 0.55 : 0.75]),
+    ...TOWERS.map(t => [...aimOf(t), t[4] === 'course' ? 48 : t.length > 2 ? 34 : t[1] > 0 ? 44 : 50, t[4] === 'course' ? 0.85 : t.length > 2 ? 0.8 : t[1] > 0 ? 0.55 : 0.75]),
     [0, 1, 26, 0.45], [-26, 1, 22, 0.3], [26, 1, 22, 0.3], [64, 0, 18, 1.1],
     ...PODS.map(p => [p.x, p.z, p.r + 7, 0.95]), [CHIP.x, CHIP.z, 20, 0.9], [-80, -90, 16, 0.6],
     ...TARGETS.map(t => [t.x, t.z, t.r + 7, 0.85]), [0, -300, 70, 0.5], [SCREEN.x, SCREEN.z + 20, 40, 0.5],
@@ -217,12 +230,13 @@ export function createPracticeGround(stage, opts = {}) {
   const cartPool = new THREE.Vector4(0, 0, 1, 0);
   const lampL = (x, z) => { let W = 0; for (const [lx, lz] of LAMPS) { const d2 = ((x - lx) ** 2 + (z - lz) ** 2) / 49; if (d2 < 9) W += 0.75 * Math.exp(-d2 * 1.6); } return Math.min(W, 1.25); };
   const poolL = (x, z) => { let L = 0.17; for (const [px, pz, r, w] of POOLS) { const d = Math.hypot(x - px, z - pz) / r; L += w * Math.exp(-d * d * 1.6); } return Math.min(L, 1.25); };
+  let lmap = null, lbox = null;
   function buildGround() {
     const N = coarse ? 260 : 340;
     const geo = new THREE.PlaneGeometry(2, 2, N, N); geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
     const mx = u => -30 + 150 * u + 2600 * Math.sign(u) * Math.abs(u) ** 5, mz = u => -140 + 230 * u + 2400 * Math.sign(u) * Math.abs(u) ** 5;
-    for (let i = 0; i < pos.count; i++) { const x = mx(pos.getX(i)), z = mz(pos.getZ(i)); pos.setXYZ(i, x, G(x, z), z); }
+    for (let i = 0; i < pos.count; i++) { const x = mx(pos.getX(i)), z = mz(pos.getZ(i)); pos.setXYZ(i, x, G0(x, z), z); }
     geo.computeVertexNormals();
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, envMapIntensity: 0.3 });
     const gU = GREENS.map(g => new THREE.Vector4(g.x, g.z, g.r, 0)).concat([new THREE.Vector4(CHIP.x, CHIP.z, CHIP.rx, CHIP.rz)]);
@@ -236,9 +250,9 @@ export function createPracticeGround(stage, opts = {}) {
       ld[k] = Math.round(poolL(x, z) / 1.25 * 255); ld[k + 1] = Math.round(lampL(x, z) / 1.25 * 255);
       ld[k + 2] = Math.round(Math.max(0, Math.min(1, (pathDist(x, z) + 3) / 16)) * 255); ld[k + 3] = 255;
     }
-    const lmap = new THREE.DataTexture(ld, lw, lh, THREE.RGBAFormat); lmap.magFilter = lmap.minFilter = THREE.LinearFilter; lmap.needsUpdate = true;
+    lmap = new THREE.DataTexture(ld, lw, lh, THREE.RGBAFormat); lbox = new THREE.Vector4(LM.x0, LM.z0, LM.w, LM.h); lmap.magFilter = lmap.minFilter = THREE.LinearFilter; lmap.needsUpdate = true;
     mat.onBeforeCompile = sh => {
-      Object.assign(sh.uniforms, { uLmap: { value: lmap }, uLbox: { value: new THREE.Vector4(LM.x0, LM.z0, LM.w, LM.h) }, uCart: { value: cartPool }, uOff, uG: { value: gU }, uB: { value: bU }, uRange: { value: box(RANGE) }, uTee: { value: box(TEE) }, uGT: { value: box(GT) }, uSG: { value: box(SG) }, uSGT: { value: box(SG_TEE) }, uFair: { value: box(FAIR) }, uLab: { value: new THREE.Vector4(LAB.x0, LAB.x1, LAB.z1, LAB.z0) } });
+      Object.assign(sh.uniforms, { uLmap: { value: lmap }, uLbox: { value: lbox }, uCart: { value: cartPool }, uOff, uG: { value: gU }, uB: { value: bU }, uRange: { value: box(RANGE) }, uTee: { value: box(TEE) }, uGT: { value: box(GT) }, uSG: { value: box(SG) }, uSGT: { value: box(SG_TEE) }, uFair: { value: box(FAIR) }, uLab: { value: new THREE.Vector4(LAB.x0, LAB.x1, LAB.z1, LAB.z0) } });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
@@ -250,6 +264,7 @@ export function createPracticeGround(stage, opts = {}) {
         .replace('#include <map_fragment>', `
         vec2 p = vWPos.xz + uOff;
         if (abs(p.x) < ${PIT[0].toFixed(3)} && abs(p.y) < ${PIT[1].toFixed(3)}) discard;     // the tilting tee's pit
+        if (p.x > ${CB.x0.toFixed(1)} && p.x < ${CB.x1.toFixed(1)} && p.y > ${CB.z0.toFixed(1)} && p.y < ${CB.z1.toFixed(1)}) discard;   // the putting course draws its own
         float camD = length(cameraPosition - vWPos);
         float nearF = 1.0 - smoothstep(5.0, 28.0, camD);
         float fine = mix(fb(p*3.1), 0.5, smoothstep(25.0, 90.0, camD));
@@ -971,6 +986,8 @@ export function createPracticeGround(stage, opts = {}) {
     for (let x = -190; x < 220; x += 11) if (R() < 0.7) put(x + R() * 6, -380 - R() * 50, 0.45 + R() * 0.3, R() < 0.6);
     // the drills green's clearing: no tree within 9 m of its deck
     for (let i = spots.length - 1; i >= 0; i--) if (DG.edgeDist(spots[i][0] - DG.SITE.x, spots[i][1] - DG.SITE.z) > -(DG.COLLAR + 9)) spots.splice(i, 1);
+    // nor on the putting course or within 8 m of its banks' top
+    for (let i = spots.length - 1; i >= 0; i--) if (inCourse(spots[i][0], spots[i][1]) && CG.edgeAt(spots[i][0], spots[i][1]) > CB.bank[1] - 8) spots.splice(i, 1);
     // and none on a path, a lamp or a mast
     for (let i = spots.length - 1; i >= 0; i--) { const [x, z] = spots[i]; if (pathDist(x, z) < 4 || LAMPS.some(([lx, lz]) => Math.hypot(x - lx, z - lz) < 5) || TOWERS.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < 5)) spots.splice(i, 1); }
     // a pine: trunk and three cones; a broadleaf: trunk and three lumpy crowns (both about 14 m at scale 1)
@@ -1068,8 +1085,9 @@ export function createPracticeGround(stage, opts = {}) {
 
   buildGround(); buildSkyline(); buildTowers(); buildMoths(); buildGreens(); buildBalls(); buildScreen(); buildTeeLine(); buildBay(); buildFans(); buildStreamer(); buildLab(); buildGate(); buildShortGame(); buildLamps(); buildTrees(); buildCart(); buildPlane();
   // the green's floods are real lights from its two masts' heads (the only lights it has)
-  const floods = TOWERS.filter(t => t.length > 2).map(([x, z, tx, tz], i) => ({ pos: [x, G(x, z) + 26.6, z], aim: [tx, tz], k: i === 0 ? 1.45 : 0.7 }));
+  const floods = TOWERS.filter(t => t.length === 4).map(([x, z, tx, tz], i) => ({ pos: [x, G(x, z) + 26.6, z], aim: [tx, tz], k: i === 0 ? 1.45 : 0.7 }));
   deck = createDrillsDeck({ root, M, BASIC, padY: PAD_Y, coarse, glsl: GLSL_NOISE, glow, floods });
+  const course = createPuttingCourse({ root, glsl: GLSL_NOISE, lmap, lbox, uOff, coarse });
   buildGlows();
   mergeStatic();
   moveCart(0); movePlane(0);
@@ -1077,6 +1095,7 @@ export function createPracticeGround(stage, opts = {}) {
   function setStation(id) {
     off = STATIONS[id] || STATIONS.tee;
     root.position.set(-off[0], 0, -off[1]); uOff.value.set(off[0], off[1]);
+    course.setDetail(off === STATIONS.course);
   }
   setStation(opts.station || 'tee');
 
@@ -1086,6 +1105,8 @@ export function createPracticeGround(stage, opts = {}) {
     setGate,
     // the drills green (src/world/drills-deck.js): reshape it, the hole in play, the drill marks; heights by local spot
     get drills() { return deck; },
+    // the putting course (src/world/putting-course.js): setActive(cup), setStarts(list, k), facePins(x, z)
+    course,
     // the grander range: the wind (mph, and the bearing it blows from: 0 = into you, 90 = from the right) for the fan
     // towers, the streamer and the flags; the bay's pose (bay.js state: surface, carousel angle, tilt in %, ball)
     setWind(mph, from = 0) { wind.mph = Math.max(0, +mph || 0); wind.from = +from || 0; },

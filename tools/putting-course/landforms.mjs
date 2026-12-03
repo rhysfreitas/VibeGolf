@@ -108,7 +108,7 @@ function punchbowl(f, x, z, h, h0) {
 const OUTLINE_PTS = [[-92, -58], [-118, -64], [-146, -58], [-176, -64], [-199, -51], [-207, -27], [-201, -3], [-208, 19],
   [-197, 39], [-172, 45], [-150, 37], [-126, 46], [-101, 43], [-88, 27], [-93, 6], [-86, -16], [-90, -38]];
 const OUTLINE = smoothLoop(OUTLINE_PTS.map(([x, z]) => [-147 + (x + 147) * 0.965, -8 + (z + 8) * 0.965]));
-const FRINGE = 1.5, CALM = 7;                       // the fringe outside the edge; features fade over CALM m inside it
+export const FRINGE = 1.5, CALM = 7;                       // the fringe outside the edge; features fade over CALM m inside it
 function edgeDistOf(P) {
   return (x, z) => {
     let d = 1e9;
@@ -225,7 +225,7 @@ export function layout(id) {
     return lerp(hs, rim, w);
   }
   return {
-    id, name: L.name, short: L.short, blurb: L.blurb, heightAt, edgeDist, inside: (x, z) => edgeDist(x, z) > 0,
+    id, name: L.name, short: L.short, blurb: L.blurb, heightAt, surfaceAt: surface, edgeDist, inside: (x, z) => edgeDist(x, z) > 0,
     outline: OUTLINE, area: polyArea(OUTLINE), burn: smoothLine(L.burn), bridges: L.bridges, feats: L.feats, bowl: L.bowl, section: L.section, putt: L.putt,
     labels: [...L.feats.filter(f => f.label).map(f => ({ text: f.label, at: f.at || [f.x, f.z] })), { text: L.bowl.label, at: [L.bowl.x, L.bowl.z] }, ...(L.extra || [])],
     ridge: L.feats.find(f => f.k === 'ridge'),

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1b17">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="VibeGolf">
+<title>Putting course · VibeGolf</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@400;500;600;700&family=Hanken+Grotesk:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="styles/range.css">
+<link rel="stylesheet" href="styles/shared.css">
+<link rel="stylesheet" href="styles/coach.css">
+<link rel="stylesheet" href="styles/putting.css">
+<link rel="stylesheet" href="styles/putting-course.css">
+</head>
+<body>
+<div id="stage"></div>
+<div id="top">
+  <div class="brand glass">
+    <b>Putting course</b>
+    <button class="lm-btn status" id="lmBtn" title="Launch monitor"><i class="dot" id="lmDot"></i><span id="lmText">R10 offline · simulated putts</span></button>
+  </div>
+  <div class="tools glass">
+    <a class="menu-link" href="practice.html" title="Back to the Practice Ground" aria-label="Practice"><span class="mlong">Practice</span><span class="mshort" aria-hidden="true">‹</span></a>
+    <button class="tbtn" id="btnRounds" title="Pick a routing, or free putting">Rounds</button>
+    <button class="tbtn" id="btnCard" title="The scorecard">Card</button>
+  </div>
+</div>
+<!-- the simulated-putt tool (src/sim-tool.js): the bar is pace (100% = 8 m/s here), the aim line is the start line -->
+<div id="hitbar"></div>
+<div id="rightDock">
+  <button class="chip wide" id="btnAgain" type="button" title="Put the ball back where you last putted from" hidden>Again <span class="count">same putt</span></button>
+  <button class="chip wide condChip" id="btnGreen" type="button" aria-expanded="false" aria-controls="green" title="Green speed, gimmes and the slope grid"><span>Green</span><span class="count" id="greenText"></span></button>
+  <section id="readout" class="glass putt" aria-live="polite">
+    <div class="pMode" id="rMode"></div>
+    <div class="pResult" id="rResult"></div>
+  </section>
+</div>
+
+<aside class="sheet right glass cond" id="green" hidden aria-label="The green">
+  <h2>The green <button class="x" data-close="green" aria-label="Close">×</button></h2>
+  <div class="ccols">
+    <div class="ccol">
+      <div class="cgrp"><span class="lbl">Green speed</span><div class="cstep" data-k="stimp"><button type="button" data-d="-1" aria-label="Slower">−</button><output></output><button type="button" data-d="1" aria-label="Faster">+</button></div></div>
+      <div class="cgrp"><span class="lbl">Gimmes</span><div class="cstep" data-k="gimme"><button type="button" data-d="-1" aria-label="Shorter">−</button><output></output><button type="button" data-d="1" aria-label="Longer">+</button></div></div>
+    </div>
+    <div class="ccol">
+      <div class="cgrp"><span class="lbl">Slope grid</span><div class="cchips" data-k="grid"><button type="button" data-v="on">On</button><button type="button" data-v="off">Off</button></div></div>
+    </div>
+  </div>
+</aside>
+
+<!-- the rounds: three routings and free putting -->
+<div id="practice" hidden>
+  <div class="pr-box">
+    <h2>Putting course · Peaks and Troughs</h2>
+    <div class="pr-cards">
+      <button class="pr-card glass" data-mode="full" aria-pressed="false">
+        <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><path d="M4 24c5-12 10-14 14-8s9 4 12-8" fill="none" stroke="#f5c542" stroke-width="2" stroke-linecap="round"/><circle cx="30" cy="8" r="2.5" fill="#fff"/></svg>
+        <b>The full 18</b><span id="sumFull">Round the whole course, par 36.</span></button>
+      <button class="pr-card glass" data-mode="quick" aria-pressed="false">
+        <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="11" fill="none" stroke="#a3b59c" stroke-width="2" stroke-dasharray="3 3"/><circle cx="17" cy="17" r="2.5" fill="#fff"/></svg>
+        <b>The quick nine</b><span id="sumQuick">Nine shorter holes round the basin, par 18.</span></button>
+      <button class="pr-card glass" data-mode="long" aria-pressed="false">
+        <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><path d="M4 26c8-2 14-12 26-14" fill="none" stroke="#7fd3ff" stroke-width="2" stroke-linecap="round"/><circle cx="29" cy="12" r="5" fill="none" stroke="#f5c542" stroke-width="1.5" stroke-dasharray="2 2"/></svg>
+        <b>Long putts</b><span id="sumLong">Eighteen long ones across the course, par 36.</span></button>
+      <button class="pr-card glass" data-mode="free" aria-pressed="false">
+        <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="9" cy="26" r="3" fill="#fff"/><path d="M12 24c6-4 10-9 14-15" fill="none" stroke="#f5c542" stroke-width="2" stroke-dasharray="2 3" stroke-linecap="round"/><path d="M26 25V7l6 2.5-6 2.5" fill="none" stroke="#e8483b" stroke-width="2" stroke-linejoin="round"/></svg>
+        <b>Free putting</b><span>Tap the course to drop a ball, tap a hole to putt to it. No card.</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- the scorecard -->
+<div id="card" hidden>
+  <div class="pc-box glass">
+    <div class="pc-head"><h2 id="cardTitle">Card</h2><span id="cardSum"></span><button class="x" data-close="card" aria-label="Close">×</button></div>
+    <div class="pc-scroll"><table class="pc-table" id="cardTable"></table></div>
+    <div class="pc-foot" id="cardFoot"></div>
+  </div>
+</div>
+
+<div id="rotate" class="glass" hidden>
+  <b>Turn your phone sideways</b>
+  <span>VibeGolf is laid out for landscape, like a launch monitor setup.</span>
+  <button class="ghost" id="rotateOk">Continue anyway</button>
+</div>
+<div id="toast" class="glass"></div>
+
+<script src="vendor/three-r147/three.min.js"></script>
+<script src="vendor/three-r147/lines/LineSegmentsGeometry.js"></script>
+<script src="vendor/three-r147/lines/LineGeometry.js"></script>
+<script src="vendor/three-r147/lines/LineMaterial.js"></script>
+<script src="vendor/three-r147/lines/LineSegments2.js"></script>
+<script src="vendor/three-r147/lines/Line2.js"></script>
+<script type="module" src="src/putting/course-main.js"></script>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>

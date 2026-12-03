@@ -9,14 +9,14 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { field } from './field.mjs';
+import { field, game } from './field.mjs';
 import { CUPS, ROUTINGS, VMAX, STIMP, LAYOUT } from './holes.mjs';
 import { rollPutt, solvePutt, puttMiss, gimme } from '../../src/putting/putt.js';
 import { restSlope } from '../../src/putting/green-speed.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FT = 0.3048;
-const F = field(LAYOUT);
+const F = process.env.FIELD === 'design' ? field(LAYOUT) : game();   // the game's baked ground; FIELD=design reads landforms.mjs directly
 const { groundAt, surfaceAt, slopeAt } = F;
 const args = process.argv.slice(2), snap = args.includes('--snap'), want = args.filter(a => !a.startsWith('--'));
 const worstNear = (x, z, r = 1) => { let m = 0; for (let a = 0; a < 16; a++) for (const k of [0.35, 0.7, 1]) m = Math.max(m, slopeAt(x + Math.cos(a * Math.PI / 8) * r * k, z + Math.sin(a * Math.PI / 8) * r * k)); return Math.max(m, slopeAt(x, z)); };

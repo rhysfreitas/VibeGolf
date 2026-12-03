@@ -5,6 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import * as LF from './landforms.mjs';
+import { courseGround } from '../../src/putting/course-ground.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const CELL = 0.25;
@@ -34,4 +35,10 @@ export function field(id = 'peaks') {
   const surfaceAt = (x, z) => { const e = edgeAt(x, z); return e > 0 ? 'green' : e > -1.5 ? 'fringe' : 'rough'; };
   const slopeAt = (x, z, e = 0.25) => { const gx = (groundAt(x + e, z) - groundAt(x - e, z)) / (2 * e), gz = (groundAt(x, z + e) - groundAt(x, z - e)) / (2 * e); return Math.hypot(gx, gz); };
   return { L, groundAt, surfaceAt, edgeAt, slopeAt, nx, nz };
+}
+
+// the game's own ground (src/putting/course-ground.js, baked by emit.mjs): what the checks read once a layout is emitted
+export function game() {
+  const G = courseGround();
+  return { L: LF.layout('peaks'), groundAt: G.heightAt, surfaceAt: G.surfaceAt, edgeAt: G.edgeAt, slopeAt: G.slopeAt, game: true };
 }

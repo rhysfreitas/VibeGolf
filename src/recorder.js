@@ -26,7 +26,7 @@ export const FEELS = ['pure', 'fat', 'thin', 'toe', 'heel'];
 export const FEEL_NAMES = { pure: 'Pure', fat: 'Fat', thin: 'Thin', toe: 'Toe', heel: 'Heel' };
 export const PRACTICE_MODES = ['range', 'coach'];      // the shots that feed your numbers
 export const MODE_NAMES = { range: 'Range', coach: 'Coaching', course: 'Course', game: 'Mini game', putt: 'Putting' };
-export const PUTT_KEYS = ['source', 'auto', 'drill', 'shape', 'distFt', 'stimp', 'speed', 'hla', 'lineDeg', 'longFt', 'sideFt', 'leaveFt', 'holed', 'gimme', 'strokes', 'cup', 'ideal'];
+export const PUTT_KEYS = ['source', 'auto', 'drill', 'shape', 'distFt', 'stimp', 'speed', 'hla', 'lineDeg', 'longFt', 'sideFt', 'leaveFt', 'holed', 'gimme', 'strokes', 'cup', 'ideal', 'routing', 'hole'];
 export const GAP_MS = 30 * 60 * 1000;
 export const MAX_SHOTS = 2500;                         // oldest sessions go first past this
 
