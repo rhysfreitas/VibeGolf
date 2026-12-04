@@ -22,6 +22,7 @@ export function explainBleError(e) {
   if (e && e.name === 'NotFoundError') return m.includes('cancel') || m.includes('chosen') ? 'No R10 chosen' : 'No R10 found. Is it switched on and nearby?';
   if (e && e.name === 'TypeError' && m.includes('acceptalldevices')) return 'This browser can\'t list every device';
   if (e && e.name === 'SecurityError') return 'Tap Connect R10 to pick your R10';
+  if (m.includes('in progress')) return 'Pairing with the R10 didn\'t finish. Pair it in your Bluetooth settings (Add device), then tap Connect R10 again';
   if (m.includes('auth') || m.includes('encrypt') || m.includes('pair') || m.includes('bond')) return 'The R10 needs pairing. Pair it in your Bluetooth settings, then tap Connect R10 again';
   if (e && e.name === 'TimeoutError') return e.message;
   if (m.includes('unsupported') || m.includes('not supported')) return 'This browser can\'t do that over Bluetooth';
@@ -112,8 +113,13 @@ export class R10Link {
     for (let i = 0; ; i++) {
       try { return await fn(); } catch (e) {
         this.log({ dir: 'ble', what: `${what}-failed`, attempt: i + 1, name: e && e.name, error: e && e.message });
-        if (i >= 3 || gen !== this.gen || !(this.device && this.device.gatt.connected)) throw e;
-        this.emit('progress', { text: 'Pairing with the R10…' });
+        // "Already in progress" means the OS is in the middle of pairing and waiting, often on the person
+        // (Windows shows an "Add a device" notification and holds the pairing until it's tapped; first seen
+        // in the Windows app, 3 December 2026). Giving up after 6 s dropped the link under it, so wait up
+        // to a minute for that; anything else still gets three more tries.
+        const busy = /in progress/i.test(`${e && e.message}`);
+        if (i >= (busy ? 30 : 3) || gen !== this.gen || !(this.device && this.device.gatt.connected)) throw e;
+        this.emit('progress', { text: busy ? 'Pairing… if your device asks to add or pair the R10, accept it' : 'Pairing with the R10…' });
         await sleep(2000);
         if (gen !== this.gen) throw e;
       }
