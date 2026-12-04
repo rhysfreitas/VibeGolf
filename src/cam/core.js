@@ -12,7 +12,8 @@
 //             rides in the camera page's link (#o=…), the answer goes back as a QR code. Nothing is hosted.
 //   intervals frame-interval statistics (how evenly frames arrive)
 //   clock     the offset between two devices' clocks from ping/pong over the data channel
-//   blob      a white ball on a darker background in a small luminance/saturation frame
+//   blob      a white ball on a darker background in a small luminance/saturation frame (the old finder)
+//   candidates, tracker   ball-like patches by local contrast, followed frame to frame: the ball is the one that moves
 //   fitDrop   g from a dropped ball's track: the timing check (a drop's speed is known exactly; a ramp's isn't)
 (function (root) {
   'use strict';
@@ -383,6 +384,124 @@
     return best;
   }
 
+  // Ball-like patches in one frame, for a dim room (Rhys, 3 December 2026: he plays by a projector's light,
+  // and `blob` had locked onto his face and a shiny wall: the biggest bright thing, not the ball). A ball is
+  // a SMALL patch BRIGHTER THAN WHAT IS ROUND IT, whatever the light level, so the test is local contrast:
+  // a pixel counts when it is `diff` brighter than the mean of the box of radius `r` about it (a big bright
+  // area fails inside and leaves only a thin rim, which the shape test drops). Colour is only a loose limit,
+  // since a white ball takes the projector's tint. Each connected patch must be ball-sized and compact; a
+  // falling ball smears into a streak, so up to 4:1 is let through. Returns up to `max` patches, best first:
+  // { x, y (centroid), n, w, h, fill (share of its box), c (mean contrast), s (score) }.
+  function candidates(lum, sat, w, h, o) {
+    o = o || {};
+    var side = w > h ? w : h;
+    var R = o.r || Math.max(6, Math.round(side / 8)), D = o.diff || 20, S = o.sat || 150, L = o.lumMin || 45;
+    var minN = o.min || 4, maxD = o.maxD || Math.max(8, Math.round(side / 5)), maxK = o.max || 10;
+    var N = w * h, W1 = w + 1, I = new Uint32Array(W1 * (h + 1)), x, y, k;
+    for (y = 0; y < h; y++) {
+      var row = 0;
+      for (x = 0; x < w; x++) { row += lum[y * w + x]; I[(y + 1) * W1 + x + 1] = I[y * W1 + x + 1] + row; }
+    }
+    var con = new Uint8Array(N);
+    for (y = 0; y < h; y++) {
+      var y0 = y - R < 0 ? 0 : y - R, y1 = y + R + 1 > h ? h : y + R + 1;
+      for (x = 0; x < w; x++) {
+        k = y * w + x;
+        if (lum[k] < L || sat[k] > S) continue;
+        var x0 = x - R < 0 ? 0 : x - R, x1 = x + R + 1 > w ? w : x + R + 1;
+        var mean = (I[y1 * W1 + x1] - I[y0 * W1 + x1] - I[y1 * W1 + x0] + I[y0 * W1 + x0]) / ((x1 - x0) * (y1 - y0));
+        var d = lum[k] - mean;
+        if (d >= D) con[k] = d > 255 ? 255 : d;
+      }
+    }
+    var lab = new Uint8Array(N), stack = new Int32Array(N), out = [];
+    for (k = 0; k < N; k++) {
+      if (!con[k] || lab[k]) continue;
+      var top = 0, n = 0, sx = 0, sy = 0, sc = 0, bx0 = w, bx1 = 0, by0 = h, by1 = 0;
+      stack[top++] = k; lab[k] = 1;
+      while (top) {
+        var q = stack[--top], qx = q % w, qy = (q - qx) / w;
+        n++; sx += qx; sy += qy; sc += con[q];
+        if (qx < bx0) bx0 = qx; if (qx > bx1) bx1 = qx; if (qy < by0) by0 = qy; if (qy > by1) by1 = qy;
+        if (qx > 0 && con[q - 1] && !lab[q - 1]) { lab[q - 1] = 1; stack[top++] = q - 1; }
+        if (qx < w - 1 && con[q + 1] && !lab[q + 1]) { lab[q + 1] = 1; stack[top++] = q + 1; }
+        if (qy > 0 && con[q - w] && !lab[q - w]) { lab[q - w] = 1; stack[top++] = q - w; }
+        if (qy < h - 1 && con[q + w] && !lab[q + w]) { lab[q + w] = 1; stack[top++] = q + w; }
+      }
+      var bw = bx1 - bx0 + 1, bh = by1 - by0 + 1, big = bw > bh ? bw : bh, small = bw > bh ? bh : bw;
+      if (n < minN || big > maxD || big > 4 * small) continue;
+      var fill = n / (bw * bh);
+      if (fill < 0.45) continue;
+      var c = sc / n, round = small / big;
+      out.push({ x: sx / n + 0.5, y: sy / n + 0.5, n: n, w: bw, h: bh, fill: fill, c: c, s: c * fill * (0.5 + 0.5 * round) * Math.sqrt(n) });
+    }
+    out.sort(function (a, b) { return b.s - a.s; });
+    return out.length > maxK ? out.slice(0, maxK) : out;
+  }
+
+  // Follows every ball-like patch from frame to frame and says which one is the ball: the one that MOVES.
+  // A lamp, a face or a reflection stays put and makes a chain that goes nowhere; the ball's chain travels.
+  // push(t, cands) once a frame (cands from `candidates`, any units); chains() gives every chain of 3 or more
+  // points; best(dir) the one that travelled furthest (dir 'down': furthest down the picture, for a drop;
+  // else furthest from where it started), or, when nothing has moved more than `still` px, the steadiest
+  // strong patch (a ball at rest). A chain: { pts: [{ t, i, x, y, w, h, n }], travel }.
+  function tracker(o) {
+    o = o || {};
+    var gate0 = o.gate || 10, miss = o.miss == null ? 4 : o.miss, still = o.still || 12, maxNew = o.maxNew || 6;
+    var open = [], done = [], f = 0;
+    function travel(ch, dir) {
+      var p = ch.pts, a = p[0], m = 0;
+      for (var k = 1; k < p.length; k++) {
+        var d = dir === 'down' ? p[k].y - a.y : Math.sqrt((p[k].x - a.x) * (p[k].x - a.x) + (p[k].y - a.y) * (p[k].y - a.y));
+        if (d > m) m = d;
+      }
+      return m;
+    }
+    return {
+      push: function (t, cands) {
+        var used = [], k, j;
+        open.sort(function (a, b) { return b.pts.length - a.pts.length; });
+        for (k = 0; k < open.length; k++) {
+          var ch = open[k], last = ch.pts[ch.pts.length - 1], gap = f - ch.at;
+          var px = last.x + ch.vx * gap, py = last.y + ch.vy * gap;
+          var g = gate0 + 1.5 * Math.sqrt(ch.vx * ch.vx + ch.vy * ch.vy) * gap, bestJ = -1, bestD = g;
+          for (j = 0; j < cands.length; j++) {
+            if (used[j]) continue;
+            var dd = Math.sqrt((cands[j].x - px) * (cands[j].x - px) + (cands[j].y - py) * (cands[j].y - py));
+            if (dd <= bestD) { bestD = dd; bestJ = j; }
+          }
+          if (bestJ < 0) continue;
+          var c = cands[bestJ];
+          used[bestJ] = true;
+          ch.vx = (c.x - last.x) / gap; ch.vy = (c.y - last.y) / gap; ch.at = f; ch.score += c.s || 0;
+          ch.pts.push({ t: t, i: f, x: c.x, y: c.y, w: c.w, h: c.h, n: c.n });
+        }
+        var keep = [];
+        for (k = 0; k < open.length; k++) {
+          if (f - open[k].at > miss) { if (open[k].pts.length >= 3) done.push(open[k]); } else keep.push(open[k]);
+        }
+        open = keep;
+        for (j = 0, k = 0; j < cands.length && k < maxNew; j++) {
+          if (used[j]) continue;
+          k++;
+          open.push({ pts: [{ t: t, i: f, x: cands[j].x, y: cands[j].y, w: cands[j].w, h: cands[j].h, n: cands[j].n }], vx: 0, vy: 0, at: f, score: cands[j].s || 0 });
+        }
+        f++;
+      },
+      chains: function () { return done.concat(open.filter(function (c) { return c.pts.length >= 3; })); },
+      best: function (dir) {
+        var all = this.chains(), mover = null, rest = null, k;
+        for (k = 0; k < all.length; k++) {
+          var tr = travel(all[k], dir);
+          all[k].travel = tr;
+          if (tr > still && (!mover || tr > mover.travel)) mover = all[k];
+          if (!rest || all[k].score > rest.score) rest = all[k];
+        }
+        return mover || rest;
+      }
+    };
+  }
+
   // RGBA bytes → luminance and saturation (0–255).
   function lumSat(rgba, N) {
     var lum = new Uint8Array(N), sat = new Uint8Array(N);
@@ -403,20 +522,24 @@
   function fitDrop(pts, pxPerM) {
     var res = { ok: false, frames: 0 };
     if (!pts || pts.length < 6) { res.why = 'too few frames with the ball in them'; return res; }
-    // rest: the median y of the first few points; release: the last point still within 1.5 px of rest
-    // before the ball starts moving down for good.
-    var ys = pts.slice(0, Math.min(5, pts.length)).map(function (p) { return p.y; }).sort(function (a, b) { return a - b; });
-    var rest = ys[Math.floor(ys.length / 2)], r = -1;
-    for (var k = 0; k < pts.length - 2; k++) {
-      if (pts[k].y - rest <= 1.5 && pts[k + 1].y - rest > 1.5 && pts[k + 2].y > pts[k + 1].y) { r = k; break; }
+    // The flight is the run of frames in which y keeps growing with the biggest rise (the first of the run
+    // is the last frame at rest, the last may be squashed on the floor). Until 3 December 2026 the release
+    // was "the first step of more than 1.5 px off the resting height", which a wobble of the hand, or of
+    // whatever else was being followed, set off: "only 2 frames in the air" on a ball that never dropped.
+    var bestA = -1, bestB = -1, bestRise = 0, a0 = 0;
+    for (var k = 1; k <= pts.length; k++) {
+      if (k < pts.length && pts[k].y > pts[k - 1].y) continue;
+      var rise = pts[k - 1].y - pts[a0].y;
+      if (k - 1 - a0 >= 2 && rise > bestRise) { bestRise = rise; bestA = a0; bestB = k - 1; }
+      a0 = k;
     }
-    if (r < 0) { res.why = 'never saw the ball start to fall'; return res; }
-    // flight: strictly increasing y after the release, until it stops increasing (the floor)
-    var fl = [];
-    for (var j = r + 1; j < pts.length; j++) {
-      if (fl.length && pts[j].y <= fl[fl.length - 1].y) break;
-      fl.push(pts[j]);
-    }
+    // the wobble of the frames outside that run: a real fall is many times it
+    var steps = [];
+    for (var m = 1; m < pts.length; m++) if (bestA < 0 || m <= bestA || m > bestB) steps.push(Math.abs(pts[m].y - pts[m - 1].y));
+    steps.sort(function (x, y) { return x - y; });
+    var wob = steps.length ? steps[Math.floor(steps.length / 2)] : 0;
+    if (bestA < 0 || bestRise < 3 || bestRise < 8 * wob) { res.why = 'never saw the ball start to fall'; return res; }
+    var fl = pts.slice(bestA + 1, bestB + 1);
     if (fl.length >= 3) fl.pop(); // the last one may be squashed on the floor
     res.frames = fl.length;
     if (fl.length < 4) { res.why = 'only ' + fl.length + ' frames in the air (need 4)'; return res; }
@@ -465,7 +588,7 @@
     b64u: { encode: b64uEncode, decode: b64uDecode },
     parseSdp: parseSdp, pack: pack, unpack: unpack,
     intervals: intervals, frameWindow: frameWindow, clock: clock, steady: steady,
-    blob: blob, lumSat: lumSat, fitDrop: fitDrop,
+    blob: blob, candidates: candidates, tracker: tracker, lumSat: lumSat, fitDrop: fitDrop,
     BALL_M: 0.04267
   };
 })(typeof self !== 'undefined' ? self : this);

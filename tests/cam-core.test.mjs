@@ -175,3 +175,62 @@ test('the drop test on the steady clock recovers g that rough frame times blur',
   assert.ok(b.rmsMs < a.rmsMs, `${b.rmsMs} < ${a.rmsMs}`);
   assert.ok(Math.abs(st.period - T) < 0.1);
 });
+
+// ---- a dim room: the ball is the small patch that moves, not the biggest bright thing ----
+// A dark frame (lum 28) with a big lit face, a small bright lamp and a wall of projector light, all still,
+// and a dim ball (lum 105) held, then dropped. Coordinates in a 180×320 sample (a phone held upright).
+function dimFrame(ball, { blur = 0 } = {}) {
+  const w = 180, h = 320, lum = new Uint8Array(w * h).fill(28), sat = new Uint8Array(w * h).fill(40);
+  const put = (x, y, L, S) => { if (x >= 0 && x < w && y >= 0 && y < h) { lum[y * w + x] = L; sat[y * w + x] = S; } };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (((x - 120) / 26) ** 2 + ((y - 70) / 34) ** 2 <= 1) put(x, y, 135, 95);      // a face
+    if ((x - 30) ** 2 + (y - 40) ** 2 <= 9) put(x, y, 250, 10);                      // a lamp
+    if (x < 14) put(x, y, 170, 120);                                                 // the screen's edge
+  }
+  if (ball) for (let y = Math.floor(ball.y - 4 - blur); y <= ball.y + 4 + blur; y++) for (let x = Math.floor(ball.x - 4); x <= ball.x + 4; x++) {
+    // a ball of radius 3.5 smeared `blur` px down its path
+    const dy = Math.max(0, Math.abs(y + 0.5 - ball.y) - blur / 2), dx = x + 0.5 - ball.x;
+    if (dx * dx + dy * dy <= 3.5 * 3.5) put(x, y, Math.round(105 - 25 * Math.min(1, blur / 8)), 60);
+  }
+  return { lum, sat, w, h };
+}
+
+test('in a dim room the candidates are small bright patches, not the face or the screen', () => {
+  const f = dimFrame({ x: 70.4, y: 150.2 });
+  assert.equal(C.blob(f.lum, f.sat, null, f.w, f.h)?.n < 40 && Math.abs(C.blob(f.lum, f.sat, null, f.w, f.h).x - 70.4) < 2, false, 'the old finder does not find the dim ball');
+  const c = C.candidates(f.lum, f.sat, f.w, f.h);
+  const ball = c.find(p => Math.abs(p.x - 70.4) < 1 && Math.abs(p.y - 150.2) < 1);
+  assert.ok(ball, 'the dim ball is a candidate: ' + JSON.stringify(c));
+  assert.ok(ball.w >= 6 && ball.w <= 8 && ball.h >= 6 && ball.h <= 8, JSON.stringify(ball));
+  assert.ok(!c.some(p => Math.abs(p.x - 120) < 20 && Math.abs(p.y - 70) < 28), 'the face is not: ' + JSON.stringify(c));
+  assert.ok(!c.some(p => p.x < 16 && p.h > 20), 'nor the screen edge');
+  assert.ok(c.some(p => Math.abs(p.x - 30) < 1.5 && Math.abs(p.y - 40) < 1.5), 'the lamp is (the tracker sorts that out)');
+});
+
+test('the tracker follows the ball that falls, past a brighter lamp that stays, and the drop fits g', () => {
+  const fps = 60, scale = 150 /* px per metre in the sample */, release = 500, g = 9.81, y0 = 120, hM = 1.0;
+  const tr = C.tracker(), tFloor = Math.sqrt(2 * hM / g) * 1000;
+  let s = 11; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647) - 0.5;
+  for (let i = 0; i < 150; i++) {
+    const t = i * 1000 / fps, dt = Math.max(0, t - release) / 1000;
+    let y = y0 + 0.6 * rnd(), v = 0;                                   // held: the hand wobbles
+    if (t >= release && t - release < tFloor) { y = y0 + 0.5 * g * dt * dt * scale; v = g * dt * scale / fps; }
+    else if (t - release >= tFloor) y = y0 + hM * scale;
+    const f = dimFrame({ x: 70 + 0.4 * rnd(), y }, { blur: Math.min(8, v) });
+    tr.push(t, C.candidates(f.lum, f.sat, f.w, f.h));
+  }
+  const ch = tr.best('down');
+  assert.ok(ch && ch.travel > 100, 'a chain that fell: ' + (ch && ch.travel));
+  assert.ok(ch.pts.every(p => Math.abs(p.x - 70) < 3), 'it is the ball, not the lamp at x 30');
+  assert.ok(ch.pts[0].t < 100, 'and it starts while the ball is still held');
+  const fit = C.fitDrop(ch.pts.map(p => ({ t: p.t, y: p.y })), scale);
+  assert.ok(fit.ok, JSON.stringify(fit));
+  assert.ok(Math.abs(fit.err) < 0.06, 'g within 6%: ' + fit.g);
+  // nothing dropped: the steadiest strong patch, and no fall found in it
+  const tr2 = C.tracker();
+  for (let i = 0; i < 60; i++) { const f = dimFrame({ x: 70 + 0.4 * rnd(), y: 150 + 3 * rnd() }); tr2.push(i * 16.7, C.candidates(f.lum, f.sat, f.w, f.h)); }
+  const still = tr2.best('down');
+  assert.ok(still && still.travel < 12);
+  assert.equal(C.fitDrop(still.pts.map(p => ({ t: p.t, y: p.y })), scale).ok, false, 'a wobbling patch is not a drop');
+  assert.equal(C.fitDrop(Array.from({ length: 180 }, (_, i) => ({ t: i * 16.7, y: 317 + 6 * rnd() })), 300).ok, false, 'nor is the wobble in Rhys\'s report');
+});

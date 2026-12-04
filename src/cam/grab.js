@@ -102,6 +102,12 @@
   function dropTest(video, opts) {
     opts = opts || {};
     var ms = opts.ms || 4000, sm = sampler(opts.maxSide || 320), track = [], t0 = -1, method = '', all = [];
+    var tr = C.tracker(opts.track), sc = 1;
+    // the chain that has fallen furthest so far (else the steadiest patch), in full-video pixels
+    function current() {
+      var ch = tr.best('down');
+      return ch ? ch.pts.map(function (p) { return { t: p.t, i: p.i, x: p.x / sc, y: p.y / sc, d: Math.min(p.w, p.h) / sc }; }) : [];
+    }
     return new Promise(function (resolve) {
       var stop = frames(video, function (t, info) {
         method = info.method;
@@ -109,14 +115,17 @@
         all.push(t);
         var f = sm.grab(video);
         if (!f) return;
-        // no background frame: the ball held at rest would be in it. A darker backdrop does the job instead.
-        var b = C.blob(f.lum, f.sat, null, f.w, f.h, opts.blob);
-        if (b) track.push({ t: t, i: all.length - 1, x: b.x / f.scale, y: b.y / f.scale, d: Math.max(b.w, b.h) / f.scale });
+        // Every ball-like patch in the frame, followed from frame to frame: the ball is the one that falls
+        // (a lamp, a face or a shiny wall stays where it is). No darker backdrop needed.
+        sc = f.scale;
+        tr.push(t, C.candidates(f.lum, f.sat, f.w, f.h, opts.cand));
+        track = current();
         if (opts.onFrame) opts.onFrame(track);
         if (t - t0 > ms) {
           stop();
           var scaleFrom = opts.pxPerM ? 'tape' : 'ball', ppm = opts.pxPerM;
           if (!ppm) {
+            // the ball's width: the smaller side of its patch, which a falling ball's smear doesn't stretch
             var ds = track.slice(0, 5).map(function (p) { return p.d; }).sort(function (a, c) { return a - c; });
             ppm = ds.length ? ds[Math.floor(ds.length / 2)] / C.BALL_M : 0;
           }

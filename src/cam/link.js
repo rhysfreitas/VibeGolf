@@ -76,6 +76,27 @@ class LocalCamera extends Source {
     this.label = s.getVideoTracks()[0]?.label || 'This device';
     return this;
   }
+  // The shutter: null = the camera's own automatic exposure, else seconds (1 / 120 …). In a dim room a
+  // webcam on automatic lengthens its exposure and drops its frame rate (Rhys's laptop: 10 fps of a 30 fps
+  // mode, 3 December 2026); a fixed short exposure gives darker, grainier frames at the full rate, which is
+  // what tracking a ball wants. Only cameras whose driver lets the browser set it (most USB and laptop
+  // webcams in Chrome; not Safari). Resolves { ok, why?, sec (what it is now), range: [min, max] }.
+  async shutter(sec) {
+    const t = this.track(), caps = t && t.getCapabilities ? t.getCapabilities() : {};
+    const modes = caps.exposureMode || [], et = caps.exposureTime;
+    if (!et || !modes.includes('manual')) return { ok: false, why: 'This camera\'s exposure can\'t be set from here' };
+    const unit = 1e-4;                                   // exposureTime is in 100 µs steps
+    try {
+      if (sec == null) await t.applyConstraints({ advanced: [{ exposureMode: 'continuous' }] });
+      else {
+        const step = et.step || 1, v = Math.min(et.max, Math.max(et.min, Math.round(sec / unit / step) * step));
+        await t.applyConstraints({ advanced: [{ exposureMode: 'manual', exposureTime: v }] });
+      }
+    } catch (e) { return { ok: false, why: e.message }; }
+    this.shutterSec = sec;
+    const set = t.getSettings();
+    return { ok: true, sec: sec == null ? null : (set.exposureTime || 0) * unit, range: [et.min * unit, et.max * unit] };
+  }
 }
 async function openStream({ deviceId, facing = 'user', fps = 60 } = {}) {
   const md = navigator.mediaDevices;

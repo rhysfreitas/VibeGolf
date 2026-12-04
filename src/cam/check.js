@@ -200,6 +200,20 @@ async function toggleLoad() {
 }
 $('btnLoad').onclick = toggleLoad;
 
+/* ---------- this device's shutter: auto, then shorter and shorter ---------- */
+const SHUTTERS = [null, 1 / 60, 1 / 120, 1 / 250, 1 / 500];
+let shutterK = 0;
+$('btnShutter').onclick = async () => {
+  if (!S.local) return toast('Start this camera first');
+  const k = (shutterK + 1) % SHUTTERS.length, r = await S.local.shutter(SHUTTERS[k]);
+  if (!r.ok) return toast(r.why);
+  shutterK = k;
+  const name = r.sec ? `1/${Math.round(1 / r.sec)}` : 'auto';
+  $('btnShutter').querySelector('.l').textContent = `Shutter: ${name}`;
+  $('btnShutter').setAttribute('aria-pressed', String(!!r.sec));
+  toast(r.sec ? `Shutter ${name} s: darker, but watch the frame rate` : 'Shutter back on automatic');
+};
+
 /* ---------- page frame rate, latency clock ---------- */
 let clockOn = false;
 (function frame(t) {
@@ -244,7 +258,7 @@ function dropStep(step) {
     };
   } else if (step === 'ready') {
     ov.onclick = null;
-    b.innerHTML = '<p>Hold the ball still at chest height in front of something <b>darker than the ball</b>. Press Go and drop it on "Drop".</p><button id="dropGo" class="go">Go</button>';
+    b.innerHTML = '<p>Hold the ball still at chest height with the camera <b>still</b> and the ball\'s whole fall in the picture. Press Go and drop it on "Drop".</p><button id="dropGo" class="go">Go</button>';
     $('dropGo').onclick = () => {
       let n = 3;
       const count = () => {
@@ -254,7 +268,7 @@ function dropStep(step) {
           S.drops.push({ source: 'local', fit: r.fit, fitSteady: r.fitSteady, steady: r.steady, method: r.method, scaleFrom: r.scaleFrom, w: r.w, h: r.h, track: r.track.map(p => [Math.round(p.t), +p.y.toFixed(1)]) });
           const f = r.fit;
           b.innerHTML = (f.ok ? `<ul><li>g = <b>${fmt(f.g, 2)}</b> m/s² (true 9.81: ${f.err >= 0 ? '+' : ''}${fmt(100 * f.err, 1)}%)</li><li>${f.frames} frames in the air over ${fmt(f.flightMs, 0)} ms</li><li>Frame times off the curve ±${fmt(f.rmsMs, 1)} ms</li>${r.fitSteady?.ok ? `<li>On the camera's steady clock: g ${fmt(r.fitSteady.g, 2)} (${r.fitSteady.err >= 0 ? '+' : ''}${fmt(100 * r.fitSteady.err, 1)}%), ±${fmt(r.fitSteady.rmsMs, 1)} ms</li>` : ''}<li>Scale from ${r.scaleFrom === 'tape' ? 'the tape' : 'the ball'} · frames ${r.method} · ${r.w}×${r.h}</li></ul>`
-            : `<p>No fit: ${f.why}. Ball seen in ${r.track.length} frames: try a darker backdrop or more light.</p>`) + '<button id="dropAgain">Again</button>';
+            : `<p>No fit: ${f.why}. Ball seen in ${r.track.length} frames: keep the camera still, and the ball in the picture all the way down.</p>`) + '<button id="dropAgain">Again</button>';
           $('dropAgain').onclick = () => dropStep('ready');
         });
       };
