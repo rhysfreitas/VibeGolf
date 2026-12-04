@@ -217,12 +217,12 @@
     } catch (e) { /* no sound */ }
   }
   function runDrop() {
-    var b = $('dropBody'), n = 3;
+    var b = $('dropBody'), n = 5; // five seconds to get back to the ball (Rhys, 3 December 2026: three short counts were too fast)
     beep(660); // unlocks audio on iOS (inside the tap)
     var count = function () {
-      if (n > 0) { b.innerHTML = '<p class="huge">' + n + '</p>'; beep(660); n--; setTimeout(count, 700); return; }
+      if (n > 0) { b.innerHTML = '<p class="huge">' + n + '</p>'; beep(660); n--; setTimeout(count, 1000); return; }
       b.innerHTML = '<p class="huge">Drop</p>'; beep(990);
-      G.dropTest($('video'), { ms: 3000, pxPerM: tap && tap.done ? tap.pxPerM : 0, onFrame: function (t) { drawOverlay(tap && tap.pts, t); } }).then(showDrop);
+      G.dropTest($('video'), { ms: 4000, pxPerM: tap && tap.done ? tap.pxPerM : 0, onFrame: function (t) { drawOverlay(tap && tap.pts, t); } }).then(showDrop);
     };
     setTimeout(count, 300);
   }

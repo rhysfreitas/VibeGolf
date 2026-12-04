@@ -260,11 +260,11 @@ function dropStep(step) {
     ov.onclick = null;
     b.innerHTML = '<p>Hold the ball still at chest height with the camera <b>still</b> and the ball\'s whole fall in the picture. Press Go and drop it on "Drop".</p><button id="dropGo" class="go">Go</button>';
     $('dropGo').onclick = () => {
-      let n = 3;
+      let n = 5; // five seconds to get to the ball
       const count = () => {
-        if (n > 0) { b.innerHTML = `<p class="huge">${n--}</p>`; setTimeout(count, 700); return; }
+        if (n > 0) { b.innerHTML = `<p class="huge">${n--}</p>`; setTimeout(count, 1000); return; }
         b.innerHTML = '<p class="huge">Drop</p>';
-        G.dropTest(src.video, { ms: 3000, pxPerM: tap?.pxPerM || 0, onFrame: t => overlay(src, tap?.pts, t) }).then(r => {
+        G.dropTest(src.video, { ms: 4000, pxPerM: tap?.pxPerM || 0, onFrame: t => overlay(src, tap?.pts, t) }).then(r => {
           S.drops.push({ source: 'local', fit: r.fit, fitSteady: r.fitSteady, steady: r.steady, method: r.method, scaleFrom: r.scaleFrom, w: r.w, h: r.h, track: r.track.map(p => [Math.round(p.t), +p.y.toFixed(1)]) });
           const f = r.fit;
           b.innerHTML = (f.ok ? `<ul><li>g = <b>${fmt(f.g, 2)}</b> m/s² (true 9.81: ${f.err >= 0 ? '+' : ''}${fmt(100 * f.err, 1)}%)</li><li>${f.frames} frames in the air over ${fmt(f.flightMs, 0)} ms</li>${f.rough ? '<li><b>A rough fit</b>: the fall didn\'t sit on one curve. Stand the ball 2–3 m from the camera, with a tape for the scale.</li>' : ''}<li>Frame times off the curve ±${fmt(f.rmsMs, 1)} ms</li>${r.fitSteady?.ok ? `<li>On the camera's steady clock: g ${fmt(r.fitSteady.g, 2)} (${r.fitSteady.err >= 0 ? '+' : ''}${fmt(100 * r.fitSteady.err, 1)}%), ±${fmt(r.fitSteady.rmsMs, 1)} ms</li>` : ''}<li>Scale from ${r.scaleFrom === 'tape' ? 'the tape' : 'the ball'} · frames ${r.method} · ${r.w}×${r.h}</li></ul>`
