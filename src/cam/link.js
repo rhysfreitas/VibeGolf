@@ -50,7 +50,7 @@ class Source extends EventTarget {
   track() { return this.stream ? this.stream.getVideoTracks()[0] : null; }
   settings() { const t = this.track(); return t && t.getSettings ? t.getSettings() : {}; }
   async stats() {
-    return { kind: this.kind, label: this.label, w: this.width, h: this.height, frames: this.frames(), method: this.method, settings: this.settings() };
+    return { kind: this.kind, label: this.label, w: this.width, h: this.height, frames: this.frames(), method: this.method, settings: this.settings(), shutter: this.shutterSec == null ? 'auto' : this.shutterSec };
   }
   close() {
     if (this._stop) this._stop();
@@ -93,8 +93,10 @@ class LocalCamera extends Source {
         await t.applyConstraints({ advanced: [{ exposureMode: 'manual', exposureTime: v }] });
       }
     } catch (e) { return { ok: false, why: e.message }; }
-    this.shutterSec = sec;
     const set = t.getSettings();
+    // some drivers take the call and keep their automatic exposure: say so rather than claim a shutter
+    if (sec != null && set.exposureMode && set.exposureMode !== 'manual') return { ok: false, why: 'This camera took the setting but stayed on automatic exposure' };
+    this.shutterSec = sec;
     return { ok: true, sec: sec == null ? null : (set.exposureTime || 0) * unit, range: [et.min * unit, et.max * unit] };
   }
 }
