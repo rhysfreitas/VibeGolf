@@ -171,7 +171,11 @@ function waitIce(pc, ms) {
 
 // An offer for one phone. Call after this page has camera permission (Chrome then puts the real local
 // addresses in it, not mDNS names an old iPhone may not resolve). base: where camera.html lives.
-export async function phoneOffer({ base = location.href } = {}) {
+// A phone can only open an http(s) address: from the Windows app (vibegolf://game/) or a file, the link
+// has to point at the hosted game (Rhys, 3 December 2026: the iPhone's Camera said "No usable data found").
+export const HOSTED = 'https://rhysfreitas.github.io/VibeGolf/';
+export const phoneBase = href => (/^https?:/i.test(href || '') ? href : HOSTED);
+export async function phoneOffer({ base = phoneBase(location.href) } = {}) {
   const pc = new RTCPeerConnection({ iceServers: ICE });
   const tr = pc.addTransceiver('video', { direction: 'recvonly' });
   try {
