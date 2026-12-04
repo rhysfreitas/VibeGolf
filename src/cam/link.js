@@ -89,7 +89,9 @@ class LocalCamera extends Source {
     try {
       if (sec == null) await t.applyConstraints({ advanced: [{ exposureMode: 'continuous' }] });
       else {
-        const step = et.step || 1, v = Math.min(et.max, Math.max(et.min, Math.round(sec / unit / step) * step));
+        // 2% short of the time asked for: Windows webcams take exposures in powers of two, and a browser that
+        // truncates turns a request a hair over 1/64 into 1/32 (Rhys's webcam, 3 December 2026)
+        const step = et.step || 1, v = Math.min(et.max, Math.max(et.min, Math.round(0.98 * sec / unit / step) * step));
         await t.applyConstraints({ advanced: [{ exposureMode: 'manual', exposureTime: v }] });
       }
     } catch (e) { return { ok: false, why: e.message }; }

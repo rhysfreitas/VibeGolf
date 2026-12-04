@@ -201,7 +201,7 @@ async function toggleLoad() {
 $('btnLoad').onclick = toggleLoad;
 
 /* ---------- this device's shutter: auto, then shorter and shorter ---------- */
-const SHUTTERS = [null, 1 / 60, 1 / 120, 1 / 250, 1 / 500];
+const SHUTTERS = [null, 1 / 64, 1 / 128, 1 / 256, 1 / 512];   // the powers of two a Windows webcam takes
 let shutterK = 0;
 $('btnShutter').onclick = async () => {
   if (!S.local) return toast('Start this camera first');

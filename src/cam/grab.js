@@ -95,17 +95,31 @@
     };
   }
 
+  // ---------- a ball's width, from the full picture ----------
+  // x, y: where it is in full-video pixels; guess: about how wide. null if it can't be measured there.
+  var cropCv = null, cropCx = null;
+  function ballSize(video, x, y, guess) {
+    var half = Math.max(16, Math.min(160, Math.round(1.8 * guess))), size = 2 * half + 1;
+    var sx = Math.round(x) - half, sy = Math.round(y) - half;
+    if (sx < 0 || sy < 0 || sx + size > video.videoWidth || sy + size > video.videoHeight) return null;
+    if (!cropCv) { cropCv = document.createElement('canvas'); cropCx = cropCv.getContext('2d'); }
+    if (cropCv.width !== size) { cropCv.width = size; cropCv.height = size; }
+    cropCx.drawImage(video, sx, sy, size, size, 0, 0, size, size);
+    var ls = C.lumSat(cropCx.getImageData(0, 0, size, size).data, size * size);
+    return C.discSize(ls.lum, size, size);
+  }
+
   // ---------- the drop test ----------
   // Records the ball for `ms` after start, from the frames this page sees (the camera phone's own frames,
   // never the received stream). opts: { ms, maxSide, pxPerM (in full-video pixels; else the ball's size at
   // rest is the scale), onFrame(track) }. Resolves with { fit, track, method, w, h, scaleFrom }.
   function dropTest(video, opts) {
     opts = opts || {};
-    var ms = opts.ms || 4000, sm = sampler(opts.maxSide || 320), track = [], t0 = -1, method = '', all = [];
-    var tr = C.tracker(opts.track), sc = 1;
+    var ms = opts.ms || 4000, sm = sampler(opts.maxSide || 384), track = [], t0 = -1, method = '', all = [];
+    var tr = null, sc = 1, bg = null, sizes = [], nf = 0;
     // the chain that has fallen furthest so far (else the steadiest patch), in full-video pixels
     function current() {
-      var ch = tr.best('down');
+      var ch = tr && tr.best('down');
       return ch ? ch.pts.map(function (p) { return { t: p.t, i: p.i, x: p.x / sc, y: p.y / sc, d: Math.min(p.w, p.h) / sc }; }) : [];
     }
     return new Promise(function (resolve) {
@@ -118,7 +132,27 @@
         // Every ball-like patch in the frame, followed from frame to frame: the ball is the one that falls
         // (a lamp, a face or a shiny wall stays where it is). No darker backdrop needed.
         sc = f.scale;
-        tr.push(t, C.candidates(f.lum, f.sat, f.w, f.h, opts.cand));
+        if (!tr) tr = C.tracker(opts.track || { gate: Math.max(10, Math.round(Math.max(f.w, f.h) / 14)) });
+        // what moved against the scene a moment ago (a smeared ball in flight), then what stands out where
+        // nothing moved (the ball held, or lying on the floor)
+        if (!bg || bg.length !== f.lum.length) bg = C.bgInit(f.lum);
+        var mot = C.motion(f.lum, bg, f.w, f.h, opts.motion), still = C.candidates(f.lum, f.sat, f.w, f.h, opts.cand);
+        C.bgBlend(bg, f.lum, 0.08);
+        // where the still finder has the ball, its centre is the truer one (a slow ball overlaps where it
+        // was, and only its leading edge counts as moved): what moved is added only where nothing stands out
+        tr.push(t, still.concat(mot.filter(function (m) {
+          for (var k = 0; k < still.length; k++) if (Math.abs(still[k].x - m.x) <= m.w / 2 + 2 && Math.abs(still[k].y - m.y) <= m.h / 2 + 2) return false;
+          return true;
+        })));
+        // while the ball is still held (nobody knows yet which patch it is): the true width of every
+        // patch that stands out, from the full picture, three times in the first half second
+        nf++;
+        if (!opts.pxPerM && (nf === 4 || nf === 10 || nf === 16)) {
+          for (var sk = 0; sk < still.length && sk < 6; sk++) {
+            var bs = ballSize(video, still[sk].x / sc, still[sk].y / sc, Math.max(still[sk].w, still[sk].h) / sc);
+            if (bs) sizes.push({ x: still[sk].x / sc, y: still[sk].y / sc, d: bs.d, round: bs.round });
+          }
+        }
         track = current();
         if (opts.onFrame) opts.onFrame(track);
         if (t - t0 > ms) {
@@ -126,10 +160,12 @@
           var scaleFrom = opts.pxPerM ? 'tape' : 'ball', ppm = opts.pxPerM;
           if (!ppm) {
             // the ball's width: the smaller side of its patch, which a falling ball's smear doesn't stretch
-            // measured while it is held still, if it was seen held (a moving ball's patch is less sure)
-            var held = [], h0 = track[0];
-            for (var hk = 0; hk < track.length && hk < 12 && Math.abs(track[hk].y - h0.y) < 0.6 * h0.d; hk++) held.push(track[hk]);
-            var ds = (held.length >= 3 ? held : track.slice(0, 5)).map(function (p) { return p.d; }).sort(function (a, c) { return a - c; });
+            // the full-picture widths taken where the ball was held, if it was seen held; else the
+            // finder's own patch (which reads big in dim light)
+            var h0 = track[0], near = h0 ? sizes.filter(function (z) { return Math.abs(z.x - h0.x) < 0.8 * h0.d + 6 && Math.abs(z.y - h0.y) < 0.8 * h0.d + 6; }) : [];
+            var ds;
+            if (near.length) { scaleFrom = 'ball'; ds = near.map(function (z) { return z.d; }).sort(function (a, c) { return a - c; }); }
+            else { scaleFrom = 'patch'; ds = track.slice(0, 5).map(function (p) { return p.d; }).sort(function (a, c) { return a - c; }); }
             ppm = ds.length ? ds[Math.floor(ds.length / 2)] / C.BALL_M : 0;
           }
           var fit = ppm ? C.fitDrop(track, ppm) : { ok: false, why: 'no scale (ball not found at rest)' };
@@ -146,5 +182,5 @@
     });
   }
 
-  root.CamGrab = { caps: caps, CAP_NAMES: CAP_NAMES, frames: frames, sampler: sampler, dropTest: dropTest };
+  root.CamGrab = { caps: caps, CAP_NAMES: CAP_NAMES, frames: frames, sampler: sampler, ballSize: ballSize, dropTest: dropTest };
 })(typeof self !== 'undefined' ? self : this);

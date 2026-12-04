@@ -439,6 +439,85 @@
     return out.length > maxK ? out.slice(0, maxK) : out;
   }
 
+  // What MOVED in this frame: patches brighter than the scene was a moment ago. For a ball in flight in a
+  // dark room, where a slow shutter smears it into a faint streak that `candidates` can't tell from the
+  // grain (Rhys's webcam at 1/32 s, 3 December 2026: the ball was found in one frame in seven of its fall).
+  // bg: the scene as a running average (`bgInit`, then `bgBlend` after each frame; the camera must be still).
+  // The threshold rides on the frame's own noise (`k` times a robust sigma of the difference, `min` at
+  // least), so grain alone stays under it. Streaks are allowed: any shape up to `maxD` long. Returns up to
+  // `max` patches, strongest first, centred on the light they added: { x, y, n, w, h, fill, c, s, m: 1 }.
+  function motion(lum, bg, w, h, o) {
+    o = o || {};
+    var N = w * h, side = w > h ? w : h, hist = new Uint32Array(256), cnt = 0, k, d;
+    for (k = 0; k < N; k += 7) { d = lum[k] - bg[k]; d = d < 0 ? -d : d; hist[d > 255 ? 255 : d | 0]++; cnt++; }
+    var acc = 0, med = 0;
+    for (k = 0; k < 256; k++) { acc += hist[k]; if (acc * 2 >= cnt) { med = k; break; } }
+    var sigma = Math.max(1, 1.4826 * med), T = Math.max(o.min || 7, (o.k || 3) * sigma);
+    var maxD = o.maxD || Math.round(side / 2.5), minN = o.minN || 5, maxK = o.max || 6;   // 3 sigma and 5 joined pixels: grain doesn't make those
+    var con = new Uint8Array(N);
+    for (k = 0; k < N; k++) { d = lum[k] - bg[k]; if (d >= T) con[k] = d > 255 ? 255 : d; }
+    var lab = new Uint8Array(N), stack = new Int32Array(N), out = [];
+    for (k = 0; k < N; k++) {
+      if (!con[k] || lab[k]) continue;
+      var top = 0, n = 0, sx = 0, sy = 0, sc = 0, bx0 = w, bx1 = 0, by0 = h, by1 = 0;
+      stack[top++] = k; lab[k] = 1;
+      while (top) {
+        var q = stack[--top], qx = q % w, qy = (q - qx) / w, cq = con[q];
+        n++; sx += qx * cq; sy += qy * cq; sc += cq;
+        if (qx < bx0) bx0 = qx; if (qx > bx1) bx1 = qx; if (qy < by0) by0 = qy; if (qy > by1) by1 = qy;
+        if (qx > 0 && con[q - 1] && !lab[q - 1]) { lab[q - 1] = 1; stack[top++] = q - 1; }
+        if (qx < w - 1 && con[q + 1] && !lab[q + 1]) { lab[q + 1] = 1; stack[top++] = q + 1; }
+        if (qy > 0 && con[q - w] && !lab[q - w]) { lab[q - w] = 1; stack[top++] = q - w; }
+        if (qy < h - 1 && con[q + w] && !lab[q + w]) { lab[q + w] = 1; stack[top++] = q + w; }
+      }
+      var bw = bx1 - bx0 + 1, bh = by1 - by0 + 1;
+      if (n < minN || bw > maxD || bh > maxD || n / (bw * bh) < 0.25) continue;
+      out.push({ x: sx / sc + 0.5, y: sy / sc + 0.5, n: n, w: bw, h: bh, fill: n / (bw * bh), c: sc / n, s: sc, m: 1 });
+    }
+    out.sort(function (a, b) { return b.s - a.s; });
+    return out.length > maxK ? out.slice(0, maxK) : out;
+  }
+  // The width of a ball in a small full-resolution crop about it (lum: w×h, the ball near the middle): the
+  // patch above half way between the surroundings and the ball's own brightness, as the diameter of a circle
+  // of the same area. Half-height is where a blurred disc's true edge lies, so glow and blur don't widen it:
+  // the finders' own patches read a 10 px ball as 24 px in a dark room (Rhys's phone, 3 December 2026: g 4.1
+  // from a clean fall), and the ball's size is the scale when there's no tape. Returns { d, w, h, round }
+  // or null (nothing bright enough, or the patch runs off the crop).
+  function discSize(lum, w, h) {
+    var N = w * h, hist = new Uint32Array(256), k, x, y, edge = [];
+    for (k = 0; k < N; k++) hist[lum[k]]++;
+    for (x = 0; x < w; x++) { edge.push(lum[x], lum[(h - 1) * w + x]); }
+    for (y = 0; y < h; y++) { edge.push(lum[y * w], lum[y * w + w - 1]); }
+    edge.sort(function (a, b) { return a - b; });
+    var bg = edge[edge.length >> 1], acc = 0, peak = 255;
+    for (k = 255; k >= 0; k--) { acc += hist[k]; if (acc >= Math.max(3, N * 0.004)) { peak = k; break; } }
+    if (peak - bg < 12) return null;
+    var T = bg + 0.5 * (peak - bg), best = -1, bv = -1, cx = w / 2, cy = h / 2;
+    // start from the brightest pixel of the middle half
+    for (y = Math.floor(h / 4); y < Math.ceil(3 * h / 4); y++) for (x = Math.floor(w / 4); x < Math.ceil(3 * w / 4); x++) {
+      var v = lum[y * w + x] - 0.02 * ((x - cx) * (x - cx) + (y - cy) * (y - cy));
+      if (lum[y * w + x] >= T && v > bv) { bv = v; best = y * w + x; }
+    }
+    if (best < 0) return null;
+    var lab = new Uint8Array(N), stack = new Int32Array(N), top = 0, n = 0, x0 = w, x1 = 0, y0 = h, y1 = 0;
+    stack[top++] = best; lab[best] = 1;
+    while (top) {
+      var q = stack[--top], qx = q % w, qy = (q - qx) / w;
+      n++;
+      if (qx < x0) x0 = qx; if (qx > x1) x1 = qx; if (qy < y0) y0 = qy; if (qy > y1) y1 = qy;
+      if (qx > 0 && !lab[q - 1] && lum[q - 1] >= T) { lab[q - 1] = 1; stack[top++] = q - 1; }
+      if (qx < w - 1 && !lab[q + 1] && lum[q + 1] >= T) { lab[q + 1] = 1; stack[top++] = q + 1; }
+      if (qy > 0 && !lab[q - w] && lum[q - w] >= T) { lab[q - w] = 1; stack[top++] = q - w; }
+      if (qy < h - 1 && !lab[q + w] && lum[q + w] >= T) { lab[q + w] = 1; stack[top++] = q + w; }
+    }
+    if (x0 === 0 || y0 === 0 || x1 === w - 1 || y1 === h - 1) return null;
+    var bw = x1 - x0 + 1, bh = y1 - y0 + 1, fill = n / (Math.PI / 4 * bw * bh), ar = bw / bh;
+    var round = ar > 0.8 && ar < 1.25 && fill > 0.8 && fill < 1.15;
+    return { d: round ? 2 * Math.sqrt(n / Math.PI) : Math.min(bw, bh), w: bw, h: bh, round: round };
+  }
+  function bgInit(lum) { var b = new Float32Array(lum.length); for (var k = 0; k < lum.length; k++) b[k] = lum[k]; return b; }
+  function bgBlend(bg, lum, a) { for (var k = 0; k < bg.length; k++) bg[k] += a * (lum[k] - bg[k]); }
+
   // Follows every ball-like patch from frame to frame and says which one is the ball: the one that MOVES.
   // A lamp, a face or a reflection stays put and makes a chain that goes nowhere; the ball's chain travels.
   // push(t, cands) once a frame (cands from `candidates`, any units); chains() gives every chain of 3 or more
@@ -576,7 +655,9 @@
     res.rmsMs = vmid > 0 ? 1000 * rms / vmid : NaN;
     res.flightMs = fl[fl.length - 1].t - t0;
     // a fall that doesn't sit on one curve (the ball too close, smeared, half out of the light) isn't a measurement
-    res.rough = !(res.rmsMs < 10) || fl.length < 6;
+    res.rough = !(res.rmsMs < 10) || fl.length < 6 || Math.abs(res.err) > 0.35;
+    // nothing falls at a quarter of g or at three times it: that was a hand, or the finder on something else
+    if (!(res.g > 2.5 && res.g < 30)) { res.ok = false; res.why = 'what moved wasn\'t a ball falling freely (it gave g = ' + res.g.toFixed(1) + ')'; }
     res.speed = (sol[1] + 2 * sol[2] * (fl[fl.length - 1].t - t0) / 1000) / pxPerM; // m/s at the last flight frame
     return res;
   }
@@ -600,7 +681,7 @@
     b64u: { encode: b64uEncode, decode: b64uDecode },
     parseSdp: parseSdp, pack: pack, unpack: unpack,
     intervals: intervals, frameWindow: frameWindow, clock: clock, steady: steady,
-    blob: blob, candidates: candidates, tracker: tracker, lumSat: lumSat, fitDrop: fitDrop,
+    blob: blob, candidates: candidates, motion: motion, discSize: discSize, bgInit: bgInit, bgBlend: bgBlend, tracker: tracker, lumSat: lumSat, fitDrop: fitDrop,
     BALL_M: 0.04267
   };
 })(typeof self !== 'undefined' ? self : this);
