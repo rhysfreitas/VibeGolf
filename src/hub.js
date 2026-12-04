@@ -32,6 +32,21 @@ if (window.top !== window) {
   });
   frame.src = start();
 
+  // With the capture on, note the frame rate every 5 s beside the link's status, so a report of lag after
+  // the R10 connects (the Windows app, 3 December 2026) comes with numbers: frames a second, the worst gap.
+  if (r10Capture.enabled) {
+    let n = 0, worst = 0, last = performance.now(), t0 = last;
+    const tick = t => {
+      n++; worst = Math.max(worst, t - last); last = t;
+      if (t - t0 >= 5000) {
+        r10Capture.add({ dir: 'perf', what: 'frames', fps: Math.round(n * 1000 / (t - t0)), worstMs: Math.round(worst), status: launchMonitor.status, shown: !document.hidden });
+        n = 0; worst = 0; t0 = t;
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
   // The hub's link is the only one: come back the way the player was connected last time (no tap where
   // the browser remembers the R10), and hand the R10 back only when the hub itself goes.
   launchMonitor.resume();

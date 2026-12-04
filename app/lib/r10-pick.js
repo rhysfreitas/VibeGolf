@@ -22,7 +22,10 @@ function decide(list, { mode = 'tap', remembered = null, started = 0 } = {}, now
 }
 
 // What the chooser shows for each device, R10s first.
-const label = d => d.deviceName || `Unnamed device (${String(d.deviceId).slice(-5)})`;
+// Electron names a device with no name "Unknown or Unsupported Device (address)". An R10 that Windows has
+// paired can show up like that, so say so in the list.
+const nameless = d => !d.deviceName || /^Unknown or Unsupported Device/i.test(d.deviceName);
+const label = d => nameless(d) ? `Unnamed device (${String(d.deviceId).slice(-5)}) · may be your R10` : d.deviceName;
 const forChooser = list => [...list].sort((a, b) => isR10(b) - isR10(a)).map(d => ({ id: d.deviceId, name: label(d), r10: isR10(d) }));
 
-module.exports = { decide, forChooser, isR10, SETTLE, AUTO_WAIT };
+module.exports = { decide, forChooser, isR10, nameless, SETTLE, AUTO_WAIT };

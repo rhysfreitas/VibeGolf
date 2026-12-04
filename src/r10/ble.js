@@ -10,6 +10,8 @@
 // Events: progress {text}, ready, shot (game shape), fault, state, dropped, error {message}, closed.
 import { R10Session, SERVICE, CHAR_RX, CHAR_TX, NAME_PREFIX } from './protocol.js';
 
+// The Windows app's hub (app/preload.js sets vibegolfApp on the top frame).
+const inApp = () => { try { return typeof window !== 'undefined' && !!((window.top || window).vibegolfApp); } catch (e) { return false; } };
 export const hasBluetooth = () => typeof navigator !== 'undefined' && !!(navigator.bluetooth && navigator.bluetooth.requestDevice);
 
 const READY_TIMEOUT = 15000;
@@ -19,6 +21,7 @@ const withTimeout = (p, ms, msg) => Promise.race([p, sleep(ms).then(() => { thro
 // Plain words for what went wrong.
 export function explainBleError(e) {
   const m = `${e && e.name} ${e && e.message}`.toLowerCase();
+  if (e && e.name === 'NotFoundError' && m.includes('service')) return 'That device isn\'t an R10. Tap Connect R10 and pick another';
   if (e && e.name === 'NotFoundError') return m.includes('cancel') || m.includes('chosen') ? 'No R10 chosen' : 'No R10 found. Is it switched on and nearby?';
   if (e && e.name === 'TypeError' && m.includes('acceptalldevices')) return 'This browser can\'t list every device';
   if (e && e.name === 'SecurityError') return 'Tap Connect R10 to pick your R10';
@@ -44,9 +47,14 @@ export class R10Link {
   choose(all = false) {
     this.wanted = true;
     this.log({ dir: 'ble', what: 'choose', all });
+    // In the Windows app the app itself answers the request (its picker takes the remembered R10, else one
+    // named like an R10, else shows its own list), so ask for every device there: an R10 that Windows has
+    // paired can turn up with no name, and a name filter hides it (3 December 2026). In a browser, also
+    // match on the R10's service, for an advert that carries it but no name.
+    if (!all && inApp()) all = true;
     const req = navigator.bluetooth.requestDevice(all
       ? { acceptAllDevices: true, optionalServices: [SERVICE] }
-      : { filters: [{ namePrefix: NAME_PREFIX }, { namePrefix: 'R10' }], optionalServices: [SERVICE] });
+      : { filters: [{ namePrefix: NAME_PREFIX }, { namePrefix: 'R10' }, { services: [SERVICE] }], optionalServices: [SERVICE] });
     this.emit('progress', { text: all ? 'Pick the R10 from the list…' : 'Choose your R10…' });
     return req.then(d => this.use(d)).then(() => this.open());
   }

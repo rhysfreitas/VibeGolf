@@ -146,9 +146,30 @@ function stepBluetooth() {
 function finishBluetooth(id) {
   const b = bt; if (!b) return;
   bt = null; clearInterval(b.timer); closeChooser();
-  if (id) { const dev = b.list.find(x => x.deviceId === id); settings.r10 = { id, name: (dev && dev.deviceName) || '' }; save(); }
+  if (id) {
+    const dev = b.list.find(x => x.deviceId === id), was = settings.r10 && settings.r10.id === id ? settings.r10 : null;
+    settings.r10 = { id, name: (dev && dev.deviceName) || '', ok: !!(was && was.ok !== false) }; save();
+    if (!settings.r10.ok) proveR10(id);
+  }
   log({ what: 'bt-pick', mode: b.mode, picked: !!id, name: id && settings.r10 ? settings.r10.name : '', seen: b.list.length });
   b.cb(id);
+}
+// A newly picked device is only kept once the game says the R10 is live. One that turns out not to be an
+// R10 (picked from the full list by mistake) is forgotten, so the next Connect R10 asks again instead of
+// taking the wrong device silently for ever.
+function proveR10(id) {
+  const t0 = Date.now();
+  const tick = async () => {
+    if (!win || !(settings.r10 && settings.r10.id === id) || settings.r10.ok) return;
+    const st = await win.webContents.executeJavaScript(
+      "(() => { const lm = window.__vibegolfHub && window.__vibegolfHub.launchMonitor; return lm ? lm.status : ''; })()",
+    ).catch(() => '');
+    if (!(settings.r10 && settings.r10.id === id)) return;
+    if (st === 'ready') { settings.r10.ok = true; save(); log({ what: 'bt-proved' }); return; }
+    if (st === 'off' && Date.now() - t0 > 4000) { delete settings.r10; save(); log({ what: 'bt-forgot', why: 'never went live' }); return; }
+    if (Date.now() - t0 < 120000) setTimeout(tick, 2000);
+  };
+  setTimeout(tick, 2000);
 }
 // The app's chooser: lists what the scan finds (R10s first), like Chrome's.
 function openChooser() {
