@@ -126,7 +126,10 @@
           var scaleFrom = opts.pxPerM ? 'tape' : 'ball', ppm = opts.pxPerM;
           if (!ppm) {
             // the ball's width: the smaller side of its patch, which a falling ball's smear doesn't stretch
-            var ds = track.slice(0, 5).map(function (p) { return p.d; }).sort(function (a, c) { return a - c; });
+            // measured while it is held still, if it was seen held (a moving ball's patch is less sure)
+            var held = [], h0 = track[0];
+            for (var hk = 0; hk < track.length && hk < 12 && Math.abs(track[hk].y - h0.y) < 0.6 * h0.d; hk++) held.push(track[hk]);
+            var ds = (held.length >= 3 ? held : track.slice(0, 5)).map(function (p) { return p.d; }).sort(function (a, c) { return a - c; });
             ppm = ds.length ? ds[Math.floor(ds.length / 2)] / C.BALL_M : 0;
           }
           var fit = ppm ? C.fitDrop(track, ppm) : { ok: false, why: 'no scale (ball not found at rest)' };

@@ -233,7 +233,7 @@
       ? ['g = <b>' + fmt(f.g, 2) + '</b> m/s² (true 9.81: ' + (f.err >= 0 ? '+' : '') + fmt(100 * f.err, 1) + '%)',
         f.frames + ' frames in the air over ' + fmt(f.flightMs, 0) + ' ms',
         'Frame times off the curve: ±' + fmt(f.rmsMs, 1) + ' ms (' + fmt(f.rmsPx, 1) + ' px)',
-        'Speed at the floor ' + fmt(f.speed, 2) + ' m/s'].concat(r.fitSteady && r.fitSteady.ok ? [
+        'Speed at the floor ' + fmt(f.speed, 2) + ' m/s'].concat(f.rough ? ['<b>A rough fit</b>: the fall didn\'t sit on one curve. Stand the ball 2–3 m from the phone.'] : []).concat(r.scaleFrom === 'tape' ? [] : ['Scale taken from the ball\'s size, which reads big in dim light (g then reads low): use the tape for a true number.']).concat(r.fitSteady && r.fitSteady.ok ? [
         'On the camera\'s steady clock: g ' + fmt(r.fitSteady.g, 2) + ' (' + (r.fitSteady.err >= 0 ? '+' : '') + fmt(100 * r.fitSteady.err, 1) + '%), ±' + fmt(r.fitSteady.rmsMs, 1) + ' ms; frames ' + fmt(r.steady.period, 2) + ' ms apart, seen ±' + fmt(r.steady.rmsMs, 1) + ' ms off it'] : r.steady && !r.steady.ok ? ['Frames didn\'t come steadily (±' + fmt(r.steady.rmsMs, 0) + ' ms off a steady clock), so the steady-clock fit was skipped'] : []).concat([
         'Scale from ' + (r.scaleFrom === 'tape' ? 'the tape' : 'the ball\'s size') + ' · frames by ' + r.method + ' · ' + r.w + '×' + r.h])
       : ['Didn\'t get a fit: ' + f.why + '.', 'Ball seen in ' + r.track.length + ' frames. Keep the phone still, and the ball in the picture all the way down.'];

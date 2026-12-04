@@ -526,6 +526,13 @@
     // is the last frame at rest, the last may be squashed on the floor). Until 3 December 2026 the release
     // was "the first step of more than 1.5 px off the resting height", which a wobble of the hand, or of
     // whatever else was being followed, set off: "only 2 frames in the air" on a ball that never dropped.
+    // (wobble first, on the track as it came: the typical step between frames)
+    var raw = pts, steps = [], m;
+    for (m = 1; m < raw.length; m++) steps.push(Math.abs(raw[m].y - raw[m - 1].y));
+    steps.sort(function (x, y) { return x - y; });
+    var wob = steps.length ? steps[Math.floor(steps.length / 2)] : 0;
+    // one frame where the finder slipped back (a smear half lost) must not cut the fall in two
+    pts = raw.filter(function (p, k) { return !(k > 0 && k < raw.length - 1 && p.y < raw[k - 1].y && raw[k + 1].y > raw[k - 1].y); });
     var bestA = -1, bestB = -1, bestRise = 0, a0 = 0;
     for (var k = 1; k <= pts.length; k++) {
       if (k < pts.length && pts[k].y > pts[k - 1].y) continue;
@@ -533,13 +540,16 @@
       if (k - 1 - a0 >= 2 && rise > bestRise) { bestRise = rise; bestA = a0; bestB = k - 1; }
       a0 = k;
     }
-    // the wobble of the frames outside that run: a real fall is many times it
-    var steps = [];
-    for (var m = 1; m < pts.length; m++) if (bestA < 0 || m <= bestA || m > bestB) steps.push(Math.abs(pts[m].y - pts[m - 1].y));
-    steps.sort(function (x, y) { return x - y; });
-    var wob = steps.length ? steps[Math.floor(steps.length / 2)] : 0;
     if (bestA < 0 || bestRise < 3 || bestRise < 8 * wob) { res.why = 'never saw the ball start to fall'; return res; }
-    var fl = pts.slice(bestA + 1, bestB + 1);
+    // A hand lowering the ball before it lets go rises too, slowly (Rhys's webcam, 3 December 2026: g came
+    // out at 1.0). The flight starts where the speed first holds above 15% of the run's top speed.
+    var vmax = 0, v = [], q0;
+    for (q0 = bestA + 1; q0 <= bestB; q0++) { var vv = (pts[q0].y - pts[q0 - 1].y) / Math.max(1, pts[q0].t - pts[q0 - 1].t); v[q0] = vv; if (vv > vmax) vmax = vv; }
+    var start = bestA + 1;
+    for (q0 = bestA + 1; q0 <= bestB - 2; q0++) {
+      if (v[q0] >= 0.15 * vmax && v[q0 + 1] >= 0.15 * vmax && v[q0 + 2] >= 0.15 * vmax) { start = q0; break; }
+    }
+    var fl = pts.slice(start, bestB + 1);
     if (fl.length >= 3) fl.pop(); // the last one may be squashed on the floor
     res.frames = fl.length;
     if (fl.length < 4) { res.why = 'only ' + fl.length + ' frames in the air (need 4)'; return res; }
@@ -565,6 +575,8 @@
     var tm = (fl[fl.length - 1].t - t0) / 2000, vmid = sol[1] + 2 * sol[2] * tm;
     res.rmsMs = vmid > 0 ? 1000 * rms / vmid : NaN;
     res.flightMs = fl[fl.length - 1].t - t0;
+    // a fall that doesn't sit on one curve (the ball too close, smeared, half out of the light) isn't a measurement
+    res.rough = !(res.rmsMs < 10) || fl.length < 6;
     res.speed = (sol[1] + 2 * sol[2] * (fl[fl.length - 1].t - t0) / 1000) / pxPerM; // m/s at the last flight frame
     return res;
   }

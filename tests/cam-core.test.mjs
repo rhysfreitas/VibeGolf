@@ -234,3 +234,17 @@ test('the tracker follows the ball that falls, past a brighter lamp that stays, 
   assert.equal(C.fitDrop(still.pts.map(p => ({ t: p.t, y: p.y })), scale).ok, false, 'a wobbling patch is not a drop');
   assert.equal(C.fitDrop(Array.from({ length: 180 }, (_, i) => ({ t: i * 16.7, y: 317 + 6 * rnd() })), 300).ok, false, 'nor is the wobble in Rhys\'s report');
 });
+
+// Rhys's own tracks from his webcam in the dark (3 December 2026): [t ms, y px].
+const REAL1 = [[646971,187.8],[647001,187.7],[647048,184.1],[647079,188.9],[647112,190.3],[647176,189.7],[647208,189],[647239,187.7],[647368,190.2],[647399,188.3],[647543,179.4],[647607,179.6],[647672,160.7],[647765,161.5],[647861,184.3],[647893,188.1],[647925,194.4],[647973,204.8],[648005,219.4],[648042,237.1],[648071,259.9],[648105,285],[648138,313.8],[648164,351.9],[648193,393.7],[648226,434.3],[648258,472.6],[648291,504],[648322,528.1],[648354,542.1],[648404,581.1],[648468,665.5],[648567,680.5],[648627,616],[648659,601.4]];
+const REAL4 = [[672951,364],[672983,368.1],[673013,370.7],[673042,374.3],[673076,382.8],[673110,394.3],[673147,405.7],[673171,419.8],[673217,439.1],[673250,457.8],[673314,419.7],[673412,596.6],[673445,669.2],[673511,614.8],[673570,619.2]];
+test('the drop fit leaves out the hand lowering the ball, and one slipped frame does not cut the fall', () => {
+  const a = C.fitDrop(REAL1.map(([t, y]) => ({ t, y })), 1300);
+  assert.ok(a.ok && a.frames >= 8 && a.frames <= 15, JSON.stringify(a));
+  assert.ok(a.flightMs < 560, 'not the 700 ms that began with the hand: ' + a.flightMs);
+  assert.ok(a.rough, 'and it says the fall was rough');
+  const b = C.fitDrop(REAL4.map(([t, y]) => ({ t, y })), 1300);
+  assert.ok(b.ok && b.frames >= 4 && b.rough, 'the slip at 419.7 is stepped over (it used to stop at 2 frames): ' + JSON.stringify(b));
+  const clean = C.fitDrop(dropTrack({ fps: 60 }), 400);
+  assert.ok(clean.ok && !clean.rough && Math.abs(clean.err) < 0.02, JSON.stringify(clean));
+});
