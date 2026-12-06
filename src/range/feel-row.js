@@ -1,4 +1,4 @@
-// The feel-tag row under the range readout: after a recorded shot, tap how it felt (optional).
+// The feel-tag row on a range shot's detail (opened from Session's shot list): tap how it felt (optional).
 // Tags go into the session record (src/recorder.js); a second tap on the same tag clears it.
 import { recorder, FEELS, FEEL_NAMES } from '../recorder.js';
 

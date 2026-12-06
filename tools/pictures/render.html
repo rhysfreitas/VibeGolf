@@ -1,0 +1,79 @@
+<!doctype html><html><body style="margin:0;background:transparent"><script src="/vendor/three-r147/three.min.js"></script><script>
+// The club and ball pictures for the picture bar (src/shot-pictures.js), rendered from procedural 3D models: no
+// outside assets, nobody else's render copied. tools/pictures/render.mjs calls go() and saves what it returns.
+// Model axes: x heel to toe, y up, target at -z; units are millimetres. The blade is sheared for loft (not rotated)
+// so the sole stays flat. PMREMGenerator.fromScene needs its far plane passed or the reflections go flat grey.
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true}); R.setPixelRatio(1); R.setClearColor(0,0);
+R.outputEncoding=THREE.sRGBEncoding; R.toneMapping=THREE.ACESFilmicToneMapping; R.toneMappingExposure=.82; document.body.appendChild(R.domElement);
+// studio environment: a dark room with soft boxes
+function env(){const s=new THREE.Scene(); s.background=new THREE.Color(0x30363b);
+  const box=(w,h,d,x,y,z,c,i)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(i)}));m.position.set(x,y,z);s.add(m)};
+  box(900,20,500,0,500,0,0xffffff,3.2); box(20,500,700,-600,150,0,0xffffff,3); box(20,400,300,600,200,-200,0xcfe6ff,2.2); box(600,300,20,0,150,-600,0xffffff,2.6); box(700,300,20,0,100,600,0xfff1dc,2.4); box(20,300,500,650,60,350,0xffffff,2.2); box(1400,10,1400,0,-300,0,0x596066,1);
+  const p=new THREE.PMREMGenerator(R); const t=p.fromScene(s,0.02,1,4000).texture; p.dispose(); return t;}
+const E=env();
+const chrome=new THREE.MeshStandardMaterial({color:0xe8edf0,metalness:1,roughness:.16,envMap:E,envMapIntensity:1.1});
+const satin=new THREE.MeshStandardMaterial({color:0xaeb7bd,metalness:1,roughness:.5,envMap:E,envMapIntensity:.8});
+const dark=new THREE.MeshStandardMaterial({color:0x14181b,metalness:0,roughness:.6,envMap:E,envMapIntensity:.25});
+// the shaft is a little brighter than the head in the top view (the brief: brighten the shaft)
+const shaftMat=new THREE.MeshStandardMaterial({color:0xf4f7f9,metalness:1,roughness:.12,envMap:E,envMapIntensity:1.45});
+const crown=new THREE.MeshPhysicalMaterial({color:0x15191c,metalness:0,roughness:.4,clearcoat:.6,clearcoatRoughness:.2,envMap:E,envMapIntensity:.14});
+function shaft(g,lie,len,from){
+  const a=THREE.MathUtils.degToRad(lie), dir=new THREE.Vector3(-Math.cos(a),Math.sin(a),-0.06).normalize();
+  const cyl=(r0,r1,l,mat,at)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r0,l,32),mat); m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir); m.position.copy(dir).multiplyScalar(at+l/2).add(from); g.add(m)};
+  cyl(6.6,6.3,48,chrome,-6); cyl(6.5,5.4,16,dark,42); cyl(4.7,5.6,len,shaftMat,58);
+}
+// a muscle-back blade; hy stretches the blade up (the wedge is a little taller)
+function iron(loft=32,lie=62,hy=1){
+  const g=new THREE.Group(), head=new THREE.Group();
+  const sh=new THREE.Shape(); sh.moveTo(2,3); sh.quadraticCurveTo(30,-1,62,1); sh.quadraticCurveTo(76,3,79,22*hy); sh.quadraticCurveTo(80,44*hy,72,52*hy); sh.quadraticCurveTo(66,56*hy,58,52*hy); sh.lineTo(8,31*hy); sh.quadraticCurveTo(0,26*hy,2,3);
+  const plate=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:5,bevelEnabled:true,bevelThickness:1,bevelSize:1,bevelSegments:3,curveSegments:24}),chrome); plate.position.z=1; head.add(plate);
+  const face=new THREE.Mesh(new THREE.ShapeGeometry(sh,24),satin); face.position.z=-0.05; face.rotation.y=Math.PI; face.scale.x=-1; head.add(face);
+  for(let i=0;i<11;i++){const y=7+i*3.3*hy, x0=16+i*0.2, x1=60+Math.min(8,i*1.2); const gr=new THREE.Mesh(new THREE.BoxGeometry(x1-x0,.75,.5),dark); gr.position.set((x0+x1)/2,y,-.1); head.add(gr);}
+  const tn=Math.tan(THREE.MathUtils.degToRad(loft)); head.matrixAutoUpdate=false; head.matrix.set(1,0,0,0, 0,1,0,0, 0,tn,1,0, 0,0,0,1); g.add(head);
+  // the muscle: an L under the blade, flat sole on the ground, upright back
+  const mp=new THREE.Shape(); mp.moveTo(5.5,0.6); mp.lineTo(23,0.2); mp.quadraticCurveTo(27.2,0.2,27.4,4.2); mp.lineTo(27,18.5); mp.quadraticCurveTo(26.8,24.3,22.4,24.6); mp.lineTo(6.5+tn*24.4,24.4); mp.lineTo(5.5,0.6);
+  const mg=new THREE.ExtrudeGeometry(mp,{depth:62,steps:40,bevelEnabled:true,bevelThickness:4,bevelSize:.9,bevelSegments:6,curveSegments:16});
+  // taper the muscle into the blade toward the heel, as a real muscle-back does: no block beside the hosel
+  {const P=mg.attributes.position, ss=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)}; for(let i=0;i<P.count;i++){const X=P.getX(i),Y=P.getY(i),wx=71-P.getZ(i), zp=6.5+tn*Y, f=0.05+0.95*ss(18,56,wx); if(X>zp) P.setX(i,zp+(X-zp)*f);} P.needsUpdate=true; mg.computeVertexNormals();}
+  const mm=new THREE.Mesh(mg,chrome); mm.rotation.y=-Math.PI/2; mm.position.set(71,0,0); g.add(mm);
+  shaft(g,lie,620,new THREE.Vector3(5,16,7));
+  const sph=new THREE.Mesh(new THREE.SphereGeometry(6.6,24,16),chrome); sph.position.set(6,13,7); sph.scale.set(1,1.2,1); g.add(sph);
+  return g;}
+// a driver: a rounded head with a flat face at z 0 (the crown dark, a satin face), tilted back by its loft, the hosel at the heel
+function driver(loft=10.5,lie=58){
+  const g=new THREE.Group(), head=new THREE.Group();
+  const body=new THREE.SphereGeometry(1,64,40), P=body.attributes.position;
+  for(let i=0;i<P.count;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i);
+    const pear=0.8+0.2*(x+1)/2;  // narrower at the heel, from above
+    P.setXYZ(i,x*58,(y>0?y*31:y*22)+24,(Math.max(z,-0.8)+0.8)*58*pear);}
+  body.computeVertexNormals(); head.add(new THREE.Mesh(body,crown));
+  const fs=new THREE.Shape(); fs.absellipse(0,0,34,15,0,Math.PI*2,false,0);
+  const face=new THREE.Mesh(new THREE.ShapeGeometry(fs,48),satin); face.position.set(0,27,-0.3); face.rotation.y=Math.PI; head.add(face);
+  for(let i=0;i<6;i++){const gr=new THREE.Mesh(new THREE.BoxGeometry(44-Math.abs(i-2.5)*7,.7,.5),dark); gr.position.set(0,16+i*4.2,-.6); head.add(gr);}
+  head.rotation.x=THREE.MathUtils.degToRad(loft); head.position.x=58; g.add(head);
+  shaft(g,lie,640,new THREE.Vector3(6,40,24));
+  return g;}
+function ball(){
+  const c=document.createElement('canvas'); c.width=2048; c.height=1024; const x=c.getContext('2d'); x.fillStyle='#808080'; x.fillRect(0,0,2048,1024);
+  const N=380, ga=Math.PI*(3-Math.sqrt(5));
+  for(let i=0;i<N;i++){const yy=1-(i+.5)/N*2, lat=Math.asin(yy), lon=(i*ga)%(2*Math.PI); const u=lon/(2*Math.PI)*2048, v=(0.5-lat/Math.PI)*1024, r=17, sx=1/Math.max(.12,Math.cos(lat));
+    for(const du of [-2048,0,2048]){x.save(); x.translate(u+du,v); x.scale(sx,1); const gr=x.createRadialGradient(0,0,0,0,0,r); gr.addColorStop(0,'#101010'); gr.addColorStop(.7,'#303030'); gr.addColorStop(1,'#808080'); x.fillStyle=gr; x.beginPath(); x.arc(0,0,r,0,7); x.fill(); x.restore();}}
+  const t=new THREE.CanvasTexture(c); t.wrapS=THREE.RepeatWrapping;
+  const m=new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.32,metalness:0,clearcoat:.7,clearcoatRoughness:.25,bumpMap:t,bumpScale:1.1,envMap:E,envMapIntensity:.55});
+  const b=new THREE.Mesh(new THREE.SphereGeometry(21.3,96,64),m); b.rotation.set(.5,.3,.2); return b;}
+function shoot(obj,cam,w,h,anchor){const s=new THREE.Scene(); s.add(obj); const k=new THREE.DirectionalLight(0xffffff,1.6); k.position.set(-300,500,-200); s.add(k); s.add(new THREE.AmbientLight(0xffffff,.35));
+  R.setSize(w,h,false); R.render(s,cam); const out={url:R.domElement.toDataURL('image/png'),w,h}; if(anchor){s.updateMatrixWorld(true); const p=anchor.clone().project(cam); out.ax=(p.x+1)/2*w; out.ay=(1-p.y)/2*h;} return out;}
+// side: square from the toe, target to screen right (the same picture for left-handers: it is a profile)
+function sideShot(obj,half,cy,anchor){const cam=new THREE.OrthographicCamera(-half,half,half,-half,1,3000); cam.position.set(900,cy,2); cam.up.set(0,1,0); cam.lookAt(0,cy,2); return shoot(obj,cam,half*10,half*10,anchor);}
+// top: straight down, target up the screen, heel and shaft on the right-hander's side (mirrored for left-handers in the SVG)
+function topShot(obj,half,c0,anchor){const cam=new THREE.OrthographicCamera(-half,half,half,-half,1,3000); cam.position.copy(c0).add(new THREE.Vector3(0,900,0)); cam.up.set(0,0,-1); cam.lookAt(c0); return shoot(obj,cam,half*10,half*10,anchor);}
+window.go=()=>{const res={};
+  res.ironSide=sideShot(iron(32),60,50,new THREE.Vector3(40,0,0));
+  res.ironTop=topShot(iron(22),62,new THREE.Vector3(34,14,18),new THREE.Vector3(40,0,0));  // drawn at 22 deg so the head reads upright
+  res.wedgeSide=sideShot(iron(54,63,1.12),60,50,new THREE.Vector3(40,0,0));
+  res.wedgeTop=topShot(iron(26,63,1.12),62,new THREE.Vector3(34,14,18),new THREE.Vector3(40,0,0));
+  res.driverSide=sideShot(driver(10.5),80,50,new THREE.Vector3(58,0,0));
+  res.driverTop=topShot(driver(10.5),80,new THREE.Vector3(50,14,30),new THREE.Vector3(58,0,0));
+  const cam=new THREE.OrthographicCamera(-24,24,24,-24,1,1000); cam.position.set(0,0,300); cam.lookAt(0,0,0);
+  res.ball=shoot(ball(),cam,360,360,null); return res;};
+</script></body></html>

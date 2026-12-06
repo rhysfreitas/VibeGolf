@@ -50,7 +50,7 @@ const fmtPar = d => (d === 0 ? 'E' : d > 0 ? `+${d}` : `${d}`);
 
 /* ---------- the grid and the aim line ---------- */
 const grid = createPuttGrid(scene, { groundAt: ground, inside: (x, z) => edgeAt(x, z) > -5, renderer });
-const aim = createAimLine({ renderer, scene, camera }, { opacity: 0.7 });
+const aim = createAimLine({ renderer, scene, camera }, { opacity: 0.7, always: true });
 function showAim() {
   if (state.phase !== 'address') { aim.hide(); return; }
   const [dx, dz] = dirOf(state.aim), P = [];
@@ -229,7 +229,7 @@ function showCard(end = false) {
 }
 
 /* ---------- the shot tool: only the putter's pace bar, Ideal and Hit ---------- */
-const tool = createSimTool($('hitbar'), {
+const tool = createSimTool($('hitbar'), { always: true, // the putter's pace bar is how you putt (the R10 can't read a putt): on without test mode
   clubs: [{ id: 'Putter', name: 'Putter' }], auto: false, aimToggle: false, autoDistance: false, pctMin: PUTT_PCT_MIN,
   note: `The bar is the pace of your stroke (100% is ${VMAX} m/s on this course), the dashed line your start line: drag across the view to turn it. Ideal is exact; Hit misses a little, like a good amateur. Your R10 can't read a putt yet: the cameras will.`,
   onShot: s => putt(s),

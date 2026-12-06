@@ -7,8 +7,9 @@
 //   al.onDrag({ enabled: () => bool, start(), move(dDeg), end() })   // dDeg: + = right
 //   attachAimDrag(renderer, camera, { ... })                         // the drag alone
 // Shots from the R10 never use it.
+import { testMode } from './prefs.js';
 
-export function createAimLine({ renderer, scene, camera }, { color = '#ffffff', opacity = 0.62, width = 1.8, markPx = 30 } = {}) {
+export function createAimLine({ renderer, scene, camera }, { color = '#ffffff', opacity = 0.62, width = 1.8, markPx = 30, always = false } = {}) {
   const el = renderer.domElement;
   const mat = new THREE.LineMaterial({ color: new THREE.Color(color), linewidth: width * renderer.getPixelRatio(), transparent: true, opacity, depthWrite: false, toneMapped: false, dashed: true, dashSize: 2.2, gapSize: 1.6 });
   mat.defines.USE_DASH = '';
@@ -32,8 +33,9 @@ export function createAimLine({ renderer, scene, camera }, { color = '#ffffff', 
     mark.scale.set(h * 2.5, h, 1); mark.updateMatrixWorld();
   };
 
+  // the aim line is the simulated shot's: off the screen unless test mode is on (src/prefs.js), or the page says always
   function show(arr, land) {
-    if (!arr || arr.length < 6) { hide(); return; }
+    if (!arr || arr.length < 6 || !(always || testMode())) { hide(); return; }
     line.geometry.setPositions(arr); line.geometry._maxInstanceCount = undefined; line.computeLineDistances(); // see CLAUDE.md "Line2 tracers"
     line.visible = true;
     if (land) { mark.position.set(land[0], land[1] + 0.05, land[2]); mark.visible = true; } else mark.visible = false;

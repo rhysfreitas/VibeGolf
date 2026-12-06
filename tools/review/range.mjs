@@ -113,7 +113,7 @@ if (views.some(v => ['cond', 'ui', 'ref', 'deck'].includes(v))) {
     await pg.evaluate(() => document.querySelector('#cond .x').click()); }
   if (views.includes('ref')) {
     await pg.evaluate(() => { window.__noVar = true; document.querySelector('.st-ideal')?.click(); __advance(14, 4); });
-    await snap(pg, 'ref'); console.log('readout:', await pg.evaluate(() => [document.getElementById('vLie').textContent, document.getElementById('vRef').textContent].join(' | ')));
+    await snap(pg, 'ref'); console.log('pictures:', await pg.evaluate(() => [...document.querySelectorAll('#pics .pv-note, #pics .pv-carry')].map(e => e.textContent).join(' | ')));
   }
 }
 if (views.includes('pans')) {

@@ -39,6 +39,9 @@
 /* The simulated-shot tool (src/sim-tool.js): one small button, a fly-out with club, trajectory,
    a draggable shape line, Ideal and Hit. Kept small so the screen reads like it does with an R10. */
 .st { position: relative; display: inline-flex; z-index: 8; }
+.st[hidden] { display: none; }
+/* test mode (src/prefs.js): the shot tool as before, marked */
+.st-test::before { content: 'Test mode'; position: absolute; left: 2px; bottom: calc(100% + 3px); font: 600 9px/1 var(--f-data, sans-serif); letter-spacing: .1em; text-transform: uppercase; color: #f5c542; text-shadow: 0 1px 2px rgba(0,0,0,.8); pointer-events: none; white-space: nowrap; }
 .st-btn { appearance: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 4px 11px 4px 8px; border-radius: 18px; border: 1px solid var(--line); background: var(--glass, rgba(16,18,28,0.7)); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: var(--mist, var(--sage)); cursor: pointer; font-family: var(--f-data); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.86; }
 .st-btn svg { width: 18px; height: 18px; color: var(--flag); flex: none; }
 .st-btn b { color: var(--bone); font-weight: 700; letter-spacing: 0.04em; }

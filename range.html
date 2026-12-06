@@ -25,7 +25,7 @@
     <button class="lm-btn status" id="lmBtn" title="Launch monitor"><i class="dot" id="lmDot"></i><span id="lmText">R10 offline · simulated swings</span></button>
   </div>
   <div class="tools glass">
-    <a class="menu-link" href="practice.html" title="Back to the Practice Ground" aria-label="Practice"><span class="mlong">Practice</span><span class="mshort" aria-hidden="true">‹</span></a>
+    <a class="menu-link" href="practice.html" title="Back to the Practice Ground" aria-label="Practice Ground menu"><span class="mlong">Menu</span><span class="mshort" aria-hidden="true">‹</span></a>
     <button class="tbtn" id="btnPractice" title="Range, Coaching or Short game">Practice</button>
     <button class="tbtn" id="btnAdjust" aria-expanded="false" aria-controls="adjust" title="Tracers, conditions, exact numbers">Settings</button>
   </div>
@@ -35,25 +35,12 @@
 <!-- the simulated-shot tool (src/sim-tool.js): club, Normal / Punch / Stinger, shape, Ideal / Hit -->
 <div id="hitbar"></div>
 
+<!-- the picture bar (src/shot-pictures.js): shot data as pictures straight on the scene; the corners show the lie and
+     the wind at address, impact, spin, the flight and the top view after a shot, the club label below the ball -->
+<svg id="pics" aria-label="Shot pictures" role="img"></svg>
+<div id="clubStrip" class="glass" hidden role="group" aria-label="Choose a club"></div>
 <div id="rightDock">
   <button class="chip wide" id="btnSession" aria-expanded="false" aria-controls="session">Session <span class="count" id="shotCount">0 shots</span></button>
-  <section id="readout" class="glass" aria-live="polite" title="Tap for shot detail">
-    <div class="vLie" id="vLie" hidden></div>
-    <div class="carryRow">
-      <span class="num carryNum" id="vCarry">—<small>yd</small></span>
-      <span class="carryMeta"><span class="lbl">Carry</span><span class="clubName"><span id="vClub">7 iron</span> <span class="src" id="vSrc">Sim</span></span></span>
-      <span class="more" aria-hidden="true">›</span>
-    </div>
-    <div class="vLie vRef" id="vRef" hidden></div>
-    <div class="metrics">
-      <div class="m"><span class="lbl">Total</span><span class="num" id="vTotal">—</span></div>
-      <div class="m"><span class="lbl">Offline</span><span class="num" id="vOff">—</span></div>
-      <div class="m"><span class="lbl">Launch</span><span class="num" id="vVla">—</span></div>
-      <div class="m"><span class="lbl">Ball spd</span><span class="num" id="vSpd">—</span></div>
-      <div class="m"><span class="lbl">Club spd</span><span class="num" id="vClubSpd">—</span></div>
-      <div class="m"><span class="lbl">Spin</span><span class="num" id="vSpin">—</span></div>
-    </div>
-  </section>
 </div>
 
 <aside class="sheet left glass" id="adjust" hidden aria-label="Settings">
@@ -74,6 +61,10 @@
     <div class="row"><label for="sKeep">Tracers on screen</label>
       <select id="sKeep"><option value="1">Last shot</option><option value="5">Last 5</option><option value="10">Last 10</option><option value="25">Last 25</option><option value="100">Whole session</option></select></div>
     <button class="ghost" id="btnClear">Clear tracers</button>
+  </div>
+  <div class="group">
+    <button class="switch soundRow" id="picsDetail" aria-pressed="false"><span>Detailed shot pictures</span><i class="tog" aria-hidden="true"></i></button>
+    <p class="note">Adds the club from above (path, face, start), attack, smash, spin axis, landing angle and this club's last shots.</p>
   </div>
   <div class="group">
     <button class="switch soundRow" id="sound" aria-pressed="true"><span>Sound</span><i class="tog" aria-hidden="true"></i></button>

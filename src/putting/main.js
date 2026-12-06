@@ -47,7 +47,7 @@ const maxStimp = () => DG.SEVERITY[state.strength].maxStimp;
 
 /* ---------- the grid and the aim line ---------- */
 const grid = createPuttGrid(scene, { groundAt: ground, inside: DG.inside, renderer });
-const aim = createAimLine({ renderer, scene, camera }, { opacity: 0.7 });
+const aim = createAimLine({ renderer, scene, camera }, { opacity: 0.7, always: true });
 function showAim() {
   if (state.phase !== 'address') { aim.hide(); return; }
   const [dx, dz] = dirOf(state.aim), P = [];
@@ -254,7 +254,7 @@ function setMode(m) {
 }
 
 /* ---------- the shot tool: only the putter's pace bar, Ideal and Hit ---------- */
-const tool = createSimTool($('hitbar'), {
+const tool = createSimTool($('hitbar'), { always: true, // the putter's pace bar is how you putt (the R10 can't read a putt): on without test mode
   clubs: [{ id: 'Putter', name: 'Putter' }], auto: false, aimToggle: false, autoDistance: false, pctMin: PUTT_PCT_MIN,
   note: 'The bar is the pace of your stroke, the dashed line your start line: drag across the view to turn it. Ideal is exact; Hit misses a little, like a good amateur. Your R10 can\'t read a putt yet: the cameras will.',
   onShot: s => putt(s),

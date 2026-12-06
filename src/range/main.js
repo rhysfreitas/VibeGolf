@@ -13,6 +13,10 @@ import { createCoachUI } from './coach-ui.js';
 import { recordDrive } from '../drives.js';
 import { recorder } from '../recorder.js';
 import { keepAwake } from '../wake.js';
+import * as SP from '../shot-pictures.js';
+import { lefty } from '../prefs.js';
+import { clubTrust } from '../coach/trust.js';
+import { bagStats } from '../mygame/stats.js';
 import { createFeelRow } from './feel-row.js';
 import { DEFAULT as COND0, normalize as normCond, isSet as condSet, lieSet, windSet, applyLie, envOf, refEnv, windOf, stamp as condStamp, surfaceName } from './conditions.js';
 import { createBay } from './bay.js';
@@ -89,7 +93,7 @@ function drawRef(r) {
   refLine.material.resolution.set(renderer.domElement.width, renderer.domElement.height); refLine.visible = true;
   const lp = r.pts[end].p; refRing.position.set(lp[0], lp[1] + 0.03, lp[2]); refRing.visible = true;
 }
-function clearRef() { refLine.visible = refRing.visible = false; $('vRef').hidden = true; }
+function clearRef() { refLine.visible = refRing.visible = false; }
 
 /* ===================== state ===================== */
 const state = {
@@ -98,6 +102,10 @@ const state = {
   flight: null, t: 0, phase: 'idle', restTimer: 0, shots: [], seq: 0,
   cond: { ...COND0 },  // the range's lie and conditions (the fly-out; temperature and altitude are tempF/altFt above)
 };
+// the picture bar's state (below): Detailed remembered, the shot brought back (-1 = the newest), the list's scroll
+const DETAIL_KEY = 'vibegolf.pics.detail';
+const pics = { detail: (() => { try { return localStorage.getItem(DETAIL_KEY) === '1'; } catch (e) { return false; } })(), sel: -1, from: 0, note: '', ok: false };
+const picsEl = document.getElementById('pics');
 // the conditions in play: the fly-out's on the Range at the tee line; Coaching (the Swing Lab) has none (Settings' air only)
 const onTee = () => !(typeof coachUI !== 'undefined' && coachUI && coachUI.active) && world.station === 'tee';
 let condUI = null;
@@ -108,9 +116,8 @@ function loadClub(i) { const c = CLUBS[i]; state.club = i; state.custom = false;
 
 /* ===================== UI ===================== */
 const $ = id => document.getElementById(id);
-const feelRow = createFeelRow({ parent: $('rightDock') });
 function renderClubs() {
-  $('vClub').textContent = CLUBS[state.club].name;
+  renderPics();
   if (tool) { tool.suggest({ club: state.club }); tool.setClub(state.club); customNote.hidden = !state.custom; }
 }
 // The simulated-shot tool: club, Normal / Punch / Stinger, a shape line, Ideal (exact) and Hit
@@ -161,9 +168,8 @@ function togglePanel(id) {
 }
 $('btnAdjust').onclick = () => togglePanel('adjust');
 $('btnSession').onclick = () => togglePanel('session');
-// tapping the range closes an open sheet; tapping the readout shows the extra numbers
+// tapping the range closes an open sheet (tapping the pictures opens the detail: the picture bar below)
 renderer.domElement.addEventListener('pointerdown', () => { for (const id of SHEETS) if ($(id) && !$(id).hidden) togglePanel(id); closeDetail(); });
-$('readout').addEventListener('click', () => ($('detail').hidden ? openDetail() : closeDetail()));
 // portrait nudge (phones only; dismissible)
 const portraitPhone = matchMedia('(orientation: portrait) and (pointer: coarse)');
 let rotateDismissed = false;
@@ -181,7 +187,6 @@ let toastT = 0; function toast(msg) { const t = $('toast'); t.textContent = msg;
 
 const yd = v => Math.round(v);
 function lr(v, unit = '') { const a = Math.abs(v); if (a < 0.5) return '0' + unit; return `${a.toFixed(a < 10 ? 1 : 0)}${unit} <span class="${v < 0 ? 'L' : 'R'}">${v < 0 ? 'L' : 'R'}</span>`; }
-// Standard readout: the numbers you glance at after every swing. Tap it for the full detail.
 // the lie and the air as they change this club's carry (Rhys at Cloudrest: say what the lie and the air do to the
 // distance), and after a shot the carry against the reference (flat fairway lie, still air, 72°F, sea level)
 const fxCache = new Map();
@@ -198,39 +203,23 @@ function condEffects() {
   };
   fxCache.set(key, fx); return fx;
 }
-function showCondLine() {
-  const c = cond(), el = $('vLie');
-  el.hidden = !condSet(c);
-  if (el.hidden) return;
-  const fx = condEffects(), sgn = v => (v > 0 ? '+' : '−') + Math.abs(Math.round(v * 100)) + '%', sep = ' <span class="sep">·</span> ';
-  const lieName = [c.up ? `${c.up > 0 ? 'Up' : 'Down'} ${Math.abs(c.up)}%` : '', c.side ? `${c.side > 0 ? 'above' : 'below'} ${Math.abs(c.side)}%` : '', c.surface !== 'fairway' || !(c.up || c.side) ? surfaceName(c.surface) : ''].filter(Boolean).join(', ');
-  const parts = [`<span class="lbl">Lie</span> <b>${lieName}${lieSet(c) && Math.abs(fx.lie) >= 0.01 ? ' ' + sgn(fx.lie) : ''}</b>`];
-  if (windSet(c)) parts.push(`<span class="lbl">Wind</span> <b>${Math.abs(fx.wind) >= 0.01 ? sgn(fx.wind) : c.mph + ' mph'}</b>`);
-  if (Math.abs(fx.air) >= 0.01 || c.turf === 'firm') parts.push(`<span class="lbl">Air</span> <b>${Math.abs(fx.air) >= 0.01 ? sgn(fx.air) : '±0%'}${c.turf === 'firm' ? ', firm' : ''}</b>`);
-  el.innerHTML = parts.join(sep);
-  el.title = `Carry with this club against a flat fairway lie, in still air, and against sea level at 72°F (${c.altFt.toLocaleString()} ft, ${c.tempF}°F here)`;
+const pct = v => (v > 0 ? '+' : '−') + Math.abs(Math.round(v * 100)) + '% carry';
+// the lie and conditions now changed: the corners at address follow
+function showCondLine() { renderPics(); }
+// the reference after a shot: one small line beside the flight ("9 yd less than flat and calm")
+function refNote(r, ref) {
+  if (!ref) return '';
+  const dc = Math.round(r.carry - ref.carry);
+  return dc === 0 ? 'same carry as flat and calm' : `${Math.abs(dc)} yd ${dc < 0 ? 'less' : 'more'} than flat and calm`;
 }
-function showRefLine(r, ref) {
-  const el = $('vRef'); el.hidden = !ref;
-  if (!ref) return;
-  const dc = r.carry - ref.carry, ds = r.offline - ref.offline;
-  el.innerHTML = `<span class="lbl">vs flat &amp; calm</span> <b>${Math.round(ref.carry)}</b> <span class="sep">·</span> <b>${dc >= 0 ? '+' : '−'}${Math.abs(Math.round(dc))} yd</b> <span class="sep">·</span> <b>${Math.abs(ds) < 0.5 ? 'same line' : lr(ds)}</b>`;
-}
-function showReadout(r, shot, partial) {
-  const c = shot.Club, measured = c && +c.Speed > 0;
-  const clubSpd = measured ? +c.Speed : shot.Speed / CLUB_DELIVERY[CLUBS[state.club].id].smash;
-  $('vCarry').innerHTML = (partial ? '—' : yd(r.carry)) + '<small>yd</small>';
-  $('vSrc').textContent = state.flight && state.flight.live ? 'R10' : 'Sim';
-  $('vTotal').innerHTML = partial ? '—' : yd(r.totalDown) + '<small>yd</small>';
-  $('vOff').innerHTML = partial ? '—' : lr(r.offline);
-  $('vSpd').innerHTML = shot.Speed.toFixed(1) + '<small>mph</small>';
-  $('vClubSpd').innerHTML = (measured ? '' : '≈') + clubSpd.toFixed(1) + '<small>mph</small>';
-  $('vVla').innerHTML = shot.VLA.toFixed(1) + '<small>°</small>';
-  $('vSpin').innerHTML = Math.round(shot.TotalSpin).toLocaleString() + '<small>rpm</small>';
-}
+function showReadout() { renderPics(); }
 
 /* ---------- shot detail sheet ---------- */
 let detailIdx = -1; // index into state.shots, -1 = latest
+// how a shot felt (optional): tagged on its detail, opened from Session's shot list or the pictures (Rhys's pick,
+// 5 December 2026: the tags moved off the main screen into Session)
+const feelRow = createFeelRow({ parent: $('detail') });
+$('detail').insertBefore(feelRow.el, $('detailBody')); // under the header, where it's seen without scrolling
 function showDetail(i = detailIdx) {
   const n = state.shots.length;
   if (!n) { $('detailBody').innerHTML = '<p class="empty">Hit a shot to see its club, launch and spin numbers.</p>'; $('dTitle').textContent = 'Shot detail'; $('dPrev').disabled = $('dNext').disabled = true; return; }
@@ -238,6 +227,7 @@ function showDetail(i = detailIdx) {
   const rec = state.shots[idx];
   $('dTitle').textContent = `Shot ${rec.n} of ${state.shots[n - 1].n}`;
   $('detailBody').innerHTML = renderShotDetail(rec, CLUBS[rec.club].name, CLUBS[rec.club].id);
+  if (rec.rid) feelRow.show(rec.rid); else feelRow.hide();
   $('dPrev').disabled = idx === 0; $('dNext').disabled = idx === n - 1;
 }
 function openDetail(i) {
@@ -427,7 +417,7 @@ function refreshAim() { clearTimeout(aim.t); aim.t = setTimeout(() => drawAim(fa
 
 function launch(shot, live) {
   if (!live) recorder.capture(shot, { live: false }); // only kept with ?recsim=1
-  feelRow.hide();
+  pics.sel = -1; pics.from = 0; pics.note = ''; closeClubStrip();
   placeBallAtAddress();
   bay.shot(); clearRef();
   // the lie (as on the courses: live and simulated shots alike) and the conditions; the reference is the same strike
@@ -445,12 +435,11 @@ function launch(shot, live) {
   r.apexT = apex.t; r.apexIdx = apex.i;
   if (ref) ref.pts.forEach(p => p.p[1] += startY * Math.max(0, 1 - p.t * 4));
   state.flight = { r, shot, live, tracer: makeTracer(state.club), bounced: 0, sampled: [], apexShown: false, ref, cond: condStamp(c), lied: lied.shot };
-  showRefLine(r, null);
   apexDot.visible = false; $('tagApex').hidden = true;
   state.t = 0; state.phase = 'flight'; state.restTimer = 0;
   tool.setEnabled(false); aimLine.hide();
   landRing.visible = restDisc.visible = false; $('tagLand').hidden = $('tagRest').hidden = true;
-  showReadout(r, shot, true);
+  showReadout();
   strikeSound(state.club, shot.Speed / CLUBS[state.club].Speed > 0.95 ? 1 : 0.7);
   camState.cut = true;
   const lp = r.pts[r.landIdx].p, d = new THREE.Vector3(lp[0], 0, lp[2]).normalize();
@@ -460,10 +449,11 @@ function launch(shot, live) {
 function finishShot() {
   const f = state.flight, r = f.r;
   state.seq++;
-  state.shots.push({ n: state.seq, club: state.club, r, shot: f.shot, live: !!f.live });
+  state.shots.push({ n: state.seq, club: state.club, r, shot: f.shot, live: !!f.live, rid: recorder.idOf(f.shot) });
   if (!$('detail').hidden && detailIdx < 0) showDetail();
   $('shotCount').textContent = state.shots.length === 1 ? '1 shot' : state.shots.length + ' shots';
-  showReadout(r, f.shot, false);
+  pics.note = refNote(r, f.ref);
+  showReadout();
   const end = r.pts.at(-1).p;
   restDisc.position.set(end[0], end[1] + 0.03, end[2]); restDisc.visible = true;
   $('tagRest').innerHTML = `<b>${yd(r.totalDown)}</b> total`; $('tagRest').hidden = false;
@@ -472,9 +462,8 @@ function finishShot() {
   const res = { carry: yd1(r.carry), total: yd1(r.totalDown), offline: yd1(r.offline), landOffline: yd1(land[0] / 0.9144), apexFt: Math.round(r.apexFt), descent: yd1(r.descent) };
   if (f.cond) res.cond = f.cond;   // the lie and conditions it was hit in: My game's Bag and Practice leave these out
   recorder.result(f.shot, res);
-  if (f.ref) { drawRef(f.ref); showRefLine(r, f.ref); }
+  if (f.ref) drawRef(f.ref);
   if (coachUI.active) { const ce = coachUI.shot(f.shot, CLUBS[state.club].id); if (ce && ce.length) recorder.note(f.shot, { coach: ce }); }
-  if (recorder.idOf(f.shot)) feelRow.show(recorder.idOf(f.shot));
   if (world.showShot) world.showShot(r, f.shot);
   if (CLUBS[state.club].id === 'DR' && !f.cond) recordDrive(r.total); // course tee suggestions (flat and calm only)
 }
@@ -605,6 +594,7 @@ function step(dt) {
         const lp = r.pts[r.landIdx].p; landRing.position.set(lp[0], lp[1] + 0.03, lp[2]); landRing.visible = true; landRing.userData.t0 = clock;
         $('tagLand').innerHTML = `<b>${yd(r.carry)}</b> carry`; $('tagLand').hidden = false; camState.landTag = new THREE.Vector3(lp[0], lp[1] + 0.05, lp[2]);
         const camD = camera.position.distanceTo(ball.position); thudSound(Math.min(1, 35 / camD) * 0.6);
+        f.landed = true; renderPics();
       }
       if (state.t >= r.pts.at(-1).t) { state.phase = 'rest'; state.restTimer = 0; finishShot(); }
     } else {
@@ -613,7 +603,7 @@ function step(dt) {
         $('tagLand').hidden = $('tagRest').hidden = $('tagApex').hidden = true; apexDot.visible = false;
         if (state.camMode !== 'top') camState.cut = false;
         placeBallAtAddress();
-        if (onTee()) { bay.next(); state.phase = 'setup'; } else ready();
+        if (onTee()) { bay.next(); state.phase = 'setup'; renderPics(); } else ready();
       }
     }
   }
@@ -656,7 +646,7 @@ function step(dt) {
 
 // the next ball is up: the tool wakes, and a swing that arrived during the setup is played (never dropped)
 function ready() {
-  state.phase = 'idle'; tool.setEnabled(true); placeBallAtAddress(); refreshAim();
+  state.phase = 'idle'; tool.setEnabled(true); placeBallAtAddress(); refreshAim(); renderPics();
   if (state.pending) { const p = state.pending; state.pending = null; launch(p, true); }
 }
 // the fly-out changed something (or Settings' air): the props follow, the preview and the readout's line too
@@ -673,7 +663,7 @@ function resize() {
   const w = stage.clientWidth, h = stage.clientHeight;
   fitW = w; fitH = h;
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); resizeLines();
-  updateAddress();
+  updateAddress(); renderPics();
 }
 // Fit the renderer to the screen. Phones (iOS especially) fire 'resize' on rotation before
 // the new layout is measurable, so besides the events we compare the real size every frame
@@ -700,6 +690,93 @@ condUI = createCondUI({
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => (b.dataset.close === 'detail' ? closeDetail() : togglePanel(b.dataset.close)));
 window.__range = { state, bay, cond, condUI, setCond(c) { state.cond = normCond({ ...state.cond, ...c }); if (c.tempF != null) state.tempF = c.tempF; if (c.altFt != null) state.altFt = c.altFt; condChanged(); } }; // test hook
 
+/* ===================== the picture bar (src/shot-pictures.js) ===================== */
+// At address the bottom corners show the lie and the wind (flat and calm too), with the last shot's flight faint; on
+// the swing they turn into impact and spin, the flight fills in when the ball is down; when the next ball is up they
+// turn back. The top view stays open (a tap opens Session; its line opens the lie and conditions fly-out). Detailed
+// (Settings, remembered) adds the club from above, attack, smash, spin axis, landing angle and this club's last shots,
+// any of which brings that shot back into every figure. A tap on impact, spin or the flight opens the shot detail.
+const kindOf = i => SP.clubKind(CLUBS[i].id);
+const recData = (rec, partial = false) => SP.readShot(rec.shot, partial ? null : rec.r, { clubDelivery: CLUB_DELIVERY[CLUBS[rec.club].id], trusted: clubTrust(rec.shot).ok });
+function condSummary(c) {
+  // short enough for the line under the top view: the up/down slope (else the side slope) and the surface
+  const slope = c.up ? `${c.up > 0 ? 'Up' : 'Down'} ${Math.abs(c.up)}%` : c.side ? `${c.side > 0 ? 'Above' : 'Below'} ${Math.abs(c.side)}%` : '';
+  const lie = [slope, c.surface !== 'fairway' ? surfaceName(c.surface) : ''].filter(Boolean).join(', ') || 'Flat';
+  return `${lie} · ${c.mph ? `${c.mph} mph` : 'calm'} ›`;
+}
+function mineRows() { return state.shots.map((s, i) => ({ s, i })).filter(o => o.s.club === state.club); }
+function renderPics() {
+  if (!picsEl || !pics.ok) return;
+  const W = picsEl.clientWidth || innerWidth, H = picsEl.clientHeight || innerHeight, L = lefty(), det = pics.detail;
+  const flying = state.flight && (state.phase === 'flight' || state.phase === 'rest');
+  const sel = pics.sel >= 0 ? state.shots[pics.sel] : null, last = state.shots[state.shots.length - 1] || null;
+  const parts = { left: [], right: [], topRight: [], bottom: [] };
+  if (flying || sel) {
+    const rec = flying ? { club: state.club, shot: state.flight.shot, r: state.flight.r } : sel;
+    const d = recData(rec, flying && state.phase === 'flight'), kind = kindOf(rec.club);
+    if (det) parts.left.push(SP.fromAboveFigure(d, { kind, lefty: L }));
+    parts.left.push(SP.impactFigure(d, { detailed: det, kind }));
+    // carry as soon as the ball is down, the total when it stops
+    const fd = flying && state.phase === 'flight' && state.flight.landed ? { ...recData(rec), total: null } : d;
+    parts.right.push(SP.spinFigure(d, { detailed: det, lefty: L }), SP.flightFigure(fd, { detailed: det, note: sel ? '' : pics.note }));
+  } else {
+    const c = cond(), fx = condEffects(), kind = kindOf(state.club);
+    const air = Math.abs(fx.air) >= 0.01 || c.turf === 'firm' ? `Air ${Math.abs(fx.air) >= 0.01 ? pct(fx.air).replace(' carry', '') : '±0%'} · ${c.altFt.toLocaleString()} ft, ${c.tempF}°F${c.turf === 'firm' ? ', firm' : ''}` : '';
+    parts.left.push(SP.lieFigure({ surface: c.surface, name: surfaceName(c.surface), up: c.up, side: c.side, effect: lieSet(c) && Math.abs(fx.lie) >= 0.01 ? pct(fx.lie) : '', extra: air }, { kind }));
+    parts.right.push(SP.windFigure({ mph: c.mph, from: c.from, effect: windSet(c) && Math.abs(fx.wind) >= 0.01 ? pct(fx.wind) : '' }));
+    if (last) parts.right.push(SP.flightFigure(recData(last), { faint: true, note: pics.note }));
+  }
+  const mine = mineRows(), selIdx = pics.sel >= 0 ? pics.sel : (flying ? -1 : mine.length ? mine[mine.length - 1].i : -1);
+  const topShots = mine.map(o => ({ total: o.s.r.totalDown, carry: o.s.r.carry, side: o.s.r.offline, landSide: o.s.r.carryOffline, start: o.s.shot.HLA, shank: !!o.s.shank }));
+  if (flying && state.phase === 'rest') topShots.push({ total: state.flight.r.totalDown, carry: state.flight.r.carry, side: state.flight.r.offline, landSide: state.flight.r.carryOffline, start: state.flight.shot.HLA });
+  parts.topRight.push(SP.topViewFigure(topShots, { selected: mine.findIndex(o => o.i === selIdx), line: onTee() ? condSummary(cond()) : '' }));
+  if (det && mine.length) parts.topRight.push(SP.pastShotsFigure(mine.map(o => ({ n: o.s.n, idx: o.i, total: o.s.r.totalDown, side: o.s.r.offline, shank: !!o.s.shank })).reverse(), { selected: selIdx, from: pics.from, clubLabel: CLUBS[state.club].id.toUpperCase() }));
+  const ready = state.phase === 'idle' && (tool.on || launchMonitor.live);
+  parts.bottom.push(SP.clubLabel(CLUBS[state.club].name, ready ? 'ready' : 'wait'));
+  const c = SP.compose(parts, W, H);
+  picsEl.setAttribute('viewBox', c.viewBox); picsEl.innerHTML = c.svg;
+}
+// a past shot brought back: every figure, its tracer bright, its dot filled (a new swing goes back to the newest)
+function selectShot(i) {
+  pics.sel = i === state.shots.length - 1 ? -1 : i;
+  const k = state.shots.length - 1 - (pics.sel < 0 ? state.shots.length - 1 : pics.sel);
+  tracers.forEach((t, j) => { const on = j === k; t.core.material.opacity = on ? 1 : Math.max(0.16, 0.6 * (1 - j / Math.max(2, state.tracerKeep))); t.glow.material.opacity = on ? 0.3 : 0.12 * t.core.material.opacity; });
+  renderPics();
+}
+picsEl.addEventListener('click', e => {
+  const t = e.target, row = t.closest('.pv-row');
+  if (row) { selectShot(+row.dataset.idx); return; }
+  if (t.closest('.pv-more')) { pics.from = pics.from + SP.PAST.rows >= mineRows().length ? 0 : pics.from + SP.PAST.rows; renderPics(); return; }
+  if (t.closest('.pv-condline')) { togglePanel('cond'); return; }
+  if (t.closest('.pv-top')) { togglePanel('session'); return; }
+  if (t.closest('.pv-club')) { clubTap(); return; }
+  if (t.closest('.pv-impact,.pv-spin,.pv-flight') && state.shots.length) openDetail(pics.sel >= 0 ? pics.sel : undefined);
+});
+picsEl.addEventListener('wheel', e => { if (!e.target.closest('.pv-past')) return; e.preventDefault(); const n = mineRows().length; pics.from = Math.max(0, Math.min(Math.max(0, n - SP.PAST.rows), pics.from + Math.sign(e.deltaY))); renderPics(); }, { passive: false });
+// the club label: green when a swing is taken now, amber while setting up or with the R10 link down (a tap says why);
+// a tap chooses the club from a strip of the bag with each club's typical carry (My game's Bag, else stock)
+const stockCarry = new Map();
+function typicalCarry(i) {
+  const row = bagStats(recorder.shots).find(b => b.club === CLUBS[i].id);
+  if (row && row.enough && row.carry) return Math.round(row.carry);
+  if (!stockCarry.has(i)) stockCarry.set(i, Math.round(carryOf(toolBall(CLUBS[i], 1, 0, { traj: 'normal' }), { tempF: 72, altFt: 0 })));
+  return stockCarry.get(i);
+}
+function closeClubStrip() { $('clubStrip').hidden = true; }
+function clubTap() {
+  if (!tool.on && !launchMonitor.live) { toast('The R10 isn’t connected: connect it to swing'); $('lmBtn').click(); return; }
+  const el = $('clubStrip');
+  if (!el.hidden) { closeClubStrip(); return; }
+  el.innerHTML = CLUBS.map((c, i) => `<button type="button" data-i="${i}" aria-pressed="${i === state.club}"><b>${c.id}</b><span>${typicalCarry(i)}</span></button>`).join('');
+  el.hidden = false;
+}
+$('clubStrip').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (state.phase === 'idle' || state.phase === 'setup') { loadClub(+b.dataset.i); tool.setClub(+b.dataset.i); } closeClubStrip(); renderPics(); });
+$('picsDetail').setAttribute('aria-pressed', String(pics.detail));
+$('picsDetail').onclick = e => { pics.detail = !pics.detail; try { localStorage.setItem(DETAIL_KEY, pics.detail ? '1' : '0'); } catch (er) { /* blocked */ } e.currentTarget.setAttribute('aria-pressed', String(pics.detail)); if (!pics.detail && pics.sel >= 0) selectShot(state.shots.length - 1); renderPics(); };
+launchMonitor.addEventListener('status', () => renderPics());
+window.__pics = { pics, render: renderPics, select: selectShot }; // test hook
+pics.ok = true;
+
 /* ===================== practice modes: Range, Coaching, Short game ===================== */
 // The range opens on the practice menu (unless the address says ?mode=…). Coaching mounts the
 // coach (src/range/coach-ui.js) over the same range; Range is the free range as before.
@@ -717,7 +794,7 @@ function setMode(mode) {
   if (world.setStation) world.setStation(mode === 'coach' ? 'lab' : mode === 'short' ? 'short' : 'tee');
   if (condUI) { condUI.setVisible(mode === 'range'); if (state.phase === 'setup' && !onTee()) ready(); condChanged(); }
   $('practice').hidden = true;
-  $('btnPractice').textContent = mode === 'coach' ? 'Coaching' : 'Practice';
+  $('btnPractice').textContent = mode === 'coach' ? 'Coaching' : 'Range';
   document.querySelectorAll('.pr-card').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
   try { localStorage.setItem(MODE_KEY, mode); { const q = new URLSearchParams(location.search); q.set('mode', mode); history.replaceState(null, '', `?${q}`); } } catch (e) { /* storage blocked */ }
 }

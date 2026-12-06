@@ -74,13 +74,30 @@ footer kbd { font-family: inherit; border: 1px solid var(--line); border-radius:
   .mode h2 { font-size: 23px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+#topbar { display: flex; align-items: center; gap: 6px; }
+#topbar .set-btn { margin-left: 6px; font: 600 12px/1 var(--f-data); letter-spacing: .1em; text-transform: uppercase; color: var(--mist); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 7px 12px; cursor: pointer; }
+#topbar .set-btn:hover, #topbar .set-btn[aria-expanded="true"] { color: var(--bone); border-color: rgba(245,197,66,.5); }
+#settings { position: fixed; z-index: 30; top: calc(env(safe-area-inset-top, 0px) + 60px); right: max(12px, env(safe-area-inset-right, 0px)); width: min(340px, calc(100vw - 24px)); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+#settings[hidden] { display: none; }
+#settings h2 { margin: 0; display: flex; justify-content: space-between; align-items: center; font: 700 13px/1 var(--f-data); letter-spacing: .14em; text-transform: uppercase; }
+#settings .x { background: none; border: 0; color: var(--mist); font-size: 22px; cursor: pointer; line-height: 1; }
+.sw-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; cursor: pointer; }
+.sw-row b { display: block; font: 600 14px/1.2 var(--f-data); letter-spacing: .04em; }
+.sw-row small { display: block; color: var(--mist); font-size: 12px; line-height: 1.35; margin-top: 2px; }
+.sw-row input { width: 20px; height: 20px; accent-color: var(--flag); flex: none; }
 </style>
 <link rel="stylesheet" href="styles/shared.css">
 </head>
 <body>
 <div id="topbar" class="glass">
   <button class="lm-btn" id="lmBtn" title="Launch monitor"><i class="dot" id="lmDot"></i><span id="lmText">R10 offline</span></button>
+  <button class="set-btn" id="setBtn" aria-expanded="false" aria-controls="settings">Settings</button>
 </div>
+<aside id="settings" class="glass" hidden aria-label="Settings">
+  <h2>Settings <button class="x" id="setX" aria-label="Close">×</button></h2>
+  <label class="sw-row"><span><b>Test mode</b><small>Simulated swings: the shot tool and its aim line on every screen. Off, the game takes only your R10's shots.</small></span><input type="checkbox" id="setTest"></label>
+  <label class="sw-row"><span><b>Left-handed</b><small>The shot pictures show your club from your side and name your draws and fades.</small></span><input type="checkbox" id="setLefty"></label>
+</aside>
 <main>
   <header>
     <h1>VibeGolf</h1>
@@ -118,6 +135,15 @@ footer kbd { font-family: inherit; border: 1px solid var(--line); border-radius:
   if (launchMonitor.hubbed) document.getElementById('keep').hidden = true;
   else mountInstallButton(document.getElementById('installBtn'), document.getElementById('installHelp'));
   mountLaunchMonitorUI({ dot: document.getElementById('lmDot'), text: document.getElementById('lmText'), button: document.getElementById('lmBtn') });
+</script>
+<script type="module">
+  // the home Settings sheet: test mode (simulated swings, every mode) and left-handed (src/prefs.js)
+  import { testMode, setTestMode, lefty, setLefty } from './src/prefs.js';
+  const $ = id => document.getElementById(id), sheet = $('settings'), btn = $('setBtn');
+  const open = v => { sheet.hidden = !v; btn.setAttribute('aria-expanded', String(v)); };
+  btn.onclick = () => open(sheet.hidden); $('setX').onclick = () => open(false);
+  $('setTest').checked = testMode(); $('setTest').onchange = e => setTestMode(e.target.checked);
+  $('setLefty').checked = lefty(); $('setLefty').onchange = e => setLefty(e.target.checked);
 </script>
 <script type="module">import { menuBackground } from './src/menu-bg.js'; menuBackground('home');</script>
 <script type="module" src="src/app.js"></script>

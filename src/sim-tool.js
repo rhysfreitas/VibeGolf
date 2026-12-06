@@ -35,13 +35,20 @@ export function shapeName(axis) {
   return `${a < 6 ? 'Little ' + side : side[0].toUpperCase() + side.slice(1)}`;
 }
 
+import { testMode } from './prefs.js';
+
 const AIM_KEY = 'vibegolf.autoAim';
 const readAim = () => { try { return localStorage.getItem(AIM_KEY) === '1'; } catch (e) { return false; } };
 const saveAim = v => { try { localStorage.setItem(AIM_KEY, v ? '1' : '0'); } catch (e) { /* storage blocked */ } };
 
-export function createSimTool(parent, { clubs = [], onShot = () => {}, onTarget = () => {}, onChange = () => {}, auto = true, aimToggle = true, autoDistance = true, seedPct = () => null, faults = null, pctMin = PCT_MIN, note = 'Your R10 shots fly exactly as you hit them; these settings are only for simulated shots.', extra = null } = {}) {
+export function createSimTool(parent, { clubs = [], onShot = () => {}, onTarget = () => {}, onChange = () => {}, auto = true, aimToggle = true, autoDistance = true, seedPct = () => null, faults = null, pctMin = PCT_MIN, note = 'Your R10 shots fly exactly as you hit them; these settings are only for simulated shots.', extra = null , always = false} = {}) {
   const el = document.createElement('div');
   el.className = 'st';
+  // test mode off: no simulated swings, so the tool isn't on the screen (src/prefs.js); `always` keeps it on a page
+  // where it is the only way to play (the putting greens: the R10 can't read a putt)
+  const on = always || testMode();
+  if (!on) el.hidden = true;
+  else if (!always) el.classList.add('st-test');
   el.innerHTML = `
     <button class="st-btn" type="button" aria-expanded="false" title="Simulated shot">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20c3-1 5-4 7-8s4-6 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="0.1 3.6"/><circle cx="19" cy="5" r="2.4" fill="currentColor"/></svg>
@@ -165,6 +172,7 @@ export function createSimTool(parent, { clubs = [], onShot = () => {}, onTarget 
   btn.onclick = () => open();
   $('.st-x').onclick = () => open(false);
   const shoot = ideal => {
+    if (!on) return;
     if (!S.enabled) return;
     const s = { ...settings(), ideal };
     const had = !!S.target; S.target = null; open(false); render();
@@ -176,7 +184,7 @@ export function createSimTool(parent, { clubs = [], onShot = () => {}, onTarget 
   render();
 
   return {
-    el, open, shoot,
+    el, open, shoot, get on() { return on; },
     // the game's recommendation for this shot (Auto follows it; a club you picked stays picked)
     suggest({ club: c = S.sugg.club, axis: a = 0 } = {}) { S.sugg = { club: c, axis: a }; render(); },
     setTarget(t) { S.target = t; render(); onTarget(t); },
