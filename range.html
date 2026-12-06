@@ -46,6 +46,10 @@
 <aside class="sheet left glass" id="adjust" hidden aria-label="Settings">
   <h2>Settings <button class="x" data-close="adjust" aria-label="Close">×</button></h2>
   <div class="group">
+    <button class="switch soundRow" id="picsDetail" aria-pressed="false"><span>Detailed shot pictures</span><i class="tog" aria-hidden="true"></i></button>
+    <p class="note">Adds the club from above (path, face, start), attack, smash, spin axis, landing angle and this club's last shots.</p>
+  </div>
+  <div class="group" id="exactGroup">
     <span class="lbl">Exact numbers</span>
     <p class="note">Move a slider and simulated shots use these exact numbers (Ideal as set, Hit with natural misses) until you pick a club in the shot tool or reset. Your R10 shots ignore them.</p>
     <div class="row"><label for="sSpeed">Ball speed</label><output id="oSpeed"></output><input type="range" id="sSpeed" min="50" max="190" step="0.5"></div>
@@ -61,10 +65,6 @@
     <div class="row"><label for="sKeep">Tracers on screen</label>
       <select id="sKeep"><option value="1">Last shot</option><option value="5">Last 5</option><option value="10">Last 10</option><option value="25">Last 25</option><option value="100">Whole session</option></select></div>
     <button class="ghost" id="btnClear">Clear tracers</button>
-  </div>
-  <div class="group">
-    <button class="switch soundRow" id="picsDetail" aria-pressed="false"><span>Detailed shot pictures</span><i class="tog" aria-hidden="true"></i></button>
-    <p class="note">Adds the club from above (path, face, start), attack, smash, spin axis, landing angle and this club's last shots.</p>
   </div>
   <div class="group">
     <button class="switch soundRow" id="sound" aria-pressed="true"><span>Sound</span><i class="tog" aria-hidden="true"></i></button>

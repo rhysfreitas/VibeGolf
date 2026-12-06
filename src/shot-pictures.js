@@ -52,7 +52,8 @@ export function image(key, x, y, { scale = 1, mirror = false, cls = '' } = {}) {
 // the defs every composed overlay needs once (the small flight balls, the soft shadow)
 export const DEFS = '<defs><radialGradient id="spGBall" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#eceff0"/><stop offset="1" stop-color="#aab3b8"/></radialGradient>'
   + '<filter id="spDs" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="1" stdDeviation="1.4" flood-color="#000" flood-opacity=".75"/></filter>'
-  + '<linearGradient id="spScrim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></linearGradient></defs>';
+  + '<linearGradient id="spScrim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></linearGradient>'
+  + '<filter id="spHalo" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="0" stdDeviation="1.1" flood-color="#000" flood-opacity=".85"/></filter></defs>';
 
 /* ---------- words ---------- */
 // "3 R", "12 L", "0": a miss in yards with its side in colour
@@ -235,7 +236,7 @@ export const TOPVIEW = { x0: 744, y0: 56, w: 88, h: 138, ox: 788, oy: 170 };
 export function topViewFigure(shots, { selected = -1, line = '', lefty = false } = {}) {
   const T = TOPVIEW, far = Math.max(140, ...shots.map(s => s.total || 0)) * 1.08, ky = (T.oy - T.y0 - 12) / far, kx = Math.min(ky * 1.6, 1.6);
   const P = (along, lat) => [T.ox + clamp(lat * kx, -T.w / 2 + 4, T.w / 2 - 4), T.oy - along * ky];
-  let s = `<rect x="${T.x0}" y="${T.y0}" width="${T.w}" height="${T.h}" rx="8" fill="rgba(6,14,11,.34)" class="pv-tap"/>`;
+  let s = `<rect x="${T.x0}" y="${T.y0}" width="${T.w}" height="${T.h}" fill="transparent" class="pv-tap"/><g filter="url(#spHalo)">`;
   const step = far > 260 ? 100 : 50;
   for (let yd = step; yd < far; yd += step) {
     const [, y] = P(yd, 0);
@@ -255,6 +256,7 @@ export function topViewFigure(shots, { selected = -1, line = '', lefty = false }
     s += `<path d="M${T.ox},${T.oy} Q${n(T.ox + (lx - T.ox) * 0.2 + (sh.start || 0) * 0.6)},${n((T.oy + ly) / 2)} ${n(lx)},${n(ly)} L${n(x)},${n(y)}" stroke="${COLORS.pin}" stroke-width="2.2" fill="none" class="pv-toppath"/>`;
     s += sh.shank ? '' : `<circle cx="${n(x)}" cy="${n(y)}" r="4" fill="#fff" stroke="#fff" stroke-width="1.4" class="pv-topsel"/>`;
   }
+  s += '</g>';
   if (line) s += `<g class="pv-condline">${text(T.ox, T.y0 + T.h + 13, esc(line).toUpperCase(), { size: 9, weight: 500, op: 0.85, anchor: 'middle', ls: 1.2 })}<rect x="${T.x0 - 8}" y="${T.y0 + T.h + 2}" width="${T.w + 16}" height="17" fill="transparent"/></g>`;
   void lefty;
   return `<g class="pv pv-top">${s}</g>`;
@@ -341,12 +343,27 @@ export function clubLabel(name, status = 'ready', { cx = 422, y = 376 } = {}) {
 /* ---------- putting it on a screen ---------- */
 // parts: { left: [svg...], right: [...], topRight: [...], bottom: [...] } in the 844 x 390 frame's coordinates.
 // Returns the overlay's inner SVG and its viewBox for a w x h screen.
-export function compose(parts, w, h) {
+export function compose(parts, w, h, { pad = {} } = {}) {
+  // pad (screen px): l and r push the corner groups in from the sides, b lifts them, bc lifts the centre one (the club
+  // label clears the home indicator); the shade runs edge to edge under it all, so nothing reads as a box
   const k = scaleFor(w, h), W = w / k, H = h / k, dy = H - FRAME.h, dx = W - FRAME.w;
-  let s = DEFS + `<rect y="${n(H - 110)}" width="${n(W)}" height="110" fill="url(#spScrim)" class="pv-scrim"/>`;
-  if (parts.left?.length) s += `<g transform="translate(0,${n(dy)})">${parts.left.join('')}</g>`;
-  if (parts.right?.length) s += `<g transform="translate(${n(dx)},${n(dy)})">${parts.right.join('')}</g>`;
-  if (parts.topRight?.length) s += `<g transform="translate(${n(dx)},0)">${parts.topRight.join('')}</g>`;
-  if (parts.bottom?.length) s += `<g transform="translate(${n(dx / 2)},${n(dy)})">${parts.bottom.join('')}</g>`;
+  const l = (pad.l || 0) / k, r = (pad.r || 0) / k, b = (pad.b || 0) / k, bc = (pad.bc ?? pad.b ?? 0) / k, t = (pad.t || 0) / k;
+  let s = DEFS + `<rect y="${n(H - 120)}" width="${n(W)}" height="120" fill="url(#spScrim)" class="pv-scrim"/>`;
+  if (parts.left?.length) s += `<g transform="translate(${n(l)},${n(dy - b)})">${parts.left.join('')}</g>`;
+  if (parts.right?.length) s += `<g transform="translate(${n(dx - r)},${n(dy - b)})">${parts.right.join('')}</g>`;
+  if (parts.topRight?.length) s += `<g transform="translate(${n(dx - r)},${n(t)})">${parts.topRight.join('')}</g>`;
+  if (parts.topLeft?.length) s += `<g transform="translate(${n(l)},${n(t)})">${parts.topLeft.join('')}</g>`;
+  if (parts.bottom?.length) s += `<g transform="translate(${n(dx / 2)},${n(dy - bc)})">${parts.bottom.join('')}</g>`;
+  if (parts.center?.length) s += `<g transform="translate(${n(dx / 2)},${n(dy / 2)})">${parts.center.join('')}</g>`;
   return { svg: s, viewBox: `0 0 ${n(W)} ${n(H)}`, k, W, H };
+}
+// The safe-area insets in px (a probe element padded with env()), for compose's pad: the pictures go out toward the
+// screen's corners, only part way into the side insets (rounded corners), the club label above the home indicator.
+let probe = null;
+export function safePad() {
+  if (typeof document === 'undefined') return {};
+  if (!probe) { probe = document.createElement('div'); probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)'; document.body.appendChild(probe); }
+  const cs = getComputedStyle(probe), px = v => parseFloat(v) || 0;
+  const L = px(cs.paddingLeft), R = px(cs.paddingRight), B = px(cs.paddingBottom), T = px(cs.paddingTop);
+  return { l: L * 0.4, r: R * 0.4, b: B * 0.25, bc: B, t: T };
 }

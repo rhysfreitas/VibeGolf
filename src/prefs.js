@@ -8,7 +8,8 @@
 //
 // Left-handed: the picture bar mirrors the club from above and names shapes for a left-hander (a ball bending right
 // is his draw).
-const KEY_TEST = 'vibegolf.testMode', KEY_LEFTY = 'vibegolf.lefty';
+// Detailed shot pictures: the picture bar's Simple/Detailed switch, the same for every mode.
+const KEY_TEST = 'vibegolf.testMode', KEY_LEFTY = 'vibegolf.lefty', KEY_DETAIL = 'vibegolf.pics.detail';
 const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } };
 
@@ -24,3 +25,5 @@ export function testMode() {
 export function setTestMode(on) { set(KEY_TEST, on ? '1' : '0'); }
 export function lefty() { return get(KEY_LEFTY) === '1'; }
 export function setLefty(on) { set(KEY_LEFTY, on ? '1' : '0'); }
+export function picsDetail() { return get(KEY_DETAIL) === '1'; }
+export function setPicsDetail(on) { set(KEY_DETAIL, on ? '1' : '0'); }

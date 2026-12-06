@@ -14,7 +14,7 @@ import { recordDrive } from '../drives.js';
 import { recorder } from '../recorder.js';
 import { keepAwake } from '../wake.js';
 import * as SP from '../shot-pictures.js';
-import { lefty } from '../prefs.js';
+import { lefty, testMode, picsDetail, setPicsDetail } from '../prefs.js';
 import { clubTrust } from '../coach/trust.js';
 import { bagStats } from '../mygame/stats.js';
 import { createFeelRow } from './feel-row.js';
@@ -103,8 +103,9 @@ const state = {
   cond: { ...COND0 },  // the range's lie and conditions (the fly-out; temperature and altitude are tempF/altFt above)
 };
 // the picture bar's state (below): Detailed remembered, the shot brought back (-1 = the newest), the list's scroll
-const DETAIL_KEY = 'vibegolf.pics.detail';
-const pics = { detail: (() => { try { return localStorage.getItem(DETAIL_KEY) === '1'; } catch (e) { return false; } })(), sel: -1, from: 0, note: '', ok: false };
+// keep: the last shot stays on screen until the next swing (Rhys, 5 December: the R10 reports no ball being set, so
+// the next swing is the signal); a change to the lie or wind brings the address figures back
+const pics = { detail: picsDetail(), sel: -1, from: 0, note: '', ok: false, keep: false };
 const picsEl = document.getElementById('pics');
 // the conditions in play: the fly-out's on the Range at the tee line; Coaching (the Swing Lab) has none (Settings' air only)
 const onTee = () => !(typeof coachUI !== 'undefined' && coachUI && coachUI.active) && world.station === 'tee';
@@ -596,7 +597,7 @@ function step(dt) {
         const camD = camera.position.distanceTo(ball.position); thudSound(Math.min(1, 35 / camD) * 0.6);
         f.landed = true; renderPics();
       }
-      if (state.t >= r.pts.at(-1).t) { state.phase = 'rest'; state.restTimer = 0; finishShot(); }
+      if (state.t >= r.pts.at(-1).t) { state.phase = 'rest'; state.restTimer = 0; pics.keep = true; finishShot(); }
     } else {
       state.restTimer += dt;
       if (state.restTimer > 3.0) {
@@ -651,6 +652,7 @@ function ready() {
 }
 // the fly-out changed something (or Settings' air): the props follow, the preview and the readout's line too
 function condChanged() {
+  pics.keep = false;
   const c = cond();
   world.setWind(c.mph, c.from);
   if (onTee()) {
@@ -711,8 +713,9 @@ function renderPics() {
   const flying = state.flight && (state.phase === 'flight' || state.phase === 'rest');
   const sel = pics.sel >= 0 ? state.shots[pics.sel] : null, last = state.shots[state.shots.length - 1] || null;
   const parts = { left: [], right: [], topRight: [], bottom: [] };
-  if (flying || sel) {
-    const rec = flying ? { club: state.club, shot: state.flight.shot, r: state.flight.r } : sel;
+  const kept = !flying && !sel && pics.keep && last;
+  if (flying || sel || kept) {
+    const rec = flying ? { club: state.club, shot: state.flight.shot, r: state.flight.r } : sel || last;
     const d = recData(rec, flying && state.phase === 'flight'), kind = kindOf(rec.club);
     if (det) parts.left.push(SP.fromAboveFigure(d, { kind, lefty: L }));
     parts.left.push(SP.impactFigure(d, { detailed: det, kind }));
@@ -733,7 +736,7 @@ function renderPics() {
   if (det && mine.length) parts.topRight.push(SP.pastShotsFigure(mine.map(o => ({ n: o.s.n, idx: o.i, total: o.s.r.totalDown, side: o.s.r.offline, shank: !!o.s.shank })).reverse(), { selected: selIdx, from: pics.from, clubLabel: CLUBS[state.club].id.toUpperCase() }));
   const ready = state.phase === 'idle' && (tool.on || launchMonitor.live);
   parts.bottom.push(SP.clubLabel(CLUBS[state.club].name, ready ? 'ready' : 'wait'));
-  const c = SP.compose(parts, W, H);
+  const c = SP.compose(parts, W, H, { pad: SP.safePad() });
   picsEl.setAttribute('viewBox', c.viewBox); picsEl.innerHTML = c.svg;
 }
 // a past shot brought back: every figure, its tracer bright, its dot filled (a new swing goes back to the newest)
@@ -772,7 +775,8 @@ function clubTap() {
 }
 $('clubStrip').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (state.phase === 'idle' || state.phase === 'setup') { loadClub(+b.dataset.i); tool.setClub(+b.dataset.i); } closeClubStrip(); renderPics(); });
 $('picsDetail').setAttribute('aria-pressed', String(pics.detail));
-$('picsDetail').onclick = e => { pics.detail = !pics.detail; try { localStorage.setItem(DETAIL_KEY, pics.detail ? '1' : '0'); } catch (er) { /* blocked */ } e.currentTarget.setAttribute('aria-pressed', String(pics.detail)); if (!pics.detail && pics.sel >= 0) selectShot(state.shots.length - 1); renderPics(); };
+$('exactGroup').hidden = !testMode(); // the exact numbers only steer simulated shots
+$('picsDetail').onclick = e => { pics.detail = !pics.detail; setPicsDetail(pics.detail); e.currentTarget.setAttribute('aria-pressed', String(pics.detail)); if (!pics.detail && pics.sel >= 0) selectShot(state.shots.length - 1); renderPics(); };
 launchMonitor.addEventListener('status', () => renderPics());
 window.__pics = { pics, render: renderPics, select: selectShot }; // test hook
 pics.ok = true;

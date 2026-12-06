@@ -97,6 +97,7 @@ footer kbd { font-family: inherit; border: 1px solid var(--line); border-radius:
   <h2>Settings <button class="x" id="setX" aria-label="Close">×</button></h2>
   <label class="sw-row"><span><b>Test mode</b><small>Simulated swings: the shot tool and its aim line on every screen. Off, the game takes only your R10's shots.</small></span><input type="checkbox" id="setTest"></label>
   <label class="sw-row"><span><b>Left-handed</b><small>The shot pictures show your club from your side and name your draws and fades.</small></span><input type="checkbox" id="setLefty"></label>
+  <label class="sw-row"><span><b>Detailed shot pictures</b><small>Adds the club from above (path, face, start), attack, smash, spin axis, landing angle and this club's last shots. Also on each play screen's Settings.</small></span><input type="checkbox" id="setDetail"></label>
 </aside>
 <main>
   <header>
@@ -138,12 +139,13 @@ footer kbd { font-family: inherit; border: 1px solid var(--line); border-radius:
 </script>
 <script type="module">
   // the home Settings sheet: test mode (simulated swings, every mode) and left-handed (src/prefs.js)
-  import { testMode, setTestMode, lefty, setLefty } from './src/prefs.js';
+  import { testMode, setTestMode, lefty, setLefty, picsDetail, setPicsDetail } from './src/prefs.js';
   const $ = id => document.getElementById(id), sheet = $('settings'), btn = $('setBtn');
   const open = v => { sheet.hidden = !v; btn.setAttribute('aria-expanded', String(v)); };
   btn.onclick = () => open(sheet.hidden); $('setX').onclick = () => open(false);
   $('setTest').checked = testMode(); $('setTest').onchange = e => setTestMode(e.target.checked);
   $('setLefty').checked = lefty(); $('setLefty').onchange = e => setLefty(e.target.checked);
+  $('setDetail').checked = picsDetail(); $('setDetail').onchange = e => setPicsDetail(e.target.checked);
 </script>
 <script type="module">import { menuBackground } from './src/menu-bg.js'; menuBackground('home');</script>
 <script type="module" src="src/app.js"></script>
