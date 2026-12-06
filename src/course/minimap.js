@@ -142,5 +142,5 @@ export function createMinimap(canvas) {
   size();
   addEventListener('resize', size);
   // a point on the map (CSS pixels) → world [x, z], for tapping the map to aim
-  return { setHole, draw, resize: size, toWorld: (a, b) => (view ? view.unmap(a, b) : null) };
+  return { setHole, draw, resize: size, toWorld: (a, b) => (view ? view.unmap(a, b) : null), toCanvas: (x, z) => (view ? view.map(x, z) : null) };
 }

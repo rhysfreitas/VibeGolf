@@ -33,6 +33,31 @@ export function text(x, y, s, { size = 11, weight = 700, fill = COLORS.white, op
 }
 const label = (x, y, s, anchor = 'start') => text(x, y, esc(s).toUpperCase(), { size: 8.5, weight: 500, op: 0.8, anchor, ls: 1 });
 const unit = (s, size = 9.5) => `<tspan font-size="${size}" font-weight="500" dx="2" fill-opacity=".8">${s}</tspan>`;
+
+/* ---------- coaching: goals drawn on the pictures ---------- */
+// A goal is { lo, hi, value (this shot), recent: [last few], soft }. On an angle the goal is a green wedge on the
+// picture (the angle drawn as the figure draws it); on a number a short gauge under it: a green band, the last few as
+// dots, this shot as a tick, white inside the goal and red outside. The window comes from the skill's own pass rule.
+export const GOAL = { band: 'rgba(110,227,138,.32)', edge: 'rgba(110,227,138,.95)', inside: '#ffffff', outside: '#ff6b5e' };
+const inGoal = (g, v) => v != null && isFinite(v) && v >= g.lo && v <= g.hi;
+export function goalGauge(x, y, w, g, { label: lab = '', anchor = 'start' } = {}) {
+  if (!g) return '';
+  const span = Math.max(g.hi - g.lo, 1e-6), lo = g.lo - span * 0.8, hi = g.hi + span * 0.8, X = v => x + clamp((v - lo) / (hi - lo), 0, 1) * w;
+  let s = `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="5" rx="2.5" fill="rgba(0,0,0,.45)"/><rect x="${n(X(g.lo))}" y="${n(y)}" width="${n(X(g.hi) - X(g.lo))}" height="5" rx="2.5" fill="${GOAL.band}" stroke="${GOAL.edge}" stroke-width=".8"${g.soft ? ' stroke-dasharray="2 2"' : ''}/>`;
+  for (const v of (g.recent || []).slice(-4)) if (v != null && isFinite(v)) s += `<circle cx="${n(X(v))}" cy="${n(y + 2.5)}" r="1.9" fill="#fff" fill-opacity=".55"/>`;
+  if (g.value != null && isFinite(g.value)) s += `<rect x="${n(X(g.value) - 1.5)}" y="${n(y - 3)}" width="3" height="11" rx="1.5" fill="${inGoal(g, g.value) ? GOAL.inside : GOAL.outside}" stroke="rgba(0,0,0,.5)" stroke-width=".6"/>`;
+  if (lab) s += text(anchor === 'end' ? x + w : x, y + 15, lab.toUpperCase(), { size: 7.5, weight: 600, op: 0.8, ls: 1, anchor });
+  return `<g class="pv-goal">${s}</g>`;
+}
+// a wedge round (cx, cy) from the direction `base` (radians, 0 = up the screen, + clockwise) between two angles
+export function goalWedge(cx, cy, r0, r1, a0, a1, g, values = []) {
+  const P = (a, r) => [cx + Math.sin(a) * r, cy - Math.cos(a) * r], lo = Math.min(a0, a1), hi = Math.max(a0, a1);
+  const [x0, y0] = P(lo, r0), [x1, y1] = P(lo, r1), [x2, y2] = P(hi, r1), [x3, y3] = P(hi, r0), big = hi - lo > Math.PI ? 1 : 0;
+  let s = `<path d="M${n(x0)},${n(y0)} L${n(x1)},${n(y1)} A${r1},${r1} 0 ${big} 1 ${n(x2)},${n(y2)} L${n(x3)},${n(y3)} A${r0},${r0} 0 ${big} 0 ${n(x0)},${n(y0)} z" fill="${GOAL.band}" stroke="${GOAL.edge}" stroke-width="1"${g && g.soft ? ' stroke-dasharray="3 2"' : ''}/>`;
+  for (const a of values) if (a != null && isFinite(a)) { const [px, py] = P(a, r1 + 4); s += `<circle cx="${n(px)}" cy="${n(py)}" r="2" fill="#fff" fill-opacity=".6"/>`; }
+  return `<g class="pv-goal">${s}</g>`;
+}
+const goalCol = (g, v, base) => (g ? (inGoal(g, v) ? GOAL.inside : GOAL.outside) : base);
 function arrowHead(x0, y0, x1, y1, color, len = 7, wide = 3.4) {
   const a = Math.atan2(y1 - y0, x1 - x0), bx = x1 - Math.cos(a) * len, by = y1 - Math.sin(a) * len, px = -Math.sin(a) * wide, py = Math.cos(a) * wide;
   return `<path d="M${n(x1)},${n(y1)} L${n(bx + px)},${n(by + py)} L${n(bx - px)},${n(by - py)} Z" fill="${color}" stroke="${color}" stroke-width="1.5" stroke-linejoin="round"/>`;
@@ -115,7 +140,8 @@ export function clubKind(clubId) { return /^(DR|\dW)$/.test(clubId) ? 'driver' :
 // the launch angle by its arc, ball speed beside the flying ball. Detailed adds the club a moment before impact with
 // a blue attack arrow (attack named under the club) and smash over the ball speed, and sits 14 px up and right.
 export const IMPACT = { ballX: 88, groundY: 368, path: 58 };
-export function impactFigure(d, { detailed = false, kind = 'iron' } = {}) {
+export function impactFigure(d, { detailed = false, kind = 'iron', goals = null } = {}) {
+  const G = goals || {};
   const B = IMPACT, bx = B.ballX, gy = B.groundY, by = gy - 7 - (kind === 'driver' ? 3 : 0);
   const side = IMAGES[kind + 'Side'], gap = detailed ? 30 : 7;
   const ix = bx - gap - side.ax, iy = gy - side.ay;
@@ -129,7 +155,8 @@ export function impactFigure(d, { detailed = false, kind = 'iron' } = {}) {
   }
   // the launch: a dashed level line, the line it leaves along, speed strokes, the angle's arc
   s += `<path d="M${bx + 8},${n(by)} h36" stroke="rgba(255,255,255,.6)" stroke-width="1.2" stroke-dasharray="3 4"/>`;
-  s += `<path d="M${n(bx + l0 * ca)},${n(by - l0 * sa)} L${n(bx + l1 * ca)},${n(by - l1 * sa)}" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>`;
+  if (G.launch) { const up = v => Math.PI / 2 - clamp(v, -5, 60) * DEG; s += goalWedge(bx, by, 12, l1 + 4, up(G.launch.lo), up(G.launch.hi), G.launch, (G.launch.recent || []).map(up)); }
+  s += `<path d="M${n(bx + l0 * ca)},${n(by - l0 * sa)} L${n(bx + l1 * ca)},${n(by - l1 * sa)}" stroke="${goalCol(G.launch, G.launch && G.launch.value, '#fff')}" stroke-width="2.6" stroke-linecap="round"/>`;
   for (const [o, k] of [[-6, 0.75], [0, 0.95], [6, 0.82]]) {
     const ex = bx + (l1 - 2) * ca - sa * o, ey = by - (l1 - 2) * sa - ca * o;
     s += `<path d="M${n(ex)},${n(ey)} L${n(ex - 10 * k * ca)},${n(ey + 10 * k * sa)}" stroke="#fff" stroke-width="2" stroke-linecap="round"/>`;
@@ -144,6 +171,10 @@ export function impactFigure(d, { detailed = false, kind = 'iron' } = {}) {
     if (d.attack != null) s += `<text x="12" y="${gy + 16}" font-size="11.5" font-weight="700" fill="${d.attackMeasured ? COLORS.path : 'rgba(220,228,232,.75)'}" ${EDGE}>${Math.abs(d.attack).toFixed(1)}° ${d.attack < 0 ? 'down' : 'up'}${d.attackMeasured ? '' : ' ≈'}<tspan font-size="8.5" font-weight="500" dx="4" fill="#fff" fill-opacity=".8" letter-spacing="1">ATTACK</tspan></text>`;
     if (d.smash) s += `<text x="${n(fx + 12)}" y="${n(fy - 22)}" font-size="11.5" font-weight="700" fill="#fff" ${EDGE}>${d.smash.toFixed(2)}<tspan font-size="8.5" font-weight="500" dx="4" fill-opacity=".8" letter-spacing="1">SMASH</tspan></text>`;
   }
+  if (G.clubSpeed) s += goalGauge(detailed ? 10 : 24, gy - 58, 62, G.clubSpeed);
+  if (G.smash) s += goalGauge(fx + 12, fy - (detailed ? 46 : 38), 62, G.smash, { label: detailed ? '' : 'smash' });
+  if (G.aoa) s += goalGauge(12, gy + 21, 74, G.aoa, { label: detailed ? '' : 'attack' });
+  if (G.spinLoft) s += goalGauge(bx + 40, by + 16, 62, G.spinLoft, { label: 'spin loft' });
   return `<g class="pv pv-impact"${detailed ? ' transform="translate(0,0)"' : ' transform="translate(-14,14)"'}>${s}</g>`;
 }
 
@@ -152,7 +183,8 @@ export function impactFigure(d, { detailed = false, kind = 'iron' } = {}) {
 // through the ball, the start as a white arrow, a dashed target line; path, start and face named at their heads,
 // face to path in words. Untrusted club data: dashed and grey, no numbers.
 export const ABOVE = { x: 58, ballY: 224, top: 176, bottom: 264 };
-export function fromAboveFigure(d, { kind = 'iron', lefty = false } = {}) {
+export function fromAboveFigure(d, { kind = 'iron', lefty = false, goals = null } = {}) {
+  const G = goals || {};
   const A = ABOVE, bx = A.x, by = A.ballY, ok = d.trusted && d.face != null;
   const grey = 'rgba(200,210,215,.6)';
   let s = `<g filter="url(#spDs)"><path d="M${bx},${A.bottom} V${A.top}" stroke="rgba(255,255,255,.6)" stroke-width="1.3" stroke-dasharray="3 4"/>`;
@@ -163,8 +195,9 @@ export function fromAboveFigure(d, { kind = 'iron', lefty = false } = {}) {
   s += `<g transform="translate(${bx},${by + 7}) rotate(${n(fa)})"${ok ? '' : ' opacity=".45"'}>`;
   s += lefty ? `<g transform="scale(-1,1)">${image(kind + 'Top', -top.ax, -top.ay)}</g>` : image(kind + 'Top', -top.ax, -top.ay);
   s += `<path d="M-19,0.4 L19,0.4" stroke="${ok ? COLORS.face : grey}" stroke-width="1.8" stroke-linecap="round"${ok ? '' : ' stroke-dasharray="3 3"'}/></g>`;
-  const sa = clamp((d.start || 0) * EXAG.start, -35, 35) * DEG;
-  s += arrow(bx, by, bx + Math.sin(sa) * 46, by - Math.cos(sa) * 46, ok ? '#fff' : grey, 2.2, !ok);
+  const sa = clamp((d.start || 0) * EXAG.start, -35, 35) * DEG, st = v => clamp(v * EXAG.start, -35, 35) * DEG;
+  if (G.dir) s += goalWedge(bx, by, 10, 50, st(G.dir.lo), st(G.dir.hi), G.dir, (G.dir.recent || []).map(st));
+  s += arrow(bx, by, bx + Math.sin(sa) * 46, by - Math.cos(sa) * 46, G.dir ? goalCol(G.dir, G.dir.value, '#fff') : ok ? '#fff' : grey, 2.2, !ok);
   s += ballDot(bx, by, 6) + '</g>';
   if (ok) {
     s += label(bx - 16, A.top - 14, 'Path', 'end') + text(bx - 16, A.top, degLR(d.path), { size: 13.5, fill: COLORS.path, anchor: 'end', cls: 'pv-path' });
@@ -172,6 +205,9 @@ export function fromAboveFigure(d, { kind = 'iron', lefty = false } = {}) {
     s += label(bx + 36, by + 8, 'Face') + text(bx + 36, by + 22, degLR(d.face), { size: 13.5, fill: COLORS.face, cls: 'pv-face' });
     s += text(bx + 36, by + 40, faceToPathText(d.face, d.path, { lefty }), { size: 10, weight: 500, op: 0.9, cls: 'pv-ftp' });
   } else s += text(bx + 36, by + 22, 'club not read', { size: 10, weight: 500, op: 0.75, cls: 'pv-noclub' });
+  if (G.face) s += goalGauge(bx + 36, by + 26, 56, G.face);
+  if (G.path) s += goalGauge(bx - 16 - 56, A.top + 5, 56, G.path);
+  if (G.ftp) s += goalGauge(bx + 36, by + 45, 56, G.ftp, { label: 'face to path' });
   return `<g class="pv pv-above">${s}</g>`;
 }
 
@@ -181,7 +217,8 @@ export function fromAboveFigure(d, { kind = 'iron', lefty = false } = {}) {
 // Spin rpm to the left; the miss in yards and the shape name against the right edge. Detailed adds the spin axis.
 export const SPIN = { cx: 752, cy: 362, r: 21 };
 export function spinLean(axis) { return clamp(axis * EXAG.axis, -EXAG.axisCap, EXAG.axisCap); }
-export function spinFigure(d, { detailed = false, lefty = false } = {}) {
+export function spinFigure(d, { detailed = false, lefty = false, goals = null } = {}) {
+  const G = goals || {};
   const S = SPIN, side = d.side ?? 0, col = Math.abs(side) < 0.5 ? COLORS.white : side > 0 ? COLORS.right : COLORS.left;
   const top = d.spin < 0, lean = spinLean(d.axis);
   // the direction: starts along the start line (5x) and ends over the side it finished (exaggerated)
@@ -192,10 +229,12 @@ export function spinFigure(d, { detailed = false, lefty = false } = {}) {
   s += `<path d="M${S.cx},${y0} Q${n(qx)},${n(qy)} ${n(endX)},${n(endY)}" stroke="${col}" stroke-width="6" fill="none" stroke-linecap="round" class="pv-dir"/>`;
   s += arrowHead(qx, qy, endX + (endX - qx) * 0.18, endY - 7, col, 12, 7.5);
   s += image('ball', S.cx - S.r, S.cy - S.r);
+  if (G.axis) { const ax = v => -spinLean(v) * DEG; s += goalWedge(S.cx, S.cy, S.r + 2, S.r + 10, ax(G.axis.lo), ax(G.axis.hi), G.axis, (G.axis.recent || []).map(ax)); }
   s += `<g transform="translate(${S.cx},${S.cy}) rotate(${n(top ? 180 - lean : -lean)})" class="pv-spinarrow"><path d="M-2.2,-19.5 Q0,-20.5 2.2,-19.5 L5,1 L11.5,1 L0,16.5 L-11.5,1 L-5,1 Z" fill="#e2571a" stroke="#7a2a06" stroke-width="1" stroke-linejoin="round"/></g></g>`;
   s += text(S.cx - 31, S.cy + 5, Math.round(Math.abs(d.spin)).toLocaleString('en-US'), { size: 25, anchor: 'end', cls: 'pv-spin' });
   s += text(S.cx - 31, S.cy + 18, top ? 'rpm topspin' : 'rpm', { size: 9.5, weight: 500, op: 0.8, anchor: 'end' });
-  if (detailed) s += text(S.cx - 31, S.cy - 26, `axis ${degLR(d.axis)}`, { size: 10, weight: 500, op: 0.9, anchor: 'end', cls: 'pv-axis' });
+  if (detailed || G.axis) s += text(S.cx - 31, S.cy - 26, `axis ${degLR(d.axis)}`, { size: 10, weight: 500, fill: goalCol(G.axis, G.axis && G.axis.value, '#fff'), op: 0.95, anchor: 'end', cls: 'pv-axis' });
+  if (G.spin) s += goalGauge(S.cx - 31 - 62, S.cy + 23, 62, G.spin);
   if (!d.partial) {
     s += text(S.cx + 32, S.cy + 2, sideText(side), { size: 29, cls: 'pv-miss' });
     // the shape against the right edge: two words go on two lines, a long word a size down
@@ -211,7 +250,8 @@ export function spinFigure(d, { detailed = false, lefty = false } = {}) {
 // adds the landing angle. A faint flight is the last shot's, kept while the next ball is up; note is one small line
 // beside it (the carry against flat and calm).
 export const FLIGHT = { x0: 698, base: 288, w: 92, h: 56, roll: 38 };
-export function flightFigure(d, { detailed = false, faint = false, note = '' } = {}) {
+export function flightFigure(d, { detailed = false, faint = false, note = '', goals = null } = {}) {
+  const G = goals || {};
   const F = FLIGHT, x1 = F.x0 + F.w, cy = F.base - F.h / 0.75;
   const rollPx = d.total && d.carry ? clamp((d.total - d.carry) / Math.max(1, d.carry) * F.w * 1.6, 4, F.roll) : 6;
   const h1 = rollPx * 0.6, h2 = rollPx * 0.4;
@@ -225,8 +265,47 @@ export function flightFigure(d, { detailed = false, faint = false, note = '' } =
   } else s += text(mid, F.base - 9, '—', { size: 33, anchor: 'middle', cls: 'pv-carry' });
   if (d.apexFt != null && !d.partial) s += text(mid, F.base - 62, `${Math.round(d.apexFt)} ft`, { size: 10, weight: 600, op: 0.9, anchor: 'middle', cls: 'pv-apex' });
   if (detailed && d.landAngle != null && !d.partial) s += text(686, F.base - 11, `lands at ${Math.round(d.landAngle)}°`, { size: 10, weight: 500, op: 0.9, anchor: 'end', cls: 'pv-land' });
-  if (note) s += text(686, F.base + 4, esc(note), { size: 10, weight: 500, op: 0.9, anchor: 'end', cls: 'pv-note' });
+  if (note) { // the first part bold ("Fairway", "20.8 yd long"), the rest under it, a line for every 34 characters or so
+    const [head, ...rest] = String(note).split(' · '), lines = [];
+    for (const p of rest) { if (lines.length && (lines[lines.length - 1] + ' · ' + p).length <= 34) lines[lines.length - 1] += ' · ' + p; else lines.push(p); }
+    s += text(686, F.base - 2, esc(head), { size: 13.5, weight: 700, anchor: 'end', cls: 'pv-note' });
+    lines.slice(0, 3).forEach((l, i) => { s += text(686, F.base + 11 + i * 11.5, esc(l), { size: 10, weight: 500, op: 0.92, anchor: 'end', cls: 'pv-note2' }); });
+  }
+  if (G.carry) s += goalGauge(F.x0, F.base + 7, F.w, G.carry, { label: 'carry' });
+  if (G.peak) s += goalGauge(mid - 31, F.base - 57, 62, G.peak);
   return `<g class="pv pv-flight"${faint ? ' opacity=".45"' : ''}>${s}</g>`;
+}
+
+/* ---------- right, upper, on the course before the swing: the ask ---------- */
+// A dotted arc to a flag in the flight's place: the distance to the chosen target inside it, the height change beside
+// the flag, the target's name under the line and what it plays (lie, air, wind and height) under the flag.
+export function askFigure({ yards = 0, dyFt = 0, name = '', plays = null, sub = '' } = {}) {
+  const F = FLIGHT, x1 = F.x0 + F.w, cy = F.base - F.h / 0.75;
+  let s = `<g filter="url(#spDs)"><path d="M692,${F.base} H830" stroke="rgba(255,255,255,.7)" stroke-width="1.6" stroke-linecap="round"/>`;
+  s += `<path d="M${F.x0},${F.base} C${n(F.x0 + 18.4)},${n(cy)} ${n(x1 - 23.9)},${n(cy)} ${x1},${F.base}" stroke="#fff" stroke-width="2.2" fill="none" stroke-dasharray="1 6" stroke-linecap="round"/>`;
+  s += ballDot(F.x0, F.base, 3.5);
+  s += `<path d="M${x1},${F.base} V${F.base - 30}" stroke="#fff" stroke-width="1.6"/><path d="M${x1},${F.base - 30} l14,5 l-14,5 z" fill="${COLORS.pin}"/></g>`;
+  const mid = F.x0 + F.w / 2 - 2;
+  s += text(mid, F.base - 9, Math.round(yards), { size: 33, anchor: 'middle', ls: -0.5, cls: 'pv-ask' });
+  if (Math.abs(dyFt) >= 3) s += text(x1 + 18, F.base - 20, `${dyFt > 0 ? '↑' : '↓'}${Math.round(Math.abs(dyFt))}${unit('ft', 9)}`, { size: 14, weight: 600, cls: 'pv-askdy' });
+  if (name) s += text(F.x0 - 6, F.base + 14, esc(name).toUpperCase(), { size: 9.5, weight: 600, op: 0.9, ls: 1.1, cls: 'pv-askname' });
+  if (plays != null && Math.abs(plays - yards) >= 2) s += text(830, F.base + 14, `plays ${Math.round(plays)}`, { size: 10.5, weight: 600, anchor: 'end', cls: 'pv-plays' });
+  else if (sub) s += text(830, F.base + 14, esc(sub), { size: 10, weight: 600, anchor: 'end', cls: 'pv-asksub' });
+  return `<g class="pv pv-ask">${s}</g>`;
+}
+
+/* ---------- beside the course's hole map: the yardages ---------- */
+// Numbers only, in screen px (compose's `screen` part): a column left of the map at x, each with a thin line to its
+// feature on the map. items: [{ x, y (the feature's point), value, color }]; nearest the top first, spaced 15 px.
+export function mapYardsFigure(items, { x, top = 0, bottom = 1e9, size = 13 } = {}) {
+  const rows = items.filter(o => o.y >= top - 2 && o.y <= bottom + 2).sort((a, b) => a.y - b.y);
+  let y = -1e9, s = '';
+  for (const o of rows) {
+    const ty = Math.max(o.y, y + size + 3); y = ty;
+    s += `<path d="M${n(x + 3)},${n(ty - size * 0.35)} L${n(o.x)},${n(o.y)}" stroke="${o.color}" stroke-opacity=".85" stroke-width="1" fill="none"/><circle cx="${n(o.x)}" cy="${n(o.y)}" r="1.8" fill="${o.color}"/>`;
+    s += text(x, ty, Math.round(o.value), { size, weight: 700, fill: o.color, anchor: 'end', cls: 'pv-yd' });
+  }
+  return `<g class="pv pv-mapyards" filter="url(#spHalo)">${s}</g>`;
 }
 
 /* ---------- top right: the top view ---------- */
@@ -286,7 +365,8 @@ export function pastShotsFigure(rows, { selected = -1, from = 0, clubLabel = '' 
 /* ---------- the two corners at address: the lie and the wind ---------- */
 // Bottom left: the club behind the ball on a strip of the surface, tilted to the slope (drawn 3x); the surface's name
 // and slope, and what they do to carry. Flat and calm are shown too ("just like other conditions").
-const SURF = { fairway: ['Fairway', '#5f9a48'], rough: ['Rough', '#3f6f33'], sand: ['Sand', '#d9c48d'], desert: ['Native', '#a2875e'], firstcut: ['First cut', '#538a40'], tee: ['Tee', '#5f9a48'], waste: ['Waste', '#c9b48a'], links: ['Links turf', '#8aa055'], beach: ['Beach', '#d8c79b'] };
+const SURF = { fairway: ['Fairway', '#5f9a48'], rough: ['Rough', '#3f6f33'], sand: ['Sand', '#d9c48d'], desert: ['Native', '#a2875e'], firstcut: ['First cut', '#538a40'], tee: ['Tee', '#5f9a48'], waste: ['Waste', '#c9b48a'], links: ['Links turf', '#8aa055'], beach: ['Beach', '#d8c79b'],
+  fringe: ['Fringe', '#6aa844'], green: ['Green', '#7cc65b'], ice: ['Ice', '#cfe6f2'], powder: ['Powder', '#eef2f6'], pot: ['Pot bunker', '#cdb784'], tussock: ['Dune grass', '#9a9a52'], water: ['Water', '#3f7f95'] };
 export function lieFigure({ surface = 'fairway', name = '', up = 0, side = 0, effect = '', extra = '' } = {}, { kind = 'iron' } = {}) {
   const [nm, col] = SURF[surface] || [name || surface, '#5f9a48'], gy = IMPACT.groundY, bx = IMPACT.ballX - 14;
   const tilt = clamp(-up * 3, -30, 30);
@@ -343,18 +423,19 @@ export function clubLabel(name, status = 'ready', { cx = 422, y = 376 } = {}) {
 /* ---------- putting it on a screen ---------- */
 // parts: { left: [svg...], right: [...], topRight: [...], bottom: [...] } in the 844 x 390 frame's coordinates.
 // Returns the overlay's inner SVG and its viewBox for a w x h screen.
-export function compose(parts, w, h, { pad = {} } = {}) {
+export function compose(parts, w, h, { pad = {}, scrim = true } = {}) {
   // pad (screen px): l and r push the corner groups in from the sides, b lifts them, bc lifts the centre one (the club
   // label clears the home indicator); the shade runs edge to edge under it all, so nothing reads as a box
   const k = scaleFor(w, h), W = w / k, H = h / k, dy = H - FRAME.h, dx = W - FRAME.w;
   const l = (pad.l || 0) / k, r = (pad.r || 0) / k, b = (pad.b || 0) / k, bc = (pad.bc ?? pad.b ?? 0) / k, t = (pad.t || 0) / k;
-  let s = DEFS + `<rect y="${n(H - 120)}" width="${n(W)}" height="120" fill="url(#spScrim)" class="pv-scrim"/>`;
+  let s = DEFS + (scrim ? `<rect y="${n(H - 120)}" width="${n(W)}" height="120" fill="url(#spScrim)" class="pv-scrim"/>` : '');
   if (parts.left?.length) s += `<g transform="translate(${n(l)},${n(dy - b)})">${parts.left.join('')}</g>`;
   if (parts.right?.length) s += `<g transform="translate(${n(dx - r)},${n(dy - b)})">${parts.right.join('')}</g>`;
   if (parts.topRight?.length) s += `<g transform="translate(${n(dx - r)},${n(t)})">${parts.topRight.join('')}</g>`;
   if (parts.topLeft?.length) s += `<g transform="translate(${n(l)},${n(t)})">${parts.topLeft.join('')}</g>`;
   if (parts.bottom?.length) s += `<g transform="translate(${n(dx / 2)},${n(dy - bc)})">${parts.bottom.join('')}</g>`;
   if (parts.center?.length) s += `<g transform="translate(${n(dx / 2)},${n(dy / 2)})">${parts.center.join('')}</g>`;
+  if (parts.screen?.length) s += `<g transform="scale(${n(1 / k)})">${parts.screen.join('')}</g>`; // drawn in screen px
   return { svg: s, viewBox: `0 0 ${n(W)} ${n(H)}`, k, W, H };
 }
 // The safe-area insets in px (a probe element padded with env()), for compose's pad: the pictures go out toward the

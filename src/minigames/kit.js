@@ -21,6 +21,10 @@ import { createSimTool } from '../sim-tool.js';
 import { createAimLine } from '../aim-line.js';
 import { amateurMiss, landOf, bearingOf, turnBall, turnPts, aimTurn, toolBall, solveCustom } from './aim.js';
 import { simulate } from '../physics.js';
+import * as PIC from '../shot-pictures.js';
+import { lefty, picsDetail } from '../prefs.js';
+import { clubTrust } from '../coach/trust.js';
+import { CLUB_DELIVERY } from '../range/shot-detail.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const store = {
@@ -109,6 +113,8 @@ export function createKit(cfg) {
     <div class="mg-prompt glass" data-r="prompt"></div>
     <div class="mg-hitrow" data-r="hitrow"></div>
   </div>
+  <svg class="mg-pics" data-r="pics" aria-label="Shot pictures" role="img"></svg>
+  <div class="mg-clubstrip glass" data-r="clubStrip" hidden role="group" aria-label="Choose a club"></div>
   <div class="mg-result glass" data-r="result" hidden></div>
   <div class="mg-splash" data-r="splash" aria-live="polite"></div>
   <div class="mg-close" data-r="close"></div>
@@ -154,6 +160,7 @@ export function createKit(cfg) {
         const b = turnBall(B.ball, turnFor(B, st));
         st = { ...st, ball: st.ideal ? b : amateurMiss(b) };
       }
+      picShot = { shot: st.ball, club: clubs[st.club] ? clubs[st.club].id : null, used: false };
       emit(st.ideal ? 'ideal' : 'hit', st);
     },
     onTarget: t => { emit('spot', t); refreshAim(); },
@@ -268,6 +275,7 @@ export function createKit(cfg) {
   let shownScore = 0, scoreAnim = null;
   function renderHud() {
     const p = player(); if (!p) return;
+    if (typeof renderPics === 'function') setTimeout(renderPics, 0);
     R.diff.textContent = p.difficulty.label;
     R.player.textContent = p.name;
     R.shot.textContent = RUN || MANUAL ? S.shotLabel : `Shot ${Math.min(p.shots + 1, shotsPerPlayer)} of ${shotsPerPlayer}`;
@@ -303,13 +311,55 @@ export function createKit(cfg) {
   keepAwake();
   function live(play, ok = () => true) {
     liveQ = createLiveQueue({
-      ready: () => S.phase === 'aim' && ok(), canHold: () => S.phase !== 'setup' && S.phase !== 'over', play,
+      ready: () => S.phase === 'aim' && ok(), canHold: () => S.phase !== 'setup' && S.phase !== 'over',
+      play: shot => { picShot = { shot, club: clubs[tool.club] ? clubs[tool.club].id : null, used: false }; play(shot); },
       onHold: () => toast('Swing received · it plays when the ball is ready', 2200),
       onDrop: (s, why) => { if (why === 'too-early') toast('That swing came too early to count', 2200); },
     });
     launchMonitor.addEventListener('shot', e => liveQ.push(e.detail));
   }
   const flushLive = () => { if (liveQ && liveQ.pending) setTimeout(() => liveQ.flush(), 300); };
+
+  /* ---------- the picture bar (src/shot-pictures.js) ---------- */
+  // Every game's shot as pictures: impact bottom left, spin and the flight bottom right (carry when it lands, the total
+  // when it stops). The kit knows the ball (the tool's or the R10's) and the shot view tells it the flight
+  // ('vibegolf:flight' events from src/world/shot-view.js). The shot stays up until the next one (Rhys, 5 December);
+  // the computer's swings show nothing. The game's own result card stands top right, out of the way.
+  let picShot = null, picRec = null, picStage = '';
+  function renderPics() {
+    const el = R.pics; if (!el) return;
+    if (S.phase === 'setup' || S.phase === 'over' || (player() && player().cpu && S.phase === 'aim')) { el.innerHTML = ''; return; }
+    const W = el.clientWidth || innerWidth, H = el.clientHeight || innerHeight, det = picsDetail(), parts = { left: [], right: [], bottom: [] };
+    if (picRec) {
+      const id = picRec.club || '7i', kind = PIC.clubKind(id), opt = { clubDelivery: CLUB_DELIVERY[id] || { smash: 1.3, aoa: -4 }, trusted: clubTrust(picRec.shot).ok };
+      const d = PIC.readShot(picRec.shot, picStage === 'fly' ? null : picRec.r, opt);
+      if (det) parts.left.push(PIC.fromAboveFigure(d, { kind, lefty: lefty() }));
+      parts.left.push(PIC.impactFigure(d, { detailed: det, kind }));
+      parts.right.push(PIC.spinFigure(d, { detailed: det, lefty: lefty() }), PIC.flightFigure(picStage === 'land' ? { ...d, total: null } : d, { detailed: det }));
+    }
+    const c = clubs[tool.club];
+    if (c && S.phase !== 'between') parts.bottom.push(PIC.clubLabel(c.name || c.id, S.phase === 'aim' && (tool.on || launchMonitor.live) ? 'ready' : 'wait'));
+    const out = PIC.compose(parts, W, H, { pad: PIC.safePad(), scrim: !!picRec });
+    document.documentElement.style.setProperty('--pics-h', `${Math.round(112 * out.k)}px`); // the prompt stands above impact
+    el.setAttribute('viewBox', out.viewBox); el.innerHTML = out.svg;
+  }
+  document.addEventListener('vibegolf:flight', e => {
+    const { phase, r } = e.detail;
+    if (phase === 'fly') { if (!picShot || picShot.used) { picRec = null; picStage = ''; renderPics(); return; } picShot.used = true; picRec = { ...picShot, r }; }
+    else if (!picRec || picRec.r !== r) return;
+    picStage = phase; R.clubStrip.hidden = true; renderPics();
+  });
+  R.pics.addEventListener('click', e => {
+    if (!e.target.closest('.pv-club')) return;
+    if (!tool.on && !launchMonitor.live) { toast('The R10 isn’t connected: connect it to swing', 2200); R.lmBtn.click(); return; }
+    const el = R.clubStrip; if (!el.hidden) { el.hidden = true; return; }
+    const auto = tool.settings.clubAuto;
+    el.innerHTML = `<button type="button" class="auto" data-i="auto" aria-pressed="${auto}"><b>Auto</b><span>${(clubs[tool.club] || {}).id || ''}</span></button>` + clubs.map((c, i) => `<button type="button" data-i="${i}" aria-pressed="${!auto && i === tool.club}"><b>${c.id}</b><span>${(c.name || '').replace(' wedge', '').replace(' iron', 'i')}</span></button>`).join('');
+    el.hidden = false;
+  });
+  R.clubStrip.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; tool.setClub(b.dataset.i === 'auto' ? null : +b.dataset.i); syncClub(); refreshAim(); R.clubStrip.hidden = true; renderPics(); });
+  launchMonitor.addEventListener('status', () => renderPics());
+  addEventListener('resize', () => setTimeout(renderPics, 60));
 
   /* ---------- feedback ---------- */
   let splashT = 0, closeT = 0, toastT = 0;
@@ -364,7 +414,8 @@ export function createKit(cfg) {
   // run mode: the current player's run is over (e.g. the fence fell)
   function finishRun() { player().finished = true; S.phase = 'between'; tool.setEnabled(false); refreshAim(); renderHud(); }
   const isDone = q => (RUN ? q.finished : q.shots >= shotsPerPlayer);
-  function showResult(html) { R.result.innerHTML = html; R.result.hidden = false; }
+  // the result card takes the prompt's place (above impact, bottom left) between shots; aiming the next brings the prompt back
+  function showResult(html) { R.result.innerHTML = html; R.result.hidden = false; R.play.style.visibility = 'hidden'; }
 
   /* ---------- turn flow ---------- */
   function next() {
@@ -452,7 +503,8 @@ export function createKit(cfg) {
   }
   function showStart() {
     S.phase = 'setup'; S.challenges = pickChallenges(); renderStart();
-    R.endScr.hidden = true; R.startScr.hidden = false; R.play.hidden = true; R.result.hidden = true;
+    R.endScr.hidden = true; R.startScr.hidden = false; R.play.hidden = true; R.result.hidden = true; R.play.style.visibility = '';
+    picRec = null; renderPics();
   }
   function beginGame() {
     const people = S.roster.filter(r => !r.cpu), bot = S.roster.find(r => r.cpu);
@@ -470,6 +522,7 @@ export function createKit(cfg) {
 
   /* ---------- end screen ---------- */
   function finish() {
+    setTimeout(renderPics, 0);
     S.phase = 'over'; R.play.hidden = true; refreshAim();
     const ranked = S.players.map((p, i) => ({ ...p, i, stars: p.done.filter(Boolean).length })).sort(rankBy || ((a, b) => b.score - a.score));
     // bests are kept per difficulty; each player can set one on their own level (not the computer)
@@ -502,7 +555,7 @@ export function createKit(cfg) {
     finishGame: () => finish(),
     setShotLabel(t) { S.shotLabel = t; if (RUN || MANUAL) R.shot.textContent = t; },
     setPrompt(html) { R.prompt.innerHTML = html; },
-    get phase() { return S.phase; }, set phase(v) { S.phase = v; tool.setEnabled(v === 'aim'); refreshAim(); if (v === 'aim') flushLive(); },
+    get phase() { return S.phase; }, set phase(v) { S.phase = v; tool.setEnabled(v === 'aim'); refreshAim(); if (v === 'aim') { flushLive(); R.result.hidden = true; R.play.style.visibility = ''; } renderPics(); },
     get current() { return S.cur; },
     get player() { return player(); }, get players() { return S.players; },
     get multiplier() { return mult(); }, get difficulty() { return diffObj(); },

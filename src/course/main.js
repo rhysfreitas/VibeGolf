@@ -22,6 +22,11 @@ import { attachAimDrag } from '../aim-line.js';
 import { STANCE, stanceView } from '../stance.js';
 import { flyoverFor } from './flyover.js';
 import { FLYOVERS } from './flyovers.js';
+import * as PIC from '../shot-pictures.js';
+import { lefty, testMode, picsDetail } from '../prefs.js';
+import { clubTrust } from '../coach/trust.js';
+import { CLUB_DELIVERY } from '../range/shot-detail.js';
+import { bagStats } from '../mygame/stats.js';
 
 THREE.ColorManagement.legacyMode = false;
 
@@ -98,6 +103,10 @@ const FIRM = COURSE.turf === 'links' ? 'links' : COURSE.turf === 'damp' ? 'damp'
 const physSurface = (x, z) => { const s = surfaceAt(x, z); return s === 'tee' || s === 'fringe' || s === 'fairway' ? FIRM : s === 'void' ? 'rough' : s; };
 // what each lie is called, and its colour in the readout
 const LIE_NAMES = { tee: 'Tee', fairway: 'Fairway', fringe: 'Fringe', firstcut: GROVE ? 'Moss' : 'First cut', rough: LINKS ? 'Fescue' : GROVE ? 'Fern' : 'Rough', desert: CAVE ? 'Cave floor' : CITY ? 'Street' : ICE ? 'Snow' : EMBER ? 'Lava rock' : VALLEY ? 'Meadow' : RING ? 'Lawn' : KINGDOM ? 'Rock' : LINKS ? 'Wreck' : GROVE ? 'Root' : CLOUD || BAY ? 'Rock' : MESA ? 'Native' : 'Rough', sand: KINGDOM || LINKS ? 'Dune' : 'Bunker', waste: EMBER ? 'Scoria' : KINGDOM || BAY ? 'Sand' : 'Waste area', water: EMBER ? 'Lava' : 'Water', green: 'Green', ice: 'Ice', powder: 'Powder', pot: 'Pot bunker', tussock: 'Dune grass', beach: GROVE ? 'Leaf litter' : BAY ? 'Wet sand' : 'Beach' };
+// the lie's name at a spot: the course's own name for native ground where it paints one (meadow, lawn, rock...)
+function lieLabel(lie, x, z) {
+  return VALLEY && lie === 'desert' ? VW.lieName(HOLE, x, z) : RING && lie === 'desert' ? RW.lieName(HOLE, x, z) : KINGDOM && lie === 'desert' ? KW.lieName(HOLE, x, z) : LINKS && lie === 'desert' ? LW.lieName(HOLE, x, z) : GROVE && (lie === 'desert' || lie === 'rough') ? GW.lieName(HOLE, x, z, lie) : CLOUD && (lie === 'desert' || lie === 'rough') ? CDW.lieName(HOLE, x, z, lie) : BAY && lie === 'rough' ? BW.lieName(HOLE, x, z, lie) : KINGDOM && lie === 'rough' && KW.isField(HOLE, x, z) ? 'Field' : RING && lie === 'water' && RW.isGlass(HOLE, x, z) ? 'Glass' : LIE_NAMES[lie] || lie;
+}
 const lieColor = l => (l === 'rough' || l === 'desert' || l === 'waste' ? 'var(--warn)' : l === 'sand' || l === 'powder' || l === 'pot' || l === 'beach' ? 'var(--sand)' : l === 'tussock' ? 'var(--warn)' : l === 'water' ? 'var(--bad)' : 'var(--ok)');
 
 /* ---------- conditions and tees (set on the round setup screen) ---------- */
@@ -1571,7 +1580,7 @@ document.getElementById('minimap').addEventListener('click', e => {
   if (!w) return;
   const p = new THREE.Vector3(w[0], groundAt(w[0], w[1]) ?? state.ball.y, w[1]);
   if (p.distanceTo(state.ball) < 3) return;
-  state.aimCustom = p.clone(); aimAt(p);
+  state.aimCustom = p.clone(); aimAt(p); planning();
 });
 function groundTrack(W, upto) { const out = []; for (let i = 0; i <= upto; i += 8) out.push({ x: W[i].w.x, z: W[i].w.z }); out.push({ x: W[upto].w.x, z: W[upto].w.z }); return out; }
 let mmFrame = 0;
@@ -1579,7 +1588,7 @@ function drawMinimap() {
   const wrap = document.getElementById('minimapWrap');
   const show = !!HOLE && state.phase !== 'intro' && state.phase !== 'setup' && document.getElementById('card').hidden;
   wrap.classList.toggle('active', state.cam === 'map');
-  if (show && wrap.hidden) { wrap.hidden = false; minimap.resize(); }
+  if (show && wrap.hidden) { wrap.hidden = false; minimap.resize(); setTimeout(renderPics, 0); }
   wrap.hidden = !show;
   if (!show || (mmFrame++ & 1)) return; // ~30 fps is plenty
   const f = state.flight, flying = state.phase === 'flight' && f;
@@ -1781,8 +1790,9 @@ function updatePreview() {
     aimRing.material.color.set(col); aimFill.material.color.set(col);
     const carryM = Math.hypot(pts[end].p[0], pts[end].p[2]);
     const latSd = Math.max(1.5, carryM * 0.05), depSd = Math.max(1.5, carryM * 0.045);
-    for (const m of [aimRing, aimFill]) { m.position.copy(landW); m.position.y += 0.05; m.scale.set(latSd * 1.4, 1, depSd * 1.4); m.rotation.y = -state.yaw; m.visible = state.phase === 'address'; }
-    restDot.position.copy(endW); restDot.position.y += 0.05; restDot.visible = state.phase === 'address' && r.outcome !== 'void';
+    for (const m of [aimRing, aimFill]) { m.position.copy(landW); m.position.y += 0.05; m.scale.set(latSd * 1.4, 1, depSd * 1.4); m.rotation.y = -state.yaw; m.visible = state.phase === 'address' && TEST; }
+    restDot.position.copy(endW); restDot.position.y += 0.05; restDot.visible = state.phase === 'address' && r.outcome !== 'void' && TEST;
+    if (!TEST) previewArc.visible = false; // the predicted shot only in test mode
     state.previewAim = { land: landW.clone(), rest: r.outcome === 'void' ? null : endW.clone(), color: '#' + new THREE.Color(col).getHexString(), lat: latSd * 1.4, dep: depSd * 1.4 };
     state.previewLand = landW;
     const names = { ...LIE_NAMES, void: VOID_TEXT[1].replace('Ends in', 'In'), holed: 'In the hole' };
@@ -1814,7 +1824,7 @@ function renderPlan() {
     const d = Math.hypot(o.p.x - state.ball.x, o.p.z - state.ball.z), dy = o.p.y - state.ball.y;
     b.innerHTML = `<b>${o.t.name}</b><span>${yd(d)} yd${Math.abs(dy) > 2 ? ` · ${dy > 0 ? '↑' : '↓'}${Math.round(Math.abs(dy))} m` : ''}</span>`;
     b.setAttribute('aria-pressed', String(!state.aimCustom && state.target === o.i));
-    b.onclick = () => { if (state.phase === 'address') selectTarget(o.i); };
+    b.onclick = () => { if (state.phase === 'address') { selectTarget(o.i); planning(); } };
     tw.appendChild(b);
   });
   if (state.rimDrop && state.phase === 'address') {
@@ -1843,6 +1853,7 @@ function renderPlan() {
   }
   $('vClub').textContent = CLUBS[state.club].name + pct;
   if (state.lastSentClub !== state.club) { state.lastSentClub = state.club; launchMonitor.setPlayer({ club: CLUBS[state.club].id }); }
+  renderPics();
 }
 // "plays like": the card yardage after the climb or drop to the green and the course's altitude and
 // temperature, from the flight model (a 7 iron's carry; wind is shown separately)
@@ -1891,7 +1902,147 @@ function setPhaseUI() {
   $('setup').hidden = state.phase !== 'setup';
   $('intro').hidden = state.phase !== 'intro';
   renderHoleCard();
+  renderPics();
 }
+
+/* ===================== the picture bar (src/shot-pictures.js) ===================== */
+// Each corner keeps its place and has two states (the brief's section 5): the shot ahead before the swing (the lie
+// bottom left, the ask right upper, the wind right lower) and the shot hit after it (impact, the flight with where it
+// finished and what is left, spin and direction). After a shot the shot hit stays at the next lie until the next
+// swing (Rhys, 5 December) or until you plan the next one (a target, a map tap, a club): then the shot ahead. A tap on
+// the right corner flips between the two. On the green the pictures step aside for the putting view.
+const TEST = testMode();
+document.body.classList.toggle('test', TEST);
+const picsEl = $('pics');
+const pics = { show: 'ahead', cur: null, last: null, note: '' };
+const yardsOf2 = m => m / M_PER_YD;
+const pctTxt = v => `${v > 0 ? '+' : '−'}${Math.abs(Math.round(v * 100))}% carry`;
+const kindNow = ci => PIC.clubKind(CLUBS[ci].id);
+function picData(rec, partial) { return PIC.readShot(rec.shot, partial ? null : rec.r, { clubDelivery: CLUB_DELIVERY[CLUBS[rec.club].id], trusted: clubTrust(rec.shot).ok }); }
+function windNow() {
+  const w = windInShot(windVec || { x: 0, z: 0 }, state.yaw), mph = Math.hypot(w.x, w.z) / 0.44704;
+  return { mph: mph < 0.5 ? 0 : mph, from: Math.atan2(-w.x, w.z) / DEG2 };
+}
+const DEG2 = Math.PI / 180;
+function aheadParts(parts) {
+  const fx = distEffects(), L = lieSlope(), ci = state.club, k = state.k || 1;
+  const air = Math.abs(fx.air) >= 0.01 ? `Air ${pctTxt(fx.air).replace(' carry', '')} · ${(COURSE.altFt || 0).toLocaleString()} ft, ${tempF()}°F` : '';
+  const capped = state.lie === 'pot' || state.lie === 'tussock';
+  parts.left.push(PIC.lieFigure({ surface: state.lie, name: lieLabel(state.lie, state.ball.x, state.ball.z), up: Math.round(Math.tan(L.up * DEG2) * 100), side: Math.round(Math.tan(L.side * DEG2) * 100),
+    effect: capped ? (state.lie === 'pot' ? 'out ~85 yd at most' : 'hack out ~50 yd') : Math.abs(fx.lie) >= 0.01 ? pctTxt(fx.lie) : '', extra: air }, { kind: kindNow(ci) }));
+  const w = windNow();
+  let wfx = 0;
+  if (w.mph) { const c1 = carryForK(ci, k, 0), c0 = carryForK(ci, k, 0, { headZ: 0, altFt: COURSE.altFt || 0, tempF: tempF(), lie: state.lie }); if (c0 > 0) wfx = c1 / c0 - 1; }
+  parts.right.push(PIC.windFigure({ mph: w.mph, from: w.from, effect: Math.abs(wfx) >= 0.01 ? pctTxt(wfx) : '' }));
+  const p = state.aimCustom || state.aimPoint;
+  if (p) {
+    const d = Math.hypot(p.x - state.ball.x, p.z - state.ball.z), dy = p.y - state.ball.y;
+    const t = state.aimCustom ? 'Your spot' : (HOLE.targets[state.target] || {}).name || '';
+    const base = carryForK(ci, k, 0, { headZ: 0, altFt: 0, tempF: 72, lie: 'fairway' }), here = carryForK(ci, k, dy);
+    parts.right.push(PIC.askFigure({ yards: yardsOf2(d), dyFt: dy / 0.3048, name: t, plays: here > 0 ? yardsOf2(d) * base / here : null }));
+  }
+}
+function shotParts(parts, rec, partial, totalLater) {
+  const det = picsDetail(), d = picData(rec, partial), kind = kindNow(rec.club);
+  if (det) parts.left.push(PIC.fromAboveFigure(d, { kind, lefty: lefty() }));
+  parts.left.push(PIC.impactFigure(d, { detailed: det, kind }));
+  const fd = totalLater ? { ...picData(rec), total: null } : d;
+  parts.right.push(PIC.spinFigure(d, { detailed: det, lefty: lefty() }), PIC.flightFigure(fd, { detailed: det, note: partial || totalLater ? '' : rec.note || '' }));
+}
+// the hole map's yardages: back, pin and front of the green along the line from the ball through the pin, and up to
+// three hazards (the carry to clear one the aim line crosses, else the distance to reach it); from the tee on a par 4
+// or 5 only the pin for the green
+const HAZ = s => s === 'sand' || s === 'pot' ? 'sand' : s === 'water' ? 'water' : s === 'void' ? 'void' : null;
+function hazColor(kind, x, z) {
+  if (kind === 'sand') return '#e8d29a';
+  if (kind === 'void') return '#b8c6d8';
+  if (EMBER) return '#ff8a4a';
+  if (VALLEY && VW.isTar && VW.isTar(HOLE, x, z)) return '#b9a48e';
+  if (RING && RW.isGlass(HOLE, x, z)) return '#a8dcff';
+  return '#6fc0e6';
+}
+function mapYards() {
+  const wrap = $('minimapWrap'); if (wrap.hidden || !minimap.toCanvas) return null;
+  const cv = $('minimap').getBoundingClientRect(), wr = wrap.getBoundingClientRect(), out = [];
+  const pt = (x, z, value, color) => { const c = minimap.toCanvas(x, z); if (!c) return; const sx = cv.left + c[0], sy = cv.top + c[1]; if (sx < cv.left - 1 || sx > cv.right + 1 || sy < cv.top - 1 || sy > cv.bottom + 1) return; out.push({ x: sx, y: sy, value, color }); };
+  const b = state.ball, pin = HOLE.pinPos, dx = pin.x - b.x, dz = pin.z - b.z, D = Math.hypot(dx, dz) || 1, ux = dx / D, uz = dz / D;
+  // the green along the ball-to-pin line
+  let front = null, back = null;
+  for (let s = Math.max(0, D - 70); s <= D + 45; s += 0.5) { const x = b.x + ux * s, z = b.z + uz * s; if (surfaceAt(x, z) === 'green') { if (front == null) front = s; back = s; } else if (front != null && s > D) break; }
+  const teeLong = state.lie === 'tee' && HOLE.par >= 4;
+  if (front != null && !teeLong && front < D - 1) pt(b.x + ux * front, b.z + uz * front, yardsOf2(front), '#ffffff');
+  pt(pin.x, pin.z, yardsOf2(D), '#f5c542');
+  if (back != null && !teeLong && back > D + 1) pt(b.x + ux * back, b.z + uz * back, yardsOf2(back), '#ffffff');
+  // hazards: crossings of the aim line, then bunkers beside it
+  const a = state.aimPoint || pin, ax = a.x - b.x, az = a.z - b.z, A = Math.hypot(ax, az) || 1, vx = ax / A, vz = az / A, reach = Math.max(A, D) + 20, haz = [];
+  let run = null;
+  for (let s = 8; s <= reach; s += 1) {
+    const x = b.x + vx * s, z = b.z + vz * s, h = HAZ(surfaceAt(x, z));
+    if (h && !run) run = { kind: h, s0: s, x, z };
+    else if (!h && run) { haz.push({ ...run, s1: s, lat: 0 }); run = null; }
+  }
+  if (run) haz.push({ ...run, s1: reach, lat: 0 });
+  for (const B of T.features.bunkers || []) {
+    const rx = B.x - b.x, rz = B.z - b.z, along = rx * vx + rz * vz, lat = Math.abs(rx * -vz + rz * vx), r = Math.max(B.rx || 0, B.rz || 0);
+    if (along < 25 || along > reach || lat < r * 0.6 || lat > 40 + r) continue;
+    if (haz.some(h => h.kind === 'sand' && Math.hypot(h.x - B.x, h.z - B.z) < r + 6)) continue;
+    const reachD = Math.max(5, Math.hypot(rx, rz) - r);
+    haz.push({ kind: 'sand', s0: reachD, s1: null, x: B.x - (rx / Math.hypot(rx, rz)) * r, z: B.z - (rz / Math.hypot(rx, rz)) * r, lat });
+  }
+  haz.sort((p, q) => p.lat - q.lat || p.s0 - q.s0);
+  for (const h of haz.slice(0, teeLong ? 3 : 2)) pt(h.x, h.z, yardsOf2(h.lat === 0 && h.s1 != null ? h.s1 : h.s0), hazColor(h.kind, h.x, h.z));
+  return { items: out, x: wr.left - 5, top: wr.top, bottom: wr.bottom };
+}
+function renderPics() {
+  if (!picsEl || !HOLE) return;
+  const W = picsEl.clientWidth || innerWidth, H = picsEl.clientHeight || innerHeight;
+  const ph = state.phase, parts = { left: [], right: [], bottom: [], screen: [] };
+  const playing = ph === 'address' || ph === 'flight' || ph === 'rest';
+  if (!playing) { picsEl.innerHTML = ''; return; } // the flyover, setup, the green: the pictures step aside
+  const f = state.flight;
+  if ((ph === 'flight' || ph === 'rest') && pics.cur) {
+    const landed = ph === 'rest' || state.t >= f.W[f.r.landIdx].t;
+    shotParts(parts, pics.cur, !landed, landed && ph === 'flight');
+  } else if (pics.show === 'shot' && pics.last) shotParts(parts, pics.last, false, false);
+  else aheadParts(parts);
+  const ready = ph === 'address' && (tool.on || launchMonitor.live);
+  const auto = tool.settings.clubAuto;
+  parts.bottom.push(PIC.clubLabel(CLUBS[state.club].name + (auto ? '' : ' ✓'), ready ? 'ready' : 'wait'));
+  const my = mapYards(); if (my && my.items.length) parts.screen.push(PIC.mapYardsFigure(my.items, { x: my.x, top: my.top, bottom: my.bottom, size: W < 760 ? 12 : 13 }));
+  const c = PIC.compose(parts, W, H, { pad: PIC.safePad() });
+  picsEl.setAttribute('viewBox', c.viewBox); picsEl.innerHTML = c.svg;
+}
+// planning the next shot brings the shot ahead back
+function planning() { if (pics.show !== 'ahead') { pics.show = 'ahead'; renderPics(); } }
+picsEl.addEventListener('click', e => {
+  const t = e.target;
+  if (t.closest('.pv-club')) { clubTap(); return; }
+  if (t.closest('.pv-impact,.pv-spin,.pv-flight,.pv-ask,.pv-wind,.pv-lie') && state.phase === 'address' && pics.last) { pics.show = pics.show === 'ahead' ? 'shot' : 'ahead'; renderPics(); }
+});
+// the club label's strip: the bag with each club's typical carry (My game's Bag, else stock); Auto puts the suggestion back
+const stockCarry = new Map();
+function typicalCarry(i) {
+  const row = bagStats(recorder.shots).find(r => r.club === CLUBS[i].id);
+  if (row && row.enough && row.carry) return Math.round(row.carry);
+  if (!stockCarry.has(i)) stockCarry.set(i, Math.round(yardsOf2(carryForK(i, 1, 0, { headZ: 0, altFt: 0, tempF: 72, lie: 'fairway' }))));
+  return stockCarry.get(i);
+}
+function clubTap() {
+  if (!tool.on && !launchMonitor.live) { toast('The R10 isn’t connected', 'Connect it to swing.', 2200); $('lmBtn').click(); return; }
+  const el = $('clubStrip');
+  if (!el.hidden) { el.hidden = true; return; }
+  const auto = tool.settings.clubAuto;
+  el.innerHTML = `<button type="button" class="auto" data-i="auto" aria-pressed="${auto}"><b>Auto</b><span>${CLUBS[state.sugg ?? state.club].id}</span></button>` + CLUBS.map((c, i) => `<button type="button" data-i="${i}" aria-pressed="${!auto && i === state.club}"><b>${c.id}</b><span>${typicalCarry(i)}</span></button>`).join('');
+  el.hidden = false;
+}
+$('clubStrip').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (state.phase === 'address') { tool.setClub(b.dataset.i === 'auto' ? null : +b.dataset.i); applyTool(); planning(); }
+  $('clubStrip').hidden = true; renderPics();
+});
+launchMonitor.addEventListener('status', () => renderPics());
+addEventListener('resize', () => setTimeout(renderPics, 60));
+window.__pics = { pics, render: renderPics }; // test hook
 
 /* ===================== audio ===================== */
 const audio = { ctx: null };
@@ -1981,12 +2132,21 @@ function launch(raw) {
   oldTracers.forEach(l => { l.material.opacity *= 0.5; });
   setPhaseUI();
   showReadout({ ...r, carry: 0, landed: false, outcome: 'void', total: 0 }, shot, '…');
+  pics.cur = { club: state.club, shot: raw, r }; pics.show = 'shot'; $('clubStrip').hidden = true; renderPics();
   strikeSound(CLUBS[state.club].tee, 1);
   camState.cut = true; camState.landCut = false;
   const lp = W[r.landIdx].w;
   camState.landAt = lp.clone(); camState.landDir = lp.clone().sub(state.ball).setY(0).normalize();
 }
 
+// the shot hit stays up at the next lie (the picture bar): where it finished and what is left
+function keepShot(where) {
+  if (!pics.cur) return;
+  const d = Math.hypot(HOLE.pinPos.x - state.ball.x, HOLE.pinPos.z - state.ball.z);
+  const left = where === 'Holed' ? '' : state.lie === 'green' ? `${Math.round(d / 0.3048)} ft left` : `${yd(d)} to pin`;
+  pics.cur.note = [where, left].filter(Boolean).join(' · ');
+  pics.last = pics.cur; pics.show = 'shot';
+}
 function finishShot() {
   const f = state.flight, r = f.r, end = f.W.at(-1).w;
   let res = '';
@@ -1994,6 +2154,7 @@ function finishShot() {
     state.tracks.push(groundTrack(f.W, f.W.length - 1));
     state.ball.copy(HOLE.pinPos); res = '<span style="color:var(--ok)">Holed</span>';
     recordCourseShot(f, r, HOLE.pinPos, 'holed');
+    keepShot('Holed');
     holeOut(); showReadout(r, f.shot, res); return;
   }
   if (r.outcome === 'void') {
@@ -2008,7 +2169,7 @@ function finishShot() {
     res = '<span style="color:var(--bad)">Void +1</span>';
   } else {
     state.ball.copy(end); state.lie = surfaceAt(end.x, end.z);
-    res = `<span style="color:${lieColor(state.lie)}">${VALLEY && state.lie === 'desert' ? VW.lieName(HOLE, end.x, end.z) : RING && state.lie === 'desert' ? RW.lieName(HOLE, end.x, end.z) : KINGDOM && state.lie === 'desert' ? KW.lieName(HOLE, end.x, end.z) : LINKS && state.lie === 'desert' ? LW.lieName(HOLE, end.x, end.z) : GROVE && (state.lie === 'desert' || state.lie === 'rough') ? GW.lieName(HOLE, end.x, end.z, state.lie) : CLOUD && (state.lie === 'desert' || state.lie === 'rough') ? CDW.lieName(HOLE, end.x, end.z, state.lie) : BAY && state.lie === 'rough' ? BW.lieName(HOLE, end.x, end.z, state.lie) : KINGDOM && state.lie === 'rough' && KW.isField(HOLE, end.x, end.z) ? 'Field' : RING && state.lie === 'water' && RW.isGlass(HOLE, end.x, end.z) ? 'Glass' : LIE_NAMES[state.lie] || state.lie}</span>`;
+    res = `<span style="color:${lieColor(state.lie)}">${lieLabel(state.lie, end.x, end.z)}</span>`;
     state.rimDrop = null;
     if (state.lie === 'water') { // a stroke, and a drop beside where it went in, no nearer the hole
       state.strokes++;
@@ -2036,6 +2197,7 @@ function finishShot() {
     else if (r.rockHits && T.rocks.length) toast('Off the rock', '', 1600);
   }
   showReadout(r, f.shot, res);
+  keepShot(res.replace(/<[^>]+>/g, ''));
   recordCourseShot(f, r, end, state.lie);
   state.tracks.push(groundTrack(f.W, f.W.length - 1));
   // keep this shot's tracer as a faint ghost
@@ -2203,6 +2365,7 @@ $('cardClose').onclick = () => { $('card').hidden = true; };
 $('btnCard').onclick = () => showCard(false);
 
 function startHole(i) {
+  pics.cur = pics.last = null; pics.show = 'ahead';
   state.holeIdx = i; state.strokes = 0; state.rimDrop = null; state.tracks = []; state.previewAim = null;
   oldTracers.forEach(o => { scene.remove(o); o.geometry.dispose(); o.material.dispose(); }); oldTracers.length = 0;
   tracerCore.visible = tracerGlow.visible = false;
@@ -2382,8 +2545,9 @@ function step(dt) {
     for (let i = 0; i <= upto; i += 3) arr.push(W[i].w.x, W[i].w.y, W[i].w.z);
     if (lo <= f.r.landIdx) arr.push(ball.position.x, ball.position.y, ball.position.z);
     setLine(tracerCore, arr); setLine(tracerGlow, arr);
+    if (lo >= f.r.landIdx && !f.picLanded) { f.picLanded = true; renderPics(); }
     if (lo >= f.r.landIdx && $('tagLand').hidden && f.r.landed) { $('tagLand').innerHTML = `<b>${Math.round(f.r.carry)}</b> carry`; $('tagLand').hidden = false; camState.landTag = W[f.r.landIdx].w.clone(); tick(140, 0.1, 0.25); }
-    if (state.t >= W.at(-1).t) { state.phase = 'rest'; state.restTimer = 0; if (f.r.outcome === 'void') ball.visible = false; }
+    if (state.t >= W.at(-1).t) { state.phase = 'rest'; state.restTimer = 0; if (f.r.outcome === 'void') ball.visible = false; renderPics(); }
   } else if (state.phase === 'rest') {
     state.restTimer += dt;
     if (state.restTimer > (f.r.outcome === 'void' ? 0.8 : 2.2)) { $('tagLand').hidden = true; tracerCore.visible = tracerGlow.visible = false; finishShot(); }
@@ -2476,6 +2640,7 @@ const adaptRes = window.__lowq ? null : attachAdaptiveRes(renderer, scene, () =>
 function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); if (adaptRes && !document.hidden) adaptRes.tick(now - last); last = now; fitToScreen(); step(dt); updateMirror(dt); renderer.render(scene, camera); requestAnimationFrame(frame); }
 // test hooks: step the sim; pass everyFrame=N to render every Nth step like real play
 window.__advance = (sec, everyFrame) => { for (let i = 0; i < sec * 30; i++) { step(1 / 30); if (everyFrame && i % everyFrame === 0) { updateMirror(1 / 30); renderer.render(scene, camera); } } updateMirror(1 / 30); renderer.render(scene, camera); };
+window.__holePin = () => HOLE.pinPos.clone(); window.__nextLie = () => nextLie();
 window.__state = state; window.__startHole = i => startHole(i); window.__scene = scene; window.__camera = camera;
 
 function resize() { const w = stage.clientWidth, h = stage.clientHeight; fitW = w; fitH = h; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); resizeLines(); minimap.resize(); }

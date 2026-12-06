@@ -18,6 +18,7 @@ import { lefty, testMode, picsDetail, setPicsDetail } from '../prefs.js';
 import { clubTrust } from '../coach/trust.js';
 import { bagStats } from '../mygame/stats.js';
 import { createFeelRow } from './feel-row.js';
+import { skillMetrics } from '../coach/skills.js';
 import { DEFAULT as COND0, normalize as normCond, isSet as condSet, lieSet, windSet, applyLie, envOf, refEnv, windOf, stamp as condStamp, surfaceName } from './conditions.js';
 import { createBay } from './bay.js';
 import { createCondUI } from './cond-ui.js';
@@ -464,7 +465,7 @@ function finishShot() {
   if (f.cond) res.cond = f.cond;   // the lie and conditions it was hit in: My game's Bag and Practice leave these out
   recorder.result(f.shot, res);
   if (f.ref) drawRef(f.ref);
-  if (coachUI.active) { const ce = coachUI.shot(f.shot, CLUBS[state.club].id); if (ce && ce.length) recorder.note(f.shot, { coach: ce }); }
+  if (coachUI.active) { const ce = coachUI.shot(f.shot, CLUBS[state.club].id); if (ce && ce.length) recorder.note(f.shot, { coach: ce }); renderPics(); }
   if (world.showShot) world.showShot(r, f.shot);
   if (CLUBS[state.club].id === 'DR' && !f.cond) recordDrive(r.total); // course tee suggestions (flat and calm only)
 }
@@ -707,9 +708,25 @@ function condSummary(c) {
   return `${lie} · ${c.mph ? `${c.mph} mph` : 'calm'} ›`;
 }
 function mineRows() { return state.shots.map((s, i) => ({ s, i })).filter(o => o.s.club === state.club); }
+// coaching on the pictures: Watch my swing reads in the detailed view; Learn a skill shows only the pictures its goals
+// sit on, each goal drawn on its picture (a wedge on an angle, a gauge under a number) from the skill's own windows,
+// with this shot white inside the goal and red outside and the last few as dots
+const GOAL_FIG = { launch: 'impact', aoa: 'impact', smash: 'impact', clubSpeed: 'impact', spinLoft: 'impact', dir: 'above', face: 'above', ftp: 'above', path: 'above', axis: 'spin', spin: 'spin', carry: 'flight', peak: 'flight' };
+function coachGoals(rec) {
+  const co = typeof coachUI !== 'undefined' && coachUI && coachUI.active ? coachUI : null, sk = co && co.mode === 'skill' ? co.skill : null;
+  if (!sk || sk.phase === 'baseline') return { watch: !!(co && co.mode === 'watch'), G: null, need: null };
+  // the shot on screen against the goal (its numbers worked out the skill's way), the four before it as dots
+  const sh = sk.shots, m = rec ? skillMetrics(rec.shot, CLUBS[rec.club].id) : null, inSk = m && sh.length && state.phase !== 'flight' && (rec === state.shots[state.shots.length - 1] || !!rec.r === false);
+  const prev = (inSk ? sh.slice(-5, -1) : sh.slice(-4)).map(a => a.m), G = {}, need = new Set();
+  for (const g of sk.goals()) { if (!GOAL_FIG[g.key]) continue; G[g.key] = { lo: g.lo, hi: g.hi, soft: !!g.soft, value: m ? m[g.key] : null, recent: prev.map(x => x[g.key]) }; need.add(GOAL_FIG[g.key]); }
+  return { watch: false, G, need };
+}
 function renderPics() {
   if (!picsEl || !pics.ok) return;
-  const W = picsEl.clientWidth || innerWidth, H = picsEl.clientHeight || innerHeight, L = lefty(), det = pics.detail;
+  const flying0 = state.flight && (state.phase === 'flight' || state.phase === 'rest'), sel0 = pics.sel >= 0 ? state.shots[pics.sel] : null;
+  const rec0 = flying0 ? { club: state.club, shot: state.flight.shot } : sel0 || (pics.keep ? state.shots[state.shots.length - 1] : null);
+  const CG = coachGoals(rec0), goals = CG.G, need = k => !CG.need || CG.need.has(k);
+  const W = picsEl.clientWidth || innerWidth, H = picsEl.clientHeight || innerHeight, L = lefty(), det = pics.detail || CG.watch || (CG.need && CG.need.has('above'));
   const flying = state.flight && (state.phase === 'flight' || state.phase === 'rest');
   const sel = pics.sel >= 0 ? state.shots[pics.sel] : null, last = state.shots[state.shots.length - 1] || null;
   const parts = { left: [], right: [], topRight: [], bottom: [] };
@@ -717,11 +734,12 @@ function renderPics() {
   if (flying || sel || kept) {
     const rec = flying ? { club: state.club, shot: state.flight.shot, r: state.flight.r } : sel || last;
     const d = recData(rec, flying && state.phase === 'flight'), kind = kindOf(rec.club);
-    if (det) parts.left.push(SP.fromAboveFigure(d, { kind, lefty: L }));
-    parts.left.push(SP.impactFigure(d, { detailed: det, kind }));
+    if (det && need('above')) parts.left.push(SP.fromAboveFigure(d, { kind, lefty: L, goals }));
+    if (need('impact') || need('above')) parts.left.push(SP.impactFigure(d, { detailed: det, kind, goals }));
     // carry as soon as the ball is down, the total when it stops
     const fd = flying && state.phase === 'flight' && state.flight.landed ? { ...recData(rec), total: null } : d;
-    parts.right.push(SP.spinFigure(d, { detailed: det, lefty: L }), SP.flightFigure(fd, { detailed: det, note: sel ? '' : pics.note }));
+    if (need('spin')) parts.right.push(SP.spinFigure(d, { detailed: det, lefty: L, goals }));
+    if (need('flight')) parts.right.push(SP.flightFigure(fd, { detailed: det, note: sel ? '' : pics.note, goals }));
   } else {
     const c = cond(), fx = condEffects(), kind = kindOf(state.club);
     const air = Math.abs(fx.air) >= 0.01 || c.turf === 'firm' ? `Air ${Math.abs(fx.air) >= 0.01 ? pct(fx.air).replace(' carry', '') : '±0%'} · ${c.altFt.toLocaleString()} ft, ${c.tempF}°F${c.turf === 'firm' ? ', firm' : ''}` : '';

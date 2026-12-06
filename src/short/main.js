@@ -20,6 +20,10 @@ import { recorder } from '../recorder.js';
 import { keepAwake } from '../wake.js';
 import { createBay } from '../range/bay.js';
 import { STIMP_MIN } from '../putting/green-speed.js';
+import * as PIC from '../shot-pictures.js';
+import { lefty, picsDetail } from '../prefs.js';
+import { clubTrust } from '../coach/trust.js';
+import { CLUB_DELIVERY } from '../range/shot-detail.js';
 
 THREE.ColorManagement.legacyMode = false;
 const $ = id => document.getElementById(id);
@@ -240,6 +244,7 @@ function launch(shot, live, { club = null } = {}) {
   if (spotNow().fixed) bay.shot();
   tool.setEnabled(false); aimLine.hide(); landMark.visible = restDisc.visible = false; $('tagLand').hidden = $('tagRest').hidden = true;
   $('btnAgain').hidden = true; $('rResult').textContent = ''; $('rResult').className = 'pResult';
+  pics.cur = { club: clubId, shot, r, note: '' }; pics.show = 'shot'; $('clubStrip').hidden = true; renderPics();
   strikeSound(shot.Speed);
 }
 function finishShot() {
@@ -258,6 +263,7 @@ function finishShot() {
     $('rNote').hidden = true;
   }
   $('rResult').textContent = txt; $('rResult').className = `pResult${good ? ' good' : ''}`;
+  if (pics.cur) { pics.cur.note = txt; pics.cur.good = good; pics.cur.sub = $('rNote').hidden ? '' : $('rNote').textContent; pics.last = pics.cur; pics.show = 'shot'; }
   // the grouping: where it finished (or came down, in Landing spot) against this shot's own target and line
   {
     const tg = state.mode === 'landing' && f.ring ? [f.ring.x, f.ring.z] : T.holeAt(f.pin, f.look.ang), R2 = [rest[0], rest[2]];
@@ -275,6 +281,7 @@ function finishShot() {
   session.done();
   state.resultT = 0;
   $('btnAgain').hidden = false;
+  renderPics();
 }
 
 let groupN = 0;
@@ -352,7 +359,7 @@ function renderPins() {
   $('pinRow').hidden = state.mode === 'landing';
   document.querySelectorAll('#pinRow button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.pin === state.pin)));
 }
-document.querySelectorAll('#pinRow button').forEach(b => b.onclick = () => { if (!busy() && +b.dataset.pin !== state.pin) setPin(+b.dataset.pin); });
+document.querySelectorAll('#pinRow button').forEach(b => b.onclick = () => { if (!busy() && +b.dataset.pin !== state.pin) { setPin(+b.dataset.pin); planning(); } });
 
 /* ---------- the readout's mode line ---------- */
 function renderMode() {
@@ -363,7 +370,56 @@ function renderMode() {
   if (session.phase === 'ready' && only) { $('rNote').hidden = false; $('rNote').textContent = 'Tool only: your R10 may not read a chip this short'; }
   else if (session.phase === 'ready' && $('rNote').textContent.startsWith('Tool only')) $('rNote').hidden = true;
   tool.suggest({ club: suggestClub(d) });
+  renderPics();
 }
+
+/* ---------- the picture bar (src/shot-pictures.js) ---------- */
+// Before the swing: the lie bottom left (the drum's surface, or the apron) and the ask right (the distance to the hole or
+// the ring). After it: impact bottom left, spin and the flight right with the result under it ("4.2 ft left").
+// The shot stays up until the next swing (Rhys, 5 December) or until you pick another pin, spot or mode.
+const picsEl = $('pics');
+const pics = { show: 'ahead', cur: null, last: null };
+const picData = (rec, partial) => PIC.readShot(rec.shot, partial ? null : rec.r, { clubDelivery: CLUB_DELIVERY[rec.club] || { smash: 1.12, aoa: -5 }, trusted: clubTrust(rec.shot).ok });
+const kindOf = id => PIC.clubKind(id);
+function renderPics() {
+  if (!picsEl) return;
+  const W = picsEl.clientWidth || innerWidth, H = picsEl.clientHeight || innerHeight, det = picsDetail(), parts = { left: [], right: [], bottom: [] };
+  const f = state.flight, flying = f && session.phase === 'flight' && pics.cur;
+  const rec = flying ? pics.cur : pics.show === 'shot' && pics.last ? pics.last : null;
+  if (rec) {
+    const landed = !flying || f.picLanded, d = picData(rec, !landed), kind = kindOf(rec.club);
+    if (det) parts.left.push(PIC.fromAboveFigure(d, { kind, lefty: lefty() }));
+    parts.left.push(PIC.impactFigure(d, { detailed: det, kind }));
+    const fd = flying && landed ? { ...picData(rec), total: null } : d;
+    parts.right.push(PIC.spinFigure(d, { detailed: det, lefty: lefty() }), PIC.flightFigure(fd, { detailed: det, note: flying ? '' : [rec.note, rec.sub].filter(Boolean).join(' · ') }));
+  } else {
+    const sp = spotNow(), tg = targetXZ(), d = Math.hypot(tg[0] - sp.x, tg[1] - sp.z), dy = (ground(tg[0], tg[1]) ?? 0) - (ground(sp.x, sp.z) ?? 0);
+    const only = toolOnly(d / YD, prefs.r10);
+    parts.left.push(PIC.lieFigure({ surface: sp.fixed ? state.lie : 'fairway', name: sp.fixed ? '' : 'Apron', effect: sp.fixed ? `${state.spot} yd spot` : '' }, { kind: 'wedge' }));
+    parts.right.push(PIC.askFigure({ yards: d / YD, dyFt: dy / 0.3048, name: state.mode === 'landing' ? 'The ring' : `Hole ${state.pin + 1}`, sub: only ? 'tool only: the R10 may miss it' : '' }));
+  }
+  const c = SHORT_CLUBS[tool.settings.club] || SHORT_CLUBS[0];
+  parts.bottom.push(PIC.clubLabel(c.name + (tool.settings.clubAuto ? '' : ' ✓'), session.phase === 'ready' && ballUp() && (tool.on || launchMonitor.live) ? 'ready' : 'wait'));
+  const out = PIC.compose(parts, W, H, { pad: PIC.safePad() });
+  picsEl.setAttribute('viewBox', out.viewBox); picsEl.innerHTML = out.svg;
+}
+function planning() { if (pics.show !== 'ahead') { pics.show = 'ahead'; renderPics(); } }
+picsEl.addEventListener('click', e => {
+  if (e.target.closest('.pv-club')) { clubTap(); return; }
+  if (e.target.closest('.pv-impact,.pv-spin,.pv-flight,.pv-ask,.pv-lie') && session.phase !== 'flight' && pics.last) { pics.show = pics.show === 'ahead' ? 'shot' : 'ahead'; renderPics(); }
+});
+// the club: Auto (the suggestion for this distance) or one of the wedges
+function clubTap() {
+  if (!tool.on && !launchMonitor.live) { toast('The R10 isn’t connected: connect it to swing'); $('lmBtn').click(); return; }
+  const el = $('clubStrip');
+  if (!el.hidden) { el.hidden = true; return; }
+  const auto = tool.settings.clubAuto;
+  el.innerHTML = `<button type="button" class="auto" data-i="auto" aria-pressed="${auto}"><b>Auto</b><span>${(SHORT_CLUBS[tool.settings.club] || {}).id || ''}</span></button>` + SHORT_CLUBS.map((c, i) => `<button type="button" data-i="${i}" aria-pressed="${!auto && i === tool.settings.club}"><b>${c.id}</b><span>${c.name.replace(' wedge', '')}</span></button>`).join('');
+  el.hidden = false;
+}
+$('clubStrip').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; tool.setClub(b.dataset.i === 'auto' ? null : +b.dataset.i); refreshAim(); $('clubStrip').hidden = true; renderPics(); });
+launchMonitor.addEventListener('status', () => renderPics());
+addEventListener('resize', () => setTimeout(renderPics, 60));
 
 /* ---------- the table's fly-out ---------- */
 const press = (k, v) => document.querySelectorAll(`#table .cchips[data-k="${k}"] button`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(v))));
@@ -418,7 +474,7 @@ $('btnTable').onclick = () => togglePanel('table');
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => togglePanel(b.dataset.close, false));
 $('btnModes').onclick = () => togglePanel('practice');
 $('practice').addEventListener('click', e => { if (e.target === $('practice')) togglePanel('practice', false); });
-document.querySelectorAll('#practice .pr-card').forEach(b => b.onclick = () => { togglePanel('practice', false); setMode(b.dataset.mode); });
+document.querySelectorAll('#practice .pr-card').forEach(b => b.onclick = () => { togglePanel('practice', false); setMode(b.dataset.mode); planning(); });
 $('btnLook').onclick = () => { if (!busy()) newLook(); };
 $('btnAgain').onclick = () => again();
 function setMode(m) {
@@ -525,6 +581,7 @@ function step(dt) {
     for (let j = 0; j <= Math.min(i, f.landIdx); j += 3) arr.push(P[j].p[0], P[j].p[1] + BALL_R, P[j].p[2]);
     if (i <= f.landIdx) arr.push(ball.position.x, ball.position.y, ball.position.z);
     setTracer(f.tracer, arr);
+    if (i >= f.landIdx && !f.picLanded) { f.picLanded = true; renderPics(); }
     if (i >= f.landIdx && !landMark.visible) { const lp = P[f.landIdx].p; landMark.position.set(lp[0], lp[1] + 0.03, lp[2]); landMark.visible = true; }
     if (i >= P.length - 1) { if (f.r.outcome === 'holed') ball.position.y -= 0.08; finishShot(); }
   } else if (session.phase === 'result') {

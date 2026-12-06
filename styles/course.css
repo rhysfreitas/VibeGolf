@@ -34,7 +34,27 @@ button { font: inherit; color: inherit; }
 /* ---------- top ---------- */
 #top { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; pointer-events: none; z-index: 5; }
 #top > * { pointer-events: auto; }
-#holeCard { padding: 5px 10px 6px; display: flex; gap: 14px; align-items: flex-end; }
+#holeCard { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; pointer-events: none; }
+.hcStrip { pointer-events: auto; padding: 8px 12px; font-family: var(--f-data); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--mist); white-space: nowrap; line-height: 1; }
+.hcStrip #cName { color: var(--bone); }
+.hcClear { display: flex; align-items: baseline; gap: 10px; padding-left: 3px; text-shadow: 0 1px 2px rgba(0,0,0,.85), 0 0 6px rgba(0,0,0,.5); }
+.hcClear .holeName { color: #fff; }
+.hcStroke { font-family: var(--f-data); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--bone); white-space: nowrap; }
+.hcStroke b { font-size: 17px; font-weight: 700; color: #fff; }
+/* the picture bar (src/shot-pictures.js): full screen, only its figures take taps; the old readout box and the
+   predicted-carry pill are gone (the pill shows in test mode) */
+#pics { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; font-family: var(--f-data); overflow: visible; }
+#pics .pv-club, #pics .pv-impact, #pics .pv-spin, #pics .pv-flight, #pics .pv-ask, #pics .pv-wind, #pics .pv-lie { pointer-events: auto; cursor: pointer; }
+#pics text { user-select: none; -webkit-user-select: none; }
+#readout { display: none !important; }
+body:not(.test) #preview { display: none; }
+#clubStrip { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 30px); z-index: 7; display: flex; gap: 4px; padding: 5px; max-width: calc(100vw - 24px); overflow-x: auto; }
+#clubStrip[hidden] { display: none; }
+#clubStrip button { flex: none; display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 46px; padding: 5px 6px; background: none; border: 1px solid transparent; border-radius: 8px; color: var(--bone); font-family: var(--f-data); cursor: pointer; }
+#clubStrip button b { font-size: 13px; font-weight: 700; letter-spacing: .04em; }
+#clubStrip button span { font-size: 10.5px; color: var(--mist); }
+#clubStrip button[aria-pressed="true"] { border-color: rgba(245,197,66,.6); background: rgba(245,197,66,.12); }
+#clubStrip button.auto { border-style: dashed; border-color: rgba(255,255,255,.25); }
 .hcMain { display: flex; flex-direction: column; gap: 0; min-width: 0; }
 .course { font-family: var(--f-data); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--mist); white-space: nowrap; }
 .holeName { font-family: var(--f-title); font-weight: 700; font-size: 20px; line-height: 1.05; letter-spacing: 0.02em; white-space: nowrap; }
@@ -63,7 +83,7 @@ button { font: inherit; color: inherit; }
 #dock > * { pointer-events: auto; }
 
 /* where to play: under the hole card */
-#targetsBox { position: fixed; left: max(12px, env(safe-area-inset-left, 0px)); top: calc(env(safe-area-inset-top, 0px) + 62px); display: flex; flex-direction: column; gap: 5px; max-width: 34vw; }
+#targetsBox { position: fixed; left: max(12px, env(safe-area-inset-left, 0px)); top: calc(env(safe-area-inset-top, 0px) + 76px); display: flex; flex-direction: column; gap: 5px; max-width: 34vw; }
 #targetsBox > .lbl { text-shadow: 0 1px 3px rgba(0,0,0,0.6); color: var(--bone); padding-left: 2px; }
 .targets { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .tgt { appearance: none; border: 1px solid var(--line); background: var(--glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-radius: 9px; padding: 4px 10px 5px; cursor: pointer; display: flex; align-items: baseline; gap: 8px; text-align: left; max-width: 100%; }
@@ -201,7 +221,8 @@ table.sc tr.picked td:first-child { box-shadow: inset 3px 0 0 var(--flag); paddi
   .m .num { font-size: 18px; }
   .lbl { font-size: 11px; }
   .tgt b { font-size: 15px; } .tgt span { font-size: 12.5px; }
-  #targetsBox { top: calc(env(safe-area-inset-top, 0px) + 74px); }
+  #targetsBox { top: calc(env(safe-area-inset-top, 0px) + 92px); }
+  .hcStrip { font-size: 13px; padding: 9px 13px; }
   #hitbar { width: 240px; }
   .preview { font-size: 14px; }
   #hit, #puttBtn { min-height: 58px; font-size: 21px; }
@@ -218,7 +239,8 @@ table.sc tr.picked td:first-child { box-shadow: inset 3px 0 0 var(--flag); paddi
   .tools .menu-link .mlong { display: none; } .tools .menu-link .mshort { display: inline; }
   #readout { width: 168px; padding: 6px 8px 7px; }
   .carryNum { font-size: 26px; }
-  #targetsBox { max-width: 30vw; top: calc(env(safe-area-inset-top, 0px) + 56px); }
+  #targetsBox { max-width: 30vw; top: calc(env(safe-area-inset-top, 0px) + 70px); }
+  .hcStrip { font-size: 11px; padding: 7px 9px; }
   .tgt { padding: 3px 8px 4px; gap: 6px; } .tgt b { font-size: 12px; } .tgt span { font-size: 10.5px; }
   #hitbar { width: 176px; }
   #hit, #puttBtn { min-height: 48px; font-size: 17px; }

@@ -12,6 +12,8 @@ The range opens on a practice menu: **Range** (free hitting), **Coaching** and *
 
 ## Learn a skill
 
+**On the pictures** (5 December 2026, `claude/brief-shot-pictures.md` section 8): the range's picture bar is coaching's readout too. Watch my swing reads in the detailed view (the club from above, attack, smash, spin axis). Learn a skill shows only the pictures its goals sit on (`GOAL_FIG` in `src/range/main.js`: launch, attack, smash, club speed and spin loft on impact; start line, face, face to path and path on the club from above; spin axis and spin on the ball; carry and peak on the flight), each goal drawn on its picture from the skill's own window (`sk.goals()`): a green wedge on an angle (`goalWedge`), a gauge under a number (`goalGauge`), this shot white inside the goal and red outside, the four before it as dots; a soft goal's edge is dashed. The shot on screen is scored the skill's way (`skillMetrics`), so the picture can't disagree with the verdict. Not yet: the usual shot as a dashed ghost behind the flight, and tempo.
+
 Coaching opens on a choice: **Watch my swing** (the loop above) or **Learn a skill**. Ten skills: Shape it (draw or fade), Take the curve out (less slice or less hook), Compress your irons, Hit up on the driver, Flight it high or low, Start it on your line, Find the centre, Wedge distance control (9 o'clock, 10:30, full), Tighten your pattern and Add speed.
 
 1. **Pick.** The skill and its option. A skill that needs a club (driver, an iron, a wedge) switches to it.

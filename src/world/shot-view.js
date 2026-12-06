@@ -49,11 +49,14 @@ export function createShotView(world, opts = {}) {
   }
 
   // r = result of physics simulate(); `lift` raises the start off the tee/mat and blends to true ground
+  // the kit's picture bar listens for these (src/minigames/kit.js): 'fly', then 'land', then 'done'
+  const tell = (phase, r) => { if (typeof document !== 'undefined') document.dispatchEvent(new CustomEvent('vibegolf:flight', { detail: { phase, r } })); };
   function fly(r) {
     const startY = ball.position.y;
     const pts = r.pts.map(p => ({ t: p.t, phase: p.phase, p: [p.p[0], p.p[1] + startY * Math.max(0, 1 - p.t * 4), p.p[2]] }));
     const li = pts.findIndex(p => p.phase !== 'flight');
     flight = { r, pts, t: 0, landIdx: li < 0 ? pts.length - 1 : li, arr: [], done: false, landed: false, onLand: null, onDone: null };
+    tell('fly', r);
     return flight;
   }
 
@@ -75,8 +78,8 @@ export function createShotView(world, opts = {}) {
       for (let i = 0; i <= upto; i += 3) arr.push(...flight.pts[i].p);
       if (idx <= flight.landIdx) arr.push(ball.position.x, ball.position.y, ball.position.z);
       setLine(tracer.core, arr); setLine(tracer.glow, arr);
-      if (!flight.landed && idx >= flight.landIdx) { flight.landed = true; flight.onLand && flight.onLand(); }
-      if (flight.t >= flight.pts[flight.pts.length - 1].t) { flight.done = true; flight.onDone && flight.onDone(); }
+      if (!flight.landed && idx >= flight.landIdx) { flight.landed = true; tell('land', flight.r); flight.onLand && flight.onLand(); }
+      if (flight.t >= flight.pts[flight.pts.length - 1].t) { flight.done = true; tell('done', flight.r); flight.onDone && flight.onDone(); }
     }
     // keep the ball a couple of pixels wide at any distance
     const d = camera.position.distanceTo(ball.position);

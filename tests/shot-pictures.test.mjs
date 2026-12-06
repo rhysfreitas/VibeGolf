@@ -129,3 +129,33 @@ test('test mode: off by default, on for the headless review tools, and a page ca
   globalThis.window = { __testMode: true }; assert.equal(testMode(), true);
   globalThis.window = had;
 });
+
+test('the course: the ask (distance inside the dotted arc, height beside the flag, what it plays), the map yardages', () => {
+  const a = P.askFigure({ yards: 196.4, dyFt: -19, name: 'Fairway', plays: 189 });
+  assert.match(a, />196</); assert.match(a, /↓19/); assert.match(a, />FAIRWAY</); assert.match(a, /plays 189/);
+  assert.doesNotMatch(P.askFigure({ yards: 150, dyFt: 1, plays: 151 }), /plays|↑|↓/); // under 3 ft and 2 yd: left off
+  assert.match(P.askFigure({ yards: 27, sub: 'tool only' }), /tool only/);
+  const m = P.mapYardsFigure([{ x: 800, y: 60, value: 354, color: '#f5c542' }, { x: 790, y: 62, value: 340, color: '#fff' }, { x: 790, y: 300, value: 12, color: '#fff' }], { x: 720, top: 50, bottom: 190 });
+  assert.match(m, /fill="#f5c542"[^>]*>354</); assert.doesNotMatch(m, />12</); // outside the map: left off
+  const ys = [...m.matchAll(/<text x="720" y="([\d.]+)"/g)].map(x => +x[1]); assert.ok(ys[1] - ys[0] >= 15); // spaced
+  const c = P.compose({ screen: ['<g/>'] }, 667, 375); assert.match(c.svg, new RegExp(`scale\\(${Math.round(1 / c.k * 100) / 100}\\)`));
+  assert.doesNotMatch(P.compose({}, 844, 390, { scrim: false }).svg, /pv-scrim/);
+});
+
+test('the flight note: a bold head, the rest in lines under it', () => {
+  const f = P.flightFigure(D, { note: '20.8 yd long · carry 45 · rolled 3.3 · SW rolls out 3.3 yd on this green' });
+  assert.match(f, /font-size="13.5"[^>]*>20.8 yd long</); assert.ok((f.match(/pv-note2/g) || []).length >= 2);
+});
+
+test('coaching: a goal on its picture, this shot white inside and red outside, the last few as dots', () => {
+  const g = { lo: 1.5, hi: 5.5, value: 3, recent: [0.5, 2, 4] };
+  const im = P.impactFigure({ ...D, attack: 3 }, { goals: { launch: { lo: 14, hi: 18, value: 16.3, recent: [12, 15] }, aoa: g } });
+  assert.match(im, /pv-goal/); assert.match(im, new RegExp(`stroke="${P.GOAL.inside}" stroke-width="2.6"`)); // launch inside: a white line
+  const out = P.impactFigure(D, { goals: { launch: { lo: 20, hi: 24, value: 16.3 } } });
+  assert.match(out, new RegExp(`stroke="${P.GOAL.outside}" stroke-width="2.6"`));
+  const gg = P.goalGauge(0, 0, 60, { ...g, value: 9 }); assert.match(gg, new RegExp(`fill="${P.GOAL.outside}"`)); assert.equal((gg.match(/fill-opacity=".55"/g) || []).length, 3);
+  assert.match(P.spinFigure(D, { goals: { axis: { lo: -14, hi: -2, value: -5 } } }), /pv-goal/);
+  assert.match(P.fromAboveFigure(D, { goals: { dir: { lo: -0.5, hi: 5, value: 0.2 }, ftp: { lo: -5, hi: -1.5, value: -3 } } }), /FACE TO PATH/);
+  assert.match(P.flightFigure(D, { goals: { carry: { lo: 60, hi: 68, value: 64 } } }), />CARRY</);
+  assert.equal(P.goalGauge(0, 0, 60, null), '');
+});

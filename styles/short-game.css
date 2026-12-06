@@ -46,3 +46,13 @@
 .gmKey[hidden] { display: none; }
 .gmKey span { display: inline-flex; align-items: center; gap: 3px; }
 .gmKey i { width: 7px; height: 7px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,0.5); }
+
+/* the picture bar (src/shot-pictures.js): full screen; the readout box is gone (its result is the flight's line) and the
+   buttons stand top right, under the top bar, so the right corner is the pictures' */
+#pics { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; font-family: var(--f-data); overflow: visible; }
+#pics .pv-club, #pics .pv-impact, #pics .pv-spin, #pics .pv-flight, #pics .pv-ask, #pics .pv-lie { pointer-events: auto; cursor: pointer; }
+#pics text { user-select: none; -webkit-user-select: none; }
+#readout.sg { display: none; }
+#rightDock { top: calc(env(safe-area-inset-top, 0px) + 58px); bottom: auto; width: 214px; }
+@media (min-height: 560px) and (min-width: 900px) { #rightDock { top: calc(env(safe-area-inset-top, 0px) + 70px); bottom: auto; width: 260px; } }
+@media (max-height: 400px) { #rightDock { gap: 4px; } #rightDock .chip { min-height: 32px; } }
