@@ -30,5 +30,27 @@ short"); a fall is painted penalty ground with the water rule's drop (a stroke, 
 over, no nearer the hole; a drop zone where that spot is the tee, the 4th's on the near apron); every green putts at
 one speed, today's. Walls and furniture soak 45%, the cushions and the sandbox timbers 0% (stated, not asked).
 
-Next: the house and grounds as one world (`house.mjs` in real metres, `world.mjs` at ×60), early indoor tee renders,
-then `holes.mjs` and plan book round 1.
+## The world and the tee views (6 December 2026)
+
+- `house.mjs`: the house and grounds in real metres (x east, y north, the street at y = 0; ×60 to the course): slabs,
+  walls with door and window openings (`wall(x0, y0, x1, y1, h0, h1, t, kind, openings)`), the stairs and landing,
+  every piece of furniture the holes use (bed, toy chest, counter, island, pool table, bookcases, the atlas), the
+  courtyard and pool, the garden (sandbox, pergola, shed, the big tree, pond), the front lawn and the mower, roofs and
+  the tower. `BOXES` (each with a `kind`), `RAILS`, `ROOFS`, `TOWER`, `LINES` (the nine approved lines), `SURF`, `SOAK`.
+- `world.mjs`: the same at ×60 (`toCourse`, `fromCourse`), the lawns' roll (`lawnAt`: the back lawn's swells, the
+  side yard falling about 9% across, the front lawn easing to the street), `groundAt(x, y)` → `{ h, k }`.
+- `views.mjs` + `views-page.html`: the world through the game's fixed camera (`src/stance.js`: 3.2 m back, 1.55 up,
+  fov 50) in headless Chrome with real sun shadows and canvas textures sized in real metres (boards, herringbone,
+  granite, felt, books, the picture on the landing). `node tools/smallhaven/views.mjs [names]` writes
+  `out/views/<name>.png` (about a second a view); `python3 tools/smallhaven/sheet.py [--out=name.jpg] [names]` lays
+  them out two across.
+
+Findings: floorboards read at ×60 (a plank is 7 m wide) and the rooms read vast; from Marble the 2nd is blind as
+carded (the picture on the landing is the aim); from the Bead tee at the stair head the nosing hides everything below
+(the camera is 1.55 m up, a tread's lip 10.8 m down: a ball must sit within about 10 m of the lip to see over it, so
+a raised tee is needed or all four are blind); no upper cabinets can hang over the counter's tee stretch (nothing
+overhead under 45 m); the 4th tee looks through the glass doors to the courtyard; the 5th sees through the arches to
+the hall and the stairs; from the 6th tee the pool is edge-on and right of frame; the tower is not in sight from the
+6th to 9th tees (seen from the 6th and 7th greens), so the card's landmark claims need a rethink.
+
+Next: `holes.mjs` (fairways, greens, four tee sets and the tips, targets) and plan book round 1.
