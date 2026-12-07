@@ -24,5 +24,11 @@ links turf canted 10% toward the landing send every one on; Wrecker's Reach's li
 fairway 17); a short ball across a gulf falls 150–180 ft and lands 35–45 yd past where it would have stopped; the
 4th's gap (153 yd) is too long a forced carry for the Bead tee (90 yd at most), so it needs a spot nearer the table.
 
-Next: Rhys's picks on the four questions, then the house and grounds as one world (`house.mjs`, `world.mjs`) and the
-plan book.
+Rhys's picks (6 December 2026): hard floors (boards, stone, decking) play as today's fairway (a drive runs 17 yd, no
+new surface); the stair treads are flat fairway too, so a short ball stops on its step ("A short ball should stop
+short"); a fall is painted penalty ground with the water rule's drop (a stroke, a drop on top 3 m in from where it went
+over, no nearer the hole; a drop zone where that spot is the tee, the 4th's on the near apron); every green putts at
+one speed, today's. Walls and furniture soak 45%, the cushions and the sandbox timbers 0% (stated, not asked).
+
+Next: the house and grounds as one world (`house.mjs` in real metres, `world.mjs` at ×60), early indoor tee renders,
+then `holes.mjs` and plan book round 1.

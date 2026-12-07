@@ -56,8 +56,8 @@ build"); Emberfell's row stays here until its layout is approved. Check a new co
   and `claude/house-course-house-plan.md` in the project; `tools/smallhaven/`): the Toy Room grown into a course, "a
   small view inside a bigger world": you are about an inch tall in a Spanish/California courtyard house on a sunny
   afternoon, the house at about ×60 (1 m real = 60 m of course; Golf Bowling stays ×30). Found golf: no dressing beyond
-  a flag, nothing moves in play. Its logic: **everything is what it is, sixty times bigger**: hard floors, stone and
-  decking are firm fairway; rugs and the mower's stripe fairway; carpet and matting rough; uncut lawn a hack-out,
+  a flag, nothing moves in play. Its logic: **everything is what it is, sixty times bigger**: hard floors, stone, decking
+  and the stair treads play as fairway (Rhys's pick, round 0); rugs and the mower's stripe fairway; carpet and matting rough; uncut lawn a hack-out,
   always found; flour and sand bunkers; felt, mats, a towel and an atlas greens; water a stroke; **a fall** off a
   counter, a table or through a rail a stroke and a drop where it left; walls and furniture give the ball back to the
   floor below. Five holes in the house (the kid's room upstairs, down the stairs, the kitchen, the games room, the
