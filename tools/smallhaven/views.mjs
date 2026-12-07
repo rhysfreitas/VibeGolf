@@ -136,11 +136,11 @@ view('h3_approach', ballAt(39.7, 33.3, 1.3), aimAt(...Ln[2][2]), 'Kitchen: acros
 view('h4_tee', ballAt(...Ln[3][0], 1.1), aimAt(...Ln[3][1]), 'Games room: the shelf to the pool table');
 view('h5_tee', ballAt(...Ln[4][0], L.gf), aimAt(...Ln[4][1]), 'Study: across the rug between the book stacks');
 view('h5_approach', ballAt(...lerp(Ln[4][1], Ln[4][2], 0.15), L.gf), aimAt(...Ln[4][2]), 'Study: up to the atlas');
-view('h6_tee', ballAt(...Ln[5][0], L.court), aimAt(...Ln[5][1]), 'Courtyard: the pool\'s west deck');
+view('h6_tee', ballAt(Ln[5][0][0], 40.30, L.court + 0.40), aimAt(...Ln[5][1]), 'Courtyard: the tee on the sun lounger');
 view('h7_tee', ballAt(...Ln[6][0], 0.2), aimAt(...Ln[6][1]), 'Back lawn to the sandbox');
 view('h8_tee', ballAt(...Ln[7][0], 0.2), aimAt(...Ln[7][1]), 'The side yard\'s stripe');
 view('h9_tee', ballAt(...Ln[8][0], 0.3), aimAt(...Ln[8][1]), 'The front lawn to the mower');
-view('h6_corner', ballAt(...Ln[5][0], L.court), aimAt(23.6, 42.6), 'Courtyard: the bold line over the pool\'s corner');
+view('h6_corner', ballAt(Ln[5][0][0], 40.30, L.court + 0.40), aimAt(23.6, 42.6), 'Courtyard: the bold line over the pool\'s corner');
 view('h6_green', ballAt(23.5, 43.6, L.court), aimAt(23, 36), 'Courtyard: from the 6th green, looking back at the tower');
 view('h7_green', ballAt(44.6, 58.0, 0.1), aimAt(30, 30), 'Sandbox: from the towel, looking back at the house');
 view('h8_green', ballAt(5.6, 38.5, 0.1), aimAt(14, 30), 'Side yard: from the 8th green toward the tower');

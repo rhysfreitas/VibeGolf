@@ -53,4 +53,11 @@ overhead under 45 m); the 4th tee looks through the glass doors to the courtyard
 the hall and the stairs; from the 6th tee the pool is edge-on and right of frame; the tower is not in sight from the
 6th to 9th tees (seen from the 6th and 7th greens), so the card's landmark claims need a rethink.
 
+Rhys's picks on the tee views (6 December 2026): the 2nd stays blind from all four tees (aim at the picture on the
+landing, no raised Bead tee); the tower is not the course's landmark from the garden: the big tree and the pergola are
+the outside landmarks, the tower kept for the greens; the 6th tee stands on a sun lounger on the west deck (0.40 m
+real, 24 m on the course), the ball at its foot end within 0.02 m real (1.2 m) of the edge, since from a raised pad
+the camera can't see the ground just below its lip: there the pool's corner and the doormat green are in frame
+(`h6_tee`, `h6_corner`).
+
 Next: `holes.mjs` (fairways, greens, four tee sets and the tips, targets) and plan book round 1.

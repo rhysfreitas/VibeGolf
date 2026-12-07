@@ -201,6 +201,9 @@ for (let x = 20.2; x <= 29.8; x += 2.4) add({ c: [x, 31.2], r: 0.14, h0: L.court
 box(18, 20.35, 29, 44.5, 3.0, 3.15, 'arcroof'); box(29.65, 32, 29, 44.5, 3.0, 3.15, 'arcroof'); box(18, 32, 29, 31.35, 3.0, 3.15, 'arcroof');
 box(23.5, 26.5, 44.5, 45.1, 0, L.court - 0.15, 'paving'); box(23.5, 26.5, 44.5, 44.8, L.court - 0.15, L.court, 'paving');   // the steps down to the lawn
 box(23.9, 24.5, 43.0, 43.45, L.court, L.court + 0.01, 'mat');                                // the doormat (the green)
+// the 6th's tee: a sun lounger on the west deck (Rhys's pick: the tee looks down over the pool's corner)
+box(20.95, 21.65, 38.37, 40.32, L.court, L.court + 0.33, 'loungerframe'); box(20.97, 21.63, 38.42, 40.32, L.court + 0.33, L.court + 0.40, 'lounger');
+box(20.97, 21.63, 38.37, 38.52, L.court + 0.40, L.court + 0.75, 'lounger');   // the ball sits at its foot (40.3)
 // --- the back garden
 box(43, 46, 57, 57.05, 0, 0.2, 'timber'); box(43, 46, 59.95, 60, 0, 0.2, 'timber');
 box(43, 43.05, 57, 60, 0, 0.2, 'timber'); box(45.95, 46, 57, 60, 0, 0.2, 'timber');
@@ -243,7 +246,7 @@ export const SURF = {
   boards: 'fairway', herringbone: 'fairway', stone: 'fairway', tile: 'fairway', paving: 'fairway', decking: 'fairway', treads: 'fairway',
   counter: 'fairway', board: 'tee', shelf: 'tee', drawer: 'rough', plank: 'fairway',
   hallrug: 'fairway', studyrug: 'fairway', rugfamily: 'fairway', duvet: 'firstcut', playrug: 'green', felt: 'green', atlas: 'green', mat: 'green', towel: 'green',
-  flour: 'sand', sand: 'sand', books: 'rough', bed: 'rough', table: 'fairway', sofa: 'rough', cushion: 'fairway',
+  flour: 'sand', sand: 'sand', books: 'rough', bed: 'rough', table: 'fairway', sofa: 'rough', cushion: 'fairway', lounger: 'tee',
   water: 'water', pool: 'water', sink: 'water',
 };
 export const SOAK = { cushion: 0, timber: 0, glass: 0.45, render: 0.45, plaster: 0.45, default: 0.45 };
