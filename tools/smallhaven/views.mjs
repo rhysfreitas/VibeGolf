@@ -9,6 +9,8 @@ import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
 import { BOXES, ROOFS, TOWER, RAILS, LINES, L, LOT, STAIRS } from './house.mjs';
 import { groundAt, lawnAt } from './world.mjs';
+import { BUILT } from './scene.mjs';
+import { HOLES } from './holes.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), REPO = path.resolve(HERE, '../..'), OUT = path.join(HERE, 'out/views');
@@ -65,7 +67,12 @@ function pyramid(r) {
   const c = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
   for (let i = 0; i < 4; i++) { const p = c[i], q = c[(i + 1) % 4], g = grp(k); g.p.push(...C(...p, e), ...C(...q, e), ...C(cx, cy, a)); g.u.push(0, 0, 4, 0, 2, 3); }
 }
-for (const b of BOXES) b.c ? cyl(b) : boxFaces(b);
+for (const b0 of BOXES) {
+  let b = b0;
+  if (b.rel) { const c = b.c || [b.cx ?? (b.x0 + b.x1) / 2, b.cy ?? (b.y0 + b.y1) / 2], g = lawnAt(...c); b = { ...b, h0: b.h0 + g, h1: b.h1 + g }; }
+  if (b.k === 'puddle') b = { ...b, h0: b.h1 + 0.004, h1: b.h1 + 0.007 };
+  b.c ? cyl(b) : boxFaces(b);
+}
 for (const r of ROOFS) roof(r);
 pyramid(TOWER);
 // rails: balusters every 0.11 m and a handrail
@@ -88,20 +95,30 @@ const segDist = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = 
 const lineDist = (x, y) => Math.min(...OUT_LINES.flatMap(Lp => Lp.slice(1).map((b, i) => segDist(x, y, Lp[i], b))));
 // what stays mown: the stripes along the outdoor lines, round the sandbox, the drive and the fountain court, a path
 // round the house; everything else in the lot is uncut grass, 0.1 m real (20 ft at ×60), drawn as a raised sward
-const mown = (x, y) => lineDist(x, y) < 0.75 || (x > 39.6 && x < 44.4 && y < 18.4) || Math.hypot(x - 25, y - 12) < 6 ||
+const OUTB = BUILT.filter(B => B.h.n >= 6);
+const lawnSurf = (x, y) => { let best = 'uncut'; const rank = { green: 5, fringe: 4, tee: 4, fairway: 3, sand: 3, firstcut: 2, uncut: 0 };
+  for (const B of OUTB) { if (Math.min(...B.h.line.map(p => Math.hypot(x - p[0], y - p[1]))) > 7) continue; const st = B.stand(x, y); if (st.k !== 'lawn') continue; const sf = B.surface(x, y, st); if ((rank[sf] ?? 0) > (rank[best] ?? 0)) best = sf; } return best; };
+const mown0 = (x, y) => lineDist(x, y) < 0.75 || (x > 39.6 && x < 44.4 && y < 18.4) || Math.hypot(x - 25, y - 12) < 6 ||
   (x > 42 && x < 47 && y > 56 && y < 61) || (x > 9 && x < 41 && y > 19 && y < 44.6) || (x > 31.5 && x < 40.5 && y > 42.5 && y < 47.5) || (x > 40.5 && x < 48.5 && y > 17.5 && y < 26.5) || (x > 23.5 && x < 26.5 && y > 17 && y < 20);
 export const UNCUT = 0.1;
-function lawnMesh() {
-  const x0 = -30, x1 = 86, y0 = -25, y1 = 100, c = 0.25, nx = Math.round((x1 - x0) / c) + 1, ny = Math.round((y1 - y0) / c) + 1;
+function lawnMesh(x0 = -30, x1 = 86, y0 = -25, y1 = 100, c = 0.25, fine = false) {
+  const nx = Math.round((x1 - x0) / c) + 1, ny = Math.round((y1 - y0) / c) + 1;
   const pos = [], col = [], idx = [];
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const x = x0 + i * c, y = y0 + j * c, inLot = x >= LOT.x0 && x <= LOT.x1 && y >= LOT.y0 && y <= LOT.y1;
-    const street = y < 0 && y > -8, cut = !inLot || mown(x, y);
-    const h = (inLot ? lawnAt(x, y) : 0) + (cut || street ? 0 : UNCUT * (0.85 + 0.3 * Math.abs(Math.sin(x * 2.3 + y * 1.7))));
+    const coarseIn = !fine && x > LOT.x0 + 0.3 && x < LOT.x1 - 0.3 && y > LOT.y0 + 0.3 && y < LOT.y1 - 0.3;
+    if (coarseIn) { pos.push(...C(x, y, lawnAt(x, y) - 0.03)); col.push(0.3, 0.4, 0.2); continue; }
+    const street = y < 0 && y > -8, sf = inLot ? lawnSurf(x, y) : 'fairway', cut = !inLot || sf !== 'uncut' || (x > 9 && x < 41 && y > 19 && y < 44.6) || (x > 40.5 && x < 48.5 && y > 17.5 && y < 26.5);
+    let gH = inLot ? lawnAt(x, y) : 0;
+    if (inLot && (sf === 'green' || sf === 'fringe')) { for (const B of OUTB) { const st = B.stand(x, y); if (B.surface(x, y, st) === sf) { gH = st.h; break; } } }
+    const h = gH + (cut || street ? 0 : UNCUT * (0.85 + 0.3 * Math.abs(Math.sin(x * 2.3 + y * 1.7))));
     pos.push(...C(x, y, h));
     let rgb;
     if (street) rgb = [0.42, 0.42, 0.43];
     else if (!inLot) rgb = [0.36, 0.45, 0.24];
+    else if (sf === 'green' || sf === 'fringe' || sf === 'tee') rgb = sf === 'fringe' ? [0.36, 0.6, 0.26] : [0.42, 0.7, 0.3];
+    else if (sf === 'sand') rgb = [0.62, 0.66, 0.34];      // clippings
+    else if (sf === 'firstcut') rgb = [0.35, 0.5, 0.22];
     else if (cut) { const s = Math.floor((x - y) / 0.53) % 2; rgb = s ? [0.44, 0.62, 0.28] : [0.33, 0.5, 0.21]; }   // mown in passes 0.53 m wide (one mower pass)
     else rgb = [0.38, 0.44, 0.2];
     const n = 0.92 + 0.12 * Math.sin(x * 9.1 + y * 7.3) * Math.sin(x * 3.7 - y * 5.1);
@@ -145,6 +162,19 @@ view('h6_green', ballAt(23.5, 43.6, L.court), aimAt(23, 36), 'Courtyard: from th
 view('h7_green', ballAt(44.6, 58.0, 0.1), aimAt(30, 30), 'Sandbox: from the towel, looking back at the house');
 view('h8_green', ballAt(5.6, 38.5, 0.1), aimAt(14, 30), 'Side yard: from the 8th green toward the tower');
 view('h9_land', ballAt(6.6, 15.2, 0.3), aimAt(10.8, 11.8), 'Front lawn: the drive\'s landing, the mower ahead');
+// the plan book's three views a hole: from the back tee, from the landing area (a par 3: the forward tee), short of
+// the green
+const stand = (B, p) => C(...p, B.stand(...p).h);
+for (const B of BUILT) {
+  const h = B.h, n = h.n, t0 = h.targets.find(t => !t.bold && !t.layup), aim = h.par === 3 ? h.pin : t0.at;
+  view(`b${n}_tee`, stand(B, h.teePts.marble), aimAt(...aim), `${h.name}: from the back tee`);
+  if (h.par === 3) view(`b${n}_land`, stand(B, h.teePts.bead), aimAt(...h.pin), `${h.name}: from the forward tee`);
+  else view(`b${n}_land`, stand(B, t0.at), aimAt(...h.pin), `${h.name}: from ${t0.name}`);
+  // short of the green: 45 m of course back down the last leg (a par 3: half way)
+  const Lp = h.line, a = Lp.at(-2), b = Lp.at(-1), l = Math.hypot(b[0] - a[0], b[1] - a[1]), back = Math.min(h.par === 3 ? l / 2 : 0.75, l * 0.6);
+  const g = n === 3 ? [38.2, 34.7] : [b[0] - (b[0] - a[0]) / l * back, b[1] - (b[1] - a[1]) / l * back];
+  view(`b${n}_green`, stand(B, g), aimAt(...h.pin), `${h.name}: short of the green`);
+}
 V.push({ name: 'air_garden', cam: { pos: C(44, 82, 14), look: C(25, 32, 0) }, note: 'From over the back hedge' });
 V.push({ name: 'air_front', cam: { pos: C(-10, -18, 16), look: C(24, 26, 0) }, note: 'From over the street' });
 
@@ -158,7 +188,8 @@ pg.on('pageerror', e => console.log('PAGEERR', e.message)); pg.on('console', m =
 await pg.route('**/*', r => { const u = new URL(r.request().url()); if (u.hostname !== 'vibegolf.local') return r.fulfill({ body: PAGE, contentType: 'text/html' });
   try { return r.fulfill({ body: fs.readFileSync(path.join(REPO, u.pathname)), contentType: 'text/javascript' }); } catch (e) { return r.fulfill({ status: 404, body: '' }); } });
 await pg.goto('http://page.local/');
-const lawn = lawnMesh();
+const lawnA = lawnMesh(), lawnB = lawnMesh(LOT.x0, LOT.x1, LOT.y0, LOT.y1, 0.12, true);
+const lawn = { pos: [...lawnA.pos, ...lawnB.pos], col: [...lawnA.col, ...lawnB.col], idx: [...lawnA.idx, ...lawnB.idx.map(i => i + lawnA.pos.length / 3)] };
 const groups = Object.fromEntries(Object.entries(G).map(([k, g]) => [k, { p: g.p, u: g.u }]));
 await pg.evaluate(D => window.build(D), { w: W, h: H, dpr: DPR, groups, lawn, sun: { az: 232, el: 36 } });
 const meta = {};
@@ -170,4 +201,5 @@ for (const v of list) {
   console.log(v.name, ((Date.now() - t0) / 1000).toFixed(1) + 's');
 }
 await browser.close();
-fs.writeFileSync(path.join(OUT, 'notes.json'), JSON.stringify(meta, null, 1));
+let old = {}; try { old = JSON.parse(fs.readFileSync(path.join(OUT, 'notes.json'))); } catch (e) {}
+fs.writeFileSync(path.join(OUT, 'notes.json'), JSON.stringify({ ...old, ...meta }, null, 1));

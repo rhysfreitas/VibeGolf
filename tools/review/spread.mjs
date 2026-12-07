@@ -1,3 +1,4 @@
+import fs from 'fs';
 // node tools/review/spread.mjs <course ...|all>
 // Do a course's holes sit in the middle of every dial? (docs/COURSE-DESIGN.md "Dials: one to eleven".)
 // The other checks compare shapes. This one measures the plain numbers a round is made of and flags a nine whose
@@ -17,7 +18,7 @@ import { createTerrain } from '../../src/course/terrain.js';
 import { loadCourse, MODULES, REPO } from './page.mjs';
 import { signature } from './alike.mjs';
 
-const PLANNED = ['halcyon', 'buriedkingdom', 'wreckersreach', 'eldergrove', 'cloudrest', 'emeraldbay', 'labyrinth'];
+const PLANNED = ['halcyon', 'buriedkingdom', 'wreckersreach', 'eldergrove', 'cloudrest', 'emeraldbay', 'labyrinth', 'smallhaven'];
 // the edges of real golf (`lo`, `hi`: a nine touches some of them, not all), and what counts as past real golf
 export const EDGE = {
   green: { lo: 400, hi: 800, pastLo: 280, pastHi: 1200, unit: 'm²' },
@@ -94,7 +95,8 @@ export function nineFlags(F) {
 
 export async function courseFacts(c) {
   if (PLANNED.includes(c)) {
-    const S = await import(path.join(REPO, 'tools', c, 'scene.mjs')), M = await import(path.join(REPO, 'tools', c, 'holes.mjs')), back = M.BACK || M.COURSE.teeSets[0].id;
+    const R = fs.existsSync(path.join(REPO, 'tools', c, 'review.mjs')) ? path.join(REPO, 'tools', c, 'review.mjs') : null;   // a course planned in another frame hands over its holes in course metres (Smallhaven)
+    const S = await import(R || path.join(REPO, 'tools', c, 'scene.mjs')), M = await import(R || path.join(REPO, 'tools', c, 'holes.mjs')), back = M.BACK || M.COURSE.teeSets[0].id;
     return { name: M.COURSE.name, holes: M.HOLES.map((h, i) => ({ n: i + 1, name: h.name, ...holeFacts(h.line, (x, z) => S.BUILT[i].ground(x, z), (x, z) => S.BUILT[i].surface(x, z), h.par, h.yards[back]) })) };
   }
   const { COURSE, HOLES } = await loadCourse(c), back = COURSE.teeSets[0].id, xz = p => Array.isArray(p) ? p : [p.x, p.z];

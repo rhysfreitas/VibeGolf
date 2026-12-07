@@ -133,6 +133,7 @@ for (let k = 1; k <= STAIRS.steps; k++) {
   box(STAIRS.x0, STAIRS.x1, yTop - L.tread, yTop, G, h - 0.04, 'stringer', { solidOnly: true });
 }
 box(STAIRS.landing.x0, STAIRS.landing.x1, STAIRS.landing.y0, STAIRS.landing.y1, G, STAIRS.landingH, 'boards', { landing: true });
+add({ cx: 28.45, cy: 24.2, w: 0.5, d: 0.38, h0: STAIRS.landingH, h1: STAIRS.landingH + 0.003, rot: 84, k: 'landingrug' });   // the landing's rug (the 2nd's green, 690 m²)
 // the lower flight runs west from the landing down to the hall's floor
 for (let k = 1; k <= STAIRS.lowSteps; k++) {
   const xr = STAIRS.landing.x0 - (k - 1) * L.tread, h = STAIRS.landingH - k * L.riser;
@@ -153,7 +154,7 @@ box(26.8, 29.0, 23.5, 23.66, G, L.hallCeil, 'plaster', { note: 'the wall behind 
 // --- the kid's room (upper floor, hole 1)
 box(33.4, 35.4, 23.4, 24.6, U, U + L.bed, 'bed');                                 // single bed, its head at the east wall
 box(31.2, 33.4, 22.9, 25.0, U, U + 0.08, 'duvet', { duvet: true });                // the duvet slid half off: hills on the floor
-box(32.6, 33.1, 20.6, 21.1, U, U + 0.002, 'playrug');                           // the play rug (the green), ~0.45 m across
+add({ cx: 33.0, cy: 21.62, w: 0.46, d: 0.36, h0: U, h1: U + 0.002, rot: -5, k: 'playrug' });   // the play rug (the green, 0.46 × 0.36: 600 m²), on the pin
 box(33.6, 34.6, 20.15, 20.6, U, U + 0.45, 'toychest');
 for (const [x, y] of [[29.45, 26.55], [29.6, 26.7], [29.75, 26.55], [29.52, 26.85], [29.68, 26.85]]) add({ c: [x, y], r: 0.03, h0: U, h1: U + 0.3, k: 'pin' });
 // --- the hall
@@ -162,37 +163,43 @@ add({ c: [25, 25.4], r: 0.35, h0: 4.3, h1: L.hallCeil, k: 'chandelier' });
 box(22.5, 27.5, 21.0, 26.5, G, G + 0.008, 'hallrug');
 box(26.9, 28.3, 25.2, 26.8, G, G + 0.45, 'bench');                                // bench under the stairs
 // --- the kitchen (hole 3)
-box(39.38, 40, 29.2, 36.2, G, G + L.counter, 'counter');                         // the counter along the east wall
-box(39.5, 40, 36.2, 37.0, G, G + 1.9, 'fridge');
-box(37.4, 38.3, 33.0, 34.8, G, G + L.counter, 'counter', { island: true });       // the island
+box(39.15, 40, 29.2, 36.2, G, G + L.counter, 'counter');                         // the counter along the east wall (0.7 m in front of the wall: 42 m)
+box(39.15, 40, 36.2, 37.0, G, G + 1.9, 'fridge');
+box(37.4, 38.3, 33.25, 35.05, G, G + L.counter, 'counter', { island: true });     // the island
 // open drawers along the counter's front edge: their floors 0.15 below the top, 0.4 out
 for (const [y0, y1] of [[30.9, 31.5], [31.7, 32.3], [32.5, 33.1]]) {
-  box(38.98, 39.38, y0, y1, G + L.counter - 0.17, G + L.counter - 0.15, 'drawer', { drawer: true });
-  box(38.96, 38.98, y0, y1, G + L.counter - 0.17, G + L.counter - 0.04, 'drawerfront');
-  box(38.98, 39.38, y0, y0 + 0.012, G + L.counter - 0.17, G + L.counter - 0.04, 'drawerfront');
-  box(38.98, 39.38, y1 - 0.012, y1, G + L.counter - 0.17, G + L.counter - 0.04, 'drawerfront');
+  box(38.75, 39.15, y0, y1, G + L.counter - 0.17, G + L.counter - 0.15, 'drawer', { drawer: true });
+  box(38.73, 38.75, y0, y1, G + L.counter - 0.17, G + L.counter - 0.04, 'drawerfront');
+  box(38.75, 39.15, y0, y0 + 0.012, G + L.counter - 0.17, G + L.counter - 0.04, 'drawerfront');
+  box(38.75, 39.15, y1 - 0.012, y1, G + L.counter - 0.17, G + L.counter - 0.04, 'drawerfront');
 }
 box(39.45, 39.85, 30.25, 30.75, G + L.counter, G + L.counter + 0.02, 'board');       // the cutting board (the tee)
-box(39.48, 39.9, 31.55, 32.1, G + L.counter, G + L.counter + 0.003, 'flour');         // spilled flour (a bunker)
-box(39.5, 39.9, 34.9, 35.5, G + L.counter - 0.2, G + L.counter, 'sink', { water: true });
-add({ cx: 38.84, cy: 34.45, w: 1.18, d: 0.22, h0: G + L.counter, h1: G + L.counter + 0.02, rot: 0, k: 'plank' });   // the serving plank across the gap
-add({ c: [37.65, 34.15], r: 0.14, h0: G + L.counter, h1: G + L.counter + 0.09, k: 'bowl' });                  // the fruit bowl
+box(39.3, 39.78, 31.55, 32.1, G + L.counter, G + L.counter + 0.003, 'flour');         // spilled flour (a bunker)
+box(39.3, 39.8, 34.9, 35.5, G + L.counter - 0.2, G + L.counter, 'sink', { water: true });
+add({ cx: 38.75, cy: 34.45, w: 1.12, d: 0.22, h0: G + L.counter, h1: G + L.counter + 0.02, rot: 0, k: 'plank' });   // the serving plank across the gap
+add({ c: [37.6, 34.12], r: 0.14, h0: G + L.counter, h1: G + L.counter + 0.09, k: 'bowl' });                   // the fruit bowl, back left of the green
+box(37.62, 38.08, 34.4, 34.8, G + L.counter, G + L.counter + 0.003, 'placemat');                             // a linen placemat (the 3rd's green, 660 m²)
 box(30.8, 34.6, 22.8, 26.0, G + 0.72, G + L.table, 'table');                          // the dining table
 box(33.0, 38.6, 38.6, 39.5, G, G + 0.42, 'sofa'); box(34.0, 37.0, 40.0, 41.2, G, G + 0.4, 'table');
 box(33.0, 39.0, 38.2, 42.2, G, G + 0.006, 'rugfamily');
 // --- the games room (hole 4)
-box(12.6, 15.4, 32.2, 33.8, G, G + L.felt - 0.06, 'tablebase');
-box(12.73, 15.27, 32.37, 33.63, G + L.felt - 0.06, G + L.felt, 'felt');
-for (const [x0, x1, y0, y1] of [[12.6, 15.4, 32.2, 32.37], [12.6, 15.4, 33.63, 33.8], [12.6, 12.73, 32.2, 33.8], [15.27, 15.4, 32.2, 33.8]]) box(x0, x1, y0, y1, G + L.felt - 0.06, G + L.cushion, 'cushion');
+box(11.26, 14.06, 32.2, 33.8, G, G + L.felt - 0.06, 'tablebase');
+box(11.39, 13.93, 32.37, 33.63, G + L.felt - 0.06, G + L.felt, 'felt');
+for (const [x0, x1, y0, y1] of [[11.26, 14.06, 32.2, 32.37], [11.26, 14.06, 33.63, 33.8], [11.26, 11.39, 32.2, 33.8], [13.93, 14.06, 32.2, 33.8]]) box(x0, x1, y0, y1, G + L.felt - 0.06, G + L.cushion, 'cushion');
 box(10.15, 10.5, 32.3, 33.7, G + L.felt - 0.03, G + L.felt, 'shelf');                 // the shelf on the west wall (the tee)
-add({ c: [14, 33], r: 0.25, h0: G + 1.65, h1: G + 1.8, k: 'lamp' });
-for (const [x, y] of [[14.6, 32.8], [14.9, 33.3], [13.8, 33.4]]) add({ c: [x, y], r: 0.029, h0: G + L.felt, h1: G + L.felt + 0.057, k: 'ball' });
+add({ c: [12.66, 33], r: 0.25, h0: G + 1.65, h1: G + 1.8, k: 'lamp' });
+export const POCKETS = [[11.42, 32.4], [12.66, 32.37], [13.9, 32.4], [11.42, 33.6], [12.66, 33.63], [13.9, 33.6]].map(([x, y]) => ({ c: [x, y], r: 0.06 }));
+for (const [x, y] of [[11.05, 32.05], [11.7, 34.2]]) { add({ c: [x, y], r: 0.03, h0: G, h1: G + L.felt - 0.03, k: 'stoolleg' }); add({ c: [x, y], r: 0.18, h0: G + L.felt - 0.03, h1: G + L.felt, k: 'stool' }); }   // bar stools: Button's and Bead's tees
+for (const [x, y] of [[12.0, 33.38], [12.55, 32.55], [13.7, 33.42]]) add({ c: [x, y], r: 0.029, h0: G + L.felt, h1: G + L.felt + 0.057, k: 'ball' });
 // --- the study (hole 5)
-box(10.15, 10.5, 20.15, 28.85, G, GC, 'bookcase'); box(10.15, 15.35, 28.5, 28.85, G, GC, 'bookcase');
+box(10.15, 10.5, 20.15, 27.9, G, GC, 'bookcase'); box(10.5, 15.35, 28.5, 28.85, G, GC, 'bookcase');
+box(10.15, 10.5, 27.9, 28.85, G, G + 0.25, 'cabinet');                                       // a low cabinet in the corner (the 5th's tips)
 box(10.15, 10.6, 23.2, 25.0, G, G + 1.2, 'fireplace');
 box(13.8, 15.3, 20.3, 21.2, G, G + 0.75, 'desk');
 box(11.0, 15.0, 23.0, 28.2, G, G + 0.006, 'studyrug');
-for (const [x, y, h] of [[11.7, 27.2, 0.25], [12.9, 26.6, 0.35], [11.6, 25.9, 0.3], [13.6, 25.6, 0.2]]) box(x - 0.15, x + 0.15, y - 0.11, y + 0.11, G, G + h, 'books');
+// the three stacks biting in from alternate sides of the 5th's line (holes.mjs: 1.4 m along it 0.42 left, 2.45 m 0.4 right,
+// 3.35 m 0.36 left), 0.3 × 0.22 m, turned square to the line
+for (const [x, y, h] of [[11.99, 27.86, 0.3], [12.41, 26.6, 0.35], [13.58, 26.72, 0.25]]) add({ cx: x, cy: y, w: 0.3, d: 0.22, h0: G, h1: G + h, rot: -34, k: 'books' });
 add({ cx: 13.2, cy: 24.6, w: 0.42, d: 0.3, h0: G, h1: G + 0.117, rot: 60, k: 'books' });     // the three books under the atlas
 add({ cx: 13.2, cy: 24.6, w: 0.7, d: 0.5, h0: G + 0.117, h1: G + 0.125, rot: 60, k: 'atlas' });  // the open atlas (the green)
 // --- the courtyard and the pool (hole 6)
@@ -200,16 +207,18 @@ for (let y = 29.6; y <= 43.6; y += 2.5) { add({ c: [20.2, y], r: 0.14, h0: L.cou
 for (let x = 20.2; x <= 29.8; x += 2.4) add({ c: [x, 31.2], r: 0.14, h0: L.court, h1: 3.0, k: 'column' });
 box(18, 20.35, 29, 44.5, 3.0, 3.15, 'arcroof'); box(29.65, 32, 29, 44.5, 3.0, 3.15, 'arcroof'); box(18, 32, 29, 31.35, 3.0, 3.15, 'arcroof');
 box(23.5, 26.5, 44.5, 45.1, 0, L.court - 0.15, 'paving'); box(23.5, 26.5, 44.5, 44.8, L.court - 0.15, L.court, 'paving');   // the steps down to the lawn
-box(23.9, 24.5, 43.0, 43.45, L.court, L.court + 0.01, 'mat');                                // the doormat (the green)
+add({ cx: 25.5, cy: 43.3, w: 0.46, d: 0.3, h0: L.court, h1: L.court + 0.01, rot: 8, k: 'mat' });            // the doormat (the 6th's green, 500 m²)
 // the 6th's tee: a sun lounger on the west deck (Rhys's pick: the tee looks down over the pool's corner)
 box(20.95, 21.65, 38.37, 40.32, L.court, L.court + 0.33, 'loungerframe'); box(20.97, 21.63, 38.42, 40.32, L.court + 0.33, L.court + 0.40, 'lounger');
 box(20.97, 21.63, 38.37, 38.52, L.court + 0.40, L.court + 0.75, 'lounger');   // the ball sits at its foot (40.3)
 // --- the back garden
-box(43, 46, 57, 57.05, 0, 0.2, 'timber'); box(43, 46, 59.95, 60, 0, 0.2, 'timber');
-box(43, 43.05, 57, 60, 0, 0.2, 'timber'); box(45.95, 46, 57, 60, 0, 0.2, 'timber');
-box(43.05, 45.95, 57.05, 59.95, 0, 0.06, 'sand');
-box(44.1, 45.0, 58.2, 58.8, 0.06, 0.065, 'towel');
-add({ c: [45.4, 59.5], r: 0.09, h0: 0.06, h1: 0.26, k: 'bucket' });
+export const SANDBOX = { x0: 43.5, x1: 45.4, y0: 57.65, y1: 59.55, t: 0.05, h: 0.2 };
+{ const S = SANDBOX; box(S.x0, S.x1, S.y0, S.y0 + S.t, 0, S.h, 'timber'); box(S.x0, S.x1, S.y1 - S.t, S.y1, 0, S.h, 'timber');
+  box(S.x0, S.x0 + S.t, S.y0, S.y1, 0, S.h, 'timber'); box(S.x1 - S.t, S.x1, S.y0, S.y1, 0, S.h, 'timber');
+  box(S.x0 + S.t, S.x1 - S.t, S.y0 + S.t, S.y1 - S.t, 0, 0.06, 'sand'); }
+add({ cx: 44.45, cy: 58.6, w: 1.22, d: 0.6, h0: 0.06, h1: 0.065, rot: 35, k: 'towel' });                     // the beach towel (the 7th's green, 2,600 m²)
+add({ c: [45.12, 59.28], r: 0.09, h0: 0.06, h1: 0.26, k: 'bucket' });
+add({ cx: 43.9, cy: 59.25, w: 0.3, d: 0.05, h0: 0.06, h1: 0.075, rot: -30, k: 'spade' });
 box(32, 40, 43, 47, 0, 0.05, 'decking');
 for (const x of [32.1, 35.9, 39.9]) for (const y of [43.1, 46.9]) add({ c: [x, y], r: 0.08, h0: 0.05, h1: 2.6, k: 'post' });
 box(32, 40, 43, 47, 2.6, 2.7, 'pergola', { open: true });
@@ -223,7 +232,11 @@ add({ c: [7, 54], r: 2.5, h0: -0.3, h1: -0.05, k: 'pond' });
 add({ c: [25, 12], r: 5.5, h0: 0, h1: 0.12, k: 'gravel' }); add({ c: [25, 12], r: 1.6, h0: 0.12, h1: 0.6, k: 'fountain' });
 box(40, 44, 0, 18, 0, 0.04, 'drive');
 box(10.2, 11.4, 11.1, 12.5, 0, 1.0, 'mower');                                                 // the parked mower
-box(5.2, 5.7, 31.0, 31.04, 0.0, 0.01, 'hose');                                                // placeholder: the hose's line is set on the hole
+add({ cx: 5.65, cy: 39.92, w: 3.4, d: 0.022, h0: 0, h1: 0.02, rot: 14, k: 'hose', rel: true });              // the garden hose across the 8th (a 4 ft bank)
+add({ c: [5.58, 40.14], r: 0.28, h0: -0.01, h1: -0.004, k: 'puddle', rel: true });                        // the puddle from its leaking joint, across the pinch
+add({ c: [5.2, 43.5], r: 0.035, h0: 0, h1: 0.025, k: 'sprinkler', rel: true });                          // the sprinkler head (an aim point)
+for (const [x, y, h] of [[3.6, 15.2, 0.28], [6.6, 16.9, 0.24], [9.6, 14.4, 0.3], [5.2, 12.6, 0.26], [11.9, 13.6, 0.22]]) {
+  add({ c: [x, y], r: 0.005, h0: 0, h1: h, k: 'stalk', rel: true }); add({ c: [x, y], r: 0.03, h0: h, h1: h + 0.02, k: 'dandelion', rel: true }); }
 for (const x of [3, 15, 30, 45, 53]) { add({ c: [x, 1.5], r: 0.3, h0: 0, h1: 3, k: 'trunk' }); add({ c: [x, 1.5], r: 2.6, h0: 2.5, h1: 7.5, k: 'crown' }); }
 
 /* ------------------------------------------------ roofs ------------------------------------------------ */

@@ -1,3 +1,4 @@
+import fs from 'fs';
 // node tools/review/alike.mjs <course ...|all> [--pairs]
 // Are the fairways on a course the same shape? (docs/COURSE-DESIGN.md "Sameness: the repeat budget".)
 // The other checks look at one fairway at a time, so nine fairways that each pass can still be nine copies of one
@@ -18,7 +19,7 @@ import path from 'path';
 import { createTerrain } from '../../src/course/terrain.js';
 import { loadCourse, MODULES, REPO } from './page.mjs';
 
-const PLANNED = ['emberfell', 'lostvalley', 'halcyon', 'buriedkingdom', 'wreckersreach', 'eldergrove', 'cloudrest', 'emeraldbay', 'labyrinth'];
+const PLANNED = ['emberfell', 'lostvalley', 'halcyon', 'buriedkingdom', 'wreckersreach', 'eldergrove', 'cloudrest', 'emeraldbay', 'labyrinth', 'smallhaven'];
 const N = 24, ALIKE = 0.25;
 
 const lenOf = L => L.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - L[i][0], p[1] - L[i][1]), 0);
@@ -83,7 +84,8 @@ export function distance(a, b) {
 // signatures for one course: [{ n, name, par, sig }]
 export async function courseFairways(c) {
   if (PLANNED.includes(c)) {
-    const H = await import(path.join(REPO, 'tools', c, 'holes.mjs')), S = await import(path.join(REPO, 'tools', c, 'shapes.mjs'));
+    const R = fs.existsSync(path.join(REPO, 'tools', c, 'review.mjs')) ? path.join(REPO, 'tools', c, 'review.mjs') : null;   // a course planned in another frame hands over its holes in course metres (Smallhaven)
+    const H = await import(R || path.join(REPO, 'tools', c, 'holes.mjs')), S = await import(R || path.join(REPO, 'tools', c, 'shapes.mjs'));
     // formLine: a hook is read against the straight line from tee to green, which its fairway wraps round
     return H.HOLES.filter(h => h.par > 3).map(h => { const fd = S.makeFairway(h.line, h.fw || []); return { n: h.n, name: h.name, par: h.par, sig: signature(h.formLine || h.line, (x, z) => fd(x, z) < 0) }; });
   }

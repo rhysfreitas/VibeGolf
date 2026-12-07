@@ -60,4 +60,37 @@ real, 24 m on the course), the ball at its foot end within 0.02 m real (1.2 m) o
 the camera can't see the ground just below its lip: there the pool's corner and the doormat green are in frame
 (`h6_tee`, `h6_corner`).
 
-Next: `holes.mjs` (fairways, greens, four tee sets and the tips, targets) and plan book round 1.
+## Round 1: the plan book (7 December 2026)
+
+The approved routing and hole cards drawn on the house: `node sample.mjs` (seconds), `python3 plans.py`,
+`node views.mjs b` (the book's 27 views, about 30 s), the shared review tools into `out/review.txt`
+(`cd ../review && { node relief.mjs smallhaven; node alike.mjs smallhaven; node spread.mjs smallhaven; } > ../smallhaven/out/review.txt`),
+JPEG copies (the snippet at the top of `book.mjs`), then `node book.mjs` → `out/smallhaven-plan-book-r1.pdf`
+(14 white landscape pages; `ROUND`, `DATE` in the environment).
+
+- `holes.mjs`: the course card, the tee sets (Marble, Jack, Button, Bead; the Thimble tips switched off), and each
+  hole in the house's real metres: `P(s, off)` along its line, tees (a number is s along the line, else a spot), the
+  tips, the green (`obj`: the kind in house.mjs that is the green, with an `oval` for the felt; `lawn`: lobes in course
+  metres with a fall and a bowl), pins, mown `fairway` ribbons and a first-cut `walk` from the tees outside, `cut` (the
+  8th's first cut up to the wall), `mownBox`, clippings `bunkers`, `falls` (the floor level that is penalty ground),
+  the 4th's drop zone, `teeH` (the lounger), targets (`bold`, `layup`, `from` for a second shot's decision), words
+  and card.
+- `scene.mjs`: each hole's ground as a height field (the highest top under the hole's `cap`, anything rising through
+  it a wall 2 m over the cap, the roofs outdoors), surfaces (`SURFS`; `ENGINE` maps them to physics.js: uncut is the
+  tussock lie, a fall plays as water), `solidAt` (ceilings, the chandeliers, the arcade's roof; the cushions and the
+  timbers with no soak), `overhead`. Course metres in `ground`/`surfC`, real in `stand`/`surface`.
+- `sample.mjs`: the grids (`out/grid/h<n>.bin`), the furniture's outlines, profiles, drives and approaches flown
+  with `src/physics.js` (wallSoak 0.45), the club each tee needs on the par 3s, the bold lines, the course map, and
+  the checks (`out/grid/checks.txt`: pins, tees (overhead, in sight, in frame), tips, landing widths, penalty sides,
+  forced carries).
+- `plans.py`: plans coloured by what the floor is, falls hatched red, profiles, greens, the map. `review.mjs` hands
+  the holes to the shared review tools in course metres (they now read a course's `review.mjs` when it has one).
+- `round1-notes.json`: what moved from the layout doc and the house plan, and the six open questions (page 3).
+
+What moved (to fit the cards and pass the Musts): the counter 0.7 m deep (42 m: the landing width), the island 0.25 m
+north with a placemat green, the pool table 150 ft from the shelf (the house plan had 153 yd of air) so the pin is
+the foot spot, bar stools as the 4th's forward tees, a corner cabinet for the 5th's tips, the stacks on alternate
+sides, the greens onto the approved pins, a 1.9 m sandbox, the 8th's hose and puddle where a good second finishes,
+first-cut tee boxes outside, the front lawn falling 2.2%.
+
+Next: Rhys's notes on round 1.
