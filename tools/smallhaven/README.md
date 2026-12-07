@@ -47,8 +47,8 @@ one speed, today's. Walls and furniture soak 45%, the cushions and the sandbox t
 
 Findings: floorboards read at ×60 (a plank is 7 m wide) and the rooms read vast; from Marble the 2nd is blind as
 carded (the picture on the landing is the aim); from the Bead tee at the stair head the nosing hides everything below
-(the camera is 1.55 m up, a tread's lip 10.8 m down: a ball must sit within about 10 m of the lip to see over it, so
-a raised tee is needed or all four are blind); no upper cabinets can hang over the counter's tee stretch (nothing
+(the green is 85 m down at 222 m, 21° below level; with the camera 1.55 m up and 3.2 m back, a ball must sit within
+about 0.9 m of the lip to see over it: a tee 5 m back needs a pad about 1.6 m high, 3 cm real, or all four are blind); no upper cabinets can hang over the counter's tee stretch (nothing
 overhead under 45 m); the 4th tee looks through the glass doors to the courtyard; the 5th sees through the arches to
 the hall and the stairs; from the 6th tee the pool is edge-on and right of frame; the tower is not in sight from the
 6th to 9th tees (seen from the 6th and 7th greens), so the card's landmark claims need a rethink.
