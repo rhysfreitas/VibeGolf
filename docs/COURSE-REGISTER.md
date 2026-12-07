@@ -49,7 +49,39 @@ build"); Emberfell's row stays here until its layout is approved. Check a new co
 | Eldergrove (blockout 15 November 2026; `?c=eldergrove`) | 4L The Eaves | 5 \| The Avenue | 4R The Fallen Giant | 4L The Mirror | 4L The Glade | 3 ↓ The Stair | 5L The Brook | 3 The Hollow | 4R The Hall | 36 |
 | Cloudrest (layout approved 15 November 2026; plan book round 1 the same night; a playable blockout 16 November, `?c=cloudrest`) | 4R The Overlook | 3 The Balcony | 5L ↓ The Hanging Valley | 3 The Needle (the drop, −18 m) | 4L The Broken Ridge | 5R ↑ The Stair | 3 The Alcove | 5L The Tea Terraces | 4S ↓ The Descent | 36 |
 | The Labyrinth (layout approved 15 November 2026; plan book round 1 in `tools/labyrinth/`) | 5L The Gate | 4 \| The Long Corridor | 4L (or R) The Elbow | 4R The Cistern | 3 The Tower Court | 4R The Hanging Garden | 3 The Two Doors | 3 ↓ The Parapet (the drop, −28 m) | 5R ↓ The Way Out | 35 |
+| Smallhaven (layout approved 6 December 2026; `claude/smallhaven-layout.md`) | 4L The Pins | 3 ↓ The Landing (the drop, −85 m) | 4L The Counter | 3 Eight Ball | 4R The Atlas | 4R The Deep End | 4R The Sandbox | 5L The Long Stripe | 4L The Mower | 35 |
 | Emerald Bay (layout approved 15 November 2026; re-laid on whole islands, layout round 3 approved 24 November, plan book rounds 2-8 on 24-27 November, `tools/emeraldbay/`; the blockout `?c=emeraldbay` is round 7's, round 8's beaches, cenote and wall features not yet built) | 5 The Village (stepped down) | 3 The Drop (the drop, −56 m) | 3 The Tongue | 5L The Coves | 4R The Sandbar (perched green) | 4L The Gap | 4R d The Overhang | 3 The Stack | 5L The Hong (over the sea to a triangular tidal island fairway, or three shots past a gap) | 36 |
+
+- Smallhaven (Rhys's idea and picks, 2-6 December 2026; `claude/smallhaven-layout.md`, `claude/brief-smallhaven.md`
+  and `claude/house-course-house-plan.md` in the project; `tools/smallhaven/`): the Toy Room grown into a course, "a
+  small view inside a bigger world": you are about an inch tall in a Spanish/California courtyard house on a sunny
+  afternoon, the house at about ×60 (1 m real = 60 m of course; Golf Bowling stays ×30). Found golf: no dressing beyond
+  a flag, nothing moves in play. Its logic: **everything is what it is, sixty times bigger**: hard floors, stone and
+  decking are firm fairway; rugs and the mower's stripe fairway; carpet and matting rough; uncut lawn a hack-out,
+  always found; flour and sand bunkers; felt, mats, a towel and an atlas greens; water a stroke; **a fall** off a
+  counter, a table or through a rail a stroke and a drop where it left; walls and furniture give the ball back to the
+  floor below. Five holes in the house (the kid's room upstairs, down the stairs, the kitchen, the games room, the
+  study), four outside (the courtyard pool, the play corner, the west side yard, the front lawn to the parked mower,
+  which stands in for the clubhouse). Par 35, 4 3 4 3 4 4 4 5 4, the first course with one par 5; 3,460 yd; tees
+  Marble, Jack, Button, Bead, Thimble tips (switched off). 1 The Pins 4 410 (fan, crest and run round the bed, an 80°
+  bend), 2 The Landing 3 245 (the course's one drop par 3: straight down the top flight to the landing, 280 ft; a Dell,
+  blind at a picture on the wall; past real golf), 3 The Counter 4 340 (broken: along a 41 yd counter, the tight hole,
+  then a 70 yd gap 180 ft deep to the island; a serving plank the way round; valley carry), 4 Eight Ball 3 190 (level
+  across 150 ft of air to the pool table; the cushions as The Wall, six pockets), 5 The Atlas 4 375 (scalloped
+  between book stacks to a green on an open atlas 23 ft up; Biarritz; perched green), 6 The Deep End 4 425 (hook round
+  the corner of the swimming pool; Cape; the reveal, out into the sun), 7 The Sandbox 4 395 (strip to a beach towel
+  inside 40 ft timber walls; Sleepers; 11,600 m² of sand, past real golf), 8 The Long Stripe 5 610 (hourglass,
+  hillside bench down the side yard, the hose across the pinch; Long; go or lay up), 9 The Mower 4 470 (funnel,
+  fall-away to the green beside the mower). Classics Dell (2, new), Biarritz (5), Cape (6), Long (8). Set pieces the
+  wall (4, the cushions) and sleepers (7), both never used. Decisions 6 (bite off), 8 (go or lay up). Bold height forms
+  3 (valley carry, new to the checks) and 8 (hillside bench); one drop par 3 (2). Landmarks the tower (played inside at
+  2; seen from 6, 7, 8, 9), the swimming pool (through glass from 2 and 3; played at 6), the mower (from 8's green and
+  all of 9); the reveal stepping out into the sun on the 6th tee. New: a valley carry, a par 3 level across a gulf, a
+  causeway to play along (the plank), a green behind a wall, cushions that play, a staircase as a hole, a fall as a
+  penalty, a course on two floors, one par 5. Borrowed from the over-used list (two): a tee shot off a height (2), a
+  chasm beside the fairway (3). No waterfall, punchbowl, bridge in play or climb to the clubhouse; finishes down the
+  front lawn to the mower. Same par as another course on six holes at most (Halcyon Ring, Cloudrest; checked by script
+  over all fourteen in the concept chat).
 
 - Emerald Bay (Rhys's picks, 14-15 November 2026; `claude/emerald-bay-layout.md`, `claude/brief-emerald-bay.md` and
   `claude/brief-addendum-emerald-bay-look.md` in the project; `tools/emeraldbay/`): the first tropical course, an
