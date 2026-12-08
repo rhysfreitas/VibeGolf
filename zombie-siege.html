@@ -23,10 +23,9 @@
 .zs-fence[data-level="bad"] .zs-bar i { background: linear-gradient(90deg, #ff3a3a, #ff6a4a); animation: zsPulse 0.8s ease-in-out infinite; }
 .zs-fence b { font-size: 14px; min-width: 3.2ch; text-align: right; }
 @keyframes zsPulse { 50% { opacity: 0.55; } }
-.zs-map { width: 116px; height: 190px; padding: 4px; cursor: crosshair; }
-.zs-map canvas { display: block; width: 100%; height: 100%; }
-@media (min-height: 560px) and (min-width: 900px) { .zs-map { width: 150px; height: 250px; } .zs-bar { width: 220px; } }
-@media (max-width: 760px) and (orientation: landscape) { .zs-map { width: 100px; height: 170px; } .zs-bar { width: 96px; } .zs-fence { padding: 5px 9px; gap: 6px; } }
+.zs-map { cursor: crosshair; } /* placed and sized by .vg-map (shared.css) */
+@media (min-height: 560px) and (min-width: 900px) { .zs-bar { width: 220px; } }
+@media (max-width: 760px) and (orientation: landscape) { .zs-bar { width: 96px; } .zs-fence { padding: 5px 9px; gap: 6px; } }
 </style>
 </head>
 <body>

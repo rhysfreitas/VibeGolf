@@ -201,12 +201,10 @@ function animateBursts(dt) {
 const fp = createFlightPlanMonitor(world);
 let mapGeo = null, fpDirty = true;
 // where the screen sits: under the top-right tools, the size the corner map is in other games
-function fpRect() {
-  const tools = kit.els.lmBtn.closest('.mg-tools').getBoundingClientRect(), vw = stage.clientWidth, vh = stage.clientHeight;
-  let w = 128, h = 186;
-  if (vh >= 560 && vw >= 900) { w = 170; h = 240; } else if (vw <= 760 && vw > vh) { w = 112; h = 164; }
-  return { left: tools.right - 14 - w, top: tools.bottom + 14, w, h };
-}
+// the monitor stands in the map's slot, the same box as every mode's map (.vg-map in shared.css), read off a hidden probe
+const mapSlot = document.createElement('div'); mapSlot.className = 'vg-map'; mapSlot.style.cssText = 'visibility:hidden;pointer-events:none'; document.body.appendChild(mapSlot);
+// the screen inside the slot: the bezel stands 6 px round it (and 4 more under it), turned a little on its yaw
+function fpRect() { const q = mapSlot.getBoundingClientRect(); return { left: q.left + 8, top: q.top + 6, w: Math.round(q.width - 16), h: Math.round(q.height - 16) }; }
 function placeMonitor() { const r = fpRect(); if (r.w !== fp.w || r.h !== fp.h) fpDirty = true; fp.layout(r); if (fpDirty) { fpDirty = false; drawMap(cur.mapShot); } }
 // tap the top view: the next simulated shot goes to that spot (club, swing length and direction worked out)
 renderer.domElement.addEventListener('click', e => {
@@ -231,12 +229,18 @@ function drawMap(shot) {
   for (let y = 0; y < H; y += 12) { g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(W, y + 0.5); g.stroke(); }
   const hh = 15, fh = 14, y0 = hh, y1 = H - fh;
   g.fillStyle = 'rgba(54,226,255,0.14)'; g.fillRect(0, 0, W, hh);
-  g.font = `700 9px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#7fe9ff';
-  g.fillText('FLIGHT PLAN', 5, hh / 2 + 0.5);
-  g.textAlign = 'right'; g.fillStyle = '#ffd257'; g.fillText(cur.shape ? SHAPES[cur.shape].name.toUpperCase() : '', W - 5, hh / 2 + 0.5);
+  // the monitor is the size of every mode's map now, so the header and footer shrink (or shorten) to fit its width
+  const shapeTxt = cur.shape ? SHAPES[cur.shape].name.toUpperCase() : '';
+  let fs = 9, head = 'FLIGHT PLAN';
+  const fits = () => { g.font = `700 ${fs}px ${FONT}`; return g.measureText(head).width + g.measureText(shapeTxt).width + 14 <= W; };
+  while (!fits() && fs > 7) fs -= 0.5;
+  if (!fits()) { head = 'PLAN'; fs = 8; fits(); }
+  g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#7fe9ff';
+  g.fillText(head, 5, hh / 2 + 0.5);
+  g.textAlign = 'right'; g.fillStyle = '#ffd257'; g.fillText(shapeTxt, W - 5, hh / 2 + 0.5);
   const st = cur.status || { text: 'STANDBY', color: '#7fe9ff' };
   g.fillStyle = 'rgba(54,226,255,0.08)'; g.fillRect(0, y1, W, fh);
-  g.textAlign = 'center'; g.fillStyle = st.color; g.font = `700 8.5px ${FONT}`; g.fillText(st.text, W / 2, y1 + fh / 2 + 0.5);
+  g.textAlign = 'center'; g.fillStyle = st.color; let ff = 8.5; g.font = `700 ${ff}px ${FONT}`; while (g.measureText(st.text).width > W - 6 && ff > 6) { ff -= 0.5; g.font = `700 ${ff}px ${FONT}`; } g.fillText(st.text, W / 2, y1 + fh / 2 + 0.5);
   mapGeo = null;
   if (rings.length) {
     const ref = cur.ref, flight = p => -p[2];

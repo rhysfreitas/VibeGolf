@@ -32,7 +32,7 @@ const kit = createKit({
 const livesEl = document.createElement('div'); livesEl.className = 'ih-lives glass';
 document.getElementById('mg').appendChild(livesEl);
 function renderLives() { livesEl.innerHTML = `<span class="lbl">Lives</span>${Array.from({ length: LIVES }, (_, i) => `<i class="${i < G.lives ? 'on' : ''}">●</i>`).join('')}<span class="ih-hop">Island <b>${G.hop + 1}</b></span>`; }
-const mapWrap = document.createElement('div'); mapWrap.className = 'ih-map glass';
+const mapWrap = document.createElement('div'); mapWrap.className = 'ih-map vg-map glass';
 mapWrap.innerHTML = '<canvas aria-label="Island map. Tap an island to aim at it."></canvas>';
 document.querySelector('#mg .mg-tr').appendChild(mapWrap);
 const mapCv = mapWrap.querySelector('canvas');

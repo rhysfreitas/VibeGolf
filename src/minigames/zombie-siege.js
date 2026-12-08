@@ -159,7 +159,7 @@ function renderFence() {
   fenceBar.querySelector('b').textContent = Math.ceil(f * 100) + '%';
   fenceBar.dataset.level = f > 0.6 ? 'ok' : f > 0.3 ? 'warn' : 'bad';
 }
-const mapWrap = document.createElement('div'); mapWrap.className = 'zs-map glass';
+const mapWrap = document.createElement('div'); mapWrap.className = 'zs-map vg-map glass';
 mapWrap.innerHTML = '<canvas aria-label="Field map. Tap to pick a target."></canvas>';
 document.querySelector('#mg .mg-tr').appendChild(mapWrap);
 const mapCv = mapWrap.querySelector('canvas');

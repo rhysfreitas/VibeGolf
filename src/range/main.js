@@ -754,7 +754,7 @@ function renderPics() {
   if (det && mine.length) parts.topRight.push(SP.pastShotsFigure(mine.map(o => ({ n: o.s.n, idx: o.i, total: o.s.r.totalDown, side: o.s.r.offline, shank: !!o.s.shank })).reverse(), { selected: selIdx, from: pics.from, clubLabel: CLUBS[state.club].id.toUpperCase() }));
   const ready = state.phase === 'idle' && (tool.on || launchMonitor.live);
   parts.bottom.push(SP.clubLabel(CLUBS[state.club].name, ready ? 'ready' : 'wait'));
-  const c = SP.compose(parts, W, H, { pad: SP.safePad() });
+  const c = SP.compose(parts, W, H, { pad: SP.safePad(), slot: SP.mapSlot() });
   picsEl.setAttribute('viewBox', c.viewBox); picsEl.innerHTML = c.svg;
 }
 // a past shot brought back: every figure, its tracer bright, its dot filled (a new swing goes back to the newest)

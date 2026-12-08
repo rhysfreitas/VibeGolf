@@ -85,7 +85,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 function stampLetter(i) { const el = [...HB.players.querySelectorAll(`[data-p="${i}"] .lt i.on`)].pop(); if (el) el.classList.add('stamp'); }
 
 /* ===================== map: the street from above ===================== */
-const mapWrap = document.createElement('div'); mapWrap.className = 'ho-map glass';
+const mapWrap = document.createElement('div'); mapWrap.className = 'ho-map vg-map glass';
 mapWrap.innerHTML = '<canvas aria-label="Street map. Tap a target to call it."></canvas>';
 document.querySelector('#mg .mg-tr').appendChild(mapWrap);
 const mapCv = mapWrap.querySelector('canvas');

@@ -311,7 +311,8 @@ export function mapYardsFigure(items, { x, top = 0, bottom = 1e9, size = 13 } = 
 /* ---------- top right: the top view ---------- */
 // Distance arcs, this club's shots as dots, the latest (or the selected one) filled, and its path; shanks as a red
 // cross. line is the short line under it ("Flat · calm ›"), which opens the conditions fly-out.
-export const TOPVIEW = { x0: 744, y0: 56, w: 88, h: 138, ox: 788, oy: 170 };
+// the same box as every mode's map (.vg-map in shared.css: 12 px in from the right, 50 down, 104 x 144 at 844 x 390)
+export const TOPVIEW = { x0: 728, y0: 50, w: 104, h: 144, ox: 780, oy: 164 };
 export function topViewFigure(shots, { selected = -1, line = '', lefty = false } = {}) {
   const T = TOPVIEW, far = Math.max(140, ...shots.map(s => s.total || 0)) * 1.08, ky = (T.oy - T.y0 - 12) / far, kx = Math.min(ky * 1.6, 1.6);
   const P = (along, lat) => [T.ox + clamp(lat * kx, -T.w / 2 + 4, T.w / 2 - 4), T.oy - along * ky];
@@ -344,7 +345,7 @@ export function topViewFigure(shots, { selected = -1, line = '', lefty = false }
 /* ---------- left of the top view (detailed): past shots ---------- */
 // This club's shots, newest first: shot number, total, miss. About five show; the list scrolls by `from`. The shown
 // row has an outline; a shank row is red with a cross.
-export const PAST = { x0: 646, x1: 736, y0: 70, row: 22, rows: 5 };
+export const PAST = { x0: 628, x1: 718, y0: 70, row: 22, rows: 5 };
 export function pastShotsFigure(rows, { selected = -1, from = 0, clubLabel = '' } = {}) {
   const P = PAST;
   let s = text(P.x1 - 2, P.y0 - 8, `${esc(clubLabel)} · TOTAL · SIDE`, { size: 8.5, weight: 500, op: 0.8, anchor: 'end', ls: 1 });
@@ -423,7 +424,7 @@ export function clubLabel(name, status = 'ready', { cx = 422, y = 376 } = {}) {
 /* ---------- putting it on a screen ---------- */
 // parts: { left: [svg...], right: [...], topRight: [...], bottom: [...] } in the 844 x 390 frame's coordinates.
 // Returns the overlay's inner SVG and its viewBox for a w x h screen.
-export function compose(parts, w, h, { pad = {}, scrim = true } = {}) {
+export function compose(parts, w, h, { pad = {}, scrim = true, slot = null } = {}) {
   // pad (screen px): l and r push the corner groups in from the sides, b lifts them, bc lifts the centre one (the club
   // label clears the home indicator); the shade runs edge to edge under it all, so nothing reads as a box
   const k = scaleFor(w, h), W = w / k, H = h / k, dy = H - FRAME.h, dx = W - FRAME.w;
@@ -431,7 +432,11 @@ export function compose(parts, w, h, { pad = {}, scrim = true } = {}) {
   let s = DEFS + (scrim ? `<rect y="${n(H - 120)}" width="${n(W)}" height="120" fill="url(#spScrim)" class="pv-scrim"/>` : '');
   if (parts.left?.length) s += `<g transform="translate(${n(l)},${n(dy - b)})">${parts.left.join('')}</g>`;
   if (parts.right?.length) s += `<g transform="translate(${n(dx - r)},${n(dy - b)})">${parts.right.join('')}</g>`;
-  if (parts.topRight?.length) s += `<g transform="translate(${n(dx - r)},${n(t)})">${parts.topRight.join('')}</g>`;
+  if (parts.topRight?.length) { // the top view (and what hangs off it) into the map's slot when given (screen px, mapSlot()), else the corner
+    const T = TOPVIEW, sc = slot ? slot.width / k / T.w : 1;
+    const tf = slot ? `translate(${n(slot.left / k - sc * T.x0)},${n(slot.top / k - sc * T.y0)}) scale(${n(sc)})` : `translate(${n(dx - (pad.tr ?? pad.r ?? 0) / k)},${n(t)})`;
+    s += `<g transform="${tf}">${parts.topRight.join('')}</g>`;
+  }
   if (parts.topLeft?.length) s += `<g transform="translate(${n(l)},${n(t)})">${parts.topLeft.join('')}</g>`;
   if (parts.bottom?.length) s += `<g transform="translate(${n(dx / 2)},${n(dy - bc)})">${parts.bottom.join('')}</g>`;
   if (parts.center?.length) s += `<g transform="translate(${n(dx / 2)},${n(dy / 2)})">${parts.center.join('')}</g>`;
@@ -440,11 +445,19 @@ export function compose(parts, w, h, { pad = {}, scrim = true } = {}) {
 }
 // The safe-area insets in px (a probe element padded with env()), for compose's pad: the pictures go out toward the
 // screen's corners, only part way into the side insets (rounded corners), the club label above the home indicator.
+// The map's slot on this screen (.vg-map in shared.css, read off a hidden probe), so the range's top view sits exactly
+// where every other mode's map does.
+let slotProbe = null;
+export function mapSlot() {
+  if (typeof document === 'undefined') return null;
+  if (!slotProbe) { slotProbe = document.createElement('div'); slotProbe.className = 'vg-map'; slotProbe.style.cssText = 'visibility:hidden;pointer-events:none'; document.body.appendChild(slotProbe); }
+  const q = slotProbe.getBoundingClientRect(); return q.width ? { left: q.left, top: q.top, width: q.width, height: q.height } : null;
+}
 let probe = null;
 export function safePad() {
   if (typeof document === 'undefined') return {};
   if (!probe) { probe = document.createElement('div'); probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)'; document.body.appendChild(probe); }
   const cs = getComputedStyle(probe), px = v => parseFloat(v) || 0;
   const L = px(cs.paddingLeft), R = px(cs.paddingRight), B = px(cs.paddingBottom), T = px(cs.paddingTop);
-  return { l: L * 0.4, r: R * 0.4, b: B * 0.25, bc: B, t: T };
+  return { l: L * 0.4, r: R * 0.4, tr: Math.max(0, R - 12), b: B * 0.25, bc: B, t: T };
 }
