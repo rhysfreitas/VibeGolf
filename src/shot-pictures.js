@@ -414,11 +414,27 @@ export function windFigure({ mph = 0, from = 0, effect = '' } = {}) {
 /* ---------- the club label ---------- */
 // Below the ball: a status dot (green: a swing is taken now; amber: setting up, or the R10 link is down) and the
 // club's name. Tapping it chooses the club.
+// A club's short name for the label under the ball: 'Pitching wedge' -> 'PW', '7 iron' -> '7i', 'Driver' -> 'DR'
+// (ids such as '7i' or 'PW' pass through; a trailing ' ✓' is kept)
+export function clubShort(name) {
+  const m = String(name).match(/^(.*?)(\s*✓)?$/), base = m[1].trim(), tick = m[2] ? ' ✓' : '';
+  const L = base.toLowerCase(); let k;
+  if (L === 'driver') k = 'DR';
+  else if (L === 'putter') k = 'PT';
+  else if (L === 'hybrid') k = 'HY';
+  else if (/^(\d+)\s*iron$/.test(L)) k = L.match(/^\d+/)[0] + 'i';
+  else if (/^(\d+)\s*wood$/.test(L)) k = L.match(/^\d+/)[0] + 'W';
+  else if (/^(\d+)\s*hybrid$/.test(L)) k = L.match(/^\d+/)[0] + 'H';
+  else if (/^(pitching|gap|sand|lob|approach)\s+wedge$/.test(L)) k = L[0].toUpperCase() + 'W';
+  else k = base;
+  return k + tick;
+}
 export function clubLabel(name, status = 'ready', { cx = 422, y = 376 } = {}) {
+  name = clubShort(name);
   const w = String(name).length * 6.6 + 10;
   return `<g class="pv pv-club pv-tap"><rect x="${n(cx - w / 2 - 16)}" y="${y - 14}" width="${n(w + 30)}" height="20" fill="transparent"/>`
     + `<circle cx="${n(cx - w / 2 - 6)}" cy="${y - 3.5}" r="3.6" fill="${status === 'ready' ? COLORS.ready : COLORS.wait}" stroke="rgba(0,0,0,.5)" class="pv-dot pv-${status}"/>`
-    + text(cx + 4, y, esc(name).toUpperCase(), { size: 10.5, weight: 600, op: 0.9, anchor: 'middle', ls: 1.4 }) + '</g>';
+    + text(cx + 4, y, esc(name), { size: 10.5, weight: 600, op: 0.9, anchor: 'middle', ls: 1.4 }) + '</g>';
 }
 
 /* ---------- putting it on a screen ---------- */

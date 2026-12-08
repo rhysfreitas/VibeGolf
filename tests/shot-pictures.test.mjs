@@ -109,7 +109,9 @@ test('address: the lie (level, slope, effect) and the wind (calm in a dotted rin
 
 test('the club label: green when a swing is taken now, amber otherwise', () => {
   assert.match(P.clubLabel('7 iron', 'ready'), new RegExp(`fill="${P.COLORS.ready}"`)); assert.match(P.clubLabel('7 iron', 'wait'), new RegExp(`fill="${P.COLORS.wait}"`));
-  assert.match(P.clubLabel('7 iron'), />7 IRON</);
+  assert.match(P.clubLabel('7 iron'), />7i</);
+  assert.equal(P.clubShort('Pitching wedge'), 'PW'); assert.equal(P.clubShort('Lob wedge ✓'), 'LW ✓'); assert.equal(P.clubShort('Driver'), 'DR');
+  assert.equal(P.clubShort('3 wood'), '3W'); assert.equal(P.clubShort('Hybrid'), 'HY'); assert.equal(P.clubShort('9i'), '9i');
 });
 
 test('compose: the frame at 844 x 390, shrunk on a 667 x 375 phone, grown on a desktop; corners kept', () => {
