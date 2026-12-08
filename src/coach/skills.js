@@ -23,7 +23,7 @@ export const TEST_NEED = 5;      // ... with this many in the goal
 
 const mean = a => a.reduce((s, v) => s + v, 0) / (a.length || 1);
 const median = a => { const b = [...a].sort((x, y) => x - y), n = b.length; return n ? (n % 2 ? b[(n - 1) / 2] : (b[n / 2 - 1] + b[n / 2]) / 2) : 0; };
-const IRONS = ['5i', '7i', '9i', 'PW'];
+const IRONS = ['4i', '5i', '6i', '7i', '8i', '9i', 'PW'];
 
 // peak height (ft) and carry (yd) of the shot, from the flight model
 export function flightOf(shot) {
@@ -115,7 +115,7 @@ export const SKILLS = {
   flight: {
     id: 'flight', name: 'Flight it high or low', blurb: 'Knockdowns and high soft shots, against your normal flight.',
     options: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }],
-    clubs: ['5i', '7i', '9i', 'PW', 'SW', 'HY'], defaultClub: '7i', needsStock: true,
+    clubs: ['4i', '5i', '6i', '7i', '8i', '9i', 'PW', 'GW', 'SW', 'HY'], defaultClub: '7i', needsStock: true,
     title: o => (o === 'low' ? 'Hit it low' : 'Hit it high'),
     sub: o => (o === 'low' ? 'A knockdown: ball back, hands ahead and a shorter finish. It launches lower and peaks well below your normal shot.' : 'A high, soft shot: ball forward, let the club release and finish high. It launches higher and peaks above your normal shot.'),
     cue: o => (o === 'low' ? 'Ball back, hands ahead, short finish' : 'Ball forward, release it, finish high'),
@@ -164,7 +164,7 @@ export const SKILLS = {
   wedges: {
     id: 'wedges', name: 'Wedge distance control', blurb: "Three swing lengths with your wedges, each to its own number.",
     options: [{ id: 'nine', name: "9 o'clock" }, { id: 'ten30', name: '10:30' }, { id: 'full', name: 'Full' }],
-    clubs: ['PW', 'SW', '9i'], defaultClub: 'PW', needsStock: true,
+    clubs: ['PW', 'GW', 'SW', 'LW', '9i'], defaultClub: 'PW', needsStock: true,
     title: o => `Wedges: ${o === 'nine' ? "9 o'clock" : o === 'ten30' ? '10:30' : 'full'} swings`,
     sub: o => (o === 'full' ? 'The same full swing every time, for the same carry.' : `Swing back until the lead arm points at ${o === 'nine' ? "9 o'clock" : '10:30'}, then through at the same pace. The length sets the distance, not the effort.`),
     cue: o => (o === 'full' ? 'Same length, same tempo' : 'Length sets distance, same tempo'),

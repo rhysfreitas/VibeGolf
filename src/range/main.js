@@ -51,7 +51,8 @@ landRing.visible = restDisc.visible = false; scene.add(landRing, restDisc);
 // Every shot leaves a tracer. The newest is bright; older ones fade back but stay on screen
 // so you can read dispersion the way a Toptracer bay shows it.
 const TRACERS = ['#ff5a36', '#f5c542', '#7fd3ff', '#f1eee3', 'club'];
-const CLUB_COLORS = ['#ff6b4a', '#ff9f43', '#ffd36e', '#c5e478', '#7fe0b0', '#7fd3ff', '#9fa8ff', '#e09cff'];
+// one colour a club, round the wheel from the driver's coral to the lob wedge's violet
+const CLUB_COLORS = CLUBS.map((c, i) => `hsl(${Math.round(10 + i * 290 / (CLUBS.length - 1))}, 90%, 68%)`);
 const tracers = []; // newest first: { core, glow, club, apex }
 const PR = () => renderer.getPixelRatio(); // line widths are in device pixels
 const tracerColor = club => state.tracer === 'club' ? CLUB_COLORS[club] : state.tracer;
@@ -98,7 +99,7 @@ function clearRef() { refLine.visible = refRing.visible = false; }
 
 /* ===================== state ===================== */
 const state = {
-  club: 4, shotData: null, variance: true, tempF: 72, altFt: 0, lift: 1, drag: 1,
+  club: CLUBS.findIndex(c => c.id === '7i'), shotData: null, variance: true, tempF: 72, altFt: 0, lift: 1, drag: 1,
   camMode: 'tracer', sunKey: 'golden', tracer: TRACERS[1], tracerKeep: 10, sound: true, pending: null,
   flight: null, t: 0, phase: 'idle', restTimer: 0, shots: [], seq: 0,
   cond: { ...COND0 },  // the range's lie and conditions (the fly-out; temperature and altitude are tempF/altFt above)
@@ -843,7 +844,7 @@ $('btnPractice').onclick = openPractice;
 /* ===================== boot ===================== */
 setSun('golden');
 resize();
-envFmt(); renderClubs(); loadClub(4);
+envFmt(); renderClubs(); loadClub(state.club);
 updateAddress(); camState.pos.copy(ADDRESS.pos); camState.look.copy(ADDRESS.look); camState.fov = baseFov(ADDRESS.fov);
 requestAnimationFrame(t => { last = t; frame(t); });
 document.fonts && document.fonts.ready.then(() => world.refreshSigns());

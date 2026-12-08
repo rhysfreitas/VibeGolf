@@ -8,8 +8,8 @@
 //                            (short, long, left, right of where you aimed), penalties, by club
 //   compare(bag, course)     where a club plays differently on the course than in practice
 
-export const CLUB_ORDER = ['DR', '3W', 'HY', '5i', '7i', '9i', 'PW', 'SW'];
-export const CLUB_NAMES = { DR: 'Driver', '3W': '3 wood', HY: 'Hybrid', '5i': '5 iron', '7i': '7 iron', '9i': '9 iron', PW: 'Pitching wedge', SW: 'Sand wedge' };
+export const CLUB_ORDER = ['DR', '3W', '5W', 'HY', '4i', '5i', '6i', '7i', '8i', '9i', 'PW', 'GW', 'SW', 'LW'];
+export const CLUB_NAMES = { DR: 'Driver', '3W': '3 wood', '5W': '5 wood', HY: 'Hybrid', '4i': '4 iron', '5i': '5 iron', '6i': '6 iron', '7i': '7 iron', '8i': '8 iron', '9i': '9 iron', PW: 'Pitching wedge', GW: 'Gap wedge', SW: 'Sand wedge', LW: 'Lob wedge' };
 export const PER_CLUB = 40;
 export const MIN_SHOTS = 3;   // fewer than this and a club shows as "not enough shots"
 

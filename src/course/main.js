@@ -27,6 +27,7 @@ import { lefty, testMode, picsDetail } from '../prefs.js';
 import { clubTrust } from '../coach/trust.js';
 import { CLUB_DELIVERY } from '../range/shot-detail.js';
 import { bagStats } from '../mygame/stats.js';
+import { CLUBS } from '../world/clubs.js';
 
 THREE.ColorManagement.legacyMode = false;
 
@@ -79,16 +80,7 @@ document.title = COURSE.name;
 /* ===================== the course ===================== */
 // World units are metres; each hole has its own frame with the tee near the origin and play heading -z.
 const M_PER_YD = 0.9144;
-const CLUBS = [
-  { id: 'DR', name: 'Driver', Speed: 167, VLA: 10.9, TotalSpin: 2686, tee: true },
-  { id: '3W', name: '3 wood', Speed: 158, VLA: 9.2, TotalSpin: 3655, tee: true },
-  { id: 'HY', name: 'Hybrid', Speed: 146, VLA: 10.2, TotalSpin: 4437 },
-  { id: '5i', name: '5 iron', Speed: 132, VLA: 12.1, TotalSpin: 5361 },
-  { id: '7i', name: '7 iron', Speed: 120, VLA: 16.3, TotalSpin: 7097 },
-  { id: '9i', name: '9 iron', Speed: 109, VLA: 20.4, TotalSpin: 8647 },
-  { id: 'PW', name: 'Pitching wedge', Speed: 102, VLA: 24.2, TotalSpin: 9304 },
-  { id: 'SW', name: 'Sand wedge', Speed: 76, VLA: 31, TotalSpin: 9800 },
-];
+// the full bag: src/world/clubs.js (shared with the range)
 const POWERS = [{ k: 1, label: 'Full' }, { k: 0.8, label: '¾' }, { k: 0.6, label: '½' }, { k: 0.4, label: '¼' }, { k: 0.26, label: 'Chip' }];
 
 

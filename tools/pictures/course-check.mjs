@@ -1,5 +1,5 @@
 // The picture bar on the course, headlessly: node tools/pictures/course-check.mjs [--c=aerie,redmesa|all] [--w=844 --h=390]
-// [--test=0] [--detail=1] [--tag=]. For each course: address on the 1st tee, a live shot in flight, at rest (the shot
+// [--test=0] [--detail=1] [--tag=] [--views=address,strip,...]. For each course: address on the 1st tee, a live shot in flight, at rest (the shot
 // kept), the next address with the ask, and the green. Writes tools/review/out/pics_course_<course>_<view>[_tag].png.
 import { createRequire } from 'module'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -23,6 +23,7 @@ for (const c of list) {
   await pg.goto(`http://vibegolf.local/course.html?c=${c}`); await pg.waitForSelector('#suGo:not([hidden])', { state: 'attached' }); await pg.waitForTimeout(800);
   await pg.click('#suGo'); await pg.waitForTimeout(300); await pg.evaluate(() => { const s = document.getElementById('skip'); if (s && !s.hidden) s.click(); });
   await pg.evaluate(() => __advance(1.5, 3)); await pg.waitForTimeout(200); await snap('address');
+  if (views.includes('strip')) { await pg.evaluate(() => document.querySelector('#pics .pv-club').dispatchEvent(new MouseEvent('click', { bubbles: true }))); await pg.waitForTimeout(200); await snap('strip'); await pg.evaluate(() => { document.getElementById('clubStrip').hidden = true; }); }
   const par3 = await pg.evaluate(() => window.__state && window.__state.club > 2);
   await live(par3 ? { Speed: 118, VLA: 16.8, HLA: 1.1, TotalSpin: 6900, SpinAxis: 3.2, Club: { Speed: 89, Path: -1.8, FaceToTarget: 1.4, AngleOfAttack: -4.4 } }
     : { Speed: 160, VLA: 12.5, HLA: -1.2, TotalSpin: 2700, SpinAxis: -4, Club: { Speed: 108, Path: 2.1, FaceToTarget: 0.4, AngleOfAttack: 1.5 } });

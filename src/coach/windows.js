@@ -11,22 +11,30 @@
 
 import { simulate } from '../physics.js';
 
-// ball mph, launch deg, spin rpm, smash, attack deg (TrackMan tour averages; SW is a partial)
+// ball mph, launch deg, spin rpm, smash, attack deg (TrackMan tour averages driver to PW; the wedges below it full swings
+// gapped about 16 yd apart, as in src/world/clubs.js)
 export const CLUB_REF = {
   DR: { speed: 167, vla: 10.9, spin: 2686, smash: 1.49, aoa: -1.3, kind: 'driver' },
   '3W': { speed: 158, vla: 9.2, spin: 3655, smash: 1.48, aoa: -2.9, kind: 'wood' },
+  '5W': { speed: 152, vla: 9.4, spin: 4350, smash: 1.47, aoa: -3.1, kind: 'wood' },
   HY: { speed: 146, vla: 10.2, spin: 4437, smash: 1.46, aoa: -3.3, kind: 'wood' },
+  '4i': { speed: 137, vla: 11.0, spin: 4836, smash: 1.42, aoa: -3.2, kind: 'iron' },
   '5i': { speed: 132, vla: 12.1, spin: 5361, smash: 1.38, aoa: -3.1, kind: 'iron' },
+  '6i': { speed: 127, vla: 14.1, spin: 6231, smash: 1.36, aoa: -3.7, kind: 'iron' },
   '7i': { speed: 120, vla: 16.3, spin: 7097, smash: 1.33, aoa: -4.3, kind: 'iron' },
+  '8i': { speed: 115, vla: 18.1, spin: 7998, smash: 1.31, aoa: -4.5, kind: 'iron' },
   '9i': { speed: 109, vla: 20.4, spin: 8647, smash: 1.28, aoa: -4.7, kind: 'iron' },
   PW: { speed: 102, vla: 24.2, spin: 9304, smash: 1.23, aoa: -5.0, kind: 'wedge' },
-  SW: { speed: 76, vla: 31, spin: 9800, smash: 1.15, aoa: -5.0, kind: 'wedge' },
+  GW: { speed: 94, vla: 26.5, spin: 9450, smash: 1.19, aoa: -5.0, kind: 'wedge' },
+  SW: { speed: 84, vla: 29.5, spin: 9700, smash: 1.15, aoa: -5.0, kind: 'wedge' },
+  LW: { speed: 74, vla: 33, spin: 9900, smash: 1.12, aoa: -5.0, kind: 'wedge' },
 };
 // attack-angle window and smash floor don't scale with speed
 export const FIXED = {
-  DR: { aoa: [-2, 5], smashMin: 1.44 }, '3W': { aoa: [-3, 1], smashMin: 1.42 }, HY: { aoa: [-4, 0], smashMin: 1.38 },
-  '5i': { aoa: [-5, -1], smashMin: 1.33 }, '7i': { aoa: [-6, -2], smashMin: 1.3 }, '9i': { aoa: [-6, -2], smashMin: 1.25 },
-  PW: { aoa: [-7, -2], smashMin: 1.2 }, SW: { aoa: [-7, -1], smashMin: 1.1 },
+  DR: { aoa: [-2, 5], smashMin: 1.44 }, '3W': { aoa: [-3, 1], smashMin: 1.42 }, '5W': { aoa: [-4, 0], smashMin: 1.41 }, HY: { aoa: [-4, 0], smashMin: 1.38 },
+  '4i': { aoa: [-5, -1], smashMin: 1.35 }, '5i': { aoa: [-5, -1], smashMin: 1.33 }, '6i': { aoa: [-5, -1], smashMin: 1.31 }, '7i': { aoa: [-6, -2], smashMin: 1.3 },
+  '8i': { aoa: [-6, -2], smashMin: 1.27 }, '9i': { aoa: [-6, -2], smashMin: 1.25 }, PW: { aoa: [-7, -2], smashMin: 1.2 },
+  GW: { aoa: [-7, -2], smashMin: 1.15 }, SW: { aoa: [-7, -1], smashMin: 1.1 }, LW: { aoa: [-7, -1], smashMin: 1.06 },
 };
 // launch ≈ this fraction of dynamic loft (used to estimate loft when the R10 doesn't send it)
 export const LAUNCH_PER_LOFT = { driver: 0.88, wood: 0.85, iron: 0.8, wedge: 0.78 };

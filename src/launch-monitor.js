@@ -23,7 +23,7 @@ const AUTO = 'vibegolf.lm.auto';
 const DEFAULT_URL = 'ws://localhost:8921';
 
 // GSPro club codes, used when we report the selected club back to the adapter.
-const CLUB_CODES = { DR: 'DR', '3W': 'W3', HY: 'H4', '5i': 'I5', '7i': 'I7', '9i': 'I9', PW: 'PW', SW: 'SW', PT: 'PT' };
+const CLUB_CODES = { DR: 'DR', '3W': 'W3', '5W': 'W5', HY: 'H4', '4i': 'I4', '5i': 'I5', '6i': 'I6', '7i': 'I7', '8i': 'I8', '9i': 'I9', PW: 'PW', GW: 'GW', SW: 'SW', LW: 'LW', PT: 'PT' };
 
 function store(get, val, key = KEY) {
   try { if (get) return localStorage.getItem(key); localStorage.setItem(key, val); } catch (e) { /* storage blocked */ }

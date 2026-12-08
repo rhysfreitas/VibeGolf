@@ -7,11 +7,13 @@ const DEG = Math.PI / 180;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const fmt = (v, d = 1) => (Math.abs(v) < 0.05 ? 0 : v).toFixed(d);
 
-// Tour-average smash factor and attack angle per club (TrackMan PGA Tour averages; SW is a partial).
+// Tour-average smash factor and attack angle per club (TrackMan PGA Tour averages; the wedges below PW as in
+// src/coach/windows.js).
 export const CLUB_DELIVERY = {
-  DR: { smash: 1.49, aoa: -1.3 }, '3W': { smash: 1.48, aoa: -2.9 }, HY: { smash: 1.46, aoa: -3.3 },
-  '5i': { smash: 1.38, aoa: -3.1 }, '7i': { smash: 1.33, aoa: -4.3 }, '9i': { smash: 1.28, aoa: -4.7 },
-  PW: { smash: 1.23, aoa: -5.0 }, SW: { smash: 1.15, aoa: -5.0 },
+  DR: { smash: 1.49, aoa: -1.3 }, '3W': { smash: 1.48, aoa: -2.9 }, '5W': { smash: 1.47, aoa: -3.1 }, HY: { smash: 1.46, aoa: -3.3 },
+  '4i': { smash: 1.42, aoa: -3.2 }, '5i': { smash: 1.38, aoa: -3.1 }, '6i': { smash: 1.36, aoa: -3.7 }, '7i': { smash: 1.33, aoa: -4.3 },
+  '8i': { smash: 1.31, aoa: -4.5 }, '9i': { smash: 1.28, aoa: -4.7 }, PW: { smash: 1.23, aoa: -5.0 },
+  GW: { smash: 1.19, aoa: -5.0 }, SW: { smash: 1.15, aoa: -5.0 }, LW: { smash: 1.12, aoa: -5.0 },
 };
 
 // Rough D-plane inverse: start direction is mostly face, curvature follows face-to-path.
