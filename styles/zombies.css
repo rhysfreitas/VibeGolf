@@ -50,3 +50,26 @@ html.zg { --accent: #d84a3a; }
 .zg-black { position: fixed; inset: 0; z-index: 10; pointer-events: none; opacity: 0; background: #000; display: flex; align-items: center; justify-content: center; }
 .zg-black h2 { margin: 0; font-family: var(--f-data); font-weight: 700; font-size: 30px; letter-spacing: .06em; color: #c41616; text-transform: uppercase; opacity: 0; }
 @media (max-width: 760px) and (orientation: landscape) { .zg-points b { font-size: 17px; } .zg-btn { font-size: 14px; padding: 6px 11px; min-height: 40px; } .zg-warn { font-size: 13px; top: calc(env(safe-area-inset-top, 0px) + 44px); } }
+
+/* stage 2: the balls you carry (a tap switches), your perks, the buy card */
+.zg-balls { display: flex; gap: 5px; margin-top: 5px; pointer-events: auto; }
+.zg-ball { appearance: none; display: flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 10px 4px 8px; border-radius: 9px; cursor: pointer;
+  font-family: var(--f-data); font-size: 13px; font-weight: 600; color: #f1ede4; background: rgba(14, 14, 20, 0.7); border: 1px solid rgba(255, 255, 255, 0.16); }
+.zg-ball i { width: 12px; height: 12px; border-radius: 50%; background: var(--c, #f4efe4); box-shadow: 0 0 8px var(--c, #fff); }
+.zg-ball b { font-size: 13px; color: var(--c, #f4efe4); min-width: 12px; text-align: right; }
+.zg-ball.on { background: rgba(40, 34, 24, 0.9); border-color: var(--c, #ffd257); box-shadow: 0 0 0 1px var(--c, #ffd257) inset, 0 0 12px rgba(255, 210, 87, 0.25); }
+.zg-ball.empty { color: rgba(230, 228, 240, 0.45); border-style: dashed; }
+.zg-ball.empty i { background: none; box-shadow: none; border: 1px dashed rgba(230, 228, 240, 0.4); }
+.zg-perks { display: flex; gap: 4px; margin-top: 4px; }
+.zg-perk { font-family: var(--f-data); font-size: 10px; font-weight: 700; color: #120e0a; background: var(--c); border-radius: 4px; padding: 1px 5px; box-shadow: 0 0 6px var(--c); }
+.zg-shop { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); z-index: 7; width: min(380px, 52vw); padding: 10px 12px; font-family: var(--f-data); color: #f1ede4; }
+.zg-shop[hidden] { display: none; }
+.zg-shopHead { display: flex; align-items: center; gap: 8px; font-size: 17px; }
+.zg-shopHead i { width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 10px currentColor; }
+.zg-shop p { margin: 4px 0 0; font-size: 12.5px; line-height: 1.3; color: #ddd8ce; }
+.zg-shop p.sub { color: var(--mist, #b8b8c4); }
+.zg-shop p.why { color: #ffb08a; }
+.zg-shopGo { display: flex; gap: 8px; margin-top: 8px; }
+.zg-shopGo .buy { background: rgba(170, 120, 30, 0.92); border-color: rgba(255, 220, 140, 0.6); flex: 1; justify-content: center; }
+.zg-shopGo .buy[disabled] { opacity: 0.45; cursor: default; }
+@media (max-width: 760px) and (orientation: landscape) { .zg-ball { min-height: 30px; font-size: 12px; padding: 3px 8px 3px 6px; } .zg-shop { width: min(360px, 56vw); padding: 8px 10px; } .zg-shop p { font-size: 11.5px; } }

@@ -110,5 +110,7 @@ export function createShotView(world, opts = {}) {
   resizeLines();
   // fade the live tracer (e.g. while a game's camera moves in close)
   function tracerFade(k) { tracer.core.material.opacity = 1 - k; tracer.glow.material.opacity = 0.3 * (1 - k); }
-  return { ball, address, fly, update, tracerFade, resizeLines, ghostCurrent, clearGhosts, setLine, mkLine: (w, o) => { const l = mkLine(w, o); extra.push(l); return l; }, get flight() { return flight; } };
+  // the live tracer's colour (the zombies game colours it by the ball in play)
+  function tracerColor(c) { tracer.core.material.color.set(c); tracer.glow.material.color.set(c); }
+  return { ball, address, fly, update, tracerFade, tracerColor, resizeLines, ghostCurrent, clearGhosts, setLine, mkLine: (w, o) => { const l = mkLine(w, o); extra.push(l); return l; }, get flight() { return flight; } };
 }

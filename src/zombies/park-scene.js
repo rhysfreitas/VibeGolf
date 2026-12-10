@@ -90,11 +90,11 @@ export function createParkScene(container, map, { lowq = false } = {}) {
   const fill = new THREE.DirectionalLight(0x6f86b8, 0.28); root.add(fill, fill.target); // cool fill from behind, so faces read
 
   /* ---------------- sky dome (from the look test) ---------------- */
-  const skyU = { uMoon: { value: moonW.clone() }, uT: { value: 0 } };
+  const skyU = { uMoon: { value: moonW.clone() }, uT: { value: 0 }, uFlash: { value: 0 } };
   const dome = new THREE.Mesh(new THREE.SphereGeometry(4000, 40, 20), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU,
     vertexShader: 'varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position + cameraPosition, 1.0); gl_Position = p.xyww; }',
-    fragmentShader: `varying vec3 vDir; uniform vec3 uMoon; uniform float uT;
+    fragmentShader: `varying vec3 vDir; uniform vec3 uMoon; uniform float uT; uniform float uFlash;
 ${GLSL_NOISE}
 float h31(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 void main(){
@@ -110,6 +110,7 @@ void main(){
   vec2 cp = d.xz / max(d.y + 0.06, 0.04) * 0.5 + vec2(uT * 0.003, 0.0);
   float cl = smoothstep(0.45, 0.8, fb(cp * 1.4)) * smoothstep(-0.02, 0.12, h);
   c = mix(c, vec3(0.03, 0.035, 0.05) + vec3(0.4, 0.45, 0.58) * exp(-a * 4.5) * 0.45, cl * 0.85);
+  c += vec3(0.55, 0.6, 0.8) * uFlash * (0.25 + cl * 0.9) * smoothstep(-0.05, 0.3, h) * (0.6 + 0.4 * fb(d.xz * 3.0));
   gl_FragColor = vec4(c, 1.0);
 }`,
   }));
@@ -178,7 +179,7 @@ void main(){
 
   /* ---------------- the building ---------------- */
   const bld = createMerger(), plaster = 0x4a4540, brick = 0x3d3632, trim = 0x2c2a28, floorC = 0x34312d, inner = 0x37332f;
-  const T = 0.3, EAVE = FL + 1.0, RIDGE = EAVE + 4.0;
+  const T = 0.3, EAVE = FL + 2.0, RIDGE = EAVE + 3.6; // the loft has headroom at its edges (stage 2)
   const win = id => windowOf(map, id);
   const hole = (w, along) => { const h = w.w / 2; return [along - h, FG + 0.15, along + h, FG + 3.3]; };
   const loftHole = (w, along) => { const h = w.w / 2; return [along - h, FL + 0.08, along + h, FL + 2.9]; };
@@ -218,11 +219,6 @@ void main(){
     // the stairs: B up the west wall of the arcade, C up the east wall of the wing
     const stair = (x, zLow, zTop, dir) => { const n = 17; for (let i = 0; i < n; i++) { const y = FG + (FL - FG) * (i + 1) / n, z = zLow + (zTop - zLow) * (i + 0.5) / n; bld.box(2.4, y - FG, Math.abs(zTop - zLow) / n + 0.02, 0x3a3029, x, FG + (y - FG) / 2, z); } bld.box(0.08, 1.0, Math.abs(zTop - zLow), 0x2a2420, x + dir * 1.25, (FG + FL) / 2 + 0.6, (zLow + zTop) / 2, Math.atan2(FL - FG, Math.abs(zTop - zLow)) * (zTop < zLow ? 1 : -1)); };
     stair(-10.1, -2.4, -8.2, 1); stair(10.1, 2.4, 8.2, -1);
-    // what's shut: door A (boarded leaf) and the stairs (a barrier of planks)
-    bld.box(1.75, 2.45, 0.08, 0x4a3a2a, dA.at[0], FG + 1.23, dA.at[1] - 0.18);
-    for (const y of [0.6, 1.4, 2.1]) bld.box(2.2, 0.18, 0.05, 0x6b5440, dA.at[0], FG + y, dA.at[1] - 0.26, 0, 0, (R() - 0.5) * 0.4);
-    for (const y of [0.5, 1.1]) bld.box(2.6, 0.16, 0.05, 0x6b5440, -10.1, FG + y, -2.1, 0, 0, (R() - 0.5) * 0.3);
-    for (const y of [0.5, 1.1]) bld.box(2.6, 0.16, 0.05, 0x6b5440, 10.1, FG + y, 2.1, 0, 0, (R() - 0.5) * 0.3);
   }
   const building = bld.mesh(vc); building.castShadow = true; building.receiveShadow = true; root.add(building);
 
@@ -238,16 +234,204 @@ void main(){
     };
     for (let i = 0; i < 6; i++) cab(-6 + i * 0.9, 0.35, Math.PI, [0x3a1d38, 0x1d2a3a, 0x3a2a1d, 0x1d3a2a][i % 4]);
     for (let i = 0; i < 4; i++) cab(-7.8, -6.5 + i * 0.95, Math.PI / 2, [0x2a1d3a, 0x3a1d1d][i % 2]);
-    // the claw machine (mystery box spot 1) on the east wall, still lit
-    const bx = map.items.find(i => i.id === 'box-1').at;
-    ins.box(1.3, 0.9, 1.3, 0x7a1820, bx[0], FG + 0.45, bx[1]); ins.box(1.3, 0.25, 1.3, 0x7a1820, bx[0], FG + 2.15, bx[1]);
-    glow.box(1.22, 1.15, 1.22, 0x5a4870, bx[0], FG + 1.47, bx[1]);
-    // old range ball machines left of the north window, the prize booth right of it
-    for (const id of ['m-cluster', 'm-skipper']) { const it = map.items.find(i => i.id === id); ins.box(1.0, 1.9, 0.8, 0x6a6e70, it.at[0], FG + 0.95, it.at[1]); ins.box(0.5, 0.35, 0.1, 0x202020, it.at[0], FG + 0.9, it.at[1] + 0.42); glow.box(0.6, 0.12, 0.04, id === 'm-cluster' ? 0x803010 : 0x104a80, it.at[0], FG + 1.62, it.at[1] + 0.42); }
-    { const it = map.items.find(i => i.id === 'p-quick'); ins.box(2.2, 1.1, 1.0, 0x6a2a30, it.at[0], FG + 0.55, it.at[1]); ins.box(2.4, 0.12, 1.2, 0x3a1a1e, it.at[0], FG + 2.6, it.at[1]); for (const s of [-1, 1]) ins.box(0.08, 1.5, 0.08, 0x3a1a1e, it.at[0] + s * 1.1, FG + 1.85, it.at[1] + 0.5); }
-    // the wing: a workshop (seen through the door later)
-    ins.box(3, 0.9, 0.9, 0x4a3a2a, 3, FG + 0.45, 7.8); ins.box(1.6, 0.8, 1.2, 0x7a2a20, -2, FG + 0.4, 4.5);
+    // the wing's old workshop: ride parts, a bumper car on blocks, a carousel horse on its pole, a bench
+    ins.box(3, 0.9, 0.9, 0x4a3a2a, -1.5, FG + 0.45, 7.9); for (const x of [-2.6, -0.4]) ins.box(0.1, 0.9, 0.8, 0x2a2420, x, FG + 0.45, 7.9);
+    ins.box(1.7, 0.55, 1.1, 0x2a6a8a, 7.5, FG + 0.75, 6.4, 0, 0.3, 0); ins.box(1.9, 0.18, 1.3, 0x202020, 7.5, FG + 0.42, 6.4, 0, 0.3, 0);
+    for (const [dx, dz] of [[-0.6, -0.3], [0.6, 0.3]]) ins.box(0.4, 0.33, 0.4, 0x5a4a38, 7.5 + dx, FG + 0.16, 6.4 + dz);
+    ins.cyl(0.03, 0.03, 0.9, 6, 0x9a9a9a, 7.7, FG + 1.25, 6.3);
+    ins.box(0.32, 0.75, 1.35, 0xd8d0c0, -0.6, FG + 1.25, 2.4, 0, 0.6, 0); ins.cyl(0.04, 0.04, 2.6, 6, 0xb09050, -0.6, FG + 1.3, 2.4);
+    ins.box(0.28, 0.5, 0.3, 0xd8d0c0, -0.6 + Math.sin(0.6) * 0.7, FG + 1.75, 2.4 + Math.cos(0.6) * 0.7, 0.5, 0.6, 0);
+    for (let i = 0; i < 5; i++) ins.box(0.6 + R() * 0.6, 0.5 + R() * 0.4, 0.6, [0x4a3a2a, 0x3a3a3a, 0x5a2a20][i % 3], -10.6 + R() * 1.2, FG + 0.3, 3.8 + i * 0.9);
+    // the loft: crates, a rolled banner, old signs stacked against the beams
+    for (let i = 0; i < 7; i++) { const x = (R() < 0.5 ? -1 : 1) * (1.5 + R() * 2.5), z = -7.6 + R() * 2.2; ins.box(0.8 + R() * 0.5, 0.6 + R() * 0.5, 0.8, 0x4a3a28, x, FL + 0.35, z, 0, R(), 0); }
+    for (let i = 0; i < 3; i++) ins.box(2.2, 1.1, 0.06, [0x5a2a2a, 0x2a3a5a, 0x5a4a2a][i], -1.5 + i * 0.4, FL + 0.6, 7.6 - i * 0.1, -0.3, 0, 0);
   }
+  /* ---------------- what you buy: machines, prize booths, the claw machines, the High striker (stage 2) ---------------- */
+  // Every item is built from the map's data at its spot, facing its way; a lit sign over each (one atlas, one draw).
+  const SIGNS = [];
+  const signAt = (text, sub, color, p, th, w = 1.3, h = 0.65) => SIGNS.push({ text, sub, color, p, th, w, h });
+  const itemFrame = it => {
+    const [fx, fz] = facing(it.face), th = Math.atan2(fx, fz), fy = it.room === 'loft' ? FL : FG;
+    return { th, fy, P: (u, y, v) => [it.at[0] + fz * u + fx * v, fy + y, it.at[1] - fx * u + fz * v] };
+  };
+  const ballCol = { cluster: 0xff8a3a, skipper: 0x3aa8ff, fire: 0xff4a1a, freeze: 0x9ae8ff, mine: 0xe83a5a };
+  const BALLNAME = { cluster: 'CLUSTER', skipper: 'SKIPPER', fire: 'FIRE', freeze: 'FREEZE', mine: 'MINE' };
+  const PRICE = { cluster: 500, skipper: 500, fire: 1250, freeze: 1250, mine: 1500 };
+  const perkCol = { quick: 0x6ad1ff, thick: 0xd8a060, sleeves: 0x8aff9a, wind: 0xff6a6a };
+  const PERKNAME = { quick: 'QUICK FEET', thick: 'THICK BOARDS', sleeves: 'FULL SLEEVES', wind: 'SECOND WIND' };
+  const claw = {}; let strikerPuck = null, strikerBell = null;
+  const itemGlow = createMerger();
+  for (const it of map.items) {
+    const { th, fy, P } = itemFrame(it);
+    if (it.kind === 'machine') { // an old range ball dispenser: a cabinet, a glass globe full of balls, the chute
+      const c = ballCol[it.ball];
+      ins.box(1.0, 1.3, 0.8, 0x3e4246, ...P(0, 0.65, 0), 0, th, 0);
+      ins.box(1.02, 0.18, 0.82, c, ...P(0, 1.05, 0), 0, th, 0);
+      ins.box(0.5, 0.28, 0.2, 0x16181a, ...P(0, 0.42, 0.45), 0, th, 0);
+      ins.cyl(0.36, 0.3, 0.16, 16, 0x3e4246, ...P(0, 1.38, 0));
+      itemGlow.add(new THREE.SphereGeometry(0.42, 18, 12), new THREE.Color(c).multiplyScalar(0.18).getHex(), ...P(0, 1.78, 0));
+      for (let k = 0; k < 22; k++) { const a = R() * 6.28, r = Math.sqrt(R()) * 0.3, y = 1.55 + R() * 0.3; itemGlow.add(new THREE.SphereGeometry(0.06, 6, 5), k % 4 ? c : 0xffffff, ...P(Math.cos(a) * r, y, Math.sin(a) * r)); }
+      itemGlow.box(0.22, 0.08, 0.04, 0xffe0a0, ...P(0.28, 0.95, 0.42), 0, th, 0);
+      signAt(BALLNAME[it.ball], `${PRICE[it.ball]}`, c, P(0, 2.55, 0.1), th);
+    } else if (it.kind === 'perk') { // a prize booth: counter, striped awning, prizes
+      const c = perkCol[it.perk];
+      ins.box(2.2, 1.05, 0.8, 0x3a2a22, ...P(0, 0.53, 0.1), 0, th, 0);
+      ins.box(2.3, 0.08, 0.95, 0x5a4030, ...P(0, 1.08, 0.12), 0, th, 0);
+      ins.box(2.4, 2.4, 0.1, 0x2a2224, ...P(0, 1.2, -0.45), 0, th, 0);
+      for (const sx of [-1.15, 1.15]) ins.box(0.08, 2.5, 0.08, 0x3a2a22, ...P(sx, 1.25, 0.5), 0, th, 0);
+      for (let k = 0; k < 6; k++) ins.box(0.4, 0.06, 1.1, k % 2 ? c : 0xe8e0d0, ...P(-1.0 + k * 0.4, 2.55, 0.05), 0.25, th, 0);
+      for (let k = 0; k < 5; k++) ins.add(new THREE.SphereGeometry(0.13 + R() * 0.06, 8, 6), [c, 0xd8b070, 0xe86a8a][k % 3], ...P(-0.8 + k * 0.4, 1.25 + R() * 0.05, -0.1));
+      for (let k = 0; k < 4; k++) ins.box(0.3, 0.32, 0.25, [0x8a2a3a, 0x2a5a8a, 0x8a7a2a][k % 3], ...P(-0.7 + k * 0.45, 1.65 + (k % 2) * 0.35, -0.35), 0, th, 0);
+      signAt(PERKNAME[it.perk], `${it.price}`, c, P(0, 2.95, 0.55), th, 1.7, 0.75);
+    } else if (it.kind === 'box') { // a claw machine: the box. Only the one in use is lit
+      ins.box(1.3, 0.9, 1.3, 0x6a1820, ...P(0, 0.45, 0), 0, th, 0); ins.box(1.34, 0.32, 1.34, 0x6a1820, ...P(0, 2.16, 0), 0, th, 0);
+      for (const [u, v] of [[-0.62, -0.62], [0.62, -0.62], [-0.62, 0.62], [0.62, 0.62]]) ins.box(0.06, 1.0, 0.06, 0x2a1418, ...P(u, 1.45, v), 0, th, 0);
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.0, 1.2), new THREE.MeshBasicMaterial({ color: 0x1a1426, transparent: true, opacity: 0.65, toneMapped: false, depthWrite: false }));
+      glass.position.set(...P(0, 1.45, 0)); glass.rotation.y = th; root.add(glass);
+      const clawG = new THREE.Group(); clawG.position.set(...P(0, 1.85, 0)); root.add(clawG);
+      const cm = new THREE.MeshStandardMaterial({ color: 0xb0b0b0, metalness: 0.8, roughness: 0.3 });
+      { const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.4, 4), cm); wire.position.y = 0.2; clawG.add(wire); }
+      for (let k = 0; k < 3; k++) { const pr = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.2, 0.02), cm); pr.position.set(Math.cos(k * 2.1) * 0.06, -0.08, Math.sin(k * 2.1) * 0.06); pr.rotation.set(Math.sin(k * 2.1) * 0.4, 0, -Math.cos(k * 2.1) * 0.4); clawG.add(pr); }
+      for (let k = 0; k < 14; k++) ins.add(new THREE.SphereGeometry(0.1 + R() * 0.05, 7, 5), [0xc84a6a, 0x4a8ac8, 0xd8b84a, 0x6ac86a][k % 4], ...P((R() - 0.5) * 0.9, 1.0 + R() * 0.15, (R() - 0.5) * 0.9));
+      signAt('CLAW', '950', 0xc86aff, P(0, 2.55, 0.66), th, 1.2, 0.5);
+      claw[it.id] = { glass, claw: clawG, P, th, home: clawG.position.clone() };
+    } else if (it.kind === 'upgrade') { // the High striker: a pole with a scale, a bell on top, a mallet
+      ins.box(1.5, 0.2, 1.5, 0x3a2a22, ...P(0, 0.1, 0), 0, th, 0);
+      ins.box(0.3, 3.7, 0.16, 0x5a2a2a, ...P(0, 2.05, -0.35), 0, th, 0);
+      for (let k = 0; k < 10; k++) itemGlow.box(0.2, 0.26, 0.02, new THREE.Color().setHSL(0.33 - k * 0.033, 0.9, 0.35).getHex(), ...P(0, 0.6 + k * 0.33, -0.26), 0, th, 0);
+      ins.box(0.6, 0.3, 0.6, 0x4a4a4a, ...P(0, 0.35, 0.1), 0, th, 0);
+      ins.cyl(0.04, 0.04, 1.2, 6, 0x8a6a3a, ...P(0.55, 0.6, 0.3), 0, 0, 0.35); ins.box(0.3, 0.18, 0.18, 0x6a3a2a, ...P(0.75, 1.15, 0.3), 0, th, 0);
+      strikerBell = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd8b040, metalness: 0.9, roughness: 0.25, emissive: 0x000000 }));
+      strikerBell.position.set(...P(0, 3.95, -0.3)); root.add(strikerBell);
+      strikerPuck = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.12), new THREE.MeshStandardMaterial({ color: 0xe8e0d0, roughness: 0.5 }));
+      strikerPuck.position.set(...P(0, 0.45, -0.2)); strikerPuck.rotation.y = th; root.add(strikerPuck);
+      strikerPuck.userData = { y0: fy + 0.45, y1: fy + 3.75, t: -1 };
+      signAt('HIGH STRIKER', 'upgrade · 5000', 0xffd257, P(0, 2.6, 0.75), th, 1.7, 0.7);
+    } else if (it.kind === 'controls') { // the ride controls: a console of big levers (the rides as traps come in stage 3)
+      ins.box(1.8, 1.0, 0.7, 0x3a3e44, ...P(0, 0.5, 0), 0, th, 0); ins.box(1.8, 0.1, 0.8, 0x2a2e34, ...P(0, 1.05, 0), -0.3, th, 0);
+      for (let k = 0; k < 4; k++) { ins.box(0.05, 0.45, 0.05, 0x9a9a9a, ...P(-0.6 + k * 0.4, 1.3, 0.05), 0.4, th, 0); itemGlow.add(new THREE.SphereGeometry(0.06, 8, 6), [0xff3a3a, 0xffd23a, 0x3aff6a, 0x3aa8ff][k], ...P(-0.6 + k * 0.4, 1.53, 0.14)); }
+    }
+  }
+  // door prices: a sign on each shut door
+  const doorSign = {};
+  for (const d of map.doors) {
+    const [fx, fz] = facing(d.face), th = Math.atan2(fx, fz) + Math.PI;
+    doorSign[d.id] = SIGNS.length;
+    signAt(d.stairs ? 'STAIRS' : 'DOOR', `${d.price}`, 0xe8d0a0, d.stairs ? [d.at[0] - Math.sign(d.at[0]) * 0.1, FG + 1.55, Math.sign(d.at[1]) * 2.75] : [d.at[0], FG + 2.85, d.at[1] - 0.32], th, 1.0, 0.5);
+  }
+  // the doors and stairs, shut: a boarded leaf on door A, planks nailed across the foot of each stair.
+  // Bought, the planks fall and the leaf swings open.
+  const doorParts = {};
+  {
+    const plankMat = new THREE.MeshStandardMaterial({ color: 0x8a6a4a, map: null, roughness: 0.9 }), leafMat = new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 0.85 });
+    for (const d of map.doors) {
+      const g = { planks: [], leaf: null, t: -1 };
+      if (!d.stairs) {
+        const hinge = new THREE.Group(); hinge.position.set(d.at[0] - 0.88, FG, d.at[1] - 0.06); root.add(hinge);
+        const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.75, 2.45, 0.08), leafMat); leaf.position.set(0.875, 1.23, 0); leaf.castShadow = true; hinge.add(leaf); g.leaf = hinge;
+        for (const y of [0.6, 1.4, 2.1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.18, 0.05), plankMat); m.position.set(d.at[0], FG + y, d.at[1] - 0.16); m.rotation.z = (R() - 0.5) * 0.4; root.add(m); g.planks.push(m); }
+      } else {
+        const zb = Math.sign(d.at[1]) * 2.15;
+        for (const y of [0.5, 1.1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.16, 0.05), plankMat); m.position.set(d.at[0] - Math.sign(d.at[0]) * 0.1, FG + y, zb); m.rotation.z = (R() - 0.5) * 0.3; root.add(m); g.planks.push(m); }
+      }
+      for (const m of g.planks) { m.castShadow = true; m.userData.home = { p: m.position.clone(), r: m.rotation.clone() }; }
+      doorParts[d.id] = g;
+    }
+  }
+  function openDoor(id, instant = false) {
+    const g = doorParts[id]; if (!g) return;
+    g.open = true; g.t = instant ? 9 : 0;
+    if (doorSign[id] != null) signHide(doorSign[id]);
+  }
+  function closeAllDoors() {
+    for (const [id, g] of Object.entries(doorParts)) { g.open = false; g.t = -1; for (const m of g.planks) { m.visible = true; m.position.copy(m.userData.home.p); m.rotation.copy(m.userData.home.r); } if (g.leaf) g.leaf.rotation.y = 0; if (doorSign[id] != null) signHide(doorSign[id], false); }
+  }
+  function animateDoors(dt) {
+    for (const g of Object.values(doorParts)) {
+      if (!g.open || g.t > 8) continue;
+      g.t += dt; const u = Math.min(1, g.t / 1.2);
+      g.planks.forEach((m, i) => { const k = Math.max(0, Math.min(1, (g.t - i * 0.18) / 0.7)); const h = m.userData.home; m.position.y = h.p.y - (h.p.y - (FG + 0.04)) * k * k; m.rotation.z = h.r.z + k * (i % 2 ? 1.3 : -1.3); m.rotation.x = k * 1.4; if (g.t > 6) m.visible = false; });
+      if (g.leaf) g.leaf.rotation.y = -1.9 * (1 - Math.pow(1 - Math.max(0, Math.min(1, (g.t - 0.5) / 0.9)), 3));
+    }
+  }
+
+  root.add(itemGlow.mesh(glowMat));
+  // the signs: one atlas, one mesh; a sign can be hidden (a door bought) by collapsing its quad
+  const signMesh = (() => {
+    const cols = 4, rows = Math.ceil(SIGNS.length / cols), CW = 256, CH = 128;
+    const atlas = canvasTex(CW * cols, CH * rows, (g) => {
+      SIGNS.forEach((S, i) => {
+        const x = (i % cols) * CW, y = Math.floor(i / cols) * CH, c = '#' + new THREE.Color(S.color).getHexString();
+        g.fillStyle = '#120e10'; g.fillRect(x + 2, y + 2, CW - 4, CH - 4);
+        g.strokeStyle = c; g.lineWidth = 5; g.shadowColor = c; g.shadowBlur = 12; g.strokeRect(x + 9, y + 9, CW - 18, CH - 18);
+        g.fillStyle = '#fff6e8'; g.textAlign = 'center'; g.font = `700 ${S.text.length > 9 ? 34 : 44}px "Saira Semi Condensed", "Arial Narrow", sans-serif`; g.fillText(S.text, x + CW / 2, y + 62);
+        g.shadowBlur = 0; g.fillStyle = c; g.font = '600 30px "Saira Semi Condensed", "Arial Narrow", sans-serif'; g.fillText(S.sub, x + CW / 2, y + 100);
+      });
+    });
+    const pos = new Float32Array(SIGNS.length * 18), uv = new Float32Array(SIGNS.length * 12);
+    SIGNS.forEach((S, i) => {
+      const cx = Math.cos(S.th), sx = -Math.sin(S.th), hw = S.w / 2, hh = S.h / 2, [x, y, z] = S.p;
+      const c = [[x - cx * hw, y - hh, z - sx * hw], [x + cx * hw, y - hh, z + sx * hw], [x + cx * hw, y + hh, z + sx * hw], [x - cx * hw, y + hh, z - sx * hw]];
+      const u0 = (i % cols) / cols, u1 = u0 + 1 / cols, v1 = 1 - Math.floor(i / cols) / rows, v0 = v1 - 1 / rows;
+      const cu = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+      [0, 1, 2, 0, 2, 3].forEach((k, j) => { pos.set(c[k], i * 18 + j * 3); uv.set(cu[k], i * 12 + j * 2); });
+    });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: atlas, side: THREE.DoubleSide, toneMapped: false, color: 0xd8d0c8 }));
+    m.userData.full = pos.slice(); return m;
+  })();
+  root.add(signMesh);
+  function signHide(i, hide = true) {
+    const a = signMesh.geometry.attributes.position, full = signMesh.userData.full;
+    for (let k = 0; k < 18; k++) a.array[i * 18 + k] = hide ? full[i * 18 + k % 3] : full[i * 18 + k];
+    a.needsUpdate = true;
+  }
+  // the claw machine in use: lit, a soft beam over it, a display that spins through the balls when you pull
+  const beamTex = canvasTex(32, 128, (g) => { const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.5)'); gr.addColorStop(1, 'rgba(255,255,255,0.9)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 128); const gx = g.createLinearGradient(0, 0, 32, 0); g.globalCompositeOperation = 'destination-in'; gx.addColorStop(0, 'rgba(0,0,0,0)'); gx.addColorStop(0.5, 'rgba(0,0,0,1)'); gx.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gx; g.fillRect(0, 0, 32, 128); }, { srgb: false });
+  const boxBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.75, 4.6, 16, 1, true), new THREE.MeshBasicMaterial({ map: beamTex, color: 0xc89aff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+  boxBeam.renderOrder = 3; root.add(boxBeam);
+  const dispCv = document.createElement('canvas'); dispCv.width = 256; dispCv.height = 96;
+  const dispTex = new THREE.CanvasTexture(dispCv); dispTex.encoding = THREE.sRGBEncoding;
+  const disp = new THREE.Sprite(new THREE.SpriteMaterial({ map: dispTex, toneMapped: false, transparent: true, depthWrite: false })); disp.scale.set(1.3, 0.49, 1); disp.visible = false; disp.renderOrder = 6; root.add(disp);
+  function drawDisp(name, color, sub = '') {
+    const g = dispCv.getContext('2d'); g.clearRect(0, 0, 256, 96); g.fillStyle = 'rgba(14,10,18,0.92)'; g.fillRect(4, 4, 248, 88);
+    g.strokeStyle = color; g.lineWidth = 4; g.strokeRect(6, 6, 244, 84); g.fillStyle = color; g.beginPath(); g.arc(34, 48, 15, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = '700 34px "Saira Semi Condensed", "Arial Narrow", sans-serif'; g.fillText(name, 60, sub ? 50 : 60); if (sub) { g.font = '600 20px "Saira Semi Condensed", sans-serif'; g.fillStyle = color; g.fillText(sub, 60, 76); }
+    dispTex.needsUpdate = true;
+  }
+  let boxAt = null, reveal = null;
+  function setBox(id) {
+    boxAt = id;
+    for (const [k, c] of Object.entries(claw)) { c.glass.material.color.setHex(k === id ? 0x6a3a9a : 0x14101c); c.glass.material.opacity = k === id ? 0.55 : 0.75; }
+    const c = claw[id]; if (!c) { boxBeam.visible = false; return; }
+    boxBeam.visible = true; boxBeam.position.set(...c.P(0, 2.6 + 2.3, 0));
+    disp.position.set(...c.P(0, 1.6, 1.0)); // in front of the glass, where you look while it spins
+  }
+  // the reveal: the claw drops, the display spins through `seq` (list of { name, color }) slowing for `secs`, lands on the last
+  function boxReveal(seq, secs = 4, tick = null) { reveal = { seq, secs, t: 0, k: -1, tick }; disp.visible = true; }
+  function boxClose() { reveal = null; disp.visible = false; }
+  function animateBox(dt, t) {
+    boxBeam.material.opacity = 0.35 + 0.12 * Math.sin(t * 2.2);
+    const c = claw[boxAt];
+    if (c) { const drop = reveal ? Math.sin(Math.min(1, reveal.t / 1.6) * Math.PI) * 0.55 : 0; c.claw.position.copy(c.home); c.claw.position.y -= drop; c.claw.rotation.y = t * 0.4; }
+    if (!reveal) return;
+    reveal.t += dt;
+    const u = Math.min(1, reveal.t / reveal.secs), n = reveal.seq.length, k = Math.min(n - 1, Math.floor(n * (1 - Math.pow(1 - u, 2.4))));
+    if (k !== reveal.k) { reveal.k = k; const S = reveal.seq[k]; drawDisp(S.name, S.color, k === n - 1 && u >= 1 ? S.sub || '' : ''); reveal.tick && reveal.tick(k); }
+    if (u >= 1 && !reveal.done) { reveal.done = true; const S = reveal.seq[n - 1]; drawDisp(S.name, S.color, S.sub || ''); }
+    disp.material.opacity = 1;
+    disp.position.y += Math.sin(t * 3) * 0.002;
+  }
+  // the High striker: the puck flies up the pole and rings the bell
+  function strike() { if (strikerPuck) strikerPuck.userData.t = 0; }
+  function animateStriker(dt) {
+    if (!strikerPuck) return; const d = strikerPuck.userData; if (d.t < 0) { strikerBell.material.emissive.setHex(0); return; }
+    d.t += dt; const up = d.t < 0.55 ? 1 - Math.pow(1 - d.t / 0.55, 2) : Math.max(0, 1 - (d.t - 0.9) / 0.8);
+    strikerPuck.position.y = d.y0 + (d.y1 - d.y0) * up;
+    strikerBell.material.emissive.setHex(d.t > 0.5 && d.t < 1.6 ? 0xffc040 : 0);
+    if (d.t > 1.8) d.t = -1;
+  }
+
   // range mats at the windows (worn green), one texture
   const matTex = canvasTex(128, 128, (g) => { g.fillStyle = '#2f5a36'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${R() < 0.5 ? 20 : 120},${R() < 0.5 ? 40 : 150},${30},${0.25 * R()})`; g.fillRect(R() * 128, R() * 128, 2, 2); } g.fillStyle = 'rgba(160,150,120,0.45)'; g.beginPath(); g.ellipse(64, 70, 20, 30, 0, 0, 7); g.fill(); });
   const mats = new THREE.Group(); root.add(mats);
@@ -387,6 +571,70 @@ void main(){
     const p = at(f.id, d, s * (f.id === 'midway' ? 15 : 6)); metal.cyl(0.07, 0.1, 4.2, 6, 0x2a2c30, p[0], p[1] + 2.1, p[2]);
     if (R() < 0.3) bulbs.push([p[0], p[1] + 4.25, p[2], 0xffcf90]);
   }
+  /* ---------------- life in the park (stage 2; the full art pass is stage 4) ---------------- */
+  // string lights sagging across the Midway's avenue and round the carousel, some still burning
+  const strings = [];
+  const sag = (a, b, n, droop, col, p = 0.55) => { const pts = []; for (let i = 0; i <= n; i++) { const u = i / n, x = a[0] + (b[0] - a[0]) * u, z = a[2] + (b[2] - a[2]) * u, y = a[1] + (b[1] - a[1]) * u - droop * 4 * u * (1 - u); pts.push([x, y, z]); if (i && i < n && R() < p) bulbs.push([x, y - 0.12, z, col]); } strings.push(pts); };
+  for (let d = 62; d <= 148; d += 15) { const l = at('midway', d, -27), r2 = at('midway', d + 7, 27); sag([l[0], l[1] + 3.3, l[2]], [r2[0], r2[1] + 3.3, r2[2]], 18, 1.2, [0xffc070, 0xff8a6a, 0xffe0a0, 0x9ad0ff][(d / 15 | 0) % 4]); }
+  { const c = at('carousel', 100, 0); for (let i = 0; i < 8; i++) { const a0 = i / 8 * 6.28, a1 = (i + 1) / 8 * 6.28, r0 = 13; sag([c[0] + Math.cos(a0) * r0, c[1] + 4.2, c[2] + Math.sin(a0) * r0], [c[0] + Math.cos(a1) * r0, c[1] + 4.2, c[2] + Math.sin(a1) * r0], 8, 0.6, 0xffe0a0, 0.45); } }
+  {
+    const n = strings.reduce((k, a) => k + a.length - 1, 0), pos = new Float32Array(n * 6); let k = 0;
+    for (const a of strings) for (let i = 1; i < a.length; i++) { pos.set(a[i - 1], k); pos.set(a[i], k + 3); k += 6; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    root.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x0c0a08 })));
+    // a post at each end of the Midway strings
+    for (const a of strings.slice(0, 6)) for (const e of [a[0], a[a.length - 1]]) metal.cyl(0.06, 0.08, e[1] - groundRaw(e[0], e[2]), 6, 0x2a2c30, e[0], (e[1] + groundRaw(e[0], e[2])) / 2, e[2]);
+  }
+  // litter and leftovers: benches, bins, a toppled cart, a ticket kiosk, crates, a car with its door open
+  for (const f of map.fields) {
+    for (let i = 0; i < 9; i++) {
+      const d = 18 + R() * (f.length - 30), side = R() < 0.5 ? -1 : 1, l = side * (f.id === 'midway' ? 16 + R() * 4 : 7 + R() * 8), p = at(f.id, d, l), ry = R() * 6.28;
+      const kind = R();
+      if (kind < 0.35) { prop.box(1.8, 0.08, 0.45, 0x4a3a2a, p[0], p[1] + 0.45, p[2], 0, ry, 0); prop.box(1.8, 0.45, 0.06, 0x4a3a2a, p[0] - Math.sin(ry) * 0.22, p[1] + 0.75, p[2] - Math.cos(ry) * 0.22, 0, ry, 0); for (const k2 of [-0.8, 0.8]) metal.box(0.06, 0.45, 0.45, 0x1a1a1a, p[0] + Math.cos(ry) * k2, p[1] + 0.22, p[2] - Math.sin(ry) * k2, 0, ry, 0); }
+      else if (kind < 0.6) { metal.cyl(0.32, 0.28, 0.95, 10, [0x2a4a3a, 0x3a3a3a][i % 2], p[0], p[1] + 0.47, p[2], R() < 0.3 ? 1.45 : 0, ry, 0); }
+      else if (kind < 0.8) { prop.box(0.9, 0.7, 0.9, 0x5a4a30, p[0], p[1] + 0.35, p[2], 0, ry, 0); prop.box(0.6, 0.5, 0.6, 0x4a3a28, p[0] + 0.3, p[1] + 0.95, p[2], 0, ry + 0.4, 0); }
+      else { prop.box(1.6, 1.2, 1.0, 0x8a3a30, p[0], p[1] + 0.6, p[2], 0, ry, 0.9); }
+    }
+  }
+  { const p = at('carousel', 72, 30), ry = 0.7; prop.box(4.3, 0.9, 1.8, 0x3a4a5a, p[0], p[1] + 0.75, p[2], 0, ry, 0); prop.box(2.4, 0.7, 1.7, 0x2a3440, p[0] - Math.cos(ry) * 0.3, p[1] + 1.5, p[2] + Math.sin(ry) * 0.3, 0, ry, 0); for (const [u, v] of [[-1.4, -0.9], [1.4, -0.9], [-1.4, 0.9], [1.4, 0.9]]) metal.cyl(0.33, 0.33, 0.25, 10, 0x111111, p[0] + Math.cos(ry) * u + Math.sin(ry) * v, p[1] + 0.33, p[2] - Math.sin(ry) * u + Math.cos(ry) * v, Math.PI / 2, ry, 0); bulbs.push([p[0] + Math.cos(ry) * 2.2, p[1] + 0.8, p[2] - Math.sin(ry) * 2.2, 0xfff0c0]); }
+  // burning barrels: someone was here. Warm light and moving flame in the dark (one points draw)
+  const BARRELS = [['midway', 75, -17], ['carousel', 40, -14], ['midway', 182, 22], ['carousel', 118, 18], ['ferris', 95, 14], ['coaster', 60, -12]].map(([f, d, l]) => at(f, d, l));
+  for (const b of BARRELS) { metal.cyl(0.32, 0.3, 0.9, 12, 0x3a2418, b[0], b[1] + 0.45, b[2]); }
+  const fireN = BARRELS.length * 26, firePos = new Float32Array(fireN * 3), fireCol = new Float32Array(fireN * 3), fireP = Array.from({ length: fireN }, (_, i) => ({ b: i % BARRELS.length, age: R(), life: 0.5 + R() * 0.5, ox: 0, oz: 0 }));
+  const fireGeo = new THREE.BufferGeometry(); fireGeo.setAttribute('position', new THREE.BufferAttribute(firePos, 3)); fireGeo.setAttribute('color', new THREE.BufferAttribute(fireCol, 3));
+  const fireTex = canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }, { srgb: false });
+  const fireMesh = new THREE.Points(fireGeo, new THREE.PointsMaterial({ size: 0.55, map: fireTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  fireMesh.frustumCulled = false; root.add(fireMesh);
+  function animateBarrels(dt) {
+    const c = new THREE.Color();
+    fireP.forEach((q, i) => {
+      q.age += dt; if (q.age > q.life) { q.age = 0; q.life = 0.5 + R() * 0.6; q.ox = (R() - 0.5) * 0.4; q.oz = (R() - 0.5) * 0.4; }
+      const b = BARRELS[q.b], k = q.age / q.life;
+      firePos.set([b[0] + q.ox * (1 - k) + Math.sin(q.age * 7 + i) * 0.06, b[1] + 0.95 + k * 1.3, b[2] + q.oz * (1 - k)], i * 3);
+      c.setHSL(0.09 - 0.07 * k, 1, 0.55 - 0.4 * k); fireCol.set([c.r, c.g, c.b], i * 3);
+    });
+    fireGeo.attributes.position.needsUpdate = true; fireGeo.attributes.color.needsUpdate = true;
+  }
+  // pools of light on the ground under what still burns (soft additive decals: no extra lights)
+  const pools = [];
+  const poolTex = canvasTex(128, 128, (g) => { const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,0.85)'); gr.addColorStop(0.4, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); }, { srgb: false });
+  const poolMesh = (list, opacity) => {
+    const pos = [], col = [], uvs = [], cc = new THREE.Color();
+    for (const [x, y, z, r, c] of list) { cc.setHex(c); const q = [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]], u = [[0, 0], [1, 0], [1, 1], [0, 1]]; for (const k of [0, 2, 1, 0, 3, 2]) { pos.push(q[k][0], groundRaw(q[k][0], q[k][1]) + 0.08, q[k][1]); col.push(cc.r, cc.g, cc.b); uvs.push(...u[k]); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: poolTex, vertexColors: true, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    m.renderOrder = 1; root.add(m); return m;
+  };
+  const firePools = poolMesh(BARRELS.map(b => [b[0], b[1], b[2], 7, 0xff7a2a]), 0.55);
+  // the gate's searchlight, still sweeping the sky
+  const gateP = at('midway', 236, 16);
+  const search = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 9, 260, 20, 1, true), new THREE.MeshBasicMaterial({ map: beamTex2(), color: 0xb8c8ff, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false }));
+  search.geometry.translate(0, 130, 0); search.position.set(gateP[0], gateP[1] + 10, gateP[2]); search.renderOrder = 3; root.add(search);
+  function beamTex2() { return canvasTex(16, 128, (g) => { const gr = g.createLinearGradient(0, 128, 0, 0); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 16, 128); }, { srgb: false }); }
+  metal.cyl(0.9, 1.1, 1.2, 12, 0x3a3e44, gateP[0], gateP[1] + 9.5, gateP[2]);
+  // lightning far off, now and then
+  let boltT = 6 + R() * 10, bolt = 0;
+
   root.add(Object.assign(prop.mesh(vc), { castShadow: true, receiveShadow: true }));
   root.add(Object.assign(metal.mesh(vcMetal), { castShadow: true, receiveShadow: true }));
 
@@ -428,6 +676,7 @@ void main(){
     m.frustumCulled = false; return m;
   })();
   root.add(bulbPts);
+  poolMesh(bulbs.filter(b => b[1] - groundRaw(b[0], b[2]) < 9).map(b => [b[0], b[1], b[2], 3.2 + (b[1] - groundRaw(b[0], b[2])) * 0.55, b[3]]), 0.3);
   root.add(glow.mesh(glowMat));
 
   // the dead neon on the building's north face: ARCADE, a letter or two still catching
@@ -633,13 +882,18 @@ ${THREE.ShaderChunk.fog_fragment}
     if (neonT <= 0) { neonT = 0.08 + R() * 0.5; const on = [0, 0, R() < 0.7 ? 1 : 0, 0, R() < 0.12 ? 1 : 0, 0]; drawNeon(on); neonLight.intensity = on[2] ? 3 : 0.2; }
     bulbPts.material.size = 1.4 + 0.25 * Math.sin(t * 29);
     if (lampTo) { bulb.position.lerp(new THREE.Vector3(...lampTo), Math.min(1, dt * 1.5)); bulbMesh.position.copy(bulb.position); }
-    animateBoards(dt);
+    animateBarrels(dt);
+    firePools.material.opacity = 0.45 + 0.12 * Math.sin(t * 11) + 0.08 * Math.sin(t * 23.7);
+    search.rotation.set(0.42 + 0.12 * Math.sin(t * 0.13), t * 0.21, 0);
+    boltT -= dt; if (boltT <= 0) { bolt = 1; boltT = 9 + R() * 22; }
+    if (bolt > 0) { bolt = Math.max(0, bolt - dt * 2.6); const f = bolt * (0.6 + 0.4 * Math.sin(t * 60)); skyU.uFlash.value = f; hemi.intensity = 0.42 + f * 0.9; } else { skyU.uFlash.value = 0; hemi.intensity = 0.42; }
+    animateBoards(dt); animateDoors(dt); animateBox(dt, t); animateStriker(dt);
     for (const T of Object.values(traps)) T.update(dt, t);
   }
 
   return {
     renderer, scene, camera, root, sun, hemi, fill, bulb, flash, moonW, map,
-    boards, setBoards, setFrame, toWorld, toScene, groundAt, surfaceAt, groundWorld: groundRaw, floorAt, traps, setTrapRadius, animate, frame,
+    boards, setBoards, setFrame, openDoor, closeAllDoors, setBox, boxReveal, boxClose, strike, claw, toWorld, toScene, groundAt, surfaceAt, groundWorld: groundRaw, floorAt, traps, setTrapRadius, animate, frame,
     sunDir: new THREE.Vector3(0.2, 0.8, 0.3).normalize(), // for the shot view's ball shadow (a soft blob)
     aimShadows: () => {},
   };

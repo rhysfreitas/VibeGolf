@@ -5,12 +5,16 @@
 //   each frame: for (const e of run.step(dt)) ...        // spawn, split, arrive, pull, climb, breach, round, clear
 //   a ball lands: run.blast({ x, z }, radiusM, from)     // kills, points (long kills pay more)
 //   at a window: run.repair(winId)                       // one board back, 10 points
+//   stage 2: run.offer(itemId) / run.buy(itemId)         // machines, perks, doors, the box, the High striker
+//            run.select(slot) / run.useBall()            // the standard ball (−1) or a special slot (0, 1)
+//            run.addZone(kind, ...) / run.freeze(...)    // fire, mines, the lure, the black hole, sentries
 //
 // Zombies walk in packs from the far end of a field toward its window, split about 100 yd out (half on
 // to that window, the rest round the corners to the neighbouring walls' windows), only ever to windows of
 // rooms that are open, and pull a board every 10 s once there. The first breached window ends the run.
 
-import { YD, facing, windowOf, fieldOf, fieldFrame, toField, fromField, halfWidth, station, contraptionAt } from './park-map.js';
+import { YD, facing, windowOf, fieldOf, fieldFrame, toField, fromField, halfWidth, station, contraptionAt, shopList, byId } from './park-map.js';
+import { BALLS, PERKS, MAX_PERKS, UPGRADE, sleeveOf, eff, boxPick } from './balls.js';
 
 // Defaults Rhys can tune by feel (the page's hidden tuning panel). Marked (default) in the brief.
 export const TUNE = {
@@ -27,6 +31,7 @@ export const TUNE = {
   rearmCost: 500, rearmSecs: 3, // re-arming a contraption at its window
   blastMinYd: 4, blastMaxYd: 14, blastMinMph: 60, blastMaxMph: 150, // blast size grows with ball speed
   startPoints: 500,
+  boxMoves: 4,          // pulls before the claw machine moves to another of its spots
   fov: 50, loftFov: 22, highlight: 1,
 };
 
@@ -85,18 +90,24 @@ export function slotPoint(map, winId, i) {
 }
 
 export function createRun(map, { tune = TUNE, rng = Math.random, blastScale = 1 } = {}) {
-  const T = { ...TUNE, ...tune };
+  // the run reads the tuning object itself, so the page's hidden panel changes the live run (missing keys filled in)
+  const T = tune === TUNE ? { ...TUNE } : tune;
+  for (const k of Object.keys(TUNE)) if (T[k] === undefined) T[k] = TUNE[k];
   const frames = Object.fromEntries(map.fields.map(f => [f.id, fieldFrame(map, f)]));
   const R = {
     map, tune: T, blastScale, t: 0, round: 0, phase: 'wait', timer: T.firstWait, queue: 0, packT: 0, nextField: 0,
     zombies: [], points: T.startPoints, earned: 0, open: new Set(map.rooms.filter(r => r.start).map(r => r.id)), openedRound: {},
     windows: Object.fromEntries(map.windows.map(w => [w.id, { id: w.id, boards: w.boards, max: w.boards, climb: -1, lost: 0, armed: !!w.contraption, trap: w.contraption ? { ...w.contraption, xz: contraptionAt(map, w.id) } : null }])),
     stats: { kills: 0, longKills: 0, directs: 0, bestBlast: 0, cleanRounds: 0, round: 0 },
-    over: false, breached: null, frozen: 0,
+      over: false, breached: null,
+    // stage 2: the economy. Two special slots (null or { ball, left, up }), the one in hand (−1 = standard)
+    slots: [null, null], hand: -1, perks: new Set(), doors: new Set(),
+    box: { at: map.boxStart || null, pulls: 0, offer: null }, zones: [],
   };
   for (const r of R.open) R.openedRound[r] = 0;
-  let nextId = 1, nextPack = 1, ev = [];
-  const emit = (type, o = {}) => ev.push({ type, ...o });
+  let nextId = 1, nextPack = 1, ev = [], pend = [], inStep = false;
+  // events from a step are returned by it; ones raised between steps (buying, a repair) come out of the next
+  const emit = (type, o = {}) => (inStep ? ev : pend).push({ type, ...o });
   const speed = () => T.walkYdS * YD;
 
   // a window is a target when its room is open and it can be breached
@@ -169,10 +180,13 @@ export function createRun(map, { tune = TUNE, rng = Math.random, blastScale = 1 
   }
 
   function step(dt) {
-    ev = [];
+    ev = pend; pend = [];
     if (R.over) return ev;
+    inStep = true; try { stepIn(dt); } finally { inStep = false; }
+    return ev;
+  }
+  function stepIn(dt) {
     R.t += dt;
-    if (R.frozen > 0) R.frozen -= dt;
     if (R.phase === 'wait' || R.phase === 'breather') {
       R.timer -= dt;
       if (R.timer <= 0) startRound();
@@ -184,13 +198,16 @@ export function createRun(map, { tune = TUNE, rng = Math.random, blastScale = 1 
         if (nA + Math.min(R.queue, T.packMin) <= T.maxAlive) { spawnPack(f); R.nextField++; R.packT = T.packGap; }
       }
     }
-    // walking, splitting, arriving
-    const sp = R.frozen > 0 ? 0 : 1;
+    for (const z of R.zombies) if (z.frozen > 0) z.frozen = Math.max(0, z.frozen - dt);
+    stepZones(dt);
+    // walking, splitting, arriving (a frozen zombie stands; one in a black hole is dragged; one lured walks to the lure)
     for (const z of R.zombies) {
-      if (z.state !== 'walk') continue;
+      if (z.state !== 'walk' || z.frozen > 0) continue;
+      if (z.held) continue;
       const f = fieldOf(map, z.field);
       if (!z.split && toField(frames[f.id], z.x, z.z).d <= T.splitYd) splitPack(z.pack, f);
-      const goal = z.path[0], dx = goal[0] - z.x, dz = goal[1] - z.z, d = Math.hypot(dx, dz), s = z.speed * dt * sp;
+      const goal = z.lured ? [z.lured.x, z.lured.z] : z.path[0], dx = goal[0] - z.x, dz = goal[1] - z.z, d = Math.hypot(dx, dz), s = z.speed * dt * (z.lured ? 2.2 : 1);
+      if (z.lured) { if (d > 1.2) { z.x += dx / d * s; z.z += dz / d * s; z.heading = Math.atan2(dx, -dz) * 180 / Math.PI; } continue; }
       if (d <= Math.max(0.05, s)) {
         z.x = goal[0]; z.z = goal[1];
         if (z.path.length > 1) z.path.shift();
@@ -205,8 +222,8 @@ export function createRun(map, { tune = TUNE, rng = Math.random, blastScale = 1 
     for (const w of Object.values(R.windows)) {
       if (!winLive(w.id)) continue;
       const front = R.zombies.filter(z => z.state === 'window' && z.target === w.id && z.slot < 3);
-      for (const z of front) {
-        if (R.frozen > 0) continue;
+      const moving = front.filter(z => !(z.frozen > 0));
+      for (const z of moving) {
         z.pullT -= dt;
         if (z.pullT <= 0 && w.boards > 0) {
           w.boards--; w.lost++; R.clean = false; z.pullT = T.boardSecs;
@@ -215,10 +232,10 @@ export function createRun(map, { tune = TUNE, rng = Math.random, blastScale = 1 
       }
       if (w.boards === 0 && front.length) {
         if (w.climb < 0) { w.climb = 0; emit('climb', { win: w.id, z: front[0] }); }
-        else if (R.frozen <= 0) w.climb += dt;
+        else if (moving.length) w.climb += dt;
         if (w.climb >= T.climbSecs) {
-          if (R.secondWind) { R.secondWind = false; w.boards = w.max; w.climb = -1; emit('secondWind', { win: w.id }); }
-          else { R.over = true; R.breached = w.id; R.phase = 'over'; emit('breach', { win: w.id, z: front[0] }); return ev; }
+          if (R.perks.has('wind')) { secondWind(w); emit('secondWind', { win: w.id, lost: [...R.lostPerks] }); }
+          else { R.over = true; R.breached = w.id; R.phase = 'over'; emit('breach', { win: w.id, z: front[0] }); return; }
         }
       } else if (w.climb >= 0) { w.climb = -1; emit('climbStop', { win: w.id }); }
     }
@@ -231,15 +248,85 @@ export function createRun(map, { tune = TUNE, rng = Math.random, blastScale = 1 
     }
     // the dead are cleared from the list a while after they fall (the page animates them)
     R.zombies = R.zombies.filter(z => z.state !== 'dead' || R.t - z.diedAt < 1);
-    return ev;
+    return;
+  }
+  // Second wind: the window is rebuilt, the climber knocked back; you lose your other perks (and this one)
+  function secondWind(w) {
+    R.lostPerks = [...R.perks].filter(p => p !== 'wind');
+    R.perks.clear(); setThick(false);
+    w.boards = w.max; w.climb = -1;
+    for (const z of R.zombies) if (z.state === 'window' && z.target === w.id) { z.state = 'walk'; z.slot = -1; z.path = [approach(w.id)]; const [fx, fz] = facing(windowOf(map, w.id).heading); z.x += fx * 3; z.z += fz * 3; }
   }
 
-  // a ball exploded at `at` (world metres) with radius r metres, hit from `from` (the ball's spot)
-  function blast(at, r, from) {
+  /* ---------- lasting effects: fire, mines, the lure, the black hole, sentries ---------- */
+  // each zone: { id, kind, x, z, r (m), t (s left), from: { x, z } (your ball when you hit it), ... }
+  let nextZone = 1;
+  function addZone(kind, o) { const zn = { id: nextZone++, kind, ...o }; R.zones.push(zn); emit('zone', { zone: zn }); return zn; }
+  function stepZones(dt) {
+    for (const zn of R.zones) {
+      zn.t -= dt; zn.age = (zn.age || 0) + dt;
+      if (zn.kind === 'fire') { // anything walking through it dies
+        const hit = R.zombies.filter(z => z.state !== 'dead' && Math.hypot(z.x - zn.x, z.z - zn.z) <= zn.r);
+        if (hit.length) emitKills(killList(hit, zn.from, null, 'fire'), 'fire', zn);
+      } else if (zn.kind === 'mine') { // waits for a zombie, then goes off
+        const near = R.zombies.some(z => z.state !== 'dead' && Math.hypot(z.x - zn.x, z.z - zn.z) <= zn.trig);
+        if (near) { zn.t = 0; const res = blastCore({ x: zn.x, z: zn.z }, zn.r, zn.from, 'mine'); emit('mine', { zone: zn, ...res }); }
+        else zn.t = Infinity;
+      } else if (zn.kind === 'lure') { // the walkers in its field go to it, then it explodes
+        for (const z of R.zombies) if (z.state === 'walk' && z.field === zn.field && !z.lured) z.lured = zn;
+        if (zn.t <= 0) { for (const z of R.zombies) if (z.lured === zn) z.lured = null; const res = blastCore({ x: zn.x, z: zn.z }, zn.r, zn.from, 'lure'); emit('lure', { zone: zn, ...res }); }
+      } else if (zn.kind === 'hole') { // pulls the walkers in reach to its middle and holds them
+        for (const z of R.zombies) {
+          if (z.state !== 'walk') continue;
+          const dx = zn.x - z.x, dz = zn.z - z.z, d = Math.hypot(dx, dz);
+          if (d > zn.r) { if (z.held === zn) z.held = null; continue; }
+          z.held = zn; const keep = 0.6 + (z.id % 5) * 0.35;
+          if (d > keep) { const s = Math.min(d - keep, (2.5 + 6 * (1 - d / zn.r)) * dt); z.x += dx / d * s; z.z += dz / d * s; }
+        }
+        if (zn.t <= 0) for (const z of R.zombies) if (z.held === zn) z.held = null;
+      } else if (zn.kind === 'sentry') { // a shot every `every` s at the nearest in range
+        zn.cool = (zn.cool ?? 0.4) - dt;
+        if (zn.cool <= 0) {
+          let best = null, bd = zn.range;
+          for (const z of R.zombies) { if (z.state === 'dead') continue; const d = Math.hypot(z.x - zn.x, z.z - zn.z); if (d < bd) { bd = d; best = z; } }
+          if (best) { zn.cool = zn.every; zn.aim = { x: best.x, z: best.z }; emit('sentryShot', { zone: zn, z: best }); emitKills(killList([best], zn.from, null, 'sentry'), 'sentry', zn); }
+          else zn.cool = 0.25;
+        }
+      }
+    }
+    const done = R.zones.filter(zn => zn.t <= 0);
+    if (done.length) { R.zones = R.zones.filter(zn => zn.t > 0); for (const zn of done) emit('zoneEnd', { zone: zn }); }
+  }
+  // kills from a list of zombies, paid by their distance from your ball (`from`); `at` for the landing bonus
+  function killList(list, from, at, cause) {
     const kills = [];
+    for (const z of list) {
+      if (z.state === 'dead') continue;
+      const distYd = Math.hypot(z.x - from.x, z.z - from.z) / YD, nearYd = at ? Math.hypot(z.x - at.x, z.z - at.z) / YD : Infinity;
+      kills.push({ z, distYd, nearYd, pts: killPoints(distYd, nearYd), direct: nearYd <= POINTS.directYd, cause });
+    }
+    return settle(kills);
+  }
+  function settle(kills) {
+    let pts = 0; const wins = new Set();
+    for (const k of kills) {
+      const z = k.z; z.state = 'dead'; z.diedAt = R.t; z.lured = null; z.held = null; pts += k.pts;
+      if (z.slot >= 0 && z.slot < 3) wins.add(z.target);
+      R.stats.kills++; if (k.distYd >= POINTS.farYd) R.stats.longKills++; if (k.direct) R.stats.directs++;
+    }
+    for (const w of wins) moveUp(w);
+    R.points += pts; R.earned += pts;
+    return { kills, pts };
+  }
+  function emitKills(res, cause, zone) { if (res.kills.length) emit('kills', { ...res, cause, zone }); }
+
+  // a ball exploded at `at` (world metres) with radius r metres, hit from `from` (the ball's spot).
+  // `opts.traps === false` for blasts that aren't the ball landing (bomblets, a mine, the lure): only where
+  // the ball itself lands fires a window's contraption (a Skipper's bounces count: the page says so).
+  function blast(at, r, from, opts = {}) {
     // the ball landed on a window's contraption target: it fires, clearing that window (and anyone right at it)
     const fired = [];
-    for (const W of Object.values(R.windows)) {
+    if (opts.traps !== false) for (const W of Object.values(R.windows)) {
       if (!W.trap || !W.armed || !winLive(W.id)) continue;
       if (Math.hypot(W.trap.xz[0] - at.x, W.trap.xz[1] - at.z) > T.trigYd * R.blastScale * YD) continue;
       W.armed = false; fired.push({ win: W.id, kind: W.trap.kind, name: W.trap.name, kills: 0 });
@@ -251,26 +338,133 @@ export function createRun(map, { tune = TUNE, rng = Math.random, blastScale = 1 
       }
       return null;
     };
+    const kills = [];
     for (const z of R.zombies) {
       if (z.state === 'dead') continue;
       const near = Math.hypot(z.x - at.x, z.z - at.z), trap = hitBy(z);
       if (near > r && !trap) continue;
       const distYd = Math.hypot(z.x - from.x, z.z - from.z) / YD, nearYd = near / YD, pts = killPoints(distYd, trap ? Infinity : nearYd);
       if (trap) trap.kills++;
-      kills.push({ z, distYd, nearYd, pts, direct: !trap && nearYd <= POINTS.directYd, trap: trap ? trap.win : null });
+      kills.push({ z, distYd, nearYd, pts, direct: !trap && nearYd <= POINTS.directYd, trap: trap ? trap.win : null, cause: opts.cause || 'blast' });
     }
-    let pts = 0;
-    const wins = new Set();
-    for (const k of kills) {
-      const z = k.z; z.state = 'dead'; z.diedAt = R.t; pts += k.pts;
-      if (z.slot >= 0 && z.slot < 3) wins.add(z.target);
-      R.stats.kills++; if (k.distYd >= POINTS.farYd) R.stats.longKills++; if (k.direct) R.stats.directs++;
-    }
-    for (const w of wins) moveUp(w);
+    const res = settle(kills);
     R.stats.bestBlast = Math.max(R.stats.bestBlast, kills.length);
-    R.points += pts; R.earned += pts;
-    return { kills, pts, fired };
+    return { kills: res.kills, pts: res.pts, fired };
   }
+  const blastCore = (at, r, from, cause) => blast(at, r, from, { traps: false, cause });
+  // specific zombies killed by a ball's effect (lasers, darts, lightning, fire): paid by distance
+  function killZombies(list, from, cause) { const res = killList(list, from, null, cause); R.stats.bestBlast = Math.max(R.stats.bestBlast, res.kills.length); return res; }
+  // Freeze: everything inside r metres stands still for `secs`
+  function freeze(at, r, secs) {
+    const hit = R.zombies.filter(z => z.state !== 'dead' && Math.hypot(z.x - at.x, z.z - at.z) <= r);
+    for (const z of hit) z.frozen = Math.max(z.frozen || 0, secs);
+    return hit;
+  }
+
+  /* ---------- the economy (stage 2) ---------- */
+  const shop = shopList(map);
+  const itemOf = id => byId(shop, id);
+  const has = (ballId) => R.slots.findIndex(s => s && s.ball === ballId);
+  const priceOf = it => it.kind === 'machine' ? BALLS[it.ball].price : it.price;
+  // what buying an item would do now: { ok, price, verb, why, label }
+  function offer(id) {
+    const it = itemOf(id); if (!it) return { ok: false, why: 'Nothing to buy here' };
+    const reach = R.open.has(it.room);
+    const pay = (price, verb, label, extra = {}) => ({ ok: reach && R.points >= price && !extra.why, price, verb, label, why: !reach ? 'Its room is shut' : extra.why || (R.points < price ? `You need ${price.toLocaleString()} points` : ''), ...extra });
+    if (it.kind === 'machine') {
+      const b = BALLS[it.ball], i = has(it.ball);
+      if (i >= 0) { // a machine re-stocks its ball for half price
+        const S = R.slots[i], full = sleeveOf(it.ball, { sleeves: R.perks.has('sleeves'), up: S.up });
+        return pay(Math.round(b.price / 2), 'Restock', `${b.name} ball`, S.left >= full ? { why: 'Your sleeve is full' } : { restock: true });
+      }
+      return pay(b.price, 'Buy', `${b.name} ball`, { replaces: replaceSlot() });
+    }
+    if (it.kind === 'perk') {
+      const P = PERKS[it.perk];
+      if (R.perks.has(it.perk)) return { ok: false, price: it.price, verb: 'Buy', label: P.name, why: 'You have it' };
+      if (R.perks.size >= MAX_PERKS) return { ok: false, price: it.price, verb: 'Buy', label: P.name, why: `You can hold ${MAX_PERKS} perks` };
+      return pay(it.price, 'Buy', P.name);
+    }
+    if (it.kind === 'door') {
+      if (R.doors.has(it.door)) return { ok: false, price: it.price, verb: 'Open', label: it.name, why: 'It’s open' };
+      return pay(it.price, 'Open', it.name);
+    }
+    if (it.kind === 'box') {
+      if (R.box.at !== id) return { ok: false, price: it.price, verb: 'Pull', label: 'Claw machine', why: 'The claw machine isn’t here now' };
+      if (R.box.offer) return { ok: true, price: 0, verb: 'Take', label: 'Claw machine', taking: R.box.offer };
+      return pay(it.price, 'Pull', 'Claw machine');
+    }
+    if (it.kind === 'upgrade') {
+      const S = R.hand >= 0 ? R.slots[R.hand] : null;
+      if (!S) return { ok: false, price: it.price, verb: 'Upgrade', label: 'High striker', why: 'Hold a special ball to upgrade it' };
+      if (S.up) return { ok: false, price: it.price, verb: 'Upgrade', label: 'High striker', why: `Your ${BALLS[S.ball].name} is already upgraded` };
+      return pay(it.price, 'Upgrade', `${BALLS[S.ball].name} ball`);
+    }
+    return { ok: false, why: 'Not yet' };
+  }
+  // which slot a new special goes in: an empty one, else the one in hand, else the first
+  function replaceSlot() { const e = R.slots.findIndex(s => !s); return e >= 0 ? e : R.hand >= 0 ? R.hand : 0; }
+  function give(ballId, up = false) {
+    const i = has(ballId) >= 0 ? has(ballId) : replaceSlot(), old = R.slots[i];
+    R.slots[i] = { ball: ballId, up, left: sleeveOf(ballId, { sleeves: R.perks.has('sleeves'), up }) };
+    R.hand = i; emit('slots', { gave: ballId, slot: i, replaced: old && old.ball !== ballId ? old.ball : null });
+    return i;
+  }
+  function buy(id) {
+    const it = itemOf(id), o = offer(id); if (!o.ok) return { ok: false, why: o.why };
+    if (it.kind === 'box' && o.taking) return take();
+    if (!spend(o.price)) return { ok: false, why: o.why };
+    const res = { ok: true, kind: it.kind, price: o.price };
+    if (it.kind === 'machine') {
+      if (o.restock) { const S = R.slots[has(it.ball)]; S.left = sleeveOf(it.ball, { sleeves: R.perks.has('sleeves'), up: S.up }); R.hand = has(it.ball); res.restock = true; }
+      else { res.replaced = R.slots[o.replaces] ? R.slots[o.replaces].ball : null; give(it.ball); }
+      res.ball = it.ball;
+    } else if (it.kind === 'perk') {
+      R.perks.add(it.perk); res.perk = it.perk;
+      if (it.perk === 'thick') setThick(true);
+      if (it.perk === 'sleeves') for (const S of R.slots) if (S) S.left = Math.max(S.left, sleeveOf(S.ball, { sleeves: true, up: S.up }));
+    } else if (it.kind === 'door') {
+      R.doors.add(it.door); res.door = it.door;
+      const d = map.doors.find(o2 => o2.id === it.door); if (d && !R.open.has(d.to)) { openRoom(d.to); res.opened = d.to; }
+    } else if (it.kind === 'box') {
+      R.box.pulls++; R.box.offer = boxPick(rng, R.slots.filter(Boolean).map(S => S.ball)); res.offer = R.box.offer;
+    } else if (it.kind === 'upgrade') {
+      const S = R.slots[R.hand]; S.up = true; S.left = sleeveOf(S.ball, { sleeves: R.perks.has('sleeves'), up: true }); res.ball = S.ball;
+    }
+    emit('bought', { item: id, ...res });
+    return res;
+  }
+  // the box's offer: take it (into a slot) or leave it; after 4 pulls the box moves to another of its spots in an open room
+  function take() {
+    const b = R.box.offer; if (!b) return { ok: false };
+    R.box.offer = null; const slot = give(b); moveBoxMaybe();
+    return { ok: true, kind: 'box', took: b, slot };
+  }
+  function leave() { if (!R.box.offer) return false; R.box.offer = null; moveBoxMaybe(); return true; }
+  function moveBoxMaybe() {
+    if (R.box.pulls < (T.boxMoves || 4)) return;
+    const spots = map.items.filter(i => i.kind === 'box' && i.id !== R.box.at && R.open.has(i.room));
+    if (!spots.length) return;
+    const from = R.box.at; R.box.at = spots[Math.floor(rng() * spots.length)].id; R.box.pulls = 0;
+    emit('boxMoved', { from, to: R.box.at });
+  }
+  function setThick(on) {
+    for (const w of map.windows) {
+      if (w.upper) continue;
+      const W = R.windows[w.id]; W.max = on ? 8 : w.boards; W.boards = Math.min(W.boards, W.max);
+    }
+  }
+  // the ball in hand: −1 the standard ball, 0 or 1 a special slot
+  function select(i) { if (i < 0 || (R.slots[i] && R.slots[i].left > 0)) { R.hand = i; return true; } return false; }
+  function inHand() { const S = R.hand >= 0 ? R.slots[R.hand] : null; return S ? { ball: S.ball, up: S.up, left: S.left } : { ball: 'standard', up: false, left: Infinity }; }
+  // a shot was hit with the ball in hand: one fewer in the sleeve; an empty sleeve drops back to the standard ball
+  function useBall() {
+    const b = inHand(); if (R.hand < 0) return b;
+    const S = R.slots[R.hand]; S.left--;
+    if (S.left <= 0) { R.slots[R.hand] = null; R.hand = R.slots.findIndex(o => o && o.left > 0); emit('slots', { empty: b.ball }); }
+    return b;
+  }
+
   // a used contraption is re-armed at its window for points
   function rearm(winId) {
     const W = R.windows[winId]; if (!W || !W.trap || W.armed || R.over) return false;
@@ -280,14 +474,16 @@ export function createRun(map, { tune = TUNE, rng = Math.random, blastScale = 1 
   function repair(winId) {
     const w = R.windows[winId]; if (!w || w.boards >= w.max || R.over) return false;
     w.boards++; R.points += POINTS.board; R.earned += POINTS.board;
-    if (w.climb >= 0) { w.climb = -1; ev.push({ type: 'climbStop', win: winId }); }
+    if (w.climb >= 0) { w.climb = -1; emit('climbStop', { win: winId }); }
     return true;
   }
   function spend(n) { if (R.points < n) return false; R.points -= n; return true; }
   function openRoom(id) { if (R.open.has(id)) return; R.open.add(id); R.openedRound[id] = R.round; }
   function skipBreather() { if (R.phase === 'breather' || R.phase === 'wait') R.timer = Math.min(R.timer, 0.01); }
 
-  return Object.assign(R, { step, blast, repair, rearm, spend, openRoom, skipBreather, alive, liveFields, winLive, frames });
+  // the field a point is in (by direction from the building)
+  function fieldAt(x, z) { let best = null, bd = -Infinity; const a = Math.hypot(x, z) || 1; for (const f of map.fields) { const fr = frames[f.id], c = (x * fr.dir[0] + z * fr.dir[1]) / a; if (c > bd) { bd = c; best = f.id; } } return best; }
+  return Object.assign(R, { fieldAt, step, blast, killZombies, freeze, addZone, repair, rearm, spend, openRoom, skipBreather, alive, liveFields, winLive, frames, offer, buy, take, leave, select, inHand, useBall, shop, itemOf, priceOf, eff: (v, count) => eff(v, inHand().up, count) });
 }
 
 /* ---------------- aiming help ---------------- */

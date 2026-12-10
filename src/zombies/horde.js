@@ -57,7 +57,7 @@ export function createHorde({ scene, camera, P, map }) {
       o.zb.h += d * Math.min(1, dt * 3);
       const gy = P.floorAt(z.x, z.z);
       place(o, z.x, gy, z.z, o.zb.h);
-      const frozen = run.frozen > 0;
+      const frozen = z.frozen > 0;
       if (o.mode === 'lunge') { // the ending: through the window and at you
         o.zb.reachTarget.copy(camera.position).add(v.set(Math.sin(t * 9) * 0.15, -0.25 + Math.sin(t * 7) * 0.1, 0)); o.zb.lookAt = camera.position;
         o.zb.update(dt, t); o.zb.setLOD(camera); continue;
@@ -82,8 +82,10 @@ export function createHorde({ scene, camera, P, map }) {
   }
 
   // a body thrown from a blast: away from it, harder the closer it was, tumbling, then lying where it falls
-  function kill(z, at, radius) {
+  // opts.mark: a glowing sprite stuck in the body as it falls (a laser's burn hole, an ember); opts.gentle: a topple
+  function kill(z, at, radius, opts = {}) {
     const o = live.get(z.id); if (!o) return;
+    if (opts.mark) { const s = opts.mark; s.position.set(0, 1.25 / (o.zb.root.scale.y || 1), 0.1); o.zb.root.add(s); o.mark = s; }
     live.delete(z.id); o.dying = true;
     const dx = z.x - at.x, dz = z.z - at.z, d = Math.hypot(dx, dz) || 0.01, k = Math.max(0, 1 - d / Math.max(1, radius));
     const out = [dx / d, dz / d], hv = 2.5 + 7 * k, vy = 2.5 + 5.5 * k;
@@ -107,7 +109,8 @@ export function createHorde({ scene, camera, P, map }) {
       zb.root.quaternion.copy(qa).multiply(q);
       toScene(b.p[0], b.p[1] + (b.down ? 0.15 : 0), b.p[2]); zb.root.position.copy(v);
       zb.mixer.update(dt); zb.root.updateMatrixWorld(true); zb.setLOD(camera);
-      if (b.t > 9.5) { layer.remove(zb.root); bodies.splice(i, 1); }
+      if (b.o.mark) { const k = Math.max(0, 1 - b.t / (b.o.mark.userData.fade || 3)); b.o.mark.material.opacity = k * (0.75 + 0.25 * Math.sin(t * 17)); b.o.mark.visible = k > 0; }
+      if (b.t > 9.5) { layer.remove(zb.root); if (b.o.mark) { b.o.mark.material.dispose(); } bodies.splice(i, 1); }
     }
   }
   function lunge(z) {

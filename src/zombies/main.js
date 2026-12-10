@@ -1,4 +1,4 @@
-// The zombies game (zombies.html; working name "The Long Night"), stage 1: the core. The project's
+// The zombies game (zombies.html; working name "The Long Night"), stages 1–2: the core and the economy. The project's
 // claude/brief-zombies-game.md. You hold an old arcade in an abandoned amusement park at night, hitting
 // golf balls from range mats at its windows as zombies come in rounds. Your ball explodes where it lands.
 // No win: the score is the round reached.
@@ -15,11 +15,14 @@ import { CLUBS } from '../minigames/shape-it-logic.js';
 import { makeToolShot } from '../minigames/aim.js';
 import { stanceView } from '../stance.js';
 import { createAmbience } from '../minigames/night-ambience.js';
-import { PARK, YD, station, windowOf, facing, nodePos, route, fieldOf } from './park-map.js';
+import { PARK, YD, station, windowOf, facing, nodePos, route, fieldOf, itemPose, roomWindow } from './park-map.js';
 import { createRun, TUNE, DIFFICULTIES, CHALLENGES, blastYd, packsInView, leadPoint, POINTS } from './zombies-logic.js';
+import { BALLS, PERKS, ballLabel, eff, clusterPoints, arcChain, seekerTargets, rayHits } from './balls.js';
+import { createEffects } from './effects.js';
 import { createParkScene } from './park-scene.js';
 import { createHorde } from './horde.js';
 import { createMapUI } from './map-ui.js';
+import { createShopUI } from './shop-ui.js';
 
 const MAP = PARK;
 const LOWQ = !!window.__lowq;
@@ -48,6 +51,7 @@ const { renderer, scene, camera } = P;
 const sv = createShotView({ renderer, scene, camera, groundAt: P.groundAt, sunDir: P.sunDir, aimShadows: () => {} }, { tracerColor: '#ffd59a' });
 const horde = createHorde({ scene, camera, P, map: MAP });
 const amb = createAmbience(() => kit.sfx.on);
+const FX = createEffects({ P, camera });
 
 /* ---------------- the kit ---------------- */
 const kit = createKit({
@@ -59,6 +63,7 @@ const kit = createKit({
     '<b>Long kills pay more</b>: 60 inside 75 yd, 90 to 150, 130 beyond, +40 landing right on one.',
     'Packs <b>split about 100 yd out</b>, some round the corner to the other window. <b>Tap the map</b> to see them and to move.',
     'At a window, <b>Repair</b> puts boards back (10 points each). Each window has a <b>contraption</b>: pitch onto its lit target out in the field to clear the zombies at the window, then <b>Re-arm</b> it there. The first window they climb through ends the run.',
+    '<b>Spend points</b> from the map: ball machines, prize-booth perks, doors to the wing and the loft, the claw machine (a random special ball) and the High striker (upgrades the ball in hand). You carry the standard ball and <b>two specials</b>: tap the balls under the points to switch.',
   ],
   difficulties: DIFFICULTIES, challenges: CHALLENGES,
   summary: p => `round ${p.stats.round || 0} · ${p.stats.kills || 0} kills · ${fmt(p.stats.points || 0)} points`,
@@ -79,13 +84,15 @@ hud.innerHTML = `
   <div class="zg-black" data-z="black"><h2 data-z="survived"></h2></div>`;
 document.body.appendChild(hud);
 const Z = {}; hud.querySelectorAll('[data-z]').forEach(el => { Z[el.dataset.z] = el; });
+const SH = createShopUI({ onSelect: i => { if (G.run && G.run.select(i)) { SH.renderBalls(G.run); kit.sfx.tick(); updateTarget(true); } }, onBack: () => leaveItem(), onEmpty: () => kit.toast('Buy special balls at the ball machines: tap the map', 2200) });
+hud.querySelector('.zg-top').append(SH.balls, SH.perks); hud.appendChild(SH.card);
 const mapSlot = document.createElement('div'); mapSlot.className = 'zg-map vg-map glass';
 document.querySelector('#mg .mg-tr').appendChild(mapSlot);
-const mapUI = createMapUI({ map: MAP, corner: mapSlot, onGo: h => { if (h.kind === 'window') walkTo(h.id); }, onNote: t => kit.toast(t, 1800) });
+const mapUI = createMapUI({ map: MAP, corner: mapSlot, onGo: h => { if (h.kind === 'window') walkTo(h.id); else if (h.kind === 'item') goItem(h.id); }, onNote: t => kit.toast(t, 1800) });
 
 /* ---------------- state ---------------- */
 const G = {
-  run: null, at: 'N', st: station(MAP, 'N'), room: 'arcade', walk: null, queued: null, flight: false, repairing: null,
+  run: null, at: 'N', st: station(MAP, 'N'), room: 'arcade', walk: null, queued: null, flight: false, repairing: null, item: null, lastWin: 'N', shot: null,
   target: null, pinned: null, over: false, ending: null, started: false, fov: tune.fov, t: 0, warnT: 0, lastShot: null, animMs: 0,
 };
 const diff = () => kit.player ? kit.player.difficulty : DIFFICULTIES[1];
@@ -93,9 +100,17 @@ const diff = () => kit.player ? kit.player.difficulty : DIFFICULTIES[1];
 /* ---------------- the camera: standing over the ball, or walking ---------------- */
 const vfov = f => (camera.aspect >= 1 ? f : Math.max(f, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(31)) / camera.aspect))));
 function stancePose(fov) { const v = stanceView(ORIGIN, FWD, vfov(fov), {}); const m = new THREE.Matrix4().lookAt(v.pos, v.look, UP); return { pos: v.pos, q: new THREE.Quaternion().setFromRotationMatrix(m) }; }
+// The loft is the long-shot floor (Rhys's pick): a scope-like view framing the far field, not the ball at your
+// feet (a lens narrow enough to make a 200 yd zombie readable can't hold both); the ball flies up into view.
+function scopePose(st) {
+  const d = 105, gx = st.ball[0] + st.dir[0] * d, gz = st.ball[2] + st.dir[1] * d, gy = P.groundWorld(gx, gz) - st.ball[1];
+  const pos = new V3(0, 1.62, 1.5), look = new V3(0, gy + 1.2, -d);
+  return { pos, q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(pos, look, UP)) };
+}
+const viewPose = (st, fov) => (st.upper ? scopePose(st) : stancePose(fov));
 // a station's stance in the park's own (world) frame
 function stanceWorld(st, fov) {
-  const s = stancePose(fov), h = THREE.MathUtils.degToRad(st.heading), qy = new THREE.Quaternion().setFromAxisAngle(UP, -h);
+  const s = viewPose(st, fov), h = THREE.MathUtils.degToRad(st.heading), qy = new THREE.Quaternion().setFromAxisAngle(UP, -h);
   return { pos: s.pos.clone().applyQuaternion(qy).add(new V3(...st.ball)), q: qy.clone().multiply(s.q) };
 }
 const rootQ = () => P.root.quaternion;
@@ -109,33 +124,50 @@ function setCam(posW, qW, fov) {
 }
 const fovFor = st => (st.upper ? tune.loftFov : tune.fov);
 
-/* ---------------- walking between windows ---------------- */
-// You never steer: tap the map, and the camera walks you there at head height, turning from the window,
-// crossing the room and settling at the mat. No cuts.
+/* ---------------- walking: to a window, or to an item to buy ---------------- */
+// You never steer: tap the map, and the camera walks you there at head height, turning from where you are,
+// crossing the room (through a door or up the stairs) and settling at the mat, or in front of the item. No cuts.
 function walkTo(winId) {
   if (!G.run || G.over || !G.started) return;
-  const w = windowOf(MAP, winId); if (!w || !G.run.winLive(winId) && !w.upper) { kit.toast('That window’s room is shut', 1600); return; }
-  if (G.flight) { G.queued = winId; kit.toast(`To the ${w.name.toLowerCase()} once this ball lands`, 1400); return; }
+  const w = windowOf(MAP, winId); if (!w) return;
+  if (!G.run.open.has(w.room)) { kit.toast(w.upper ? 'Buy the stairs to reach the loft' : 'That window’s room is shut', 1700); return; }
+  if (G.flight) { G.queued = { kind: 'window', id: winId }; kit.toast(`To the ${w.name.toLowerCase()} once this ball lands`, 1400); return; }
   if (!G.walk && G.at === winId) return;
-  stopRepair();
-  const from = camWorld(), dst = station(MAP, winId), end = stanceWorld(dst, fovFor(dst));
-  // through the room hubs between where you are and the window's room
-  const open = new Set(); // doors bought (stage 2)
-  const hubs = route(MAP, G.room, dst.room, open) || [dst.room];
+  const dst = station(MAP, winId), end = stanceWorld(dst, fovFor(dst));
+  if (!startWalk(dst.room, end, fovFor(dst), { kind: 'window', id: winId })) return;
+  P.setFrame(dst); // the park turns to the new window now; the camera is placed from its world pose each frame
+  G.st = dst;
+}
+function goItem(id) {
+  if (!G.run || G.over || !G.started) return;
+  const it = G.run.itemOf(id); if (!it) return;
+  if (!G.run.open.has(it.room)) { kit.toast(it.room === 'loft' ? 'Buy the stairs to reach the loft first' : 'Open the door to the wing first', 1800); return; }
+  if (it.kind === 'box' && G.run.box.at !== id) { kit.toast('The claw machine isn’t there now', 1600); return; }
+  if (G.flight) { G.queued = { kind: 'item', id }; kit.toast('Once this ball lands', 1200); return; }
+  if (!G.walk && G.item === id) return;
+  const pose = itemPose(MAP, it), pos = new V3(...pose.pos), look = new V3(...pose.look);
+  const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(pos, look, UP));
+  G.itemCam = { pos, q };
+  startWalk(pose.room, { pos, q }, tune.fov, { kind: 'item', id });
+}
+function startWalk(room, end, fov1, dest) {
+  stopRepair(); SH.hide(); P.boxClose();
+  const from = camWorld();
+  const hubs = route(MAP, G.room, room, new Set(G.run.doors));
+  if (!hubs) { kit.toast('Open the way there first', 1600); return false; }
   const pts = [from.pos.clone()];
-  for (const n of hubs) { const p = new V3(...nodePos(MAP, n)); if (p.distanceTo(pts[pts.length - 1]) > 0.8 && p.distanceTo(end.pos) > 0.8) pts.push(p); }
+  if (hubs.length > 1) for (const n of hubs) { const p = new V3(...nodePos(MAP, n)); if (p.distanceTo(pts[pts.length - 1]) > 0.8 && p.distanceTo(end.pos) > 0.8) pts.push(p); }
   pts.push(end.pos.clone());
   if (pts.length === 2) pts.splice(1, 0, from.pos.clone().lerp(end.pos, 0.5).add(new V3(0, 0.05, 0)));
-  const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
-  const len = curve.getLength();
-  const quick = 1; // Quick feet halves it (stage 2)
+  const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), len = curve.getLength();
+  const quick = G.run.perks.has('quick') ? 0.5 : 1; // Quick feet halves it
   const dur = (1.3 + len / 2.6) * quick;
-  P.setFrame(dst); // the park turns to the new window now; the camera is placed from its world pose each frame
-  G.walk = { curve, q0: from.q, q1: end.q, dur, t: 0, dest: winId, fov0: camera.fov, fov1: fovFor(dst), len };
-  G.at = null; G.st = dst; G.room = dst.room;
+  G.walk = { curve, q0: from.q, q1: end.q, dur, t: 0, dest, fov0: camera.fov, fov1, len, quick };
+  G.at = null; G.item = null; G.room = room;
   sv.address(false); sv.ball.visible = false;
   kit.phase = 'walk'; mapUI.hide();
   stepSfx(0);
+  return true;
 }
 const easeIO = u => u * u * u * (u * (u * 6 - 15) + 10);
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -153,9 +185,93 @@ function stepWalk(dt) {
   if (u >= 1) arrive();
 }
 function arrive() {
-  const W = G.walk; G.walk = null; G.at = W.dest; G.st = station(MAP, W.dest);
+  const W = G.walk; G.walk = null;
+  if (W.dest.kind === 'item') { G.item = W.dest.id; atItem(); return; }
+  G.at = W.dest.id; G.st = station(MAP, W.dest.id); G.lastWin = G.at;
   sv.address(false);
   if (!G.over) { kit.phase = 'aim'; G.pinned = null; updateTarget(true); }
+}
+// after buying (or Back), the view swings to the window of the room you're in
+function leaveItem() {
+  const it = G.item ? G.run.itemOf(G.item) : null; SH.hide(); P.boxClose();
+  if (G.run && G.run.box.offer && it && it.kind === 'box') { G.run.leave(); syncBox(); }
+  if (!it) return;
+  const back = windowOf(MAP, G.lastWin) && windowOf(MAP, G.lastWin).room === it.room ? G.lastWin : roomWindow(MAP, it.room, it.at[0], it.at[1]);
+  if (back) walkTo(back);
+}
+
+/* ---------------- buying ---------------- */
+const fmtP = n => `${fmt(n)} points`;
+function atItem() {
+  const run = G.run, it = run.itemOf(G.item); if (!it) return;
+  kit.phase = 'shop';
+  kit.setPrompt(`<span class="kick">${it.room === 'loft' ? 'The loft' : it.room === 'wing' ? 'The wing' : 'Arcade floor'}</span><span class="big">${titleOf(it)}</span><span class="sub">zombies keep coming while you shop</span>`);
+  showCard();
+}
+function titleOf(it) {
+  if (it.kind === 'machine') return `${BALLS[it.ball].name} ball`;
+  if (it.kind === 'perk') return PERKS[it.perk].name;
+  if (it.kind === 'door') return it.name;
+  if (it.kind === 'box') return 'Claw machine';
+  if (it.kind === 'upgrade') return 'High striker';
+  return it.id;
+}
+function showCard() {
+  const run = G.run, it = run.itemOf(G.item); if (!it || kit.phase !== 'shop') return;
+  const o = run.offer(G.item), buy = o.ok ? () => buyItem() : null, price = o.price ? fmt(o.price) : '';
+  if (it.kind === 'machine') {
+    const b = BALLS[it.ball], slotGoes = o.replaces != null && run.slots[o.replaces] ? `<b>Replaces</b> your ${ballLabel(run.slots[o.replaces].ball, run.slots[o.replaces].up)}` : '';
+    SH.show({ title: `${b.name} ball`, color: b.color, what: b.what, lines: [`A sleeve of <b>${b.sleeve}</b>${run.perks.has('sleeves') ? ' (+50% with Full sleeves)' : ''}${o.restock ? ' · restock at half price' : ''}`, slotGoes].filter(Boolean), buy, buyLabel: `${o.verb} · ${price}`, why: o.why });
+  } else if (it.kind === 'perk') {
+    const P2 = PERKS[it.perk];
+    SH.show({ title: P2.name, color: P2.color, what: P2.what, lines: [`Perks held: <b>${run.perks.size}</b> of 4`], buy, buyLabel: `Buy · ${price}`, why: o.why });
+  } else if (it.kind === 'door') {
+    const to = MAP.doors.find(d => d.id === it.door).to;
+    const what = to === 'wing' ? 'Opens the wing: the Ferris wheel and Coaster windows, two more ball machines, Thick boards. Its two fields come alive from the next round.' : 'Opens the loft: the long-shot floor. You see to the far end of the Midway and the Ferris wheel field through a scope; nothing can climb in up there.';
+    SH.show({ title: it.name, color: '#e8d0a0', what, buy, buyLabel: `Open · ${price}`, why: o.why });
+  } else if (it.kind === 'box') {
+    if (o.taking) { const b = BALLS[o.taking]; const rep2 = run.slots.every(Boolean) ? `Replaces your ${ballLabel(run.slots[run.hand >= 0 ? run.hand : 0].ball, run.slots[run.hand >= 0 ? run.hand : 0].up)}` : 'Goes in your empty slot';
+      SH.show({ title: b.name, color: b.color, what: b.what, lines: [`A sleeve of <b>${b.sleeve}</b> · ${rep2} · the box gives no refills`], buy: () => takeBox(), buyLabel: 'Take it', back: 'Leave it' });
+      return; }
+    SH.show({ title: 'Claw machine', color: '#c86aff', what: 'A random special ball, from the seven you can only get here (Ray ball, Nuke, Seeker, Arc ball, Black hole, Sentry, Lure). It might give a Cluster or a Skipper. After four pulls it moves to another of its spots.', lines: [`Pulls here: <b>${run.box.pulls}</b> of ${run.tune.boxMoves}`], buy, buyLabel: `Pull · ${price}`, why: o.why });
+  } else if (it.kind === 'upgrade') {
+    const S = run.hand >= 0 ? run.slots[run.hand] : null;
+    SH.show({ title: 'High striker', color: '#ffd257', what: S ? `Upgrades the ball in your hand: ${BALLS[S.ball].name} becomes ${BALLS[S.ball].name}+. A full, bigger sleeve and about half as much again of its effect.` : 'Upgrades the special ball in your hand: a full, bigger sleeve and about half as much again of its effect. Pick a special ball under the points first.', buy, buyLabel: `Upgrade · ${price}`, why: o.why });
+  }
+}
+function buyItem() {
+  const run = G.run, it = run.itemOf(G.item), res = run.buy(G.item);
+  if (!res.ok) { kit.toast(res.why || 'Not now', 1500); showCard(); return; }
+  syncStats(); SH.renderBalls(run); SH.renderPerks(run);
+  kit.sfx.tone(520, { len: 0.12, vol: 0.2, type: 'square' }); kit.sfx.tone(780, { len: 0.18, vol: 0.18, type: 'square', t: 0.1 });
+  if (it.kind === 'box') { revealBox(res.offer); return; }
+  if (it.kind === 'machine') kit.splash(res.restock ? 'RESTOCKED' : `${BALLS[it.ball].name.toUpperCase()} BALL`, { sub: res.replaced ? `replaces your ${BALLS[res.replaced].name}` : `${run.slots[run.hand].left} in the sleeve` });
+  else if (it.kind === 'perk') { kit.splash(PERKS[it.perk].name.toUpperCase(), { gold: true, sub: PERKS[it.perk].what }); if (it.perk === 'thick') for (const w of MAP.windows) if (!w.upper) P.setBoards(w.id, run.windows[w.id].boards, run.windows[w.id].max); }
+  else if (it.kind === 'door') { P.openDoor(it.door); burst({ len: 0.6, freq: 300, q: 1, vol: 0.5, type: 'lowpass' }); burst({ len: 0.25, freq: 1400, q: 2, vol: 0.3, t: 0.15 }); kit.splash(it.door === 'A' ? 'THE WING IS OPEN' : 'THE LOFT IS OPEN', { sub: it.door === 'A' ? 'two more windows to hold' : 'the long-shot floor' }); }
+  else if (it.kind === 'upgrade') { P.strike(); kit.sfx.tone(1320, { len: 0.8, vol: 0.25, type: 'sine', t: 0.5 }); kit.splash(`${ballLabel(res.ball, true).toUpperCase()}`, { gold: true, sub: 'upgraded' }); }
+  setTimeout(() => { if (G.item === it.id && kit.phase === 'shop') leaveItem(); }, it.kind === 'upgrade' ? 1600 : 900);
+}
+// the claw machine: the claw drops, the display spins through the balls and lands on one; take it or leave it
+function revealBox(ball) {
+  const names = Object.keys(BALLS).filter(k => k !== 'standard'), seq = [];
+  for (let i = 0; i < 16; i++) { const k = names[(i * 5 + Math.floor(Math.random() * 3)) % names.length]; seq.push({ name: BALLS[k].name, color: BALLS[k].color }); }
+  seq.push({ name: BALLS[ball].name, color: BALLS[ball].color, sub: BALLS[ball].box ? 'from the claw' : 'a dud…' });
+  SH.hide(); kit.phase = 'shop';
+  P.boxReveal(seq, 4, () => kit.sfx.tick());
+  burst({ len: 1.4, freq: 900, q: 6, vol: 0.12, slide: 0.5 });
+  setTimeout(() => { if (G.item && G.run.box.offer === ball) { kit.sfx.tone(ball === 'cluster' || ball === 'skipper' ? 220 : 880, { len: 0.4, vol: 0.25, type: 'triangle' }); showCard(); } }, 4100);
+}
+function takeBox() {
+  const run = G.run, res = run.take(); if (!res.ok) return;
+  SH.renderBalls(run); P.boxClose(); syncBox();
+  kit.splash(BALLS[res.took].name.toUpperCase(), { gold: !!BALLS[res.took].box, sub: 'in your hand' });
+  setTimeout(() => { if (kit.phase === 'shop') leaveItem(); }, 800);
+}
+function syncBox() { P.setBox(G.run.box.at); }
+let cardKey = '';
+function refreshCard() { // the price turns affordable (or not) while you stand there
+  if (kit.phase !== 'shop' || !G.item || !SH.open) return;
+  const o = G.run.offer(G.item), k = `${G.item}|${o.ok}|${o.verb}|${o.price}`; if (k === cardKey) return; cardKey = k; showCard();
 }
 
 /* ---------------- shots and blasts ---------------- */
@@ -166,54 +282,212 @@ kit.on('hit', s => launch(s.ball, 'Sim'));
 kit.on('ideal', s => launch(s.ball, 'Ideal'));
 kit.live(shot => launch(shot, 'R10'), () => !!G.at && !G.walk && !G.over && !G.repairing);
 
+// a glow round the ball in flight when it's a special one
+const ballGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: FX.spark, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+ballGlow.visible = false; ballGlow.renderOrder = 6; scene.add(ballGlow);
+const wv = v => P.toWorld(new V3(v[0], v[1], v[2]));
+
+// Every ball explodes where it lands except where it says otherwise (balls.js): the Cluster and the Seeker split
+// at the top, the Skipper goes off on its next two bounces too, the Mine and the Sentry stay, the Ray ball fires
+// lasers at what it flies near, Freeze, the Lure and the Black hole don't blast at all.
 function launch(ball, src) {
   if (!G.run || G.over || !G.at || G.walk) return;
   stopRepair();
   kit.phase = 'flight'; G.flight = true;
+  const run = G.run, use = run.useBall(), B = BALLS[use.ball], up = use.up;
+  SH.renderBalls(run);
   const r = simScene(ball);
-  const li = r.pts.findIndex(p => p.phase !== 'flight');
-  const pts = r.pts.slice(0, (li < 0 ? r.pts.length - 1 : li) + 1); // it explodes where it lands
+  const li = r.pts.findIndex(p => p.phase !== 'flight'), landIdx = li < 0 ? r.pts.length - 1 : li;
+  const whole = use.ball === 'skipper' || use.ball === 'mine';
+  const pts = whole ? r.pts : r.pts.slice(0, landIdx + 1); // most explode where they land
+  sv.tracerColor(B.tracer);
   const fl = sv.fly({ ...r, pts });
-  const mph = ball.Speed || 0;
-  G.lastShot = { src, mph, carry: r.carry, blastYd: blastYd(mph, G.run.tune, diff().blast) };
+  const mph = ball.Speed || 0, st = G.st;
+  let apex = 0; for (let i = 1; i <= landIdx; i++) if (pts[i].p[1] > pts[apex].p[1]) apex = i;
+  const S = G.shot = {
+    ball: use.ball, up, B, src, mph, carry: r.carry, blastYd: blastYd(mph, run.tune, diff().blast), fl,
+    from: { x: st.ball[0], z: st.ball[2] }, apexT: pts[apex].t, landT: pts[landIdx].t, landW: wv(pts[landIdx].p), split: false, pending: 1,
+    tally: { kills: 0, pts: 0, longest: 0, direct: 0, fired: [], note: '' }, bounces: [],
+  };
+  if (whole) { // the Skipper's next bounces: where it touches down again after landing
+    for (let i = landIdx + 1; i < pts.length - 1 && S.bounces.length < eff(B.n || 3, up, true) - 1; i++) {
+      const p = pts[i], a = pts[i - 1], c = pts[i + 1], gy = P.groundAt(p.p[0], p.p[2]);
+      if (p.p[1] - gy < 0.08 && a.p[1] >= p.p[1] && c.p[1] > p.p[1] + 0.005 && (!S.bounces.length || p.t - S.bounces[S.bounces.length - 1].t > 0.25)) S.bounces.push({ t: p.t, p: p.p, done: false });
+    }
+  }
+  ballGlow.visible = use.ball !== 'standard'; ballGlow.material.color.set(B.color);
   kit.sfx.tone(160, { len: 0.08, vol: 0.25, type: 'triangle' }); kit.sfx.noise(0.08, 3000, 0.5);
-  fl.onLand = () => { const p = fl.pts[fl.pts.length - 1].p; sv.ball.visible = false; blastAt(new V3(p[0], p[1], p[2])); };
+  if (use.ball === 'ray') burst({ len: 0.5, freq: 2400, q: 8, vol: 0.12, slide: 0.4 });
+  fl.onLand = () => landed(S);
+  fl.onDone = () => { if (use.ball === 'mine') layMine(S); if (whole) done(S); };
 }
-function blastAt(pScene) {
-  const run = G.run, S = G.lastShot, at = P.toWorld(pScene.clone()), rM = S.blastYd * YD;
-  at.y = P.groundWorld(at.x, at.z);
-  explosion(at, rM);
-  const st = G.st, from = { x: st.ball[0], z: st.ball[2] };
-  const res = run.blast({ x: at.x, z: at.z }, rM, from);
+// per frame while a ball flies: the Ray ball's lasers, the Cluster's and the Seeker's split, the Skipper's bounces
+function stepShot() {
+  const S = G.shot; if (!S || !S.fl) return;
+  const run = G.run, t = S.fl.t, bw = P.toWorld(sv.ball.position.clone());
+  if (sv.ball.visible) { ballGlow.position.copy(sv.ball.position); const d = camera.position.distanceTo(sv.ball.position); ballGlow.scale.setScalar(Math.max(0.35, d * 0.022)); }
+  if (S.ball === 'ray' && !S.fl.landed) {
+    const hits = rayHits(run.zombies, bw, eff(S.B.r, S.up) * YD, P.floorAt).slice(0, 3);
+    for (const z of hits) {
+      z.zapped = true; const chest = new V3(z.x, P.floorAt(z.x, z.z) + 1.25, z.z);
+      FX.laser(bw.clone(), chest, 0xff2a6a);
+      const res = run.killZombies([z], S.from, 'ray');
+      for (const k of res.kills) horde.kill(k.z, bw, 90, { mark: FX.ember(0xff4a8a) });
+      tally(S, res);
+      burst({ len: 0.18, freq: 3200, q: 6, vol: 0.18, slide: 0.25, pan: (Math.random() - 0.5) });
+    }
+  }
+  if ((S.ball === 'cluster' || S.ball === 'seeker') && !S.split && t >= S.apexT) split(S, bw);
+  for (const b of S.bounces) if (!b.done && t >= b.t) { b.done = true; const at = wv(b.p); at.y = P.groundWorld(at.x, at.z); blastHere(S, at, S.blastYd * (S.up ? 1.3 : 1) * YD, { traps: true }); }
+}
+function split(S, bw) {
+  S.split = true; sv.ball.visible = false; ballGlow.visible = false;
+  const run = G.run, left = Math.max(0.6, (S.landT - S.apexT) * 0.85), land = S.landW;
+  burst({ len: 0.25, freq: 1500, q: 2, vol: 0.3 }); FX.particles(bw, { n: 40, colors: [S.B.color, 0xffffff], speed: 4, up: 1, size: 0.9, life: 0.6, gravity: 2 });
+  if (S.ball === 'cluster') {
+    const dx = land.x - S.from.x, dz = land.z - S.from.z, dl = Math.hypot(dx, dz) || 1, n = eff(S.B.n, S.up, true);
+    const spread = n === 5 ? S.B.spread : null;
+    const pts = clusterPoints({ x: land.x, z: land.z }, [dx / dl, dz / dl], dl, { n, ...(spread ? { spread } : {}) });
+    S.pending += pts.length;
+    pts.forEach((p, i) => {
+      const to = new V3(p.x, P.groundWorld(p.x, p.z), p.z);
+      FX.mini(bw.clone(), to, left * (0.85 + i * 0.06), S.B.color, at => { blastHere(S, at, Math.max(3, S.blastYd * S.B.k) * YD, { traps: false, cause: 'cluster' }); done(S); }, { arc: 3 });
+    });
+  } else { // the Seeker: darts at the nearest zombies to where it was going
+    const n = eff(S.B.n, S.up, true), targets = seekerTargets(run.zombies, land, { n, reachM: S.B.reach * YD });
+    S.pending += n;
+    for (let i = 0; i < n; i++) {
+      const z = targets[i % Math.max(1, targets.length)];
+      const spot = new V3(land.x + (Math.random() - 0.5) * 12, 0, land.z + (Math.random() - 0.5) * 12); spot.y = P.groundWorld(spot.x, spot.z);
+      const homing = () => (z && z.state !== 'dead' ? new V3(z.x, P.floorAt(z.x, z.z) + 1.1, z.z) : null);
+      FX.mini(bw.clone(), z ? homing : spot, 0.9 + i * 0.12, S.B.color, at => {
+        if (z && z.state !== 'dead') { const res = run.killZombies([z], S.from, 'seeker'); for (const k of res.kills) { horde.kill(k.z, at, 6); FX.blood(at); } tally(S, res); }
+        at.y = P.groundWorld(at.x, at.z); blastHere(S, at, S.B.r * YD, { traps: false, cause: 'seeker', small: true });
+        done(S);
+      }, { arc: 2 });
+    }
+  }
+  burst({ len: 0.6, freq: 700, q: 1, vol: 0.2, type: 'lowpass' });
+}
+function landed(S) {
+  ballGlow.visible = false;
+  const run = G.run, at = S.landW.clone(); at.y = P.groundWorld(at.x, at.z);
+  const B = S.B, up = S.up, base = S.blastYd * YD;
+  if (S.ball === 'cluster' || S.ball === 'seeker') { if (!S.split) split(S, at); sv.ball.visible = false; done(S); return; }
+  if (S.ball !== 'skipper' && S.ball !== 'mine') sv.ball.visible = false;
+  switch (S.ball) {
+    case 'freeze': {
+      const r = eff(B.r, up) * YD, secs = eff(B.secs, up), hit = run.freeze(at, r, secs);
+      FX.freezeBurst(at, r); burst({ len: 1.2, freq: 5000, q: 0.8, vol: 0.3, type: 'highpass' }); burst({ len: 0.5, freq: 900, q: 3, vol: 0.2, slide: 2 });
+      S.tally.note = hit.length ? `${hit.length} frozen for ${Math.round(secs)} s` : 'Nothing caught in the ice';
+      // the window's contraption still fires if the ball lands on it
+      const res = run.blast(at, 0.01, S.from); for (const f of res.fired) fireTrap(f); handleTrapKills(res); tally(S, res);
+      break;
+    }
+    case 'fire': {
+      blastHere(S, at, base * 0.55, {});
+      const r = Math.max(B.r, S.blastYd * 0.6) * (up ? 1.25 : 1) * YD;
+      run.addZone('fire', { x: at.x, z: at.z, r, t: eff(B.secs, up), from: S.from });
+      burst({ len: 1.6, freq: 400, q: 0.7, vol: 0.45, type: 'lowpass' });
+      S.tally.note = `Burning for ${Math.round(eff(B.secs, up))} s`;
+      break;
+    }
+    case 'lure': {
+      run.addZone('lure', { x: at.x, z: at.z, r: eff(B.r, up) * YD, t: eff(B.secs, up), field: run.fieldAt(at.x, at.z), from: S.from });
+      const res = run.blast(at, 0.01, S.from); for (const f of res.fired) fireTrap(f); handleTrapKills(res);
+      S.tally.note = `Calling them in for ${Math.round(eff(B.secs, up))} s`;
+      lureBeep(eff(B.secs, up));
+      break;
+    }
+    case 'hole': {
+      run.addZone('hole', { x: at.x, z: at.z, r: eff(B.r, up) * YD, t: eff(B.secs, up), from: S.from });
+      const res = run.blast(at, 0.01, S.from); for (const f of res.fired) fireTrap(f); handleTrapKills(res);
+      burst({ len: 2.5, freq: 80, q: 2, vol: 0.5, type: 'lowpass', slide: 0.5 });
+      S.tally.note = 'Pulling them together: hit them now';
+      break;
+    }
+    case 'sentry': {
+      run.addZone('sentry', { x: at.x, z: at.z, range: eff(B.range, up) * YD, every: B.every, t: eff(B.secs, up), from: S.from });
+      const res = run.blast(at, 0.01, S.from); for (const f of res.fired) fireTrap(f); handleTrapKills(res);
+      burst({ len: 0.3, freq: 1200, q: 4, vol: 0.25 }); S.tally.note = `Sentry up for ${Math.round(eff(B.secs, up))} s`;
+      break;
+    }
+    case 'nuke': blastHere(S, at, eff(B.r, up) * YD, { nuke: true }); break;
+    case 'arc': {
+      blastHere(S, at, base, {});
+      const chain = arcChain(run.zombies, at, { n: eff(B.n, up, true), startM: base + 10 * YD, hopM: B.hop * YD });
+      if (chain.length) {
+        FX.lightning([at.clone().setY(at.y + 1), ...chain.map(z => new V3(z.x, P.floorAt(z.x, z.z) + 1.2, z.z))]);
+        const res = run.killZombies(chain, S.from, 'arc'); for (const k of res.kills) horde.kill(k.z, at, 30, { mark: FX.ember(0x9adcff) }); tally(S, res);
+        for (let i = 0; i < 4; i++) burst({ len: 0.15, freq: 3500, q: 1, vol: 0.25, type: 'highpass', t: i * 0.08 });
+      }
+      break;
+    }
+    case 'mine': return; // it rolls on and waits where it stops
+    default: blastHere(S, at, S.ball === 'skipper' && up ? base * 1.3 : base, { traps: true });
+  }
+  if (S.ball !== 'skipper') done(S);
+}
+function layMine(S) {
+  const run = G.run, p = sv.ball.position.clone(), at = P.toWorld(p); sv.ball.visible = false;
+  run.addZone('mine', { x: at.x, z: at.z, trig: eff(S.B.trig, S.up) * YD, r: eff(S.B.r, S.up) * YD, t: Infinity, from: S.from });
+  kit.sfx.tone(980, { len: 0.08, vol: 0.2, type: 'square' }); S.tally.note = 'Mine set: it waits for one to walk over it';
+  done(S);
+}
+function lureBeep(secs) { for (let i = 0; i < secs * 2; i++) kit.sfx.tone(1100 + (i % 2) * 220, { len: 0.06, vol: 0.12, type: 'square', t: i * 0.5 }); }
+// one explosion: the run's blast, the effect, bodies, and the shot's tally
+function blastHere(S, at, rM, { traps = true, cause = 'blast', nuke = false, small = false } = {}) {
+  const run = G.run;
+  const res = run.blast({ x: at.x, z: at.z }, rM, S.from, { traps, cause });
+  FX.explosion(at, rM, nuke ? { nuke: true } : S.ball === 'standard' ? {} : { sparks: [S.B.color, 0xffb040], ring: new THREE.Color(S.B.color).lerp(new THREE.Color(0xffffff), 0.4).getHex() });
+  if (nuke) { Z.flash.style.transition = 'none'; Z.flash.style.background = 'rgba(255,240,200,0.9)'; Z.flash.style.opacity = 0.9; requestAnimationFrame(() => { Z.flash.style.transition = 'opacity 1.6s'; Z.flash.style.opacity = 0; setTimeout(() => { Z.flash.style.background = ''; }, 1700); }); burst({ len: 3, freq: 60, q: 0.7, vol: 0.9, type: 'lowpass' }); }
+  else if (!small) kit.sfx.boom(); else burst({ len: 0.25, freq: 600, q: 1, vol: 0.3, type: 'lowpass' });
   for (const f of res.fired) fireTrap(f);
+  handleTrapKills(res, at, rM);
+  tally(S, res);
+  return res;
+}
+function handleTrapKills(res, at, rM) {
   for (const k of res.kills) {
     if (k.trap) { const w = windowOf(MAP, k.trap); horde.kill(k.z, { x: w.at[0], z: w.at[1] }, 7); }
-    else horde.kill(k.z, at, rM);
-    blood(new V3(k.z.x, P.floorAt(k.z.x, k.z.z) + 1.2, k.z.z));
+    else horde.kill(k.z, at || k.z, rM || 6);
+    FX.blood(new V3(k.z.x, P.floorAt(k.z.x, k.z.z) + 1.2, k.z.z));
   }
-  const n = res.kills.length, longest = n ? Math.max(...res.kills.map(k => k.distYd)) : 0;
-  if (n) {
-    kit.stat('kills', n); kit.statMax('bestBlast', n);
-    const lk = res.kills.filter(k => k.distYd >= POINTS.farYd).length, dk = res.kills.filter(k => k.direct).length;
-    if (lk) kit.stat('longKills', lk); if (dk) kit.stat('directs', dk);
-    floatPts(res.pts);
-    if (res.fired.length) {}
-    else if (n >= 4) kit.splash(`${n} DOWN`, { gold: true, sub: `+${res.pts}` });
-    else if (lk) kit.splash('LONG SHOT', { sub: `${Math.round(longest)} yd · +${res.pts}` });
-  } else {
-    const near = run.zombies.filter(z => z.state !== 'dead').reduce((m, z) => Math.min(m, Math.hypot(z.x - at.x, z.z - at.z)), Infinity);
+}
+function tally(S, res) {
+  const T = S.tally;
+  for (const k of res.kills) { T.kills++; T.longest = Math.max(T.longest, k.distYd); if (k.direct) T.direct++; }
+  T.pts += res.pts; if (res.fired) T.fired.push(...res.fired);
+  countKills(res.kills); if (res.pts) { floatPts(res.pts); syncStats(); }
+}
+function countKills(kills) {
+  if (!kills.length) return;
+  kit.stat('kills', kills.length); kit.statMax('bestBlast', kills.length);
+  const lk = kills.filter(k => k.distYd >= POINTS.farYd).length, dk = kills.filter(k => k.direct).length;
+  if (lk) kit.stat('longKills', lk); if (dk) kit.stat('directs', dk);
+}
+// a shot's pieces are all down: the result card, then back to aiming
+function done(S) {
+  if (--S.pending > 0 || S.finished) return;
+  S.finished = true;
+  const run = G.run, T = S.tally, n = T.kills;
+  if (n >= 4) kit.splash(`${n} DOWN`, { gold: true, sub: `+${T.pts}` });
+  else if (n && T.longest >= POINTS.farYd) kit.splash('LONG SHOT', { sub: `${Math.round(T.longest)} yd · +${T.pts}` });
+  else if (!n && !T.note && !T.fired.length) {
+    const near = run.zombies.filter(z => z.state !== 'dead').reduce((m, z) => Math.min(m, Math.hypot(z.x - S.landW.x, z.z - S.landW.z)), Infinity), rM = S.blastYd * YD;
     if (near < rM + 6 * YD) kit.soClose(Math.max(0.1, (near - rM) / YD));
   }
   syncStats();
   kit.showResult(`
-    <div class="top"><span class="lbl">${kit.player.name} · ${S.src}</span><span class="pts ${res.pts ? '' : 'zero'}">${res.pts ? '+' + res.pts : '0'}</span></div>
-    <div class="items"><span><b>${n}</b> ${n === 1 ? 'kill' : 'kills'}${n ? ` · longest <b>${Math.round(longest)}</b> yd` : ''}</span>
-    ${res.kills.some(k => k.direct) ? '<span><b>Right on one</b> · +40</span>' : ''}</div>
+    <div class="top"><span class="lbl">${kit.player.name} · ${S.src} · <span style="color:${S.B.color}">${S.ball === 'standard' ? 'Standard' : ballLabel(S.ball, S.up)}</span></span><span class="pts ${T.pts ? '' : 'zero'}">${T.pts ? '+' + T.pts : '0'}</span></div>
+    <div class="items"><span><b>${n}</b> ${n === 1 ? 'kill' : 'kills'}${n ? ` · longest <b>${Math.round(T.longest)}</b> yd` : ''}</span>
+    ${T.direct ? '<span><b>Right on one</b> · +40</span>' : ''}${T.note ? `<span>${T.note}</span>` : ''}</div>
     <div class="meta"><span>Blast <b>${S.blastYd.toFixed(1)} yd</b></span><span><b>${Math.round(S.mph)}</b> mph</span><span><b>${Math.round(S.carry)}</b> yd carry</span></div>`);
   setTimeout(() => {
-    G.flight = false;
+    if (G.shot !== S) return; // a new run (or shot) since: this one's long gone
+    G.flight = false; G.shot = null; sv.tracerColor(BALLS.standard.tracer);
     if (G.over) return;
-    if (G.queued) { const q = G.queued; G.queued = null; walkTo(q); return; }
+    if (G.queued) { const q = G.queued; G.queued = null; if (q.kind === 'item') goItem(q.id); else walkTo(q.id); return; }
     if (G.at) { sv.address(false); kit.phase = 'aim'; updateTarget(true); }
   }, 1300);
 }
@@ -226,61 +500,12 @@ function fireTrap(f) {
   kit.splash(TRAP_WORD[f.kind], { gold: true, sub: f.kills ? `${f.kills} cleared off the ${w.name.toLowerCase()}` : `the ${w.name.toLowerCase()}` });
   const pan = panOf(f.win);
   if (f.kind === 'breaker') {
-    P.flash.color.setHex(0x8ccaff); P.flash.position.set(w.at[0] + facing(w.heading)[0], MAP.floors.ground + 2, w.at[1] + facing(w.heading)[1]); P.flash.intensity = 10; flashT = 1.4;
+    FX.light(0x8ccaff, new V3(w.at[0] + facing(w.heading)[0], MAP.floors.ground - 2, w.at[1] + facing(w.heading)[1]), 10, 1.4);
     for (let i = 0; i < 9; i++) burst({ len: 0.12 + Math.random() * 0.2, freq: 2500 + Math.random() * 3000, q: 0.8, vol: 0.32, pan, t: i * 0.15 + Math.random() * 0.08, type: 'highpass' });
     burst({ len: 1.5, freq: 120, q: 8, vol: 0.25, pan });
   } else if (f.kind === 'gas') { burst({ len: 2.2, freq: 500, q: 0.6, vol: 0.5, pan, type: 'lowpass' }); burst({ len: 0.4, freq: 1800, q: 1, vol: 0.2, pan }); }
   else if (f.kind === 'gondola') { burst({ len: 0.3, freq: 3000, q: 2, vol: 0.2, pan }); burst({ len: 0.9, freq: 140, q: 1, vol: 0.7, pan, t: 0.6, type: 'lowpass' }); }
   else if (f.kind === 'car') { burst({ len: 1.6, freq: 260, q: 2, vol: 0.4, pan, type: 'lowpass' }); burst({ len: 0.5, freq: 200, q: 1, vol: 0.6, pan, t: 0.5, type: 'lowpass' }); }
-}
-
-/* ---------------- effects (in the park's frame, so they stay put when you walk) ---------------- */
-const sparkTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,0.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(cv); })();
-const fx = [];
-function particles(at, { n = 120, colors = [0xffb040, 0xff5a20], speed = 14, up = 10, size = 1.4, life = 1.4, gravity = 14, additive = true } = {}) {
-  const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), vel = [], c = new THREE.Color();
-  for (let i = 0; i < n; i++) {
-    pos.set([at.x, at.y + 0.3, at.z], i * 3);
-    const a = Math.random() * 6.28, sp = speed * (0.3 + Math.random());
-    vel.push(new V3(Math.cos(a) * sp, up * (0.4 + Math.random()), Math.sin(a) * sp));
-    c.setHex(colors[Math.floor(Math.random() * colors.length)]); col.set([c.r, c.g, c.b], i * 3);
-  }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const m = new THREE.PointsMaterial({ size, map: sparkTex, vertexColors: true, transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: !additive });
-  const p = new THREE.Points(geo, m); p.frustumCulled = false; p.renderOrder = 5; P.root.add(p);
-  fx.push({ kind: 'pts', obj: p, vel, age: 0, life, gravity, size, floor: at.y });
-}
-let flashT = 0, shake = 0;
-const ringGeo = new THREE.RingGeometry(0.92, 1, 64).rotateX(-Math.PI / 2);
-function explosion(at, radiusM) {
-  const big = radiusM > 7;
-  const fb = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: 0xffb050, transparent: true, depthWrite: false, toneMapped: false }));
-  fb.position.copy(at); P.root.add(fb); fx.push({ kind: 'ball', obj: fb, age: 0, life: 1.0, r: Math.max(2.5, radiusM * 0.55) });
-  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1, 1, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xff8a30, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide }));
-  col.geometry.translate(0, 0.5, 0); col.position.copy(at); P.root.add(col); fx.push({ kind: 'col', obj: col, age: 0, life: 0.8, r: Math.max(1.5, radiusM * 0.3), h: big ? 16 : 8 });
-  // the blast's size on the ground, so you can see what it covered
-  const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffd080, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
-  ring.position.set(at.x, at.y + 0.15, at.z); ring.renderOrder = 4; P.root.add(ring); fx.push({ kind: 'ring', obj: ring, age: 0, life: 1.1, r: radiusM });
-  particles(at, { n: big ? 160 : 70, speed: Math.max(6, radiusM * 0.9), up: 12, size: big ? 2.4 : 1.3 });
-  particles(at, { n: 60, colors: [0x3a2c20, 0x5a4630], speed: Math.max(5, radiusM * 0.6), up: 12, size: 1.1, life: 1.8, additive: false });
-  P.flash.color.setHex(0xffa040); P.flash.position.set(at.x, at.y + 4, at.z); P.flash.intensity = big ? 14 : 6; flashT = 0.5;
-  shake = Math.max(shake, big ? 0.3 : 0.12);
-  kit.sfx.boom();
-}
-function blood(at) { particles(at, { n: 34, colors: [0x7a0808, 0x4a0404, 0x9a1010], speed: 4, up: 5, size: 0.5, life: 1.2, gravity: 14, additive: false }); }
-function animateFx(dt) {
-  for (let i = fx.length - 1; i >= 0; i--) {
-    const f = fx[i]; f.age += dt; const u = f.age / f.life;
-    if (f.kind === 'pts') {
-      const p = f.obj.geometry.attributes.position, drag = Math.exp(-1.8 * dt);
-      for (let k = 0; k < f.vel.length; k++) { const v = f.vel[k]; v.multiplyScalar(drag); v.y -= f.gravity * dt; let y = p.getY(k) + v.y * dt; if (y < f.floor + 0.05) { y = f.floor + 0.05; v.y *= -0.2; v.x *= 0.6; v.z *= 0.6; } p.setXYZ(k, p.getX(k) + v.x * dt, y, p.getZ(k) + v.z * dt); }
-      p.needsUpdate = true; f.obj.material.opacity = Math.max(0, 1 - u * u); f.obj.material.size = f.size * (1 - 0.4 * u);
-    } else if (f.kind === 'ball') { f.obj.scale.setScalar(f.r * (0.3 + 1.2 * Math.sqrt(Math.min(1, u * 1.6)))); f.obj.material.opacity = Math.max(0, 1 - u) * 0.9; f.obj.material.color.setHSL(0.08 - 0.06 * u, 1, 0.6 - 0.35 * u); }
-    else if (f.kind === 'col') { const e = Math.min(1, u * 3); f.obj.scale.set(f.r * (0.6 + 0.6 * u), f.h * e, f.r * (0.6 + 0.6 * u)); f.obj.material.opacity = Math.max(0, 1 - u) * 0.8; }
-    else if (f.kind === 'ring') { f.obj.scale.setScalar(f.r * Math.min(1, 0.2 + u * 2.2)); f.obj.material.opacity = u < 0.45 ? 0.95 : Math.max(0, 0.95 * (1 - (u - 0.45) / 0.55)); }
-    if (u >= 1) { P.root.remove(f.obj); f.obj.geometry.dispose(); f.obj.material.dispose(); fx.splice(i, 1); }
-  }
-  if (flashT > 0) { flashT -= dt; P.flash.intensity *= Math.exp(-7 * dt); } else P.flash.intensity = 0;
 }
 
 /* ---------------- aiming help: the pack you're aiming at, and its yardage ---------------- */
@@ -304,7 +529,7 @@ function updateTarget(force) {
   G.packs = packs;
   let t = null;
   if (G.pinned) t = packs.find(p => p.zs.some(z => G.pinned.has(z.id))) || null;
-  if (!t) { G.pinned = null; t = packs[0] || null; }
+  if (!t) { G.pinned = null; t = packs.find(atWindow) || packs[0] || null; } // the ones at your window come first
   G.target = t;
   const S = kit.player ? kit.player.difficulty : DIFFICULTIES[1], b0 = blastYd(60, run.tune, S.blast), b1 = blastYd(150, run.tune, S.blast);
   const W = run.windows[G.at];
@@ -408,7 +633,7 @@ function renderAct() {
     Z.repair.innerHTML = fixing ? `<span>Stop</span><span class="pips">${pips}</span>` : `<span>Repair</span><span class="pips">${pips}</span>`;
     Z.repair.classList.toggle('on', !!fixing);
   }
-  Z.next.hidden = !(run && run.phase === 'breather' && !G.over);
+  Z.next.hidden = !(run && run.phase === 'breather' && !G.over && !G.item && !G.walk);
 }
 
 /* ---------------- points ---------------- */
@@ -455,6 +680,8 @@ function resetRun() {
   G.run.tune = tune; // the panel changes the live run
   for (const w of MAP.windows) if (!w.upper) P.setBoards(w.id, w.boards, w.boards);
   for (const T of Object.values(P.traps)) T.setArmed(true);
+  P.closeAllDoors(); P.setBox(G.run.box.at); P.boxClose(); FX.clearZones(); SH.hide(); SH.reset(); SH.renderBalls(G.run); SH.renderPerks(G.run);
+  G.item = null; G.shot = null; G.lastWin = 'N'; sv.tracerColor(BALLS.standard.tracer); ballGlow.visible = false;
   P.setTrapRadius(tune.trigYd * diff().blast * YD);
   G.at = 'N'; G.st = station(MAP, 'N'); G.room = 'arcade';
   P.setFrame(G.st); sv.address(false);
@@ -484,6 +711,24 @@ function handle(ev) {
       warn(`<b>They’re coming through the ${windowOf(MAP, e.win).name.toLowerCase()}!</b>`, 3000, 'bad');
       burst({ len: 0.9, freq: 120, q: 1, vol: 0.5, pan: panOf(e.win), type: 'lowpass' });
     } else if (e.type === 'breach') startEnding(e.win);
+    else if (e.type === 'zone') FX.zone(e.zone);
+    else if (e.type === 'zoneEnd') FX.zoneEnd(e.zone);
+    else if (e.type === 'kills') { // fire and sentries killing between shots
+      for (const k of e.kills) horde.kill(k.z, e.zone ? { x: e.zone.x, z: e.zone.z } : k.z, 8, { mark: FX.ember(e.cause === 'fire' ? 0xff7a2a : 0xffc060) });
+      if (e.cause === 'fire') for (const k of e.kills) FX.particles(new V3(k.z.x, P.floorAt(k.z.x, k.z.z) + 0.5, k.z.z), { n: 24, speed: 2, up: 5, size: 0.9, life: 1.2, gravity: -2 });
+      countKills(e.kills); floatPts(e.pts); syncStats();
+    } else if (e.type === 'mine' || e.type === 'lure') {
+      const at = new V3(e.zone.x, P.floorAt(e.zone.x, e.zone.z), e.zone.z);
+      FX.explosion(at, e.zone.r, e.type === 'lure' ? { sparks: [0x7aff6a, 0xffb040], ring: 0xb8ffb0 } : {}); kit.sfx.boom();
+      handleTrapKills(e, at, e.zone.r); countKills(e.kills); if (e.pts) { floatPts(e.pts); syncStats(); }
+      if (e.kills.length >= 3) kit.splash(`${e.type === 'mine' ? 'MINE' : 'LURE'} · ${e.kills.length} DOWN`, { gold: true, sub: `+${e.pts}` });
+    } else if (e.type === 'sentryShot') { FX.sentryShot(e.zone, e.z); burst({ len: 0.09, freq: 2600, q: 3, vol: 0.14, pan: (Math.random() - 0.5) * 0.6 }); }
+    else if (e.type === 'boxMoved') { syncBox(); kit.toast('The claw machine’s lights went out… it’s moved', 2600); }
+    else if (e.type === 'secondWind') {
+      P.setBoards(e.win, run.windows[e.win].boards, run.windows[e.win].max); for (const w of MAP.windows) if (!w.upper) P.setBoards(w.id, run.windows[w.id].boards, run.windows[w.id].max);
+      kit.splash('SECOND WIND', { gold: true, sub: e.lost.length ? `the ${windowOf(MAP, e.win).name.toLowerCase()} rebuilt · ${e.lost.map(k => PERKS[k].name).join(', ')} lost` : `the ${windowOf(MAP, e.win).name.toLowerCase()} rebuilt` });
+      SH.renderPerks(run); burst({ len: 1.2, freq: 200, q: 1, vol: 0.5, type: 'lowpass' });
+    } else if (e.type === 'slots') SH.renderBalls(run);
   }
 }
 
@@ -577,15 +822,17 @@ function step(dt) {
   sv.update(dt);
   if (G.ending) stepEnding(dt);
   else if (G.walk) stepWalk(dt);
+  else if (G.item && G.itemCam) setCam(G.itemCam.pos, G.itemCam.q, tune.fov); // at an item, facing it
   else if (G.at) {
-    const s = stancePose(fovFor(G.st)); camera.position.copy(s.pos); camera.quaternion.copy(s.q); camera.fov = vfov(fovFor(G.st)); camera.updateProjectionMatrix();
-    if (shake > 0) { shake = Math.max(0, shake - dt * 0.9); camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; }
+    const s = viewPose(G.st, fovFor(G.st)); camera.position.copy(s.pos); camera.quaternion.copy(s.q); camera.fov = vfov(fovFor(G.st)); camera.updateProjectionMatrix();
+    const shake = FX.takeShake(dt); if (shake > 0) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; }
   }
-  P.animate(G.t, dt); animateFx(dt);
+  stepShot();
+  P.animate(G.t, dt); FX.update(dt, G.t); if (run) FX.frost(run.zombies);
   if (playing) {
     tgtT -= dt; if (tgtT <= 0 && G.at && !G.over) { tgtT = 0.4; updateTarget(false); }
     drawHighlight(G.t);
-    actT -= dt; if (actT <= 0) { actT = 0.25; renderAct(); labelRound(); }
+    actT -= dt; if (actT <= 0) { actT = 0.25; renderAct(); labelRound(); SH.renderBalls(run); refreshCard(); }
     const live = run.zombies.filter(z => z.state !== 'dead'); let nearest = Infinity;
     for (const z of live) nearest = Math.min(nearest, Math.max(0, Math.hypot(z.x, z.z) - 14));
     amb.update(dt, { count: live.length, nearest });
@@ -595,8 +842,21 @@ function step(dt) {
   if (mapT <= 0 && run) {
     mapT = 1 / 12;
     const c = camWorld(), dir = new V3(0, 0, -1).applyQuaternion(c.q);
-    mapUI.draw({ run, you: { x: c.pos.x, z: c.pos.z, heading: Math.atan2(dir.x, -dir.z) * 180 / Math.PI }, dest: G.walk ? { x: G.st.ball[0], z: G.st.ball[2] } : null, targetIds: G.target ? new Set(G.target.zs.map(z => z.id)) : null });
+    const dst = G.walk ? (G.walk.dest.kind === 'item' ? (it => ({ x: it.at[0], z: it.at[1] }))(run.itemOf(G.walk.dest.id)) : { x: G.st.ball[0], z: G.st.ball[2] }) : null;
+    const floor = G.walk ? (G.room === 'loft' ? 'loft' : 'ground') : (G.room === 'loft' ? 'loft' : 'ground');
+    mapUI.draw({ run, you: { x: c.pos.x, z: c.pos.z, heading: Math.atan2(dir.x, -dir.z) * 180 / Math.PI }, dest: dst, targetIds: G.target ? new Set(G.target.zs.map(z => z.id)) : null, items: mapItems(run), floor });
   }
+}
+// what the zoomed map shows to buy: shut doors, the box where it is now, everything else in place
+const ITEM_ICON = { machine: '●', perk: '★', door: '⇢', box: '?', upgrade: '↑' };
+function mapItems(run) {
+  return run.shop.filter(it => (it.kind !== 'door' || !run.doors.has(it.door)) && (it.kind !== 'box' || run.box.at === it.id)).map(it => {
+    const o = run.offer(it.id), reach = run.open.has(it.room), price = o.price || 0;
+    const color = it.kind === 'machine' ? BALLS[it.ball].color : it.kind === 'perk' ? PERKS[it.perk].color : it.kind === 'box' ? '#c86aff' : it.kind === 'upgrade' ? '#ffd257' : '#e8d0a0';
+    const name = it.kind === 'machine' ? BALLS[it.ball].name : it.kind === 'perk' ? PERKS[it.perk].name : it.kind === 'door' ? (it.stairs ? 'Stairs' : 'Door') : it.kind === 'box' ? 'Claw' : 'Striker';
+    const got = it.kind === 'perk' && run.perks.has(it.perk);
+    return { id: it.id, at: it.at, floor: it.room === 'loft' ? 'loft' : 'ground', price: got ? '✓' : it.kind === 'machine' && o.restock ? fmt(price) : fmt(price), afford: reach && !got && run.points >= price, reach, color, icon: ITEM_ICON[it.kind], name, kind: it.kind };
+  });
 }
 function labelRound() {
   const run = G.run; if (!run || G.over) return;
@@ -614,10 +874,11 @@ function frame(now) {
 /* ---------------- boot ---------------- */
 window.__advance = (sec, n) => { const k = Math.max(1, Math.round(sec * 30)); for (let i = 0; i < k; i++) { step(sec / k); if (n && i % n === n - 1) renderer.render(scene, camera); } renderer.render(scene, camera); };
 window.__zg = {
-  G, P, horde, kit, sv, mapUI, tune, walkTo, startRepair, startRearm, stopRepair, updateTarget,
+  G, P, FX, SH, horde, kit, sv, mapUI, tune, walkTo, goItem, buyItem, takeBox, leaveItem, startRepair, startRearm, stopRepair, updateTarget, mapItems,
+  give(ball, up = false) { const r = G.run; r.points += 0; const i = r.slots.findIndex(s2 => !s2); const k = i >= 0 ? i : (r.hand >= 0 ? r.hand : 0); r.slots[k] = { ball, up, left: 99 }; r.hand = k; SH.renderBalls(r); return k; },
   get run() { return G.run; },
   // a simulated shot at the target: ideal or a decent amateur's
-  shoot(ideal = true) { const t = aimPoint(); if (!t || kit.phase !== 'aim') return false; const sol = toolShot(t, { club: 0, clubAuto: true, traj: 'normal', axis: 0, ideal }); launch(sol.ball, ideal ? 'Ideal' : 'Sim'); return true; },
+  shoot(ideal = true, opts = {}) { const t = opts.at || aimPoint(); if (!t || kit.phase !== 'aim') return false; const sol = toolShot(t, { club: 0, clubAuto: true, traj: opts.traj || 'normal', axis: 0, ideal }); launch(sol.ball, ideal ? 'Ideal' : 'Sim'); return true; },
   stats: () => ({ fps, animMs: +G.animMs.toFixed(2), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, ...horde.stats(), round: G.run && G.run.round, points: G.run && G.run.points, phase: kit.phase, at: G.at }),
 };
 resize();

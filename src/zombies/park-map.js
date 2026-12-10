@@ -69,27 +69,30 @@ export const PARK = {
   ],
   // doors and stairs, bought like any item (defaults; stage 2)
   doors: [
-    { id: 'A', name: 'Door to the wing', from: 'arcade', to: 'wing', price: 750, at: [-7, 1] },
-    { id: 'B', name: 'Stairs to the loft', from: 'arcade', to: 'loft', price: 1250, at: [-10, -6], stairs: true },
-    { id: 'C', name: 'Stairs from the wing', from: 'wing', to: 'loft', price: 1000, at: [10, 6], stairs: true },
+    { id: 'A', name: 'Door to the wing', from: 'arcade', to: 'wing', price: 750, at: [-7, 1], stand: 'A-arc', face: 180 },
+    { id: 'B', name: 'Stairs to the loft', from: 'arcade', to: 'loft', price: 1250, at: [-10, -4.2], stairs: true, stand: 'B-low', face: 0 },
+    { id: 'C', name: 'Stairs from the wing', from: 'wing', to: 'loft', price: 1000, at: [10, 4.2], stairs: true, stand: 'C-low', face: 180 },
   ],
-  // what is in each room (stage 2 sells them; the scene draws them now)
+  // what is in each room, bought like any item (stage 2). `at` is the item (x, z); `face` the compass way its
+  // front faces, so you stand in front of it to buy. Spaced at least 3 m apart so the zoomed map's icons stay
+  // big enough to tap. The ride controls (re-arming the rides) come with the rides as traps in stage 3.
   items: [
-    { id: 'm-cluster', kind: 'machine', ball: 'cluster', room: 'arcade', at: [-1.2, -8.2], face: 180, price: 500 },
-    { id: 'm-skipper', kind: 'machine', ball: 'skipper', room: 'arcade', at: [-3.0, -8.2], face: 180, price: 500 },
-    { id: 'p-quick', kind: 'perk', perk: 'quick', room: 'arcade', at: [7.6, -8.0], face: 180, price: 1500 },
-    { id: 'box-1', kind: 'box', room: 'arcade', at: [11.0, 0.0], face: 270, price: 950 },
-    { id: 'm-fire', kind: 'machine', ball: 'fire', room: 'wing', at: [2.0, 8.2], face: 0, price: 1250 },
-    { id: 'm-freeze', kind: 'machine', ball: 'freeze', room: 'wing', at: [4.0, 8.2], face: 0, price: 1250 },
-    { id: 'p-thick', kind: 'perk', perk: 'thick', room: 'wing', at: [-7.5, 8.0], face: 0, price: 2000 },
-    { id: 'controls', kind: 'controls', room: 'wing', at: [-11.2, 2.4], face: 90, price: 500 },
-    { id: 'box-2', kind: 'box', room: 'wing', at: [6.5, 1.8], face: 180, price: 950 },
-    { id: 'm-mine', kind: 'machine', ball: 'mine', room: 'loft', at: [-6, -3], face: 90, price: 1500 },
-    { id: 'striker', kind: 'upgrade', room: 'loft', at: [6, 0], face: 270, price: 5000 },
+    { id: 'm-cluster', kind: 'machine', ball: 'cluster', room: 'arcade', at: [-1.2, -8.2], face: 180 },
+    { id: 'm-skipper', kind: 'machine', ball: 'skipper', room: 'arcade', at: [-4.6, -8.2], face: 180 },
+    { id: 'p-quick', kind: 'perk', perk: 'quick', room: 'arcade', at: [8.6, -8.0], face: 180, price: 1500 },
+    { id: 'box-1', kind: 'box', room: 'arcade', at: [11.0, -0.2], face: 270, price: 950 },
+    { id: 'm-fire', kind: 'machine', ball: 'fire', room: 'wing', at: [2.0, 8.2], face: 0 },
+    { id: 'm-freeze', kind: 'machine', ball: 'freeze', room: 'wing', at: [5.4, 8.2], face: 0 },
+    { id: 'p-thick', kind: 'perk', perk: 'thick', room: 'wing', at: [-8.0, 8.0], face: 0, price: 2000 },
+    { id: 'controls', kind: 'controls', room: 'wing', at: [-9.2, 1.7], face: 180, price: 500, later: true },
+    { id: 'box-2', kind: 'box', room: 'wing', at: [6.0, 1.9], face: 180, price: 950 },
+    { id: 'm-mine', kind: 'machine', ball: 'mine', room: 'loft', at: [-6, -3], face: 90 },
+    { id: 'striker', kind: 'upgrade', room: 'loft', at: [6, 0.4], face: 270, price: 5000 },
     { id: 'p-sleeves', kind: 'perk', perk: 'sleeves', room: 'loft', at: [-6, 3], face: 90, price: 2000 },
-    { id: 'p-wind', kind: 'perk', perk: 'wind', room: 'loft', at: [6, 4], face: 270, price: 3000 },
-    { id: 'box-3', kind: 'box', room: 'loft', at: [6, -4], face: 270, price: 950 },
+    { id: 'p-wind', kind: 'perk', perk: 'wind', room: 'loft', at: [6, 4.4], face: 270, price: 3000 },
+    { id: 'box-3', kind: 'box', room: 'loft', at: [6, -3.8], face: 270, price: 950 },
   ],
+  boxStart: 'box-1',
   // the walking graph: points at head height in each room (x, z); windows and items join their room's hub.
   // `secs` says how long an edge takes on top of walking (a door, a flight of stairs).
   nodes: {
@@ -97,8 +100,8 @@ export const PARK = {
     'wing': { room: 'wing', at: [0.0, 5.0] },
     'loft': { room: 'loft', at: [0.0, 0.0] },
     'A-arc': { room: 'arcade', at: [-7, -0.4] }, 'A-wing': { room: 'wing', at: [-7, 2.4] },
-    'B-low': { room: 'arcade', at: [-10, -2.5] }, 'B-top': { room: 'loft', at: [-10, -7.5] },
-    'C-low': { room: 'wing', at: [10, 2.5] }, 'C-top': { room: 'loft', at: [10, 7.5] },
+    'B-low': { room: 'arcade', at: [-10, -0.9] }, 'B-top': { room: 'loft', at: [-10, -7.5] },
+    'C-low': { room: 'wing', at: [10, 1.6] }, 'C-top': { room: 'loft', at: [10, 7.5] },
   },
   edges: [
     ['arcade', 'A-arc'], ['A-arc', 'A-wing', { door: 'A', secs: 0.6 }], ['A-wing', 'wing'],
@@ -198,3 +201,27 @@ export function route(map, from, to, open = new Set()) {
   return out;
 }
 export const doorOnEdge = (map, a, b) => { const e = map.edges.find(([p, q]) => (p === a && q === b) || (p === b && q === a)); return e && e[2] ? e[2] : null; };
+
+/* ---------------- items and doors: where you stand to buy one ---------------- */
+
+// everything that can be bought, doors included: { id, kind, room (where you stand), at, face, ... }
+export function shopList(map) {
+  return [
+    ...map.items.filter(i => !i.later),
+    ...map.doors.map(d => ({ id: 'door-' + d.id, kind: 'door', door: d.id, room: d.from, at: d.at, face: d.face, price: d.price, name: d.name, stairs: !!d.stairs, stand: d.stand })),
+  ];
+}
+// the pose for buying an item: stand [x, eyeY, z] a pace in front of it, looking at it
+export function itemPose(map, it) {
+  const fy = floorY(map, it.room);
+  if (it.stand) { const p = nodePos(map, it.stand); return { pos: p, look: [it.at[0], fy + (it.stairs ? 2.2 : 1.3), it.at[1]], room: it.room }; }
+  // stand far enough back to see the whole thing: the High striker's bell, the claw machine's display over it
+  const [fx, fz] = facing(it.face), back = { upgrade: 3.0, box: 2.9, perk: 2.6 }[it.kind] || 2.3, lookY = { upgrade: 2.0, box: 1.7, perk: 1.5 }[it.kind] || 1.45;
+  return { pos: [it.at[0] + fx * back, fy + 1.6, it.at[1] + fz * back], look: [it.at[0], fy + lookY, it.at[1]], room: it.room };
+}
+// the window a room's view swings back to after buying (the nearest one to `x, z` in that room)
+export function roomWindow(map, room, x = 0, z = 0) {
+  const ws = map.windows.filter(w => w.room === room);
+  if (!ws.length) return null;
+  return ws.slice().sort((a, b) => Math.hypot(a.at[0] - x, a.at[1] - z) - Math.hypot(b.at[0] - x, b.at[1] - z))[0].id;
+}

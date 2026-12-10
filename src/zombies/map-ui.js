@@ -6,7 +6,10 @@
 // and buy it; tap anywhere else to close. It shrinks back to its corner while you walk and stays live.
 //
 //   const M = createMapUI({ map, corner, onGo, onNote });   M.draw(view) about 12 times a second
-//   view = { run, you: { x, z, heading } (world), dest, targetIds: Set, items: [...] }
+//   view = { run, you: { x, z, heading } (world), dest, targetIds: Set, items: [...], floor: 'ground' | 'loft' }
+// Stage 2: the zoomed building shows one floor at a time (Ground or Loft, a switch in its corner; it opens on
+// the floor you're on). Items show an icon, a name and a price, dimmed when you can't afford them; tap one to
+// walk there and buy it. On the loft's plan the Midway and Ferris wheel strips go to the loft's two openings.
 
 import { YD, fieldFrame, toField, halfWidth, windowOf, facing, roomOf } from './park-map.js';
 
@@ -29,7 +32,7 @@ export function createMapUI({ map, corner, onGo = () => {}, onNote = () => {} })
   // the zoom overlay: one canvas over the whole screen
   const ov = document.createElement('div'); ov.className = 'zg-mapov'; ov.hidden = true;
   const ocv = document.createElement('canvas'); ov.appendChild(ocv); document.body.appendChild(ov);
-  let open = false, u = 0, anim = null, last = null, hits = [], tapAt = 0;
+  let open = false, u = 0, anim = null, last = null, hits = [], tapAt = 0, plan = 'ground';
 
   /* ---------- layouts ---------- */
   // proportional: a rect r = { x, y, w, h } in CSS px
@@ -41,7 +44,7 @@ export function createMapUI({ map, corner, onGo = () => {}, onNote = () => {} })
   // the zoomed view: building box in the middle, strips on its four sides
   function zoomLayout(r) {
     const pad = 10, gap = 8;
-    const bw = r.w * 0.34, bh = r.h * 0.42, bx = r.x + (r.w - bw) / 2, by = r.y + (r.h - bh) / 2;
+    const bw = r.w * 0.44, bh = r.h * 0.5, bx = r.x + (r.w - bw) / 2, by = r.y + (r.h - bh) / 2;
     const box = { x: bx, y: by, w: bw, h: bh };
     const strips = {
       N: { x: bx, y: r.y + pad, w: bw, h: by - gap - (r.y + pad), out: [0, -1] },
@@ -112,11 +115,14 @@ export function createMapUI({ map, corner, onGo = () => {}, onNote = () => {} })
         g.globalAlpha = (k - 0.6) / 0.4;
         g.fillStyle = live ? 'rgba(236,232,220,0.85)' : 'rgba(200,200,210,0.4)'; g.font = '600 11px "Saira Semi Condensed", sans-serif'; g.textAlign = 'center';
         const cx = S.x + S.w / 2, cy = S.y + S.h / 2 + 4;
-        const lbl = `${fr.f.name}${live ? '' : (run && run.open.has(windowOf(map, fr.f.window).room) ? ' · next round' : ' · closed')}`;
+        const loftWin = plan === 'loft' ? map.windows.find(w => w.upper && w.field === fr.f.id) : null;
+        const goId = plan === 'loft' ? (loftWin ? loftWin.id : null) : fr.f.window, goWin = goId ? windowOf(map, goId) : null;
+        const reach = !!(run && goWin && run.open.has(goWin.room));
+        const lbl = plan === 'loft' ? (loftWin ? `${fr.f.name} · from the loft` : `${fr.f.name} · no loft opening`) : `${fr.f.name}${live ? '' : (run && run.open.has(windowOf(map, fr.f.window).room) ? ' · next round' : ' · closed')}`;
         if (S.out[0]) { g.save(); g.translate(cx, cy); g.rotate(-Math.PI / 2 * S.out[0]); g.fillText(lbl, 0, 0); g.restore(); } else g.fillText(lbl, cx, S.out[1] < 0 ? S.y + 12 : S.y + S.h - 5);
         g.globalAlpha = 1;
-        if (live) hits.push({ kind: 'window', id: fr.f.window, r: S, label: fr.f.name });
-        else hits.push({ kind: 'closed', id: fr.f.window, r: S, label: fr.f.name });
+        if (reach) hits.push({ kind: 'window', id: goId, r: S, label: fr.f.name });
+        else hits.push({ kind: 'closed', id: fr.f.window, r: S, label: fr.f.name, why: plan === 'loft' ? (loftWin ? 'buy the stairs to reach the loft' : 'the loft has no opening on this side') : 'its room is shut' });
       }
     }
     // the building
@@ -124,29 +130,50 @@ export function createMapUI({ map, corner, onGo = () => {}, onNote = () => {} })
     g.fillStyle = 'rgba(40,36,34,0.95)'; g.fillRect(b0[0], b0[1], b1[0] - b0[0], b1[1] - b0[1]);
     if (k > 0.3) {
       g.globalAlpha = Math.min(1, (k - 0.3) / 0.5);
-      for (const rm of map.rooms) {
-        if (rm.floor !== 'ground') continue;
-        const a = pos(rm.rect[0], rm.rect[1]), c = pos(rm.rect[2], rm.rect[3]), isOpen = run && run.open.has(rm.id);
-        g.fillStyle = isOpen ? 'rgba(92,80,64,0.95)' : 'rgba(46,44,44,0.95)'; g.fillRect(a[0] + 1, a[1] + 1, c[0] - a[0] - 2, c[1] - a[1] - 2);
-        g.fillStyle = isOpen ? 'rgba(240,236,226,0.9)' : 'rgba(200,200,210,0.45)'; g.font = '600 11px "Saira Semi Condensed", sans-serif'; g.textAlign = 'center';
-        g.fillText(rm.name + (isOpen ? '' : ' · shut'), (a[0] + c[0]) / 2, (a[1] + c[1]) / 2 + 4);
+      g.textAlign = 'center';
+      if (plan === 'ground') {
+        for (const rm of map.rooms) {
+          if (rm.floor !== 'ground') continue;
+          const a = pos(rm.rect[0], rm.rect[1]), c = pos(rm.rect[2], rm.rect[3]), isOpen = run && run.open.has(rm.id);
+          g.fillStyle = isOpen ? 'rgba(92,80,64,0.95)' : 'rgba(46,44,44,0.95)'; g.fillRect(a[0] + 1, a[1] + 1, c[0] - a[0] - 2, c[1] - a[1] - 2);
+          g.fillStyle = isOpen ? 'rgba(240,236,226,0.55)' : 'rgba(200,200,210,0.45)'; g.font = '600 10px "Saira Semi Condensed", sans-serif';
+          g.fillText(rm.name + (isOpen ? '' : ' · shut'), (a[0] + c[0]) / 2, rm.id === 'arcade' ? c[1] - 5 : a[1] + 12);
+        }
+      } else {
+        const a = pos(B.x0, B.z0), c = pos(B.x1, B.z1), isOpen = run && run.open.has('loft');
+        g.fillStyle = isOpen ? 'rgba(84,72,60,0.97)' : 'rgba(46,44,44,0.97)'; g.fillRect(a[0] + 1, a[1] + 1, c[0] - a[0] - 2, c[1] - a[1] - 2);
+        g.fillStyle = isOpen ? 'rgba(240,236,226,0.55)' : 'rgba(200,200,210,0.45)'; g.font = '600 10px "Saira Semi Condensed", sans-serif';
+        g.fillText(isOpen ? 'The loft' : 'The loft · buy the stairs', (a[0] + c[0]) / 2, (a[1] + c[1]) / 2 + 4);
+        for (const w of map.windows.filter(o => o.upper)) { const p = pos(w.at[0], w.at[1]); g.strokeStyle = isOpen ? '#9ad8ff' : 'rgba(150,150,160,0.5)'; g.lineWidth = 3; g.beginPath(); g.moveTo(p[0] - 14, p[1]); g.lineTo(p[0] + 14, p[1]); g.stroke(); }
       }
-      // the loft as a tab in the box's corner
-      const loftOpen = run && run.open.has('loft');
-      const lx = b1[0] - 46, ly = b0[1] + 4; g.fillStyle = loftOpen ? 'rgba(92,80,64,0.95)' : 'rgba(46,44,44,0.95)'; rr(g, lx, ly, 42, 16, 4); g.fill();
-      g.fillStyle = loftOpen ? '#f0ece2' : 'rgba(200,200,210,0.45)'; g.font = '600 10px "Saira Semi Condensed", sans-serif'; g.fillText('Loft', lx + 21, ly + 12);
-      // items to buy (stage 2 passes them in)
+      // the Ground / Loft switch in the box's corner
+      if (k > 0.6) {
+        const loftOpen = run && run.open.has('loft');
+        const tabs = [['ground', 'Ground'], ['loft', 'Loft']];
+        tabs.forEach(([id, name], i) => { // in the panel's top-left corner, clear of the strips
+          const w = 58, h = 28, x = panel.x + 10, y = panel.y + 10 + i * (h + 6), on = plan === id;
+          g.fillStyle = on ? 'rgba(255,210,87,0.92)' : 'rgba(30,30,38,0.9)'; rr(g, x, y, w, h, 5); g.fill();
+          g.fillStyle = on ? '#1a1410' : (id === 'loft' && !loftOpen ? 'rgba(200,200,210,0.5)' : '#f0ece2'); g.font = '700 12px "Saira Semi Condensed", sans-serif'; g.fillText(name + (id === 'loft' && !loftOpen ? ' 🔒' : ''), x + w / 2, y + 18);
+          if (k >= 1) hits.push({ kind: 'plan', id, r: { x: x - 2, y: y - 4, w: w + 4, h: h + 8 } });
+        });
+      }
+      // items to buy on this floor: an icon, its name, its price; dimmed when you can't afford it
       for (const it of view.items || []) {
+        if ((it.floor || 'ground') !== plan) continue;
         const p = pos(it.at[0], it.at[1]), dim = !it.afford;
-        g.fillStyle = dim ? 'rgba(120,120,130,0.6)' : it.color || '#ffd257'; g.beginPath(); g.arc(p[0], p[1], 7, 0, 7); g.fill();
-        g.fillStyle = dim ? 'rgba(200,200,210,0.5)' : '#fff'; g.font = '600 9px "Saira Semi Condensed", sans-serif'; g.fillText(it.price, p[0], p[1] + 18);
-        if (k >= 1) hits.push({ kind: 'item', id: it.id, r: { x: p[0] - 14, y: p[1] - 14, w: 28, h: 28 } });
+        g.globalAlpha = Math.min(1, (k - 0.3) / 0.5) * (it.reach ? 1 : 0.55);
+        g.fillStyle = dim ? 'rgba(70,70,80,0.95)' : it.color; g.beginPath(); g.arc(p[0], p[1], 10, 0, 7); g.fill();
+        g.strokeStyle = dim ? 'rgba(200,200,210,0.5)' : 'rgba(255,255,255,0.9)'; g.lineWidth = 1.5; g.stroke();
+        g.fillStyle = dim ? 'rgba(220,220,230,0.8)' : '#14100c'; g.font = '700 11px "Saira Semi Condensed", sans-serif'; g.fillText(it.reach ? it.icon : '🔒', p[0], p[1] + 4);
+        g.fillStyle = dim ? 'rgba(210,210,220,0.75)' : '#fff'; g.font = '600 9px "Saira Semi Condensed", sans-serif';
+        g.fillText(it.name, p[0], p[1] - 13); g.fillText(it.price, p[0], p[1] + 21);
+        if (k >= 1) hits.push({ kind: 'item', id: it.id, r: { x: p[0] - 17, y: p[1] - 22, w: 34, h: 46 }, reach: it.reach });
       }
       g.globalAlpha = 1;
     }
     // windows: a tick of boards by each wall
     for (const w of map.windows) {
-      if (w.upper) continue;
+      if (w.upper || (plan === 'loft' && k > 0.5)) continue;
       const W = run && run.windows[w.id], [fx, fz] = facing(w.heading), side = [-fz, fx];
       const live = run && run.winLive(w.id);
       const c = pos(w.at[0], w.at[1]), len = (W ? W.boards / Math.max(1, W.max) : 1) * (k > 0.5 ? 26 : 6);
@@ -160,7 +187,7 @@ export function createMapUI({ map, corner, onGo = () => {}, onNote = () => {} })
       for (const z of run.zombies) {
         if (z.state === 'dead') continue;
         const p = pos(z.x, z.z), tg = view.targetIds && view.targetIds.has(z.id);
-        g.fillStyle = run.frozen > 0 ? '#9ae8ff' : tg ? '#ffd257' : z.state === 'window' ? '#ff4a3a' : '#e8b0a0';
+        g.fillStyle = z.frozen > 0 ? '#9ae8ff' : tg ? '#ffd257' : z.state === 'window' ? '#ff4a3a' : '#e8b0a0';
         g.beginPath(); g.arc(p[0], p[1], r, 0, 7); g.fill();
       }
     }
@@ -180,6 +207,7 @@ export function createMapUI({ map, corner, onGo = () => {}, onNote = () => {} })
   function draw(view) {
     last = view;
     if (!open && u === 0) {
+      plan = view.floor || 'ground';
       const r = corner.getBoundingClientRect(), g = sizeCanvas(cv, r.width, r.height);
       cv.style.visibility = '';
       paint(g, view, 0, { x: 0, y: 0, w: r.width, h: r.height }, { x: 0, y: 0, w: r.width, h: r.height });
@@ -201,14 +229,19 @@ export function createMapUI({ map, corner, onGo = () => {}, onNote = () => {} })
     };
     anim = requestAnimationFrame(stepF);
   }
-  function show() { if (open) return; open = true; ov.classList.add('open'); animateTo(1); }
+  function show() { if (open) return; open = true; plan = (last && last.floor) || 'ground'; ov.classList.add('open'); animateTo(1); }
   function hide() { if (!open) return; open = false; ov.classList.remove('open'); animateTo(0); }
   corner.addEventListener('click', () => { if (!open) show(); });
   ov.addEventListener('click', e => {
     if (!open || u < 0.95) return;
-    const h = hits.find(o => e.clientX >= o.r.x && e.clientX <= o.r.x + o.r.w && e.clientY >= o.r.y && e.clientY <= o.r.y + o.r.h && o.kind !== 'closed');
-    const closed = hits.find(o => o.kind === 'closed' && e.clientX >= o.r.x && e.clientX <= o.r.x + o.r.w && e.clientY >= o.r.y && e.clientY <= o.r.y + o.r.h);
-    if (h) { hide(); onGo(h); } else if (closed) onNote(`${closed.label}: its room is shut`); else hide();
+    const inR = o => e.clientX >= o.r.x && e.clientX <= o.r.x + o.r.w && e.clientY >= o.r.y && e.clientY <= o.r.y + o.r.h;
+    const tab = hits.find(o => o.kind === 'plan' && inR(o));
+    if (tab) { plan = tab.id; if (last) draw(last); return; }
+    const item = hits.find(o => o.kind === 'item' && inR(o));
+    if (item) { hide(); onGo(item); return; }
+    const h = hits.find(o => o.kind === 'window' && inR(o));
+    const closed = hits.find(o => o.kind === 'closed' && inR(o));
+    if (h) { hide(); onGo(h); } else if (closed) onNote(`${closed.label}: ${closed.why || 'its room is shut'}`); else hide();
   });
   return { draw, show, hide, get open() { return open; }, hits: () => hits, zoomLayout, zoomPos, el: cv, overlay: ov };
 }
