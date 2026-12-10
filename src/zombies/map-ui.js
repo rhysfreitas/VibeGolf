@@ -1,0 +1,214 @@
+// The zombies game's map (Rhys's design, 10 December 2026). In the corner, top right as in every
+// VibeGolf mode: the park roughly to scale, zombies as dots, a tick of boards by each wall; display only
+// until tapped. A tap zooms it toward the building in one continuous move (about a third of a second) into
+// a non-proportional view: the building enlarged in the middle, the four fields squeezed into strips round
+// it, every dot keeping its side and order. Tap a field strip to go and defend that window, an item to go
+// and buy it; tap anywhere else to close. It shrinks back to its corner while you walk and stays live.
+//
+//   const M = createMapUI({ map, corner, onGo, onNote });   M.draw(view) about 12 times a second
+//   view = { run, you: { x, z, heading } (world), dest, targetIds: Set, items: [...] }
+
+import { YD, fieldFrame, toField, halfWidth, windowOf, facing, roomOf } from './park-map.js';
+
+const ease = u => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+const lerp = (a, b, k) => a + (b - a) * k;
+
+export function createMapUI({ map, corner, onGo = () => {}, onNote = () => {} }) {
+  const frames = map.fields.map(f => fieldFrame(map, f));
+  const byWin = Object.fromEntries(frames.map(fr => [fr.f.window, fr]));
+  const B = map.building;
+  // the park's extent for the corner map (metres)
+  const ext = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
+  for (const fr of frames) for (const [d, l] of [[0, -fr.f.w0 / 2], [0, fr.f.w0 / 2], [fr.f.length, -fr.f.w1 / 2], [fr.f.length, fr.f.w1 / 2]]) {
+    const x = fr.o[0] + (fr.dir[0] * d + fr.side[0] * l) * YD, z = fr.o[1] + (fr.dir[1] * d + fr.side[1] * l) * YD;
+    ext.x0 = Math.min(ext.x0, x); ext.x1 = Math.max(ext.x1, x); ext.z0 = Math.min(ext.z0, z); ext.z1 = Math.max(ext.z1, z);
+  }
+  // the corner canvas
+  const cv = document.createElement('canvas'); cv.setAttribute('aria-label', 'Map of the park. Tap to open it and move or buy.');
+  corner.appendChild(cv);
+  // the zoom overlay: one canvas over the whole screen
+  const ov = document.createElement('div'); ov.className = 'zg-mapov'; ov.hidden = true;
+  const ocv = document.createElement('canvas'); ov.appendChild(ocv); document.body.appendChild(ov);
+  let open = false, u = 0, anim = null, last = null, hits = [], tapAt = 0;
+
+  /* ---------- layouts ---------- */
+  // proportional: a rect r = { x, y, w, h } in CSS px
+  function propFn(r) {
+    const s = Math.min((r.w - 8) / (ext.x1 - ext.x0), (r.h - 8) / (ext.z1 - ext.z0));
+    const cx = r.x + r.w / 2 - (ext.x0 + ext.x1) / 2 * s, cy = r.y + r.h / 2 - (ext.z0 + ext.z1) / 2 * s;
+    return { s, p: (x, z) => [cx + x * s, cy + z * s] };
+  }
+  // the zoomed view: building box in the middle, strips on its four sides
+  function zoomLayout(r) {
+    const pad = 10, gap = 8;
+    const bw = r.w * 0.34, bh = r.h * 0.42, bx = r.x + (r.w - bw) / 2, by = r.y + (r.h - bh) / 2;
+    const box = { x: bx, y: by, w: bw, h: bh };
+    const strips = {
+      N: { x: bx, y: r.y + pad, w: bw, h: by - gap - (r.y + pad), out: [0, -1] },
+      S: { x: bx, y: by + bh + gap, w: bw, h: r.y + r.h - pad - (by + bh + gap), out: [0, 1] },
+      E: { x: bx + bw + gap, y: by, w: r.x + r.w - pad - (bx + bw + gap), h: bh, out: [1, 0] },
+      W: { x: r.x + pad, y: by, w: bx - gap - (r.x + pad), h: bh, out: [-1, 0] },
+    };
+    return { box, strips };
+  }
+  // which field a world point belongs to (by direction from the building)
+  function sectorOf(x, z) {
+    let best = null, bd = -Infinity; const a = Math.hypot(x, z) || 1;
+    for (const fr of frames) { const c = (x * fr.dir[0] + z * fr.dir[1]) / a; if (c > bd) { bd = c; best = fr; } }
+    return best;
+  }
+  // a world point inside the building, to the zoomed box
+  function inBox(L, x, z) { return [L.box.x + (x - B.x0) / (B.x1 - B.x0) * L.box.w, L.box.y + (z - B.z0) / (B.z1 - B.z0) * L.box.h]; }
+  function zoomPos(L, x, z) {
+    if (x >= B.x0 && x <= B.x1 && z >= B.z0 && z <= B.z1) return inBox(L, x, z);
+    const fr = sectorOf(x, z), wid = fr.f.window, S = L.strips[wid];
+    const { d, l } = toField(fr, x, z);
+    if (d < 6) { // round the walls: hug the box's edge
+      const w = windowOf(map, wid), e = inBox(L, Math.min(B.x1, Math.max(B.x0, x)), Math.min(B.z1, Math.max(B.z0, z)));
+      return [e[0] + S.out[0] * (4 + Math.max(0, d) * 0.8), e[1] + S.out[1] * (4 + Math.max(0, d) * 0.8)];
+    }
+    const k = Math.min(1, Math.max(0, (d - 6) / (fr.f.length - 6))), lat = Math.max(-1, Math.min(1, l / halfWidth(fr.f, Math.max(0, d))));
+    const along = S.out[0] ? S.w : S.h, across = S.out[0] ? S.h : S.w;
+    const a = 4 + k * (along - 8), c = across / 2 + lat * (across / 2 - 4);
+    // the strip's lateral axis follows the field's `side` (to the right looking out)
+    const sx = fr.side[0], sz = fr.side[1];
+    if (S.out[1]) { const x0 = S.x + (sx > 0 ? c : across - c); return [x0, S.out[1] < 0 ? S.y + S.h - a : S.y + a]; }
+    const y0 = S.y + (sz > 0 ? c : across - c); return [S.out[0] > 0 ? S.x + a : S.x + S.w - a, y0];
+  }
+
+  /* ---------- drawing ---------- */
+  function sizeCanvas(c, w, h) {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+    const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h); return g;
+  }
+  const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+
+  // k: 0 = the corner's proportional map, 1 = the zoomed view; A/Bz: the two rects
+  function paint(g, view, k, A, Bz) {
+    const P = propFn(A), L = zoomLayout(Bz), run = view.run;
+    const pos = (x, z) => { const a = P.p(x, z); if (k <= 0) return a; const b = zoomPos(L, x, z); return [lerp(a[0], b[0], k), lerp(a[1], b[1], k)]; };
+    const panel = { x: lerp(A.x, Bz.x, k), y: lerp(A.y, Bz.y, k), w: lerp(A.w, Bz.w, k), h: lerp(A.h, Bz.h, k) };
+    if (k > 0) { g.fillStyle = `rgba(10,12,18,${0.6 + 0.32 * k})`; rr(g, panel.x, panel.y, panel.w, panel.h, 10); g.fill(); g.strokeStyle = 'rgba(230,228,240,0.18)'; g.lineWidth = 1; g.stroke(); }
+    // fields
+    for (const fr of frames) {
+      const live = run && run.liveFields().some(f => f.id === fr.f.id), w = fr.w, S = L.strips[fr.f.window];
+      const corners = [[0, -fr.f.w0 / 2], [fr.f.length, -fr.f.w1 / 2], [fr.f.length, fr.f.w1 / 2], [0, fr.f.w0 / 2]].map(([d, l]) => {
+        const a = P.p(fr.o[0] + (fr.dir[0] * d + fr.side[0] * l) * YD, fr.o[1] + (fr.dir[1] * d + fr.side[1] * l) * YD);
+        return a;
+      });
+      const sc = [[S.x, S.y], [S.x + S.w, S.y], [S.x + S.w, S.y + S.h], [S.x, S.y + S.h]];
+      // match the trapezoid's corners to the strip's: near edge to the box side, far edge outward
+      const near = S.out[1] < 0 ? [3, 2] : S.out[1] > 0 ? [0, 1] : S.out[0] > 0 ? [0, 3] : [1, 2];
+      const far = S.out[1] < 0 ? [0, 1] : S.out[1] > 0 ? [3, 2] : S.out[0] > 0 ? [1, 2] : [0, 3];
+      // trapezoid order: near-left, far-left, far-right, near-right (left = −side); pick strip corners by side
+      const sideSign = S.out[1] ? fr.side[0] : fr.side[1];
+      const nL = sideSign > 0 ? sc[near[0]] : sc[near[1]], nR = sideSign > 0 ? sc[near[1]] : sc[near[0]];
+      const fL = sideSign > 0 ? sc[far[0]] : sc[far[1]], fR = sideSign > 0 ? sc[far[1]] : sc[far[0]];
+      const tgt = [nL, fL, fR, nR];
+      g.beginPath(); corners.forEach((c, i) => { const x = lerp(c[0], tgt[i][0], k), y = lerp(c[1], tgt[i][1], k); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.closePath();
+      g.fillStyle = live ? `rgba(120,140,110,${0.2 + 0.12 * k})` : `rgba(90,90,100,${0.1 + 0.05 * k})`; g.fill();
+      if (k > 0.6) {
+        g.globalAlpha = (k - 0.6) / 0.4;
+        g.fillStyle = live ? 'rgba(236,232,220,0.85)' : 'rgba(200,200,210,0.4)'; g.font = '600 11px "Saira Semi Condensed", sans-serif'; g.textAlign = 'center';
+        const cx = S.x + S.w / 2, cy = S.y + S.h / 2 + 4;
+        const lbl = `${fr.f.name}${live ? '' : (run && run.open.has(windowOf(map, fr.f.window).room) ? ' · next round' : ' · closed')}`;
+        if (S.out[0]) { g.save(); g.translate(cx, cy); g.rotate(-Math.PI / 2 * S.out[0]); g.fillText(lbl, 0, 0); g.restore(); } else g.fillText(lbl, cx, S.out[1] < 0 ? S.y + 12 : S.y + S.h - 5);
+        g.globalAlpha = 1;
+        if (live) hits.push({ kind: 'window', id: fr.f.window, r: S, label: fr.f.name });
+        else hits.push({ kind: 'closed', id: fr.f.window, r: S, label: fr.f.name });
+      }
+    }
+    // the building
+    const b0 = pos(B.x0, B.z0), b1 = pos(B.x1, B.z1);
+    g.fillStyle = 'rgba(40,36,34,0.95)'; g.fillRect(b0[0], b0[1], b1[0] - b0[0], b1[1] - b0[1]);
+    if (k > 0.3) {
+      g.globalAlpha = Math.min(1, (k - 0.3) / 0.5);
+      for (const rm of map.rooms) {
+        if (rm.floor !== 'ground') continue;
+        const a = pos(rm.rect[0], rm.rect[1]), c = pos(rm.rect[2], rm.rect[3]), isOpen = run && run.open.has(rm.id);
+        g.fillStyle = isOpen ? 'rgba(92,80,64,0.95)' : 'rgba(46,44,44,0.95)'; g.fillRect(a[0] + 1, a[1] + 1, c[0] - a[0] - 2, c[1] - a[1] - 2);
+        g.fillStyle = isOpen ? 'rgba(240,236,226,0.9)' : 'rgba(200,200,210,0.45)'; g.font = '600 11px "Saira Semi Condensed", sans-serif'; g.textAlign = 'center';
+        g.fillText(rm.name + (isOpen ? '' : ' · shut'), (a[0] + c[0]) / 2, (a[1] + c[1]) / 2 + 4);
+      }
+      // the loft as a tab in the box's corner
+      const loftOpen = run && run.open.has('loft');
+      const lx = b1[0] - 46, ly = b0[1] + 4; g.fillStyle = loftOpen ? 'rgba(92,80,64,0.95)' : 'rgba(46,44,44,0.95)'; rr(g, lx, ly, 42, 16, 4); g.fill();
+      g.fillStyle = loftOpen ? '#f0ece2' : 'rgba(200,200,210,0.45)'; g.font = '600 10px "Saira Semi Condensed", sans-serif'; g.fillText('Loft', lx + 21, ly + 12);
+      // items to buy (stage 2 passes them in)
+      for (const it of view.items || []) {
+        const p = pos(it.at[0], it.at[1]), dim = !it.afford;
+        g.fillStyle = dim ? 'rgba(120,120,130,0.6)' : it.color || '#ffd257'; g.beginPath(); g.arc(p[0], p[1], 7, 0, 7); g.fill();
+        g.fillStyle = dim ? 'rgba(200,200,210,0.5)' : '#fff'; g.font = '600 9px "Saira Semi Condensed", sans-serif'; g.fillText(it.price, p[0], p[1] + 18);
+        if (k >= 1) hits.push({ kind: 'item', id: it.id, r: { x: p[0] - 14, y: p[1] - 14, w: 28, h: 28 } });
+      }
+      g.globalAlpha = 1;
+    }
+    // windows: a tick of boards by each wall
+    for (const w of map.windows) {
+      if (w.upper) continue;
+      const W = run && run.windows[w.id], [fx, fz] = facing(w.heading), side = [-fz, fx];
+      const live = run && run.winLive(w.id);
+      const c = pos(w.at[0], w.at[1]), len = (W ? W.boards / Math.max(1, W.max) : 1) * (k > 0.5 ? 26 : 6);
+      const ox = fx * (k > 0.5 ? 6 : 2.5), oz = fz * (k > 0.5 ? 6 : 2.5);
+      g.strokeStyle = !live ? 'rgba(150,150,160,0.5)' : W && W.climb >= 0 ? '#ff3a3a' : W && W.boards <= 2 ? '#ffb040' : '#d8c8a8';
+      g.lineWidth = k > 0.5 ? 3 : 1.6; g.beginPath(); g.moveTo(c[0] + ox - side[0] * len / 2, c[1] + oz - side[1] * len / 2); g.lineTo(c[0] + ox + side[0] * len / 2, c[1] + oz + side[1] * len / 2); g.stroke();
+    }
+    // zombies
+    if (run) {
+      const r = 1.3 + k * 1.6;
+      for (const z of run.zombies) {
+        if (z.state === 'dead') continue;
+        const p = pos(z.x, z.z), tg = view.targetIds && view.targetIds.has(z.id);
+        g.fillStyle = run.frozen > 0 ? '#9ae8ff' : tg ? '#ffd257' : z.state === 'window' ? '#ff4a3a' : '#e8b0a0';
+        g.beginPath(); g.arc(p[0], p[1], r, 0, 7); g.fill();
+      }
+    }
+    // you, and where you're going
+    if (view.you) {
+      const p = pos(view.you.x, view.you.z), h = view.you.heading * Math.PI / 180, s = 3 + k * 3;
+      g.fillStyle = '#fff'; g.beginPath(); g.moveTo(p[0] + Math.sin(h) * s * 1.8, p[1] - Math.cos(h) * s * 1.8); g.lineTo(p[0] + Math.cos(h) * s, p[1] + Math.sin(h) * s); g.lineTo(p[0] - Math.cos(h) * s, p[1] - Math.sin(h) * s); g.closePath(); g.fill();
+      if (view.dest) { const d = pos(view.dest.x, view.dest.z); g.strokeStyle = 'rgba(255,255,255,0.7)'; g.setLineDash([3, 3]); g.lineWidth = 1; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(d[0], d[1]); g.stroke(); g.setLineDash([]); }
+    }
+  }
+
+  const cornerRect = () => { const r = corner.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
+  function zoomRect() {
+    const W = innerWidth, H = innerHeight, w = Math.min(W - 24, Math.max(320, H * 1.45)), h = Math.min(H - 20, Math.max(260, w * 0.62));
+    return { x: (W - w) / 2, y: (H - h) / 2, w, h };
+  }
+  function draw(view) {
+    last = view;
+    if (!open && u === 0) {
+      const r = corner.getBoundingClientRect(), g = sizeCanvas(cv, r.width, r.height);
+      cv.style.visibility = '';
+      paint(g, view, 0, { x: 0, y: 0, w: r.width, h: r.height }, { x: 0, y: 0, w: r.width, h: r.height });
+      return;
+    }
+    hits = [];
+    const g = sizeCanvas(ocv, innerWidth, innerHeight);
+    paint(g, view, ease(u), cornerRect(), zoomRect());
+  }
+  function animateTo(target, ms = 330) {
+    cancelAnimationFrame(anim);
+    const from = u, t0 = performance.now();
+    ov.hidden = false; cv.style.visibility = 'hidden';
+    const stepF = () => {
+      const k = Math.min(1, (performance.now() - t0) / ms); u = from + (target - from) * k;
+      if (last) draw(last);
+      if (k < 1) anim = requestAnimationFrame(stepF);
+      else if (target === 0) { ov.hidden = true; cv.style.visibility = ''; if (last) draw(last); }
+    };
+    anim = requestAnimationFrame(stepF);
+  }
+  function show() { if (open) return; open = true; ov.classList.add('open'); animateTo(1); }
+  function hide() { if (!open) return; open = false; ov.classList.remove('open'); animateTo(0); }
+  corner.addEventListener('click', () => { if (!open) show(); });
+  ov.addEventListener('click', e => {
+    if (!open || u < 0.95) return;
+    const h = hits.find(o => e.clientX >= o.r.x && e.clientX <= o.r.x + o.r.w && e.clientY >= o.r.y && e.clientY <= o.r.y + o.r.h && o.kind !== 'closed');
+    const closed = hits.find(o => o.kind === 'closed' && e.clientX >= o.r.x && e.clientX <= o.r.x + o.r.w && e.clientY >= o.r.y && e.clientY <= o.r.y + o.r.h);
+    if (h) { hide(); onGo(h); } else if (closed) onNote(`${closed.label}: its room is shut`); else hide();
+  });
+  return { draw, show, hide, get open() { return open; }, hits: () => hits, zoomLayout, zoomPos, el: cv, overlay: ov };
+}

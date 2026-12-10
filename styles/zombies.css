@@ -1,0 +1,50 @@
+/* The zombies game (zombies.html): extras over the mini-game kit's HUD. The kit's score is the round
+   reached; the game's points (to spend) sit top centre. */
+#stage, #stage canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+html.zg .mg-mult { display: none; }
+html.zg .mg-score::before { content: 'Round '; font-size: 0.55em; font-weight: 600; opacity: 0.7; margin-right: 2px; }
+html.zg { --accent: #d84a3a; }
+
+.zg-top { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 8px); transform: translateX(-50%); z-index: 5; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+.zg-points { display: flex; align-items: baseline; gap: 6px; padding: 5px 12px; font-family: var(--f-data); }
+.zg-points b { font-size: 20px; line-height: 1; color: var(--gold, #ffd257); }
+.zg-points span { font-size: 12px; color: var(--mist, #b8b8c4); }
+.zg-float { font-family: var(--f-data); font-weight: 700; font-size: 18px; color: var(--gold, #ffd257); text-shadow: 0 1px 3px #000; opacity: 0; transform: translateY(0); }
+.zg-float.on { animation: zgFloat 1.1s ease-out forwards; }
+@keyframes zgFloat { 0% { opacity: 0; transform: translateY(6px); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px); } }
+
+.zg-warn { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 52px); transform: translateX(-50%); z-index: 6; font-family: var(--f-data); font-size: 14px; padding: 6px 12px; border-radius: 8px; background: rgba(40, 14, 12, 0.78); border: 1px solid rgba(255, 120, 100, 0.35); color: #f4e8e0; opacity: 0; transition: opacity .25s; pointer-events: none; white-space: nowrap; }
+.zg-warn.on { opacity: 1; }
+.zg-warn.bad { background: rgba(120, 10, 8, 0.85); border-color: rgba(255, 90, 70, 0.7); animation: zgPulse .8s ease-in-out infinite; }
+@keyframes zgPulse { 50% { box-shadow: 0 0 18px rgba(255, 40, 20, 0.6); } }
+
+.zg-act { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); z-index: 6; display: flex; gap: 8px; }
+.zg-btn { appearance: none; font-family: var(--f-data); font-size: 15px; font-weight: 600; color: #f4f1ea; background: rgba(110, 70, 40, 0.86); border: 1px solid rgba(255, 200, 150, 0.4); border-radius: 10px; padding: 8px 14px; min-height: 44px; cursor: pointer; display: flex; align-items: center; gap: 10px; }
+.zg-btn.on { background: rgba(160, 40, 30, 0.9); }
+.zg-btn.ghost { background: rgba(16, 18, 28, 0.72); border-color: rgba(230, 228, 240, 0.25); }
+.zg-btn[hidden] { display: none; }
+.zg-btn .pips { display: inline-flex; gap: 3px; }
+.zg-btn .pips i { width: 5px; height: 16px; border-radius: 1px; background: rgba(255, 255, 255, 0.18); }
+.zg-btn .pips i.on { background: #d8b080; }
+
+.zg-load { position: fixed; left: 50%; top: 58%; transform: translateX(-50%); z-index: 9; padding: 6px 12px; font-family: var(--f-data); font-size: 13px; }
+
+.zg-map { cursor: pointer; }
+.zg-mapov { position: fixed; inset: 0; z-index: 12; pointer-events: none; }
+.zg-mapov.open { pointer-events: auto; background: rgba(0, 0, 0, 0.25); }
+.zg-mapov canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.zg-tuneBtn { position: fixed; right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 140px); z-index: 6; font-family: var(--f-data); font-size: 12px; color: #f4f1ea; padding: 5px 9px; cursor: pointer; }
+.zg-tune { position: fixed; right: max(12px, env(safe-area-inset-right, 0px)); top: calc(env(safe-area-inset-top, 0px) + 8px); bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); width: 300px; overflow-y: auto; z-index: 14; padding: 8px 10px; font-family: var(--f-data); font-size: 12px; color: #f4f1ea; }
+.zg-tune[hidden] { display: none; }
+.zg-tuneHead { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.zg-tuneHead span { flex: 1; color: var(--mist, #b8b8c4); font-size: 11px; }
+.zg-tuneHead button { font: inherit; color: #f4f1ea; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 6px; padding: 3px 8px; cursor: pointer; }
+.zg-tune label { display: grid; grid-template-columns: 1fr 96px 34px; align-items: center; gap: 6px; padding: 2px 0; }
+.zg-tune label b { text-align: right; }
+
+.zg-hurt { position: fixed; inset: 0; z-index: 10; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, rgba(120, 0, 0, 0) 30%, rgba(120, 0, 0, 0.55) 62%, rgba(70, 0, 0, 0.95) 100%); }
+.zg-flash { position: fixed; inset: 0; z-index: 10; pointer-events: none; opacity: 0; background: rgba(170, 0, 0, 0.5); }
+.zg-black { position: fixed; inset: 0; z-index: 10; pointer-events: none; opacity: 0; background: #000; display: flex; align-items: center; justify-content: center; }
+.zg-black h2 { margin: 0; font-family: var(--f-data); font-weight: 700; font-size: 30px; letter-spacing: .06em; color: #c41616; text-transform: uppercase; opacity: 0; }
+@media (max-width: 760px) and (orientation: landscape) { .zg-points b { font-size: 17px; } .zg-btn { font-size: 14px; padding: 6px 11px; min-height: 40px; } .zg-warn { font-size: 13px; top: calc(env(safe-area-inset-top, 0px) + 44px); } }

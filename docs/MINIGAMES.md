@@ -148,8 +148,16 @@ Smash the windows of a glass skyscraper.
 
 ---
 
+## 9. The zombies game (working name "The Long Night"; being built)
+In the spirit of Call of Duty Zombies, separate from Zombie Siege (which stays as it is). The full design is the project's `claude/brief-zombies-game.md`. You hold an old arcade in an abandoned amusement park at night, hitting from range mats at its windows as zombies come in rounds; your ball explodes where it lands, blasting bigger the faster it leaves (about 4 yd at 60 mph to 14 at 150). No win: the score is the round reached. Long kills pay more (60 inside 75 yd, 90 to 150, 130 beyond; +40 landing within 2 yd), points buy balls, perks and doors.
+
+**The agreed exception (Rhys, December 2026):** this game has an upgrade shop, random reveals (the mystery box) and a tone between light gore and full CoD, against the rules above. Everything else holds: nothing fast-moving, nothing that depends on punch or flop shots, minimal UI, landscape-first, simulated shots only through the shared tool. It uses the kit in `'run'` mode with `multiplier: false`, `clubLabel: false` and `recordClub: false` (you switch clubs constantly, so no club label or picker, and its shots go in the session record with no club; mode 'game' keeps them out of My game). Stage 1, the core, is on its own page (`zombies.html`), not on the menu yet.
+
+---
+
 ## Build order
 1. **Shape It plus the shared kit:** the mini games menu, players and turns, difficulty, run challenges, splash words, the end screen and bests.
 2. **Zombie Siege.**
 3. **Island Hopper** (reuses The Aerie's islands), then **Golf HORSE**. *(Done.)*
 4. **Carnival Booth**, **Wedge Ladder**, **Golf Bowling** *(done)*, then **Glass Tower**.
+5. **The zombies game**, in four stages: the core *(stage 1 built, 10 December 2026)*, the economy, the threats, the menu and its art pass.

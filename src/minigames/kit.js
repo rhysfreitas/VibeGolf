@@ -75,8 +75,10 @@ export function createKit(cfg) {
     id, title, blurb = '', shotsPerPlayer = 10, difficulties, challenges: pool = [], clubs = [],
     rules = [], accent, idealShot = false, mode = 'shots', summary = null,
     minPlayers = 1, cpu = null, rankBy = null, options = [], board = true,
-    multiplier = true, badge = null,
+    multiplier = true, badge = null, clubLabel = true, recordClub = true,
   } = cfg;
+  // clubLabel: false → no club label (or club strip) in the picture bar; recordClub: false → live shots go in the
+  // session record with no club (a game where you switch clubs constantly, like the zombies game)
   // multiplier: false → award() adds points as given (e.g. bowling, whose scoring is its own
   // multiplier); badge(player) → { text, level } relabels the streak badge (e.g. strikes in a row)
   // 'shots': N shots each, round robin · 'run': each player plays until their run ends ·
@@ -257,7 +259,7 @@ export function createKit(cfg) {
     g.strokeStyle = 'rgba(255,210,87,0.5)'; g.lineWidth = 1; g.beginPath(); g.arc(x, y, 7, 0, 7); g.stroke();
   }
   // live shots go in the session record (they don't feed your numbers: mini-game swings vary on purpose)
-  recorder.attach(launchMonitor, { page: cfg.id || location.pathname.split('/').pop(), mode: 'game', club: () => (clubs[tool.club] ? clubs[tool.club].id : null) });
+  recorder.attach(launchMonitor, { page: cfg.id || location.pathname.split('/').pop(), mode: 'game', club: () => (recordClub && clubs[tool.club] ? clubs[tool.club].id : null) });
   const syncClub = () => { const c = tool.club; if (c !== lastClub && clubs[c]) { lastClub = c; launchMonitor.setPlayer({ club: clubs[c].id }); emit('club', c); } };
   tool.el.addEventListener('click', () => setTimeout(syncClub, 0));
   // games call setClub(i, true) with their suggestion (and suggest({ club, axis }) to suggest a shape too)
@@ -312,7 +314,7 @@ export function createKit(cfg) {
   function live(play, ok = () => true) {
     liveQ = createLiveQueue({
       ready: () => S.phase === 'aim' && ok(), canHold: () => S.phase !== 'setup' && S.phase !== 'over',
-      play: shot => { picShot = { shot, club: clubs[tool.club] ? clubs[tool.club].id : null, used: false }; play(shot); },
+      play: shot => { picShot = { shot, club: recordClub && clubs[tool.club] ? clubs[tool.club].id : null, used: false }; play(shot); },
       onHold: () => toast('Swing received · it plays when the ball is ready', 2200),
       onDrop: (s, why) => { if (why === 'too-early') toast('That swing came too early to count', 2200); },
     });
@@ -338,7 +340,7 @@ export function createKit(cfg) {
       parts.right.push(PIC.spinFigure(d, { detailed: det, lefty: lefty() }), PIC.flightFigure(picStage === 'land' ? { ...d, total: null } : d, { detailed: det }));
     }
     const c = clubs[tool.club];
-    if (c && S.phase !== 'between') parts.bottom.push(PIC.clubLabel(c.name || c.id, S.phase === 'aim' && (tool.on || launchMonitor.live) ? 'ready' : 'wait'));
+    if (c && clubLabel && S.phase !== 'between') parts.bottom.push(PIC.clubLabel(c.name || c.id, S.phase === 'aim' && (tool.on || launchMonitor.live) ? 'ready' : 'wait'));
     const out = PIC.compose(parts, W, H, { pad: PIC.safePad(), scrim: !!picRec });
     document.documentElement.style.setProperty('--pics-h', `${Math.round(112 * out.k)}px`); // the prompt stands above impact
     el.setAttribute('viewBox', out.viewBox); el.innerHTML = out.svg;
