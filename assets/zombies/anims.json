@@ -1,0 +1,30 @@
+{
+ "walk_bruised": {
+  "speed": 0.713,
+  "dur": 2.533
+ },
+ "walk_drunk": {
+  "speed": 0.816,
+  "dur": 2.5
+ },
+ "walk_injured": {
+  "speed": 1.147,
+  "dur": 1.133
+ },
+ "run_injured": {
+  "speed": 3.452,
+  "dur": 0.667
+ },
+ "idle_drunk": {
+  "speed": 0.0,
+  "dur": 10.0
+ },
+ "try_door": {
+  "speed": 0.0,
+  "dur": 6.2
+ },
+ "knock_door": {
+  "speed": 0.0,
+  "dur": 8.0
+ }
+}
