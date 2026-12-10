@@ -12,7 +12,7 @@
 //   P.animate(t, dt)
 
 import { createStage, fbm, rng, GLSL_NOISE } from '../world/stage.js';
-import { YD, makeGround, fieldFrame, fromField, halfWidth, windowOf, facing, toField } from './park-map.js';
+import { YD, makeGround, fieldFrame, fromField, halfWidth, windowOf, facing, toField, contraptionAt } from './park-map.js';
 
 const C = c => new THREE.Color(c);
 
@@ -479,6 +479,118 @@ ${THREE.ShaderChunk.fog_fragment}
   const bulbMesh = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd9a0, toneMapped: false })); bulbMesh.position.copy(bulb.position); root.add(bulbMesh);
   const flash = new THREE.PointLight(0xffa040, 0, 240, 1.4); root.add(flash); // explosions (always present, so shaders compile once)
 
+  /* ---------------- the window contraptions (Rhys's picks, 10 December 2026) ---------------- */
+  // A target out in each window's field (a lit lamp over a ring on the ground) and the hardware at the window:
+  // north the Midway's breaker (current arcs across the window), east the food carts' gas valve (a flame curtain
+  // along the sill), south a spare Ferris gondola on a crane arm (it drops), west a coaster car on a spur track
+  // along the wall (it runs past). One pitch onto the target fires it; it's re-armed at the window.
+  const lampTex = canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }, { srgb: false });
+  const traps = {};
+  const steel = new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: 0.55, metalness: 0.6 });
+  const rust = new THREE.MeshStandardMaterial({ color: 0x6a3a26, roughness: 0.8, metalness: 0.3 });
+  const red = new THREE.MeshStandardMaterial({ color: 0x9a1a14, roughness: 0.6, metalness: 0.2 });
+  const yellow = new THREE.MeshStandardMaterial({ color: 0xc89a20, roughness: 0.6, metalness: 0.2 });
+  const mesh = (geo, mat, x, y, z, parent = root) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
+  for (const w of map.windows) {
+    if (!w.contraption) continue;
+    const kind = w.contraption.kind, [fx, fz] = facing(w.heading), side = [-fz, fx], ry = -THREE.MathUtils.degToRad(w.heading);
+    const [tx, tz] = contraptionAt(map, w.id), ty = groundRaw(tx, tz);
+    const T = { kind, win: w.id, armed: true, t: -1, radius: 4 * YD };
+    // the target out in the field
+    const post = new THREE.Group(); post.position.set(tx, ty, tz); post.rotation.y = ry + Math.PI; root.add(post); // faces back at the window
+    mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.6, 8), steel, 0, 1.3, 0, post);
+    if (kind === 'gas') { mesh(new THREE.CylinderGeometry(0.14, 0.14, 1.1, 10), rust, 0.5, 0.55, 0, post); T.handle = mesh(new THREE.TorusGeometry(0.34, 0.05, 6, 18), red, 0.5, 1.15, 0, post); T.handle.rotation.x = Math.PI / 2; }
+    else {
+      mesh(new THREE.BoxGeometry(0.7, 0.9, 0.32), kind === 'breaker' ? steel : kind === 'car' ? red : yellow, 0, 1.55, 0.14, post);
+      const pivot = new THREE.Group(); pivot.position.set(0, 1.55, 0.34); post.add(pivot);
+      const lever = mesh(new THREE.BoxGeometry(0.08, 0.7, 0.08), kind === 'breaker' ? yellow : steel, 0, 0.3, 0, pivot); lever.castShadow = false;
+      mesh(new THREE.SphereGeometry(0.09, 8, 6), kind === 'car' ? yellow : red, 0, 0.66, 0, pivot);
+      pivot.rotation.x = -0.5; T.handle = pivot;
+    }
+    T.ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffc45a, transparent: true, opacity: 0.7, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    T.ring.position.set(tx, ty + 0.25, tz); T.ring.renderOrder = 4; root.add(T.ring);
+    T.lamp = new THREE.Sprite(new THREE.SpriteMaterial({ map: lampTex, color: 0x8aff8a, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
+    T.lamp.position.set(tx, ty + 2.85, tz); T.lamp.scale.setScalar(1.6); root.add(T.lamp);
+    // at the window
+    const wx = w.at[0], wz = w.at[1], at = (u, y, out) => [wx + side[0] * u + fx * out, y, wz + side[1] * u + fz * out];
+    if (kind === 'breaker') {
+      for (const v of [0.5, 3.05]) { const p = at(0, FG + 0.15 + v, 0.42); const wire = mesh(new THREE.CylinderGeometry(0.012, 0.012, w.w + 0.6, 4), steel, ...p); wire.rotation.set(0, ry, Math.PI / 2); wire.rotation.order = 'YXZ'; }
+      const jb = at(w.w / 2 + 0.7, FG + 1.6, 0.25); const box = mesh(new THREE.BoxGeometry(0.55, 0.75, 0.25), steel, ...jb); box.rotation.y = ry;
+      // the arcs: jagged segments across the opening, redrawn every few hundredths of a second while it fires
+      const N = 10, geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 7 * 2 * 3), 3));
+      T.arcs = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xa8dcff, transparent: true, opacity: 0.95, toneMapped: false, blending: THREE.AdditiveBlending, depthWrite: false }));
+      T.arcs.frustumCulled = false; T.arcs.visible = false; root.add(T.arcs);
+      T.redraw = () => {
+        const a = geo.attributes.position.array; let k = 0;
+        for (let i = 0; i < N; i++) {
+          let u = (R() - 0.5) * w.w, v = R() < 0.5 ? 0.5 : 3.05; const u1 = (R() - 0.5) * w.w, v1 = v > 1 ? 0.5 + R() * 0.8 : 2.2 + R() * 0.85;
+          let p = at(u, FG + 0.15 + v, 0.5);
+          for (let s = 1; s <= 7; s++) {
+            const q = at(u + (u1 - u) * s / 7 + (R() - 0.5) * 0.35, FG + 0.15 + v + (v1 - v) * s / 7 + (R() - 0.5) * 0.25, 0.5 + (R() - 0.5) * 0.3);
+            a.set(p, k); a.set(q, k + 3); k += 6; p = q;
+          }
+        }
+        geo.attributes.position.needsUpdate = true;
+      };
+    } else if (kind === 'gas') {
+      const p = at(0, 0.28, 0.7); const pipe = mesh(new THREE.CylinderGeometry(0.07, 0.07, w.w + 1, 8), rust, ...p); pipe.rotation.set(0, ry, Math.PI / 2); pipe.rotation.order = 'YXZ';
+      // the flames: one points draw, each particle rising from a jet along the pipe
+      const N = 160, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), g2 = new THREE.BufferGeometry();
+      g2.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g2.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      T.flames = new THREE.Points(g2, new THREE.PointsMaterial({ size: 0.38, map: lampTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+      T.flames.frustumCulled = false; T.flames.visible = false; root.add(T.flames);
+      T.parts = Array.from({ length: N }, () => ({ u: 0, y: 0, o: 0, life: 0, age: 9 }));
+      T.emit = (dt, on) => {
+        const c = new THREE.Color();
+        T.parts.forEach((q, i) => {
+          q.age += dt;
+          if (q.age > q.life && on) { q.u = (R() - 0.5) * (w.w + 0.8); q.y = 0.3; q.o = 0.7 + (R() - 0.5) * 0.2; q.life = 0.35 + R() * 0.4; q.age = 0; q.vy = 1.6 + R() * 1.4; }
+          const live = q.age < q.life, k = Math.min(1, q.age / q.life);
+          const p = at(q.u + Math.sin(q.age * 9 + i) * 0.1, live ? q.y + q.vy * q.age : -50, q.o - k * 0.4);
+          pos.set(p, i * 3); c.setHSL(0.1 - 0.08 * k, 1, 0.6 - 0.35 * k); col.set([c.r, c.g, c.b], i * 3);
+        });
+        g2.attributes.position.needsUpdate = true; g2.attributes.color.needsUpdate = true;
+      };
+    } else if (kind === 'gondola') {
+      const top = FL + 0.6, arm = at(0, top, 1.1); const beam = mesh(new THREE.BoxGeometry(0.3, 0.3, 2.4), steel, ...arm); beam.rotation.y = ry;
+      T.home = new THREE.Vector3(...at(0, FG + 4.25, 1.1));
+      T.gondola = new THREE.Group(); T.gondola.position.copy(T.home); T.gondola.rotation.y = ry; root.add(T.gondola);
+      mesh(new THREE.BoxGeometry(2.6, 1.5, 1.6), red, 0, 0, 0, T.gondola); mesh(new THREE.BoxGeometry(2.8, 0.15, 1.8), steel, 0, 0.82, 0, T.gondola);
+      T.chain = mesh(new THREE.CylinderGeometry(0.03, 0.03, 1, 4), steel, 0, 0, 0); T.chain.castShadow = false;
+    } else if (kind === 'car') {
+      for (const o of [0.8, 1.6]) { const p = at(0, 0.12, o); const rail = mesh(new THREE.BoxGeometry(0.1, 0.12, 22), steel, ...p); rail.rotation.y = ry + Math.PI / 2; }
+      for (let u = -10; u <= 10; u += 1.2) { const p = at(u, 0.05, 1.2); const tie = mesh(new THREE.BoxGeometry(0.2, 0.08, 1.6), rust, ...p); tie.rotation.y = ry; }
+      T.car = new THREE.Group(); T.car.rotation.y = ry + Math.PI / 2; root.add(T.car);
+      mesh(new THREE.BoxGeometry(1.3, 0.9, 2.6), red, 0, 0.75, 0, T.car); mesh(new THREE.BoxGeometry(1.35, 0.25, 0.4), yellow, 0, 1.25, 1.0, T.car);
+      T.uFrom = -9.5; T.uTo = 9.5; T.u = T.uFrom; T.place = () => T.car.position.set(...at(T.u, groundRaw(...at(T.u, 0, 1.2).filter((_, i) => i !== 1)) + 0.05, 1.2));
+      T.place();
+    }
+    T.setArmed = on => { T.armed = on; if (on) { T.t = -1; if (kind === 'gondola') { T.gondola.position.copy(T.home); T.gondola.rotation.set(0, ry, 0); } if (kind === 'car') T.back = true; } };
+    T.fire = () => { T.armed = false; T.t = 0; };
+    T.update = (dt, t) => {
+      const lit = T.armed;
+      T.ring.visible = lit; T.ring.scale.setScalar(T.radius * (1 + 0.04 * Math.sin(t * 3)));
+      T.lamp.material.color.setHex(lit ? 0x8aff8a : 0xff4a3a); T.lamp.material.opacity = lit ? 0.85 + 0.15 * Math.sin(t * 4) : 0.35;
+      // the handle: thrown when it fires
+      const thrown = T.t >= 0;
+      if (kind === 'gas') T.handle.rotation.z += thrown && T.t < 1 ? dt * 8 : 0;
+      else T.handle.rotation.x += ((thrown ? 0.7 : -0.5) - T.handle.rotation.x) * Math.min(1, dt * 12);
+      if (T.t >= 0) T.t += dt;
+      if (kind === 'breaker') { const on = T.t >= 0 && T.t < 1.6; T.arcs.visible = on && Math.sin(T.t * 70) > -0.6; if (on) T.redraw(); }
+      if (kind === 'gas') { const on = T.t >= 0 && T.t < 2.2; T.flames.visible = T.t >= 0 && T.t < 3.2; if (T.flames.visible) T.emit(dt, on); }
+      if (kind === 'gondola') {
+        if (T.t >= 0) { const g = Math.max(0, T.t - 0.15), y = Math.max(0.75, T.home.y - 4.9 * g * g); T.gondola.position.y = y; if (y <= 0.75) T.gondola.rotation.z = Math.min(0.22, T.gondola.rotation.z + dt * 2); }
+        T.chain.visible = T.armed; if (T.armed) { const top = T.home.clone(); top.y = FL + 0.45; T.chain.position.copy(top).add(T.home).multiplyScalar(0.5); T.chain.scale.y = top.y - T.home.y - 0.8; }
+      }
+      if (kind === 'car') {
+        if (T.t >= 0 && T.u < T.uTo) { const g = T.t; T.u = Math.min(T.uTo, T.uFrom + 2 * g * g + 6 * g); T.place(); }
+        else if (T.back && T.u > T.uFrom) { T.u = Math.max(T.uFrom, T.u - dt * 6); T.place(); if (T.u <= T.uFrom) T.back = false; }
+      }
+    };
+    traps[w.id] = T;
+  }
+  const setTrapRadius = m => { for (const T of Object.values(traps)) T.radius = m; };
+
   /* ---------------- the frame: the window you're at is the origin ---------------- */
   const frame = { ball: new THREE.Vector3(), heading: 0 };
   const _v = new THREE.Vector3();
@@ -522,11 +634,12 @@ ${THREE.ShaderChunk.fog_fragment}
     bulbPts.material.size = 1.4 + 0.25 * Math.sin(t * 29);
     if (lampTo) { bulb.position.lerp(new THREE.Vector3(...lampTo), Math.min(1, dt * 1.5)); bulbMesh.position.copy(bulb.position); }
     animateBoards(dt);
+    for (const T of Object.values(traps)) T.update(dt, t);
   }
 
   return {
     renderer, scene, camera, root, sun, hemi, fill, bulb, flash, moonW, map,
-    boards, setBoards, setFrame, toWorld, toScene, groundAt, surfaceAt, groundWorld: groundRaw, floorAt, animate, frame,
+    boards, setBoards, setFrame, toWorld, toScene, groundAt, surfaceAt, groundWorld: groundRaw, floorAt, traps, setTrapRadius, animate, frame,
     sunDir: new THREE.Vector3(0.2, 0.8, 0.3).normalize(), // for the shot view's ball shadow (a soft blob)
     aimShadows: () => {},
   };

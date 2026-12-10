@@ -12,7 +12,7 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const OUT = path.join(REPO, 'tools/review/out/zombies'); fs.mkdirSync(OUT, { recursive: true });
 const arg = (k, d) => (process.argv.find(a => a.startsWith(`--${k}=`)) || '').split('=')[1] || d;
 const sizes = arg('sizes', '844x390').split(',').map(s => s.split('x').map(Number));
-const only = arg('only', 'views,walk,map,play,horde,end').split(',');
+const only = arg('only', 'views,walk,map,play,horde,end,traps').split(',');
 const ROUNDS = Number(arg('rounds', '3'));
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg', '.css': 'text/css', '.webmanifest': 'application/json' };
 
@@ -69,6 +69,29 @@ for (const [w, h] of sizes) {
     await adv(70, 30);
     const t0 = Date.now(); await adv(1 / 30); const frameMs = Date.now() - t0;
     out.push({ horde: await shot(pg, `horde-${tag}`), frameMsSoftware: frameMs, stats: await pg.evaluate(() => __zg.stats()) });
+  }
+  if (only.includes('traps')) {
+    // zombies at the north window, a pitch onto the breaker; then the east window's gas jets
+    await pg.evaluate(() => { __zg.tune.walkYdS = 30; }); await fresh(); await adv(14);
+    const res = {};
+    for (const win of ['N', 'E']) {
+      if (win === 'E') { await pg.evaluate(() => __zg.walkTo('E')); await adv(4); }
+      let n = 0; while (n++ < 40 && !(await pg.evaluate(w => __zg.run.zombies.some(z => z.state === 'window' && z.target === w), win))) await adv(1);
+      await pg.evaluate(() => { __zg.tune.walkYdS = 1.25; for (const w of Object.values(__zg.run.windows)) w.boards = 5; __zg.updateTarget(true); });
+      await adv(0.5);
+      const before = await shot(pg, `trap-${win}-0-${tag}`);
+      const ok = await pg.evaluate(() => __zg.shoot(true));
+      // fly until it lands, then the effect
+      let t = 0; while (t++ < 30 && !(await pg.evaluate(() => !__zg.sv.flight || __zg.sv.flight.landed))) await adv(0.25);
+      const frames = [before];
+      for (const s of [0.15, 0.5, 0.9]) { await adv(s, 3); frames.push(await shot(pg, `trap-${win}-${frames.length}-${tag}`)); }
+      res[win] = { shot: ok, armed: await pg.evaluate(w => __zg.run.windows[w].armed, win), atWindow: await pg.evaluate(w => __zg.run.zombies.filter(z => z.state === 'window' && z.target === w).length, win), frames };
+      await adv(2.5);
+      // re-arm at the window
+      await pg.evaluate(() => { __zg.run.points = 2000; __zg.startRearm(); }); await adv(4);
+      res[win].rearmed = await pg.evaluate(w => __zg.run.windows[w].armed, win);
+    }
+    out.push({ traps: res });
   }
   if (only.includes('end')) {
     await pg.evaluate(() => { __zg.tune.walkYdS = 30; }); await fresh(); await adv(16);

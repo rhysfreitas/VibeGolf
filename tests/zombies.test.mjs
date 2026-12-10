@@ -1,7 +1,7 @@
 // The zombies game's rules (src/zombies/zombies-logic.js) and its map as data (src/zombies/park-map.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PARK, YD, makeGround, station, fieldFrame, toField, route, profileAt, fieldOf } from '../src/zombies/park-map.js';
+import { PARK, YD, makeGround, station, fieldFrame, toField, route, profileAt, fieldOf, contraptionAt } from '../src/zombies/park-map.js';
 import { createRun, TUNE, blastYd, killPoints, roundSize, neighbours, cornerPoint, packsInView, POINTS } from '../src/zombies/zombies-logic.js';
 
 const seeded = (s = 7) => () => { s = Math.imul(s ^ (s >>> 15), 2246822507) + 0x6d2b79f5 >>> 0; return (s >>> 8) / 16777216; };
@@ -150,14 +150,34 @@ test('the zombies game\'s live shots are recorded with no club and stay out of M
   assert.equal(r.club, null); assert.equal(r.mode, 'game'); assert.equal(r.practice, false);
 });
 
-test('a short pitch landing near a window blows the zombies off it', () => {
+test('one pitch onto a window\'s contraption clears the zombies at it; re-armed for points at the window', () => {
   const run = createRun(PARK, { rng: seeded(5), tune: { firstWait: 0.1, walkYdS: 40 } });
   for (let i = 0; i < 400 && !run.zombies.some(z => z.state === 'window' && z.target === 'N'); i++) run.step(0.1);
   const atN = run.zombies.filter(z => z.state === 'window' && z.target === 'N');
   assert.ok(atN.length > 0);
-  const st = station(PARK, 'N'), from = { x: st.ball[0], z: st.ball[2] };
-  // 12 yd out from the north window, a 4 yd blast: too far by radius, but near the window
-  const res = run.blast({ x: 3, z: -9 - 12 * YD }, 4 * YD, from);
+  const st = station(PARK, 'N'), from = { x: st.ball[0], z: st.ball[2] }, trap = contraptionAt(PARK, 'N');
+  assert.equal(run.windows.N.trap.kind, 'breaker');
+  assert.ok(Math.abs(Math.hypot(trap[0] - from.x, trap[1] - from.z) / YD - 47) < 3, 'the breaker about 45 yd out');
+  // a ball well off the target does nothing at the window
+  let res = run.blast({ x: trap[0] + 8, z: trap[1] }, 2 * YD, from);
+  assert.ok(atN.every(z => z.state !== 'dead')); assert.equal(res.fired.length, 0); assert.equal(run.windows.N.armed, true);
+  // on it: the breaker fires, the window is cleared, it's spent
+  res = run.blast({ x: trap[0] + 2, z: trap[1] - 1 }, 2 * YD, from);
+  assert.equal(res.fired.length, 1); assert.equal(res.fired[0].kind, 'breaker');
   assert.ok(atN.every(z => z.state === 'dead'));
-  assert.ok(res.kills.length >= atN.length);
+  assert.equal(run.windows.N.armed, false);
+  // again while spent: nothing
+  assert.equal(run.blast({ x: trap[0], z: trap[1] }, 1, from).fired.length, 0);
+  // re-armed for 500 points
+  run.points = 400; assert.equal(run.rearm('N'), false);
+  run.points = 900; assert.equal(run.rearm('N'), true); assert.equal(run.points, 400); assert.equal(run.windows.N.armed, true);
+  assert.equal(run.rearm('N'), false, 'already armed');
+});
+
+test('every ground window has its contraption: breaker, gas, gondola, coaster car', () => {
+  const run = createRun(PARK, {});
+  assert.deepEqual(['N', 'E', 'S', 'W'].map(w => run.windows[w].trap.kind), ['breaker', 'gas', 'gondola', 'car']);
+  assert.equal(run.windows.UN.trap, null);
+  // a closed window's contraption doesn't fire
+  const t = contraptionAt(PARK, 'S'); assert.equal(run.blast({ x: t[0], z: t[1] }, 1, { x: 0, z: 0 }).fired.length, 0);
 });

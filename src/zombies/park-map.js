@@ -19,12 +19,15 @@ export const PARK = {
     { id: 'wing', name: 'The wing', floor: 'ground', rect: [-12, 1, 12, 9] },
     { id: 'loft', name: 'The loft', floor: 'loft', rect: [-12, -9, 12, 9] },
   ],
-  // window openings: `at` is the middle of the opening on the wall (x, z); `w` wide; boards across the outside
+  // window openings: `at` is the middle of the opening on the wall (x, z); `w` wide; boards across the outside.
+  // Each ground window has a contraption (Rhys's picks, 10 December 2026): one accurate pitch onto its target out in
+  // the window's field (`at`: [yd out, yd right] in that field) fires it and clears the zombies at the window; it is
+  // re-armed for points at the window, like the boards.
   windows: [
-    { id: 'N', name: 'North window', room: 'arcade', field: 'midway', at: [3, -9], heading: 0, w: 6.0, boards: 5 },
-    { id: 'E', name: 'East window', room: 'arcade', field: 'carousel', at: [12, -4.2], heading: 90, w: 6.0, boards: 5 },
-    { id: 'S', name: 'South window', room: 'wing', field: 'ferris', at: [-3, 9], heading: 180, w: 6.0, boards: 5 },
-    { id: 'W', name: 'West window', room: 'wing', field: 'coaster', at: [-12, 5], heading: 270, w: 6.0, boards: 5 },
+    { id: 'N', name: 'North window', room: 'arcade', field: 'midway', at: [3, -9], heading: 0, w: 6.0, boards: 5, contraption: { kind: 'breaker', name: 'Breaker switch', at: [45, -9] } },
+    { id: 'E', name: 'East window', room: 'arcade', field: 'carousel', at: [12, -4.2], heading: 90, w: 6.0, boards: 5, contraption: { kind: 'gas', name: 'Gas valve', at: [38, 7] } },
+    { id: 'S', name: 'South window', room: 'wing', field: 'ferris', at: [-3, 9], heading: 180, w: 6.0, boards: 5, contraption: { kind: 'gondola', name: 'Gondola release', at: [50, 8] } },
+    { id: 'W', name: 'West window', room: 'wing', field: 'coaster', at: [-12, 5], heading: 270, w: 6.0, boards: 5, contraption: { kind: 'car', name: 'Brake lever', at: [42, -7] } },
     // the loft's gable openings: a rail, no boards, never breached (default)
     { id: 'UN', name: 'Loft, north', room: 'loft', field: 'midway', at: [0, -9], heading: 0, w: 5.0, boards: 0, upper: true },
     { id: 'US', name: 'Loft, south', room: 'loft', field: 'ferris', at: [0, 9], heading: 180, w: 5.0, boards: 0, upper: true },
@@ -159,6 +162,13 @@ export function makeGround(map) {
     const r = Math.hypot(x, z);
     return sh / sw * smooth((r - 14) / 20);
   };
+}
+
+// a window's contraption target in the park's frame (x, z), or null
+export function contraptionAt(map, winId) {
+  const w = windowOf(map, winId); if (!w || !w.contraption) return null;
+  const f = map.fields.find(o => o.window === winId); if (!f) return null;
+  return fromField(fieldFrame(map, f), w.contraption.at[0], w.contraption.at[1]);
 }
 
 /* ---------------- the walking graph ---------------- */

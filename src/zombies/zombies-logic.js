@@ -10,7 +10,7 @@
 // to that window, the rest round the corners to the neighbouring walls' windows), only ever to windows of
 // rooms that are open, and pull a board every 10 s once there. The first breached window ends the run.
 
-import { YD, facing, windowOf, fieldOf, fieldFrame, toField, fromField, halfWidth, station } from './park-map.js';
+import { YD, facing, windowOf, fieldOf, fieldFrame, toField, fromField, halfWidth, station, contraptionAt } from './park-map.js';
 
 // Defaults Rhys can tune by feel (the page's hidden tuning panel). Marked (default) in the brief.
 export const TUNE = {
@@ -23,7 +23,8 @@ export const TUNE = {
   round1: 6, roundStep: 3,     // zombies in round 1, and more each round
   packGap: 10, maxAlive: 24,   // seconds between packs; most alive at once
   repairSecs: 1.2,      // a board goes back up
-  windowClearYd: 20,    // a ball landing this close to a window blows the zombies off it (they're 3 yd from your ball, too close for any blast)
+  trigYd: 4,            // a window's contraption fires when a ball lands this close to its target (scaled like the blast)
+  rearmCost: 500, rearmSecs: 3, // re-arming a contraption at its window
   blastMinYd: 4, blastMaxYd: 14, blastMinMph: 60, blastMaxMph: 150, // blast size grows with ball speed
   startPoints: 500,
   fov: 50, loftFov: 22, highlight: 1,
@@ -89,7 +90,7 @@ export function createRun(map, { tune = TUNE, rng = Math.random, blastScale = 1 
   const R = {
     map, tune: T, blastScale, t: 0, round: 0, phase: 'wait', timer: T.firstWait, queue: 0, packT: 0, nextField: 0,
     zombies: [], points: T.startPoints, earned: 0, open: new Set(map.rooms.filter(r => r.start).map(r => r.id)), openedRound: {},
-    windows: Object.fromEntries(map.windows.map(w => [w.id, { id: w.id, boards: w.boards, max: w.boards, climb: -1, lost: 0 }])),
+    windows: Object.fromEntries(map.windows.map(w => [w.id, { id: w.id, boards: w.boards, max: w.boards, climb: -1, lost: 0, armed: !!w.contraption, trap: w.contraption ? { ...w.contraption, xz: contraptionAt(map, w.id) } : null }])),
     stats: { kills: 0, longKills: 0, directs: 0, bestBlast: 0, cleanRounds: 0, round: 0 },
     over: false, breached: null, frozen: 0,
   };
@@ -236,14 +237,27 @@ export function createRun(map, { tune = TUNE, rng = Math.random, blastScale = 1 
   // a ball exploded at `at` (world metres) with radius r metres, hit from `from` (the ball's spot)
   function blast(at, r, from) {
     const kills = [];
-    // a short pitch that lands near a window clears the zombies standing at it
-    const cleared = new Set(map.windows.filter(w => !w.upper && Math.hypot(w.at[0] - at.x, w.at[1] - at.z) <= T.windowClearYd * YD).map(w => w.id));
+    // the ball landed on a window's contraption target: it fires, clearing that window (and anyone right at it)
+    const fired = [];
+    for (const W of Object.values(R.windows)) {
+      if (!W.trap || !W.armed || !winLive(W.id)) continue;
+      if (Math.hypot(W.trap.xz[0] - at.x, W.trap.xz[1] - at.z) > T.trigYd * R.blastScale * YD) continue;
+      W.armed = false; fired.push({ win: W.id, kind: W.trap.kind, name: W.trap.name, kills: 0 });
+    }
+    const hitBy = z => {
+      for (const f of fired) {
+        const w = windowOf(map, f.win);
+        if ((z.state === 'window' && z.target === f.win) || Math.hypot(z.x - w.at[0], z.z - w.at[1]) < 6) return f;
+      }
+      return null;
+    };
     for (const z of R.zombies) {
       if (z.state === 'dead') continue;
-      const near = Math.hypot(z.x - at.x, z.z - at.z);
-      if (near > r && !(z.state === 'window' && cleared.has(z.target))) continue;
-      const distYd = Math.hypot(z.x - from.x, z.z - from.z) / YD, nearYd = near / YD, pts = killPoints(distYd, nearYd);
-      kills.push({ z, distYd, nearYd, pts, direct: nearYd <= POINTS.directYd });
+      const near = Math.hypot(z.x - at.x, z.z - at.z), trap = hitBy(z);
+      if (near > r && !trap) continue;
+      const distYd = Math.hypot(z.x - from.x, z.z - from.z) / YD, nearYd = near / YD, pts = killPoints(distYd, trap ? Infinity : nearYd);
+      if (trap) trap.kills++;
+      kills.push({ z, distYd, nearYd, pts, direct: !trap && nearYd <= POINTS.directYd, trap: trap ? trap.win : null });
     }
     let pts = 0;
     const wins = new Set();
@@ -255,7 +269,13 @@ export function createRun(map, { tune = TUNE, rng = Math.random, blastScale = 1 
     for (const w of wins) moveUp(w);
     R.stats.bestBlast = Math.max(R.stats.bestBlast, kills.length);
     R.points += pts; R.earned += pts;
-    return { kills, pts };
+    return { kills, pts, fired };
+  }
+  // a used contraption is re-armed at its window for points
+  function rearm(winId) {
+    const W = R.windows[winId]; if (!W || !W.trap || W.armed || R.over) return false;
+    if (!spend(T.rearmCost)) return false;
+    W.armed = true; return true;
   }
   function repair(winId) {
     const w = R.windows[winId]; if (!w || w.boards >= w.max || R.over) return false;
@@ -267,7 +287,7 @@ export function createRun(map, { tune = TUNE, rng = Math.random, blastScale = 1 
   function openRoom(id) { if (R.open.has(id)) return; R.open.add(id); R.openedRound[id] = R.round; }
   function skipBreather() { if (R.phase === 'breather' || R.phase === 'wait') R.timer = Math.min(R.timer, 0.01); }
 
-  return Object.assign(R, { step, blast, repair, spend, openRoom, skipBreather, alive, liveFields, winLive, frames });
+  return Object.assign(R, { step, blast, repair, rearm, spend, openRoom, skipBreather, alive, liveFields, winLive, frames });
 }
 
 /* ---------------- aiming help ---------------- */

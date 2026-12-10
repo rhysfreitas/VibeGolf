@@ -36,7 +36,7 @@ const TUNE_UI = [
   ['packYd', 'Pack spread (yd)', 4, 40, 1], ['splitYd', 'Split distance (yd)', 30, 200, 5], ['blastMinYd', 'Blast at 60 mph (yd)', 1, 12, 0.5],
   ['blastMaxYd', 'Blast at 150 mph (yd)', 4, 30, 0.5], ['boardSecs', 'A board every (s)', 2, 30, 0.5], ['repairSecs', 'Repair a board (s)', 0.3, 4, 0.1],
   ['breather', 'Breather (s)', 5, 120, 5], ['round1', 'Zombies in round 1', 1, 20, 1], ['roundStep', 'More each round', 0, 10, 1],
-  ['packGap', 'Seconds between packs', 2, 40, 1], ['windowClearYd', 'Pitch clears a window within (yd)', 0, 40, 1], ['maxAlive', 'Most alive at once', 4, 48, 1], ['fov', 'Window view (°)', 30, 70, 1],
+  ['packGap', 'Seconds between packs', 2, 40, 1], ['trigYd', 'Contraption target radius (yd)', 1, 12, 0.5], ['rearmCost', 'Re-arm cost', 0, 2000, 50], ['rearmSecs', 'Re-arm time (s)', 0.5, 10, 0.5], ['maxAlive', 'Most alive at once', 4, 48, 1], ['fov', 'Window view (°)', 30, 70, 1],
   ['loftFov', 'Loft scope (°)', 10, 50, 1], ['highlight', 'Pack highlight (0–1)', 0, 1, 0.1],
 ];
 
@@ -58,7 +58,7 @@ const kit = createKit({
     'The ball explodes where it lands: a <b>full swing blasts bigger</b> than a pitch.',
     '<b>Long kills pay more</b>: 60 inside 75 yd, 90 to 150, 130 beyond, +40 landing right on one.',
     'Packs <b>split about 100 yd out</b>, some round the corner to the other window. <b>Tap the map</b> to see them and to move.',
-    'At a window, <b>Repair</b> puts boards back (10 points each). A <b>short pitch</b> landing near a window blows off the zombies at it. The first window they climb through ends the run.',
+    'At a window, <b>Repair</b> puts boards back (10 points each). Each window has a <b>contraption</b>: pitch onto its lit target out in the field to clear the zombies at the window, then <b>Re-arm</b> it there. The first window they climb through ends the run.',
   ],
   difficulties: DIFFICULTIES, challenges: CHALLENGES,
   summary: p => `round ${p.stats.round || 0} · ${p.stats.kills || 0} kills · ${fmt(p.stats.points || 0)} points`,
@@ -71,7 +71,7 @@ const hud = document.createElement('div'); hud.className = 'zg-hud';
 hud.innerHTML = `
   <div class="zg-top"><div class="zg-points glass"><b class="num" data-z="pts">500</b><span>points</span></div><div class="zg-float" data-z="float"></div></div>
   <div class="zg-warn" data-z="warn"></div>
-  <div class="zg-act"><button class="zg-btn" data-z="repair" hidden></button><button class="zg-btn ghost" data-z="next" hidden>Start the next round</button></div>
+  <div class="zg-act"><button class="zg-btn" data-z="repair" hidden></button><button class="zg-btn trap" data-z="rearm" hidden></button><button class="zg-btn ghost" data-z="next" hidden>Start the next round</button></div>
   <div class="zg-load glass" data-z="load">Loading zombies…</div>
   <button class="zg-tuneBtn glass" data-z="tuneBtn" hidden>Tune</button>
   <div class="zg-tune glass" data-z="tune" hidden></div>
@@ -185,14 +185,20 @@ function blastAt(pScene) {
   explosion(at, rM);
   const st = G.st, from = { x: st.ball[0], z: st.ball[2] };
   const res = run.blast({ x: at.x, z: at.z }, rM, from);
-  for (const k of res.kills) { horde.kill(k.z, at, rM); blood(new V3(k.z.x, P.groundWorld(k.z.x, k.z.z) + 1.2, k.z.z)); }
+  for (const f of res.fired) fireTrap(f);
+  for (const k of res.kills) {
+    if (k.trap) { const w = windowOf(MAP, k.trap); horde.kill(k.z, { x: w.at[0], z: w.at[1] }, 7); }
+    else horde.kill(k.z, at, rM);
+    blood(new V3(k.z.x, P.floorAt(k.z.x, k.z.z) + 1.2, k.z.z));
+  }
   const n = res.kills.length, longest = n ? Math.max(...res.kills.map(k => k.distYd)) : 0;
   if (n) {
     kit.stat('kills', n); kit.statMax('bestBlast', n);
     const lk = res.kills.filter(k => k.distYd >= POINTS.farYd).length, dk = res.kills.filter(k => k.direct).length;
     if (lk) kit.stat('longKills', lk); if (dk) kit.stat('directs', dk);
     floatPts(res.pts);
-    if (n >= 4) kit.splash(`${n} DOWN`, { gold: true, sub: `+${res.pts}` });
+    if (res.fired.length) {}
+    else if (n >= 4) kit.splash(`${n} DOWN`, { gold: true, sub: `+${res.pts}` });
     else if (lk) kit.splash('LONG SHOT', { sub: `${Math.round(longest)} yd · +${res.pts}` });
   } else {
     const near = run.zombies.filter(z => z.state !== 'dead').reduce((m, z) => Math.min(m, Math.hypot(z.x - at.x, z.z - at.z)), Infinity);
@@ -210,6 +216,22 @@ function blastAt(pScene) {
     if (G.queued) { const q = G.queued; G.queued = null; walkTo(q); return; }
     if (G.at) { sv.address(false); kit.phase = 'aim'; updateTarget(true); }
   }, 1300);
+}
+
+/* ---------------- a window's contraption fires ---------------- */
+const TRAP_WORD = { breaker: 'BREAKER!', gas: 'GAS JETS', gondola: 'GONDOLA DROP', car: 'RUNAWAY CAR' };
+function fireTrap(f) {
+  const T = P.traps[f.win], w = windowOf(MAP, f.win); if (!T) return;
+  T.fire();
+  kit.splash(TRAP_WORD[f.kind], { gold: true, sub: f.kills ? `${f.kills} cleared off the ${w.name.toLowerCase()}` : `the ${w.name.toLowerCase()}` });
+  const pan = panOf(f.win);
+  if (f.kind === 'breaker') {
+    P.flash.color.setHex(0x8ccaff); P.flash.position.set(w.at[0] + facing(w.heading)[0], MAP.floors.ground + 2, w.at[1] + facing(w.heading)[1]); P.flash.intensity = 10; flashT = 1.4;
+    for (let i = 0; i < 9; i++) burst({ len: 0.12 + Math.random() * 0.2, freq: 2500 + Math.random() * 3000, q: 0.8, vol: 0.32, pan, t: i * 0.15 + Math.random() * 0.08, type: 'highpass' });
+    burst({ len: 1.5, freq: 120, q: 8, vol: 0.25, pan });
+  } else if (f.kind === 'gas') { burst({ len: 2.2, freq: 500, q: 0.6, vol: 0.5, pan, type: 'lowpass' }); burst({ len: 0.4, freq: 1800, q: 1, vol: 0.2, pan }); }
+  else if (f.kind === 'gondola') { burst({ len: 0.3, freq: 3000, q: 2, vol: 0.2, pan }); burst({ len: 0.9, freq: 140, q: 1, vol: 0.7, pan, t: 0.6, type: 'lowpass' }); }
+  else if (f.kind === 'car') { burst({ len: 1.6, freq: 260, q: 2, vol: 0.4, pan, type: 'lowpass' }); burst({ len: 0.5, freq: 200, q: 1, vol: 0.6, pan, t: 0.5, type: 'lowpass' }); }
 }
 
 /* ---------------- effects (in the park's frame, so they stay put when you walk) ---------------- */
@@ -241,7 +263,7 @@ function explosion(at, radiusM) {
   ring.position.set(at.x, at.y + 0.15, at.z); ring.renderOrder = 4; P.root.add(ring); fx.push({ kind: 'ring', obj: ring, age: 0, life: 1.1, r: radiusM });
   particles(at, { n: big ? 160 : 70, speed: Math.max(6, radiusM * 0.9), up: 12, size: big ? 2.4 : 1.3 });
   particles(at, { n: 60, colors: [0x3a2c20, 0x5a4630], speed: Math.max(5, radiusM * 0.6), up: 12, size: 1.1, life: 1.8, additive: false });
-  P.flash.position.set(at.x, at.y + 4, at.z); P.flash.intensity = big ? 14 : 6; flashT = 0.5;
+  P.flash.color.setHex(0xffa040); P.flash.position.set(at.x, at.y + 4, at.z); P.flash.intensity = big ? 14 : 6; flashT = 0.5;
   shake = Math.max(shake, big ? 0.3 : 0.12);
   kit.sfx.boom();
 }
@@ -271,7 +293,7 @@ const chevron = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.2, 4), new THREE.Me
 chevron.rotation.x = Math.PI; chevron.visible = false; P.root.add(chevron);
 function aimPoint() { // the target in the scene's frame, led for the flight (for auto-aim and simulated shots)
   if (!G.target) return null;
-  if (atWindow(G.target)) { const w = windowOf(MAP, G.at), [fx, fz] = facing(w.heading), d = 11 * YD; const v = P.toScene(new V3(w.at[0] + fx * d, 0, w.at[1] + fz * d)); return { x: v.x, z: v.z }; }
+  if (atWindow(G.target)) { const W = G.run.windows[G.at]; if (!W || !W.trap) return null; const v = P.toScene(new V3(W.trap.xz[0], 0, W.trap.xz[1])); return { x: v.x, z: v.z }; }
   const l = leadPoint(G.target), v = P.toScene(new V3(l.x, P.groundWorld(l.x, l.z), l.z));
   return { x: v.x, z: v.z };
 }
@@ -285,8 +307,11 @@ function updateTarget(force) {
   if (!t) { G.pinned = null; t = packs[0] || null; }
   G.target = t;
   const S = kit.player ? kit.player.difficulty : DIFFICULTIES[1], b0 = blastYd(60, run.tune, S.blast), b1 = blastYd(150, run.tune, S.blast);
-  if (t && atWindow(t)) {
-    kit.setPrompt(`<span class="kick">At the window · ${t.n > 1 ? `${t.n} zombies` : 'one zombie'}</span><span class="big">Pitch it</span><span class="sub">a ball landing within ${Math.round(run.tune.windowClearYd)} yd blows them off</span>`);
+  const W = run.windows[G.at];
+  if (t && atWindow(t) && W && W.trap) {
+    const yd = Math.round(Math.hypot(W.trap.xz[0] - G.st.ball[0], W.trap.xz[1] - G.st.ball[2]) / YD);
+    if (W.armed) kit.setPrompt(`<span class="kick">At the window · ${t.n > 1 ? `${t.n} zombies` : 'one zombie'}</span><span class="big">${yd} yd</span><span class="sub">pitch onto the ${W.trap.name.toLowerCase()} to clear it</span>`);
+    else kit.setPrompt(`<span class="kick">At the window · ${t.n > 1 ? `${t.n} zombies` : 'one zombie'}</span><span class="big">Re-arm or repair</span><span class="sub">the ${W.trap.name.toLowerCase()} is spent · re-arm ${fmt(run.tune.rearmCost)}</span>`);
   } else if (t) {
     const lat = t.bearing, side = Math.abs(lat) < 1.5 ? 'straight out' : `${Math.round(Math.abs(Math.sin(lat * Math.PI / 180) * t.distYd))} yd ${lat < 0 ? 'left' : 'right'}`;
     kit.setPrompt(`<span class="kick">${G.pinned ? 'Your pick' : 'Aim'} · ${t.n > 1 ? `pack of ${t.n}` : 'one zombie'}</span><span class="big">${Math.round(t.distYd)} yd</span><span class="sub">${side} · blast ${b0.toFixed(0)}–${b1.toFixed(0)} yd</span>`);
@@ -337,11 +362,26 @@ function drawHighlight(t) {
 function startRepair() {
   if (!G.at || G.walk || G.flight || G.over) return;
   const W = G.run.windows[G.at]; if (!W || W.boards >= W.max) return;
-  G.repairing = { win: G.at, t: 0 }; kit.phase = 'repair'; renderAct();
+  G.repairing = { win: G.at, t: 0, kind: 'board' }; kit.phase = 'repair'; renderAct();
+}
+// re-arming the window's contraption: a few seconds' work at the window, no swinging, paid when it's done
+function startRearm() {
+  if (!G.at || G.walk || G.flight || G.over) return;
+  const W = G.run.windows[G.at]; if (!W || !W.trap || W.armed) return;
+  if (G.run.points < G.run.tune.rearmCost) { kit.toast(`Re-arming costs ${fmt(G.run.tune.rearmCost)} points`, 1600); return; }
+  G.repairing = { win: G.at, t: 0, kind: 'rearm' }; kit.phase = 'repair'; renderAct();
 }
 function stopRepair() { if (!G.repairing) return; G.repairing = null; if (!G.over && G.at && !G.walk && !G.flight) kit.phase = 'aim'; renderAct(); }
 function stepRepair(dt) {
   const R = G.repairing; R.t += dt;
+  if (R.kind === 'rearm') {
+    if (Math.floor(R.t / 0.45) !== R.k) { R.k = Math.floor(R.t / 0.45); hammer(); }
+    if (R.t >= G.run.tune.rearmSecs) {
+      if (G.run.rearm(R.win)) { P.traps[R.win].setArmed(true); kit.toast(`${G.run.windows[R.win].trap.name} re-armed`, 1500); syncStats(); burst({ len: 0.4, freq: 600, q: 3, vol: 0.3 }); }
+      stopRepair(); updateTarget(true);
+    }
+    return;
+  }
   if (R.t >= G.run.tune.repairSecs) {
     R.t = 0;
     if (G.run.repair(R.win)) { P.setBoards(R.win, G.run.windows[R.win].boards, G.run.windows[R.win].max); hammer(); floatPts(POINTS.board); syncStats(); }
@@ -349,15 +389,24 @@ function stepRepair(dt) {
   }
 }
 Z.repair.addEventListener('click', () => { if (G.repairing) stopRepair(); else startRepair(); });
+Z.rearm.addEventListener('click', () => { if (G.repairing) stopRepair(); else startRearm(); });
 Z.next.addEventListener('click', () => { if (G.run) { G.run.skipBreather(); Z.next.hidden = true; } });
 function renderAct() {
   const run = G.run, W = run && G.at ? run.windows[G.at] : null, w = G.at ? windowOf(MAP, G.at) : null;
   const can = !!(W && w && !w.upper && !G.walk && !G.over && W.boards < W.max && !G.flight);
-  Z.repair.hidden = !can && !G.repairing;
+  Z.repair.hidden = !(can && (!G.repairing || G.repairing.kind === 'board')) && !(G.repairing && G.repairing.kind === 'board');
+  const canArm = !!(W && W.trap && !W.armed && !G.walk && !G.over && !G.flight);
+  Z.rearm.hidden = !canArm && !(G.repairing && G.repairing.kind === 'rearm');
+  if (W && W.trap) {
+    Z.rearm.innerHTML = G.repairing && G.repairing.kind === 'rearm' ? `<span>Re-arming…</span>` : `<span>Re-arm · ${fmt(run.tune.rearmCost)}</span>`;
+    Z.rearm.classList.toggle('poor', run.points < run.tune.rearmCost); Z.rearm.classList.toggle('on', !!(G.repairing && G.repairing.kind === 'rearm'));
+    if (G.repairing && G.repairing.kind === 'rearm') Z.repair.hidden = true;
+  }
   if (W) {
     const pips = Array.from({ length: W.max }, (_, i) => `<i class="${i < W.boards ? 'on' : ''}"></i>`).join('');
-    Z.repair.innerHTML = G.repairing ? `<span>Stop</span><span class="pips">${pips}</span>` : `<span>Repair</span><span class="pips">${pips}</span>`;
-    Z.repair.classList.toggle('on', !!G.repairing);
+    const fixing = G.repairing && G.repairing.kind === 'board';
+    Z.repair.innerHTML = fixing ? `<span>Stop</span><span class="pips">${pips}</span>` : `<span>Repair</span><span class="pips">${pips}</span>`;
+    Z.repair.classList.toggle('on', !!fixing);
   }
   Z.next.hidden = !(run && run.phase === 'breather' && !G.over);
 }
@@ -405,6 +454,8 @@ function resetRun() {
   G.run = createRun(MAP, { tune, blastScale: diff().blast });
   G.run.tune = tune; // the panel changes the live run
   for (const w of MAP.windows) if (!w.upper) P.setBoards(w.id, w.boards, w.boards);
+  for (const T of Object.values(P.traps)) T.setArmed(true);
+  P.setTrapRadius(tune.trigYd * diff().blast * YD);
   G.at = 'N'; G.st = station(MAP, 'N'); G.room = 'arcade';
   P.setFrame(G.st); sv.address(false);
   const s = stanceWorld(G.st, fovFor(G.st)); setCam(s.pos, s.q, fovFor(G.st));
@@ -501,6 +552,7 @@ function renderTune() {
     const k = inp.dataset.k; tune[k] = +inp.value; inp.nextElementSibling.textContent = inp.value;
     localStorage.setItem(TUNE_KEY, JSON.stringify(Object.fromEntries(TUNE_UI.map(([k2]) => [k2, tune[k2]]))));
     if (k === 'fov' || k === 'loftFov') G.fov = fovFor(G.st);
+    if (k === 'trigYd') P.setTrapRadius(tune.trigYd * diff().blast * YD);
     if (G.run) for (const z of G.run.zombies) if (k === 'walkYdS') z.speed = tune.walkYdS * YD;
     updateTarget(true);
   });
@@ -562,7 +614,7 @@ function frame(now) {
 /* ---------------- boot ---------------- */
 window.__advance = (sec, n) => { const k = Math.max(1, Math.round(sec * 30)); for (let i = 0; i < k; i++) { step(sec / k); if (n && i % n === n - 1) renderer.render(scene, camera); } renderer.render(scene, camera); };
 window.__zg = {
-  G, P, horde, kit, sv, mapUI, tune, walkTo, startRepair, stopRepair, updateTarget,
+  G, P, horde, kit, sv, mapUI, tune, walkTo, startRepair, startRearm, stopRepair, updateTarget,
   get run() { return G.run; },
   // a simulated shot at the target: ideal or a decent amateur's
   shoot(ideal = true) { const t = aimPoint(); if (!t || kit.phase !== 'aim') return false; const sol = toolShot(t, { club: 0, clubAuto: true, traj: 'normal', axis: 0, ideal }); launch(sol.ball, ideal ? 'Ideal' : 'Sim'); return true; },
