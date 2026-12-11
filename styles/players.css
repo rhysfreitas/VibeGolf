@@ -1,0 +1,120 @@
+/* The players' screens and controls (src/players-ui.js): the name chip, Who's hitting?, Who's playing?, New player
+   and the bag picker. Laid out for a landscape phone first (844 x 390 and 667 x 375), as in the approved mockups. */
+.pl-glass { background: rgba(14, 26, 32, 0.86); border: 1px solid rgba(214, 228, 232, 0.18); border-radius: 12px; backdrop-filter: blur(10px) saturate(1.2); -webkit-backdrop-filter: blur(10px) saturate(1.2); }
+.pl-av { width: 28px; height: 28px; border-radius: 50%; display: inline-grid; place-items: center; flex: none; font: 700 14px/1 "Saira Semi Condensed", "Arial Narrow", sans-serif; color: #101c22; }
+.pl-lbl { font: 500 11px/1.2 "Saira Semi Condensed", "Arial Narrow", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #a9bcc2; }
+.pl-note, .pl-sub { margin: 0; font-size: 12.5px; line-height: 1.4; color: #c9d6da; }
+.pl-btn { appearance: none; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 7px 14px; border-radius: 9px; border: 1px solid rgba(214, 228, 232, 0.22); background: rgba(255, 255, 255, 0.04); color: #f2efe6; font: 600 13px/1 "Saira Semi Condensed", "Arial Narrow", sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.pl-btn:hover { border-color: rgba(245, 197, 66, 0.55); }
+.pl-btn.pl-primary { background: #f5c542; border-color: #f5c542; color: #2a2206; font-weight: 700; }
+.pl-btn[disabled] { opacity: .45; cursor: default; }
+.pl-seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid rgba(214, 228, 232, 0.18); border-radius: 9px; background: rgba(0, 0, 0, 0.25); flex-wrap: wrap; }
+.pl-seg button { appearance: none; border: 0; background: transparent; border-radius: 7px; padding: 7px 10px; min-height: 32px; cursor: pointer; font: 500 12.5px/1 "Saira Semi Condensed", "Arial Narrow", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #c9d6da; }
+.pl-seg button[aria-pressed="true"] { background: #f2efe6; color: #101c22; font-weight: 700; }
+
+/* the chip */
+.pl-chip { appearance: none; display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 3px; margin-right: 4px; border-radius: 999px; border: 1px solid rgba(214, 228, 232, 0.2); background: rgba(0, 0, 0, 0.25); color: #f2efe6; cursor: pointer; font: 600 13px/1 "Saira Semi Condensed", "Arial Narrow", sans-serif; letter-spacing: .04em; white-space: nowrap; max-width: 150px; }
+.pl-chip .pl-av { width: 24px; height: 24px; font-size: 12.5px; }
+.pl-chip .pl-chipName { overflow: hidden; text-overflow: ellipsis; }
+.pl-chip .pl-caret { color: #a9bcc2; font-size: 10px; }
+.pl-chip[data-mode="turn"] { cursor: default; }
+.pl-chip[hidden] { display: none; }
+.pl-chip.flash { animation: plFlash 1.2s ease; }
+@keyframes plFlash { 0%, 100% { box-shadow: none; } 30% { box-shadow: 0 0 0 3px rgba(245, 197, 66, 0.7); } }
+
+/* in a play screen's top-left card (.brand: the title over the R10 status): the chip beside both */
+.brand.pl-host { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; align-items: center; }
+.brand.pl-host > .pl-chip { grid-row: span 2; margin-right: 0; }
+
+/* Who's hitting? */
+.pl-sheet { position: fixed; z-index: 60; width: min(270px, calc(100vw - 16px)); max-height: calc(100vh - 70px); overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 5px; }
+.pl-row { appearance: none; display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 6px 8px; border-radius: 10px; border: 1px solid transparent; background: rgba(255, 255, 255, 0.03); color: #f2efe6; cursor: pointer; }
+.pl-row:hover { border-color: rgba(245, 197, 66, 0.4); }
+.pl-row[aria-pressed="true"] { border-color: rgba(245, 197, 66, 0.6); background: rgba(245, 197, 66, 0.08); }
+.pl-row > span:not(.pl-av) { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.pl-row b { font: 600 15px/1.15 "Saira Semi Condensed", "Arial Narrow", sans-serif; letter-spacing: .03em; }
+.pl-row small { font-size: 12px; color: #a9bcc2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-row em { font: 600 11px/1 "Saira Semi Condensed", sans-serif; font-style: normal; letter-spacing: .1em; text-transform: uppercase; color: #f5c542; }
+.pl-row em.pl-n { color: #2a2206; font-size: 12px; letter-spacing: 0; }
+.pl-guest { display: flex; flex-direction: column; gap: 6px; padding: 4px 2px; }
+
+/* full screens: Who's playing?, New player */
+.pl-screen { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: max(10px, env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px)); background: rgba(8, 14, 18, 0.88); color: #f2efe6; font-family: "Hanken Grotesk", system-ui, sans-serif; overflow-y: auto; }
+.pl-screen h1 { margin: 0; font: 700 30px/1 "Cormorant SC", Georgia, serif; letter-spacing: .02em; }
+.pl-wrap { width: min(1000px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 10px; align-self: stretch; justify-content: center; }
+.pl-screen .pl-head { display: flex; flex-direction: row; align-items: center; gap: 12px; flex-wrap: nowrap; white-space: nowrap; }
+.pl-head h1 { flex: none; }
+.pl-head .pl-sub { font: 500 13px/1 "Saira Semi Condensed", sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #a9bcc2; }
+.pl-back { margin-left: auto; appearance: none; cursor: pointer; padding: 8px 12px; color: #a9bcc2; font: 500 13px/1 "Saira Semi Condensed", sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+.pl-cols { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 10px; min-height: 0; }
+.pl-pick, .pl-round { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.pl-pick { overflow-y: auto; }
+.pl-n { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; flex: none; background: #f5c542; color: #2a2206; font: 700 12px/1 "Saira Semi Condensed", sans-serif; font-style: normal; }
+.pl-adds { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.pl-roundHead { display: flex; justify-content: space-between; gap: 8px; }
+.pl-lines { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; flex: 1; min-height: 40px; }
+.pl-line { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 10px; background: rgba(255, 255, 255, 0.03); flex-wrap: nowrap; min-width: 0; }
+.pl-line small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-line > b { font: 600 15px/1 "Saira Semi Condensed", sans-serif; min-width: 44px; flex: none; }
+.pl-line small { font-size: 12px; color: #a9bcc2; }
+.pl-tee { white-space: nowrap; flex: none; appearance: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(214, 228, 232, 0.22); background: rgba(0, 0, 0, 0.2); color: #f2efe6; font: 600 12.5px/1 "Saira Semi Condensed", sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+.pl-tee i { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.5); }
+.pl-x { appearance: none; margin-left: auto; border: 0; background: none; color: #a9bcc2; font-size: 20px; line-height: 1; cursor: pointer; padding: 2px 6px; }
+.pl-gedit { padding: 0 6px 4px 36px; }
+.pl-gedit .pl-guest { flex-direction: row; flex-wrap: wrap; }
+.pl-gedit .pl-seg button { padding: 6px 8px; font-size: 11.5px; }
+.pl-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 4px; border-top: 1px solid rgba(214, 228, 232, 0.12); }
+.pl-hcp { display: flex; align-items: center; gap: 8px; opacity: .8; }
+.pl-hcp input { width: 18px; height: 18px; accent-color: #f5c542; }
+.pl-hcp span { display: flex; flex-direction: column; }
+.pl-hcp b { font: 600 13.5px/1.2 "Saira Semi Condensed", sans-serif; }
+.pl-hcp small { font-size: 11.5px; color: #a9bcc2; }
+
+/* New player */
+.pl-form { width: min(760px, 100%); padding: 14px 16px; display: flex; flex-direction: column; gap: 9px; }
+.pl-formHead { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.pl-formRow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pl-formRow input { flex: 1 1 140px; min-width: 120px; max-width: 220px; height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid rgba(214, 228, 232, 0.25); background: rgba(0, 0, 0, 0.3); color: #f2efe6; font: 600 16px/1 "Saira Semi Condensed", sans-serif; }
+.pl-levels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.pl-level { appearance: none; cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 9px; border-radius: 10px; border: 1px solid rgba(214, 228, 232, 0.18); background: rgba(255, 255, 255, 0.03); color: #f2efe6; text-align: left; }
+.pl-level[aria-pressed="true"] { border-color: #f5c542; background: rgba(245, 197, 66, 0.1); }
+.pl-level b { font: 700 14px/1 "Saira Semi Condensed", sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+.pl-level small { font-size: 11px; color: #a9bcc2; }
+.pl-level .pl-yd { font: 700 18px/1 "Saira Semi Condensed", sans-serif; }
+.pl-bar { display: block; width: 100%; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.1); margin-top: 3px; }
+.pl-bar i { display: block; height: 100%; border-radius: 2px; background: #f5c542; }
+.pl-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* the bag picker */
+.pl-grp { display: grid; grid-template-columns: 70px minmax(0, 1fr); align-items: center; gap: 8px; margin-bottom: 6px; }
+.pl-clubs { display: flex; flex-wrap: wrap; gap: 5px; }
+.pl-clubs button { appearance: none; cursor: pointer; min-width: 44px; min-height: 34px; padding: 0 8px; border-radius: 8px; border: 1px solid rgba(214, 228, 232, 0.2); background: rgba(0, 0, 0, 0.2); color: #c9d6da; font: 600 13.5px/1 "Saira Semi Condensed", sans-serif; }
+.pl-clubs button[aria-pressed="true"] { background: #f2efe6; border-color: #f2efe6; color: #101c22; font-weight: 700; }
+.pl-clubs button[disabled] { opacity: .35; cursor: default; }
+.pl-count { display: flex; align-items: baseline; gap: 4px; flex-wrap: wrap; }
+.pl-count b { font: 700 20px/1 "Saira Semi Condensed", sans-serif; }
+.pl-count span { color: #a9bcc2; font: 500 13px/1 "Saira Semi Condensed", sans-serif; }
+.pl-count small { margin-left: 8px; color: #a9bcc2; font-size: 12px; }
+
+@media (max-height: 420px) {
+  .pl-screen h1 { font-size: 24px; }
+  .pl-row { padding: 4px 7px; }
+  .pl-levels .pl-level { padding: 6px 7px; }
+  .pl-level small { display: none; }
+  .pl-form { gap: 7px; padding: 10px 12px; }
+  .pl-grp { margin-bottom: 3px; }
+  .pl-clubs button { min-height: 30px; min-width: 40px; }
+}
+@media (max-width: 760px) and (orientation: landscape) { .pl-line small { display: none; } .pl-line > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .pl-roundHead .pl-lbl + .pl-lbl { display: none; } }
+@media (max-width: 560px) { .pl-cols { grid-template-columns: 1fr; } .pl-levels { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* the course: the turn chip on the hole card's clear line, the scorecard's column per player */
+.hcClear .pl-chip { align-self: center; padding: 2px 8px 2px 2px; text-shadow: none; background: rgba(10, 18, 22, 0.55); }
+.hcClear .pl-chip .pl-av { width: 20px; height: 20px; font-size: 11px; }
+#scTable.multi th.pcol { text-align: center; }
+#scTable.multi th.pcol .pl-av { width: 22px; height: 22px; font-size: 11px; }
+#scTable.multi th.pcol.turn .pl-av { box-shadow: 0 0 0 2px #f5c542; }
+#scTable.multi td small { display: block; font-size: 10px; opacity: .8; }
+
+/* the mini games: the avatar beside the name on the kit's card */
+.mg-player .pl-av { width: 20px; height: 20px; font-size: 11px; margin-right: 6px; vertical-align: -4px; }

@@ -8,8 +8,10 @@
 //                            (short, long, left, right of where you aimed), penalties, by club
 //   compare(bag, course)     where a club plays differently on the course than in practice
 
-export const CLUB_ORDER = ['DR', '3W', '5W', 'HY', '4i', '5i', '6i', '7i', '8i', '9i', 'PW', 'GW', 'SW', 'LW'];
-export const CLUB_NAMES = { DR: 'Driver', '3W': '3 wood', '5W': '5 wood', HY: 'Hybrid', '4i': '4 iron', '5i': '5 iron', '6i': '6 iron', '7i': '7 iron', '8i': '8 iron', '9i': '9 iron', PW: 'Pitching wedge', GW: 'Gap wedge', SW: 'Sand wedge', LW: 'Lob wedge' };
+// the full club list (src/world/clubs.js); shots recorded under the old ids (HY, GW, SW, LW) count as their new names
+import { CLUBS, canonClub } from '../world/clubs.js';
+export const CLUB_ORDER = CLUBS.map(c => c.id);
+export const CLUB_NAMES = Object.fromEntries(CLUBS.map(c => [c.id, c.name]));
 export const PER_CLUB = 40;
 export const MIN_SHOTS = 3;   // fewer than this and a club shows as "not enough shots"
 
@@ -18,7 +20,7 @@ const mean = a => { const b = a.filter(v => v !== null && v !== undefined && isF
 const sd = a => { const b = a.filter(v => v !== null && v !== undefined && isFinite(v)); if (b.length < 2) return null; const m = mean(b); return Math.sqrt(mean(b.map(v => (v - m) ** 2))); };
 const q = (a, p) => { const b = a.filter(v => isFinite(v)).sort((x, y) => x - y); if (!b.length) return null; const i = (b.length - 1) * p, lo = Math.floor(i); return b[lo] + (b[Math.min(lo + 1, b.length - 1)] - b[lo]) * (i - lo); };
 const share = (a, f) => (a.length ? a.filter(f).length / a.length : 0);
-const byClub = shots => { const m = new Map(); for (const s of shots) { if (!s.club) continue; if (!m.has(s.club)) m.set(s.club, []); m.get(s.club).push(s); } return m; };
+const byClub = shots => { const m = new Map(); for (const s of shots) { const c = canonClub(s.club); if (!c) continue; if (!m.has(c)) m.set(c, []); m.get(c).push(s); } return m; };
 const ordered = m => [...m.keys()].sort((a, b) => (CLUB_ORDER.indexOf(a) + 99) % 99 - (CLUB_ORDER.indexOf(b) + 99) % 99);
 const trustedClub = s => s.clubData && !(s.trust && s.trust.club);
 const spinOk = s => !s.trust || s.trust.spin !== 'ignore';

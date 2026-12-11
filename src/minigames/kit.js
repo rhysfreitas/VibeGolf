@@ -30,6 +30,9 @@ import * as PIC from '../shot-pictures.js';
 import { lefty, picsDetail } from '../prefs.js';
 import { clubTrust } from '../coach/trust.js';
 import { CLUB_DELIVERY } from '../range/shot-detail.js';
+import { profiles } from '../profiles.js';
+import { whosPlaying, needWhosPlaying, avatar, ensureStyles } from '../players-ui.js';
+ensureStyles();
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const store = {
@@ -294,7 +297,7 @@ export function createKit(cfg) {
     const p = player(); if (!p) return;
     if (typeof renderPics === 'function') setTimeout(renderPics, 0);
     R.diff.textContent = p.difficulty.label;
-    R.player.textContent = p.name;
+    if (p.pidx != null && profiles.lineup) R.player.innerHTML = `${avatar(profiles.lineup.entries[p.pidx])}<span>${esc(p.name)}</span>`; else R.player.textContent = p.name;
     R.shot.textContent = RUN || MANUAL ? S.shotLabel : `Shot ${Math.min(p.shots + 1, shotsPerPlayer)} of ${shotsPerPlayer}`;
     const m = mult(), bd = badge ? badge(p) : { text: '×' + m, level: m };
     R.mult.textContent = bd.text; R.mult.dataset.level = bd.level; R.mult.classList.toggle('live', bd.level > 1);
@@ -496,6 +499,7 @@ export function createKit(cfg) {
   }
   function beginTurn(announce, sub = null) {
     const p = player(); p.shotPts = 0;
+    if (p.pidx != null && profiles.lineup) profiles.lineup.setTurn(p.pidx);   // this seat hits as its player
     if (Math.round(shownScore) !== p.score) showScore(p.score);
     S.phase = p.cpu ? 'cpu' : 'aim'; tool.setEnabled(!p.cpu); renderHud(); flushLive();
     if (announce) {
@@ -528,10 +532,10 @@ export function createKit(cfg) {
       <div class="mg-sGrid">
         <div class="mg-sCol">
           <span class="lbl">Players &amp; difficulty</span>
-          <div class="mg-players">${S.roster.map((r, i) => `<div class="mg-pl${r.cpu ? ' cpu' : ''}"${r.cpu ? ' data-cpu' : ''}${r.auto ? ' data-auto' : ''}><input id="pl${i}" value="${esc(r.name)}" maxlength="14" aria-label="Player ${i + 1} name"${r.cpu ? ' readonly title="Computer player"' : ''}>${r.cpu ? '<em class="mg-cpuTag">CPU</em>' : ''}
+          <div class="mg-players">${S.roster.map((r, i) => `<div class="mg-pl${r.cpu ? ' cpu' : ''}"${r.cpu ? ' data-cpu' : ''}${r.auto ? ' data-auto' : ''}${r.pidx != null ? ` data-pidx="${r.pidx}"` : ''}><input id="pl${i}" value="${esc(r.name)}" maxlength="14" aria-label="Player ${i + 1} name"${r.cpu ? ' readonly title="Computer player"' : r.pidx != null ? ' readonly title="A player profile"' : ''}>${r.cpu ? '<em class="mg-cpuTag">CPU</em>' : ''}
             <select id="pd${i}" aria-label="${esc(r.name)} difficulty">${difficulties.map(d => `<option value="${d.id}" ${d.id === r.diff ? 'selected' : ''}>${esc(d.label)}</option>`).join('')}</select>
             ${S.roster.length > 1 && !(r.cpu && humans() < minPlayers) ? `<button data-rm="${i}" aria-label="Remove player">×</button>` : ''}</div>`).join('')}
-          ${S.roster.length < 4 ? '<button class="mg-add" data-add>+ Add player</button>' : ''}${cpu && S.roster.length < 4 && !S.roster.some(r => r.cpu) ? `<button class="mg-add" data-addcpu>+ Add ${esc(cpu.name)} (computer)</button>` : ''}</div>
+          ${profiles.lineup ? '<button class="mg-add" data-who>Change players</button>' : S.roster.length < 4 ? '<button class="mg-add" data-add>+ Add player</button>' : ''}${cpu && S.roster.length < 4 && !S.roster.some(r => r.cpu) ? `<button class="mg-add" data-addcpu>+ Add ${esc(cpu.name)} (computer)</button>` : ''}</div>
           ${S.roster.length > 1 ? `<span class="lbl">Set everyone to</span><div class="mg-seg">${difficulties.map(d => `<button class="${d.id === all ? 'on' : ''}" data-diff="${d.id}">${esc(d.label)}</button>`).join('')}</div>` : ''}
           ${options.map(o => `<span class="lbl">${esc(o.label)}</span><div class="mg-seg">${o.choices.map(c => `<button class="${S.opts[o.id] === c.id ? 'on' : ''}" data-opt="${o.id}" data-val="${c.id}">${esc(c.label)}</button>`).join('')}</div>`).join('')}
           <div class="mg-notes">${used.map(d => `<p class="note"><b>${esc(findDiff(d).label)}:</b> ${esc(findDiff(d).note || '')}</p>`).join('')}</div>
@@ -558,6 +562,7 @@ export function createKit(cfg) {
       if (at >= 0) S.roster.splice(at, 0, row); else S.roster.push(row);
       renderStart();
     };
+    const who = P.querySelector('[data-who]'); if (who) who.onclick = () => { readRoster(); pickPlayers(true); };
     const addCpu = P.querySelector('[data-addcpu]'); if (addCpu) addCpu.onclick = () => { readRoster(); S.roster.push({ name: cpu.name, diff: store.get(`mg.${id}.cpuDiff`, cpu.diff || difficulties[0].id), cpu: true }); reroll(); };
     P.querySelectorAll('[data-opt]').forEach(b => b.onclick = () => { readRoster(); S.opts[b.dataset.opt] = b.dataset.val; store.set(`mg.${id}.opt.${b.dataset.opt}`, b.dataset.val); renderStart(); });
     P.querySelector('#mgSound').onchange = e => { sfx.on = e.target.checked; };
@@ -565,9 +570,32 @@ export function createKit(cfg) {
   }
   function readRoster() {
     const rows = R.startPanel.querySelectorAll('.mg-pl');
-    if (rows.length) S.roster = [...rows].map((row, i) => ({ name: row.querySelector('input').value.trim() || `Player ${i + 1}`, diff: row.querySelector('select').value, cpu: row.hasAttribute('data-cpu'), auto: row.hasAttribute('data-auto') }));
+    if (rows.length) S.roster = [...rows].map((row, i) => ({ name: row.querySelector('input').value.trim() || `Player ${i + 1}`, diff: row.querySelector('select').value, cpu: row.hasAttribute('data-cpu'), auto: row.hasAttribute('data-auto'), pidx: row.dataset.pidx != null ? +row.dataset.pidx : null }));
+  }
+  // Players (profiles, claude/brief-profiles-stage1.md): with more than one profile on the device, "Who's playing?"
+  // picks the players in turn order before the start screen; with one, that profile plays. Each seat that is a
+  // profile or a guest hits as that player (the recorder stamps each shot for the seat whose turn it is); each
+  // profile's difficulty is remembered per game. The computer player stays as before.
+  let picked = false;
+  const diffKey = e => `mg.${id}.diff.${e.kind === 'guest' ? 'guest' : e.id}`;
+  function useLineup(entries) {
+    const L = profiles.startLineup(entries), bot = S.roster.find(r => r.cpu && !r.auto);
+    S.roster = L.entries.map((e, i) => { const d = store.get(diffKey(e), lastDiff); return { name: e.name, diff: difficulties.some(x => x.id === d) ? d : lastDiff, pidx: i }; });
+    if (bot && S.roster.length < 4) S.roster.push(bot);
+    fillCpu();
+  }
+  function pickPlayers(again = false) {
+    whosPlaying({ sub: title, back: again ? 'Back' : 'Mini games', start: 'Next', handicap: true }).then(pick => {
+      if (!pick) { if (again) { renderStart(); return; } location.href = 'games.html'; return; }
+      useLineup(pick.entries); S.handicap = !!pick.handicap; showStart();
+    });
   }
   function showStart() {
+    if (!picked && profiles.players.length) {
+      picked = true;
+      if (needWhosPlaying()) { pickPlayers(); return; }
+      const e = profiles.current(); useLineup([e.kind === 'guest' ? { kind: 'guest', level: e.level, lefty: e.lefty } : { kind: 'profile', id: e.id }]);
+    }
     S.phase = 'setup'; S.challenges = pickChallenges(); renderStart();
     R.endScr.hidden = true; R.startScr.hidden = false; R.play.hidden = true; R.result.hidden = true; R.play.style.visibility = '';
     picRec = null; renderPics();
@@ -576,8 +604,9 @@ export function createKit(cfg) {
     const people = S.roster.filter(r => !r.cpu), bot = S.roster.find(r => r.cpu);
     store.set('players', people.map(r => r.name));
     store.set(`mg.${id}.diffs`, people.map(r => r.diff)); if (people[0]) store.set(`mg.${id}.diff`, people[0].diff);
+    if (profiles.lineup) for (const r of people) if (r.pidx != null) store.set(diffKey(profiles.lineup.entries[r.pidx]), r.diff);
     if (bot) store.set(`mg.${id}.cpuDiff`, bot.diff);
-    S.players = S.roster.map(r => ({ name: r.name, difficulty: findDiff(r.diff), score: 0, shots: 0, streak: 0, stats: {}, done: [false, false, false], shotPts: 0, finished: false, cpu: !!r.cpu }));
+    S.players = S.roster.map(r => ({ name: r.name, difficulty: findDiff(r.diff), score: 0, shots: 0, streak: 0, stats: {}, done: [false, false, false], shotPts: 0, finished: false, cpu: !!r.cpu, pidx: r.pidx ?? null }));
     S.cur = 0; showScore(0);
     R0 = { rid: `${id}.${Date.now().toString(36)}`, t0: Date.now(), times: [], shots: 0, live: false, feel: null, closed: false };
     R.startScr.hidden = true; R.endScr.hidden = true; R.play.hidden = false; R.result.hidden = true;

@@ -134,7 +134,7 @@ export function readShot(shot, r, { clubDelivery = { smash: 1.33, aoa: -4.3 }, t
   };
 }
 // which picture of the club: the driver for the woods, the wedge for the wedges, else the iron
-export function clubKind(clubId) { return /^(DR|\dW)$/.test(clubId) ? 'driver' : /^(PW|GW|SW|LW|AW|\d\dW?)$/.test(clubId) ? 'wedge' : 'iron'; }
+export function clubKind(clubId) { return /^(DR|\dW)$/.test(clubId) ? 'driver' : /^(PW|GW|SW|LW|AW|\d\dW?|\d\d°)$/.test(clubId) ? 'wedge' : 'iron'; }
 
 /* ---------- bottom left: impact ---------- */
 // The club meets the ball and the ball leaves along its real launch angle: club speed by the club (≈ when modelled),
@@ -454,6 +454,7 @@ export function clubShort(name) {
   else if (/^(\d+)\s*wood$/.test(L)) k = L.match(/^\d+/)[0] + 'W';
   else if (/^(\d+)\s*hybrid$/.test(L)) k = L.match(/^\d+/)[0] + 'H';
   else if (/^(pitching|gap|sand|lob|approach)\s+wedge$/.test(L)) k = L[0].toUpperCase() + 'W';
+  else if (/^(\d\d)°\s*wedge$/.test(L)) k = L.match(/^\d\d/)[0] + '°';
   else k = base;
   return k + tick;
 }

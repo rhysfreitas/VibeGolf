@@ -4,6 +4,11 @@ import { recorder, MODE_NAMES, FEEL_NAMES } from '../recorder.js';
 import { bagStats, practiceTendencies, courseTendencies, compare, puttStats, SHAPE_NAMES, MIN_SHOTS, LAG_FT } from './stats.js';
 import { sampleShots } from './sample.js';
 import { CONDITIONS } from '../coach/conditions.js';
+import { profiles, LEVELS } from '../profiles.js';
+import { shotsFor, carryOf, bagOf } from '../players.js';
+import { avatar, describe, newPlayer, bagPicker, handName, ensureStyles } from '../players-ui.js';
+import { bagSummary, clubById } from '../world/clubs.js';
+import { BLEND_SHOTS } from '../distances.js';
 
 const $ = id => document.getElementById(id);
 const DEMO = /[?&]demo=1\b/.test(location.search);
@@ -16,15 +21,18 @@ const depth = v => (v === null || v === undefined ? '—' : Math.abs(v) < 0.5 ? 
 const day = t => new Date(t).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 const time = t => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
-const shots = () => (DEMO ? demoShots : recorder.shots);
+// whose numbers every tab shows: the player picked here (the chip, or the Profile tab's list), the active one by default
+let viewId = null;
+const viewEntry = () => { const p = profiles.get(viewId) || profiles.get(profiles.activeId); return p ? { kind: 'profile', ...p } : null; };
+const shots = () => (DEMO ? demoShots : shotsFor(viewEntry()));
 const demoShots = DEMO ? sampleShots() : [];
 if (DEMO) $('demo').hidden = false;
 
 /* ---------- tabs (remembered per device) ---------- */
-const TABS = ['bag', 'practice', 'course', 'putting', 'sessions'];
-let tab = 'bag';
+const TABS = ['profile', 'bag', 'practice', 'course', 'putting', 'sessions'];
+let tab = profiles.players.length ? 'bag' : 'profile';
 try { const t = localStorage.getItem('vibegolf.mygame.tab'); if (TABS.includes(t)) tab = t; } catch (e) { /* storage off */ }
-const fromHash = location.hash.slice(1); if (TABS.includes(fromHash)) tab = fromHash;
+const fromHash = location.hash.slice(1); if (TABS.includes(fromHash)) tab = fromHash; if (fromHash === 'new') tab = 'profile';
 function show(t) {
   tab = t;
   for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-selected', String(b.dataset.tab === t));
@@ -39,12 +47,13 @@ const empty = (title, body, link = null) => `<div class="empty glass"><h2>${titl
 /* ---------- Bag ---------- */
 function renderBag() {
   const rows = bagStats(shots());
-  if (!rows.length) { $('bag').innerHTML = empty('Your bag fills in as you hit', `Hit real shots with the R10 on the Range or in Coaching. Each club shows once it has ${MIN_SHOTS} shots; the numbers use your last 40 with each club.`, ['range.html?mode=range', 'Go to the Range']); return; }
+  const pick = DEMO ? '' : bagPanel();
+  if (!rows.length) { $('bag').innerHTML = pick + empty('Your bag fills in as you hit', `Hit real shots with the R10 on the Range or in Coaching. Each club shows once it has ${MIN_SHOTS} shots; the numbers use your last 40 with each club.`, ['range.html?mode=range', 'Go to the Range']); return; }
   // the ladder's scale runs from just under your shortest club to just past your longest
   const ends = rows.flatMap(r => (r.depth ? r.depth : [r.carry])).filter(v => v !== null);
   const min = Math.max(0, Math.floor((Math.min(...ends) - 10) / 25) * 25), max = Math.ceil((Math.max(...ends) + 10) / 25) * 25;
   const x = v => `${Math.max(0, Math.min(100, ((v - min) / (max - min)) * 100))}%`;
-  $('bag').innerHTML = `
+  $('bag').innerHTML = pick + `
     <p class="lede">Your carry with each club from the Practice Ground: the middle of your last 40 shots, the band your middle 80% land in, and how far apart your clubs are.</p>
     <div class="card glass"><div class="tablewrap"><table>
       <thead><tr><th>Club</th><th class="n">Carry</th><th class="ladder">Carry range</th><th class="n">Total</th><th class="n">Gap</th><th class="n">Side</th><th class="n hide-s">Launch</th><th class="n hide-s">Spin</th><th class="n hide-s">Club spd</th><th class="n">Shots</th></tr></thead>
@@ -204,8 +213,83 @@ async function exportFile(json, tag) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 
-function render() { ({ bag: renderBag, practice: renderPractice, course: renderCourse, putting: renderPutting, sessions: renderSessions })[tab](); }
+/* ---------- Profile (players on this device) ---------- */
+const TEE_PINS = [['suggested', 'Suggested'], [0, 'Back'], [1, 'Middle'], [2, 'Forward'], [3, 'Front']];
+let confirmRemove = false, naming = false;
+function renderProfile() {
+  const P = profiles.players, E = viewEntry();
+  if (DEMO) { $('profile').innerHTML = empty('Profiles', 'Open My game without <code>?demo=1</code> to set up the players on this device.'); return; }
+  if (!P.length) {
+    const n = recorder.shots.filter(s => !s.guest).length;
+    $('profile').innerHTML = `<div class="empty glass"><h2>Make your profile</h2><p>A profile keeps your bag, your hand, your distance level and your own numbers. Several players can share this device, and a guest can hit without a profile.${n ? ` The ${n} shot${n === 1 ? '' : 's'} already recorded here become the first profile's.` : ''}</p><button class="go" type="button" data-x="add">Add your profile</button></div>`;
+    return;
+  }
+  const mine = shotsFor(E).length, sel = v => (E.tees === v ? 'true' : 'false');
+  $('profile').innerHTML = `<div class="pf">
+    <section class="glass pf-list" aria-label="Players">
+      <span class="lbl">Players on this device</span>
+      ${P.map(p => `<button type="button" class="pf-row" data-x="view" data-p="${esc(p.id)}" aria-pressed="${p.id === E.id}">${avatar({ kind: 'profile', ...p })}<span><b>${esc(p.name)}</b><small>${esc(describe({ kind: 'profile', ...p }))}</small></span>${p.id === profiles.activeId ? '<em>Hitting</em>' : ''}</button>`).join('')}
+      <button type="button" class="btn" data-x="add">+ Add player</button>
+      <p class="note">Saved on this device. Sign in to sync comes with accounts.</p>
+    </section>
+    <section class="glass pf-card" aria-label="${esc(E.name)}'s profile">
+      <div class="pf-line"><span class="lbl">Name</span>${naming ? `<input id="pfName" maxlength="14" value="${esc(E.name)}"><button type="button" class="btn" data-x="nameok">Save</button>` : `<b class="pf-name">${esc(E.name)}</b><button type="button" class="linkish" data-x="name">Rename</button>`}<span class="note">${mine} shot${mine === 1 ? '' : 's'} recorded</span>${E.id !== profiles.activeId ? '<button type="button" class="btn" data-x="active">Hitting now</button>' : ''}</div>
+      <div class="pf-line"><span class="lbl">Level</span><div class="seg" role="group" aria-label="Level">${LEVELS.map(l => `<button type="button" data-x="level" data-v="${l.id}" aria-pressed="${E.level === l.id}">${l.name}</button>`).join('')}</div></div>
+      <div class="pf-line"><span class="lbl">Plays</span><div class="seg" role="group" aria-label="Hand"><button type="button" data-x="hand" data-v="R" aria-pressed="${!E.lefty}">Right-handed</button><button type="button" data-x="hand" data-v="L" aria-pressed="${!!E.lefty}">Left-handed</button></div></div>
+      <div class="pf-line"><span class="lbl">Shot view</span><div class="seg" role="group" aria-label="Shot view"><button type="button" data-x="view2" data-v="0" aria-pressed="${!E.picsDetail}">Simple</button><button type="button" data-x="view2" data-v="1" aria-pressed="${!!E.picsDetail}">Detailed</button></div></div>
+      <div class="pf-line"><span class="lbl">Tees</span><div class="seg" role="group" aria-label="Preferred tees">${TEE_PINS.map(([v, l]) => `<button type="button" data-x="tees" data-v="${v}" aria-pressed="${sel(v)}">${l}</button>`).join('')}</div><span class="note">${E.tees === 'suggested' ? 'Suggested from recent drives, or the level until there are some.' : 'Pinned: the same tee set on every course.'}</span></div>
+      <div class="pf-line"><span class="lbl">Bag</span><b class="pf-bag">${bagOf(E).length} clubs · ${esc(bagSummary(bagOf(E)))}</b><button type="button" class="linkish" data-x="bag">Edit bag</button></div>
+      <div class="pf-line pf-end">${confirmRemove ? `<span class="note">Remove ${esc(E.name)}? Their recorded shots stay on this device.</span><button type="button" class="btn danger" data-x="rmyes">Remove</button><button type="button" class="btn" data-x="rmno">Keep</button>` : `<button type="button" class="linkish" data-x="rm">Remove player</button>`}</div>
+    </section></div>`;
+}
+$('profile').addEventListener('click', e => {
+  const b = e.target.closest('[data-x]'); if (!b) return;
+  const x = b.dataset.x, E = viewEntry();
+  if (x === 'add') { newPlayer({ onDone: p => { if (p) viewId = p.id; render(); } }); return; }
+  if (x === 'view') { viewId = b.dataset.p; confirmRemove = naming = false; }
+  else if (x === 'active') profiles.setActive(E.id);
+  else if (x === 'level') profiles.update(E.id, { level: b.dataset.v });
+  else if (x === 'hand') profiles.update(E.id, { lefty: b.dataset.v === 'L' });
+  else if (x === 'view2') profiles.update(E.id, { picsDetail: b.dataset.v === '1' });
+  else if (x === 'tees') profiles.update(E.id, { tees: b.dataset.v === 'suggested' ? 'suggested' : +b.dataset.v });
+  else if (x === 'bag') { show('bag'); return; }
+  else if (x === 'name') naming = true;
+  else if (x === 'nameok') { profiles.update(E.id, { name: $('pfName').value }); naming = false; }
+  else if (x === 'rm') confirmRemove = true;
+  else if (x === 'rmno') confirmRemove = false;
+  else if (x === 'rmyes') { profiles.remove(E.id); viewId = null; confirmRemove = false; }
+  render();
+});
+// the Bag tab's club picker and the player's carries (their own where they have shots, else from the level: est.)
+function bagPanel() {
+  const E = viewEntry(); if (!E) return '';
+  const carries = bagOf(E).map(id => ({ id, c: carryOf(E, id) }));
+  return `<div class="pf-bagWrap"><section class="glass card pf-pick" aria-label="Pick your clubs"><div class="head"><h2>Pick your clubs</h2><span class="note">Tap to add or remove. Up to 14, plus the putter.</span></div><div id="bagPick"></div><p class="note">The club strip, club suggestions and these numbers all follow this bag.</p></section>
+    <section class="glass card pf-carries" aria-label="${esc(E.name)}'s bag and carries"><div class="head"><span class="lbl">${esc(E.name)}'s bag</span><span class="lbl">Carry</span></div>
+    <div class="pf-cl">${carries.map(({ id, c }) => `<div class="pf-c"><b>${esc(id)}</b><span class="${c.n >= BLEND_SHOTS ? '' : 'est'}">${Math.round(c.carry)} yd${c.n >= BLEND_SHOTS ? '' : ' <small>est.</small>'}</span></div>`).join('')}</div>
+    <p class="note">White is from your own shots. <b class="est">est.</b> is a starting figure from your level, blended toward your own as you hit a club (fully yours at ${BLEND_SHOTS} shots).</p></section></div>`;
+}
+function mountBagPicker() {
+  const el = document.getElementById('bagPick'), E = viewEntry(); if (!el || !E) return;
+  bagPicker(el, { bag: bagOf(E), onChange: b => { profiles.update(E.id, { bag: b }); const k = document.querySelector('.pf-carries'); if (k) { const t = document.createElement('div'); t.innerHTML = bagPanel(); k.replaceWith(t.querySelector('.pf-carries')); } } });
+}
+// the header's player chip: whose numbers every tab shows
+function drawWho() {
+  const E = viewEntry(), w = $('who');
+  w.hidden = DEMO || !E;
+  if (E) { w.innerHTML = `${avatar(E)}<span>${esc(E.name)}</span>${profiles.players.length > 1 ? '<i aria-hidden="true">▾</i>' : ''}`; w.setAttribute('aria-label', `Showing ${E.name}. Change player`); }
+}
+$('who').onclick = () => {
+  const P = profiles.players; if (P.length < 2) { show('profile'); return; }
+  const i = P.findIndex(p => p.id === (viewEntry() || {}).id); viewId = P[(i + 1) % P.length].id; render();
+};
+
+function render() { drawWho(); ({ profile: renderProfile, bag: renderBag, practice: renderPractice, course: renderCourse, putting: renderPutting, sessions: renderSessions })[tab](); if (tab === 'bag') mountBagPicker(); }
+profiles.onChange(() => render());
+ensureStyles();
+if (fromHash === 'new' && !DEMO) setTimeout(() => newPlayer({ onDone: p => { if (p) viewId = p.id; history.replaceState(null, '', '#profile'); render(); } }), 0);
 recorder.onChange(() => render());
 addEventListener('storage', e => { if (e.key && e.key.startsWith('vibegolf.sessions')) location.reload(); });
 show(tab);
-window.__mygame = { show, recorder, DEMO };
+if (location.hash) requestAnimationFrame(() => scrollTo(0, 0));   // a tab named in the address is not an anchor to scroll to
+window.__mygame = { show, recorder, DEMO, profiles };

@@ -13,7 +13,23 @@ export function packRound(s, now = Date.now()) {
     holeIdx: s.holeIdx, strokes: s.strokes, ball: s.ball.map(n => Math.round(n * 100) / 100), lie: s.lie, holed: !!s.holed,
     once: Array.isArray(s.once) ? s.once.filter(k => typeof k === 'string') : [],   // once-a-round events already seen (the Lost Valley's pterosaur)
     rolls: s.rolls && typeof s.rolls === 'object' ? Object.fromEntries(Object.entries(s.rolls).filter(([k, v]) => typeof v === 'string')) : {},   // what the course rolled (Emerald Bay's tide: versions.js)
+    ...packPlayers(s),
   };
+}
+// A round of several players (profiles, 11 December 2026): who plays in what order (a profile's id or a guest's level
+// and hand, never a name), each one's tee and card, and whose turn it is. `scores` then holds the first player's card
+// on the holes everyone has finished, so nextOpen and the Resume line work as before.
+function packPlayers(s) {
+  if (!Array.isArray(s.players) || s.players.length < 2 || !Array.isArray(s.cards)) return {};
+  return {
+    players: s.players.map(p => (p.kind === 'guest' ? { kind: 'guest', level: p.level, lefty: !!p.lefty, tee: p.tee ?? null } : { kind: 'profile', id: p.id, tee: p.tee ?? null })),
+    cards: s.cards.map(c => Array.from(c || [], x => (x == null ? null : x))),
+    turn: Number.isInteger(s.turn) ? s.turn : 0,
+  };
+}
+// a hole is done when every player has a score on it: the first player's card on those holes, null elsewhere
+export function doneScores(cards, n) {
+  return Array.from({ length: n }, (_, i) => (cards.every(c => c[i] != null) ? cards[0][i] : null));
 }
 
 // The hole to play after `from`: the first one after it (wrapping round) with no score yet, or -1 when every hole
@@ -42,6 +58,11 @@ export function readRound(raw, course, now = Date.now()) {
   if (r.once === undefined) r.once = [];                                       // saved before once-a-round events
   if (r.rolls !== undefined && (!r.rolls || typeof r.rolls !== 'object' || Array.isArray(r.rolls) || !Object.values(r.rolls).every(v => typeof v === 'string'))) return null;
   if (r.rolls === undefined) r.rolls = {};                                     // saved before rolls
+  if (r.players !== undefined) {                                              // a round of several players
+    if (!Array.isArray(r.players) || r.players.length < 2 || !Array.isArray(r.cards) || r.cards.length !== r.players.length || !r.cards.every(Array.isArray)) return null;
+    if (!r.players.every(p => p && (p.kind === 'guest' ? typeof p.level === 'string' : typeof p.id === 'string'))) return null;
+    if (!Number.isInteger(r.turn) || r.turn < 0 || r.turn >= r.players.length) r.turn = 0;
+  }
   if (!r.holed && r.strokes === 0 && r.holeIdx === 0) return null;            // nothing played yet
   return r;
 }

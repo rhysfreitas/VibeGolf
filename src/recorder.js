@@ -32,6 +32,7 @@ import { bandOf, judgeFair, isPartial, buildOf, repoPath, deviceOf, deployOf } f
 import { activePlayer, shareOn, deviceId } from './telemetry/player.js';
 import { createSink, registerTransport, SINK_KEY } from './telemetry/sink.js';
 import { supabaseTransport, SUPABASE } from './telemetry/supabase.js';
+import './profiles.js';   // tells the stamp who is hitting (setPlayerSource)
 
 export const STORE_KEY = 'vibegolf.sessions.v1';
 export const FEELS = ['pure', 'fat', 'thin', 'toe', 'heel'];
@@ -83,7 +84,8 @@ export function createRecorder({ storage = null, now = () => Date.now(), recordS
   function stampOf() {
     let st = {}; try { st = stamp() || {}; } catch (e) { st = {}; }
     const o = { player: st.player || null, build: st.build || null, device: st.device || null };
-    if (st.guest) o.guest = true;
+    // a guest (profiles) feeds nobody's numbers: guest: true (what the server's guest column reads) and guestOf: { level, lefty }
+    if (st.guest) { o.guest = true; if (typeof st.guest === 'object') o.guestOf = st.guest; }
     if (st.deploy) o.deploy = st.deploy;
     return o;
   }
@@ -187,6 +189,16 @@ export function createRecorder({ storage = null, now = () => Date.now(), recordS
       return JSON.stringify({ app: 'VibeGolf', kind: 'sessions', v: 1, exported: new Date(now()).toISOString(), sessions }, null, 1);
     },
     clear() { data = { v: 1, sessions: [] }; session = null; save(); },
+    // Give records to a player (profiles: the first profile made on a device takes the device's records, d-… or
+    // none, with their rounds). Changed records go to the sink again (a resend is an upsert). Returns how many.
+    reassign(match, player) {
+      let n = 0; const changed = [];
+      for (const S of data.sessions) for (const r of S.shots.concat(S.rounds || [])) if (!r.guest && match(r.player || null)) { r.player = player; n++; changed.push(r); }
+      if (n) { save(); if (sink) sink.send(changed); }
+      return n;
+    },
+    // a player's own shots (guests feed nobody's); records with no player at all count as the device's
+    shotsOf(player) { return data.sessions.flatMap(s => s.shots).filter(r => !r.guest && r.player === player); },
     stampNow: () => stampOf(),
     // Sessions from an exported file (another browser, or the PC app's first run): merged by session id, so
     // importing the same file twice adds nothing. Returns { added, shots, skipped } or { error }.
@@ -239,7 +251,8 @@ export function addBuildFiles(list) {
   clearTimeout(build.timer); build.timer = setTimeout(workOutBuild, 400);
 }
 if (BW) addBuildFiles([...document.querySelectorAll('script[type=module][src]')].map(s => s.src).concat([new URL('./physics.js', import.meta.url), import.meta.url]));
-const pageStamp = () => { const p = activePlayer(); return { player: p.id, guest: !!p.guest, build: build.build, deploy: build.deploy, device: pageDevice() }; };
+// a guest (src/profiles.js) carries no player id, only { level, lefty }
+const pageStamp = () => { const p = activePlayer(); return { player: p.guest ? null : p.id, guest: p.guest ? (typeof p.guest === 'object' ? p.guest : true) : false, build: build.build, deploy: build.deploy, device: pageDevice() }; };
 
 export const recorder = createRecorder({ storage: ls, recordSim: simFlag, stamp: pageStamp });
 // The upload sink: the Supabase project when one is set (src/telemetry/supabase.js), else 'none'; localStorage

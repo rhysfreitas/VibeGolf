@@ -10,6 +10,7 @@
 // 13° and 2,600 rpm). The tour player gets exactly the tour numbers.
 
 import { simulate } from '../physics.js';
+import { fillClubTable } from '../world/clubs.js';
 
 // ball mph, launch deg, spin rpm, smash, attack deg (TrackMan tour averages driver to PW; the wedges below it full swings
 // gapped about 16 yd apart, as in src/world/clubs.js)
@@ -36,6 +37,8 @@ export const FIXED = {
   '8i': { aoa: [-6, -2], smashMin: 1.27 }, '9i': { aoa: [-6, -2], smashMin: 1.25 }, PW: { aoa: [-7, -2], smashMin: 1.2 },
   GW: { aoa: [-7, -2], smashMin: 1.15 }, SW: { aoa: [-7, -1], smashMin: 1.1 }, LW: { aoa: [-7, -1], smashMin: 1.06 },
 };
+// every club in the full list (src/world/clubs.js): new clubs between their neighbours, the old ids kept
+fillClubTable(CLUB_REF); fillClubTable(FIXED);
 // launch ≈ this fraction of dynamic loft (used to estimate loft when the R10 doesn't send it)
 export const LAUNCH_PER_LOFT = { driver: 0.88, wood: 0.85, iron: 0.8, wedge: 0.78 };
 

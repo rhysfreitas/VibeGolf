@@ -14,7 +14,7 @@ import { courseTune } from '../telemetry/tunes.js';
 import { createLiveQueue } from '../live-queue.js';
 import { keepAwake } from '../wake.js';
 import { attachAdaptiveRes } from '../adaptive-res.js';
-import { packRound, readRound, describeRound, nextOpen } from './round-save.js';
+import { packRound, readRound, describeRound, nextOpen, doneScores } from './round-save.js';
 import { rollPicks, checkPicks, applyPicks, picksLabel } from './versions.js';
 import { createMinimap } from './minimap.js';
 import { createSimTool } from '../sim-tool.js';
@@ -28,8 +28,10 @@ import * as PIC from '../shot-pictures.js';
 import { lefty, testMode, picsDetail } from '../prefs.js';
 import { clubTrust } from '../coach/trust.js';
 import { CLUB_DELIVERY } from '../range/shot-detail.js';
-import { bagStats } from '../mygame/stats.js';
 import { CLUBS } from '../world/clubs.js';
+import { profiles } from '../profiles.js';
+import { carryOf, bagOf, teeFor } from '../players.js';
+import { whosPlaying, needWhosPlaying, playerChip, avatar } from '../players-ui.js';
 
 THREE.ColorManagement.legacyMode = false;
 
@@ -1603,11 +1605,43 @@ const state = {
   once: new Set(),
   // rolls: what the course rolled for this round (COURSE.rolls: Emerald Bay's tide), { rollId: optionId }; saved with the round
   rolls: null,
-  holeIdx: 0, strokes: 0, scores: [], ball: new THREE.Vector3(), lie: 'tee', yaw: 0, camYaw: 0, aimPoint: null,
+  // cards: one per player in the round's line-up (profiles; one with a single player or none), turn: whose
+  holeIdx: 0, strokes: 0, scores: [], cards: [[]], turn: 0, ball: new THREE.Vector3(), lie: 'tee', yaw: 0, camYaw: 0, aimPoint: null,
   club: 0, k: 1, target: 0, tracks: [], previewAim: null, aimCustom: null, phase: 'intro', cam: 'tv', sound: true,
   flight: null, t: 0, restTimer: 0, preview: null, lastShot: null, puttAnim: null, flyT: 0, lastLie: null,
 };
 const $ = id => document.getElementById(id);
+// Several players (profiles, claude/brief-profiles-stage1.md): the line-up picked on "Who's playing?" plays in turn
+// order, each from their own tee with their own bag and card. Each player plays the hole out in turn, then the next
+// player tees off; the next hole starts again from the first player. One player (or no profiles) plays as before.
+const nPlayers = () => (profiles.lineup ? profiles.lineup.entries.length : 1);
+const entryNow = () => (profiles.lineup ? profiles.lineup.current() : profiles.current());
+const doneNow = () => doneScores(state.cards, HOLES.length);
+// the first player in turn order still to finish hole h, or -1
+const firstWithout = h => state.cards.findIndex(c => c[h] == null);
+function setTurn(i) {
+  state.turn = i;
+  if (!profiles.lineup) return;
+  const e = profiles.lineup.setTurn(i);
+  if (e && e.tee && TEE_SETS.some(t => t.id === e.tee)) cond.tee = e.tee;
+  launchMonitor.setPlayer({ handed: e && e.lefty ? 'LH' : 'RH' });   // a bridge connector's hand follows the player
+}
+// the next player on the same hole, from their own tee (no flyover again)
+function startTurn(i) {
+  setTurn(i);
+  pics.cur = pics.last = null; pics.show = 'ahead';
+  state.strokes = 0; state.rimDrop = null; state.tracks = []; state.previewAim = null;
+  oldTracers.forEach(o => { scene.remove(o); o.geometry.dispose(); o.material.dispose(); }); oldTracers.length = 0;
+  tracerCore.visible = tracerGlow.visible = false;
+  HOLE.tee = teeOf(HOLE); carryCache.clear(); HOLE.playsLike = playsLike(HOLE);
+  state.ball.set(HOLE.tee[0], groundAt(HOLE.tee[0], HOLE.tee[1]), HOLE.tee[1]); state.lie = 'tee';
+  placeBall(); renderHoleCard();
+  state.phase = 'intro'; endIntro();
+  const e = entryNow(); if (e) toast(`${e.name}'s turn`, `${HOLE.name} · ${yardsOf(HOLE)} yd`, 2200);
+  if (chip) { chip.draw(); chip.el.classList.remove('flash'); void chip.el.offsetWidth; chip.el.classList.add('flash'); }
+  saveRound();
+}
+let chip = null;
 // the simulated-shot tool: club (Auto = the suggestion), Normal / Punch / Stinger, shape, Ideal / Hit
 const lieLine = document.createElement('p'); lieLine.className = 'st-note'; lieLine.id = 'pvLie';
 const tool = createSimTool($('simMount'), {
@@ -1683,16 +1717,23 @@ function carryForK(ci, k, dy, env) { // metres of carry to land at height dy rel
   }
   carryCache.set(key, v); return v;
 }
+// Clubs and distances are the hitting player's (profiles, src/distances.js): only their bag is suggested, and in live
+// play a club's carry here is the physics' tour carry scaled by their own (carryFor over stock: the level's estimate
+// blended toward their shots). In test mode the simulated shot flies the tour table, so the suggestion stays on it.
+const bagIdxNow = () => { const b = bagOf(profiles.current()).map(id => CLUBS.findIndex(c => c.id === id)).filter(i => i >= 0); return b.length ? b : CLUBS.map((c, i) => i); };
+const ownFactor = ci => { if (tool.on) return 1; const e = profiles.current(); return e ? carryOf(e, CLUBS[ci].id).factor || 1 : 1; };
+const PARTIAL_MAX = CLUBS.find(c => c.id === '5i').Speed;   // partial swings only with the 5 iron and shorter
 function suggest(distM, dy) { // pick club + swing length whose carry best matches the target
   let best = null;
   const allowDriver = state.lie === 'tee';
-  for (let ci = 0; ci < CLUBS.length; ci++) {
-    if (ci === 0 && !allowDriver) continue;
+  for (const ci of bagIdxNow()) {
+    if (CLUBS[ci].id === 'DR' && !allowDriver) continue;
+    const f = ownFactor(ci);
     for (let pk = 0; pk < POWERS.length; pk++) {
-      if (pk > 0 && ci < 5) continue; // partial swings only with short irons and wedges
-      const c = carryFor(ci, pk, dy);
+      if (pk > 0 && CLUBS[ci].Speed > PARTIAL_MAX) continue; // partial swings only with short irons and wedges
+      const c = carryFor(ci, pk, dy) * f;
       // a target higher than this club can climb (under a rim): prefer the most lofted full swing
-      const err = c <= 0 ? 1e6 - ci * 10 + pk : Math.abs(c - distM) + (pk > 0 ? 2 : 0) + (c < distM ? 1.5 : 0);
+      const err = c <= 0 ? 1e6 - CLUBS[ci].VLA * 10 + pk : Math.abs(c - distM) + (pk > 0 ? 2 : 0) + (c < distM ? 1.5 : 0);
       if (!best || err < best.err) best = { ci, pk, err };
     }
   }
@@ -2015,19 +2056,14 @@ picsEl.addEventListener('click', e => {
   if (t.closest('.pv-impact,.pv-spin,.pv-flight,.pv-ask,.pv-wind,.pv-lie') && state.phase === 'address' && pics.last) { pics.show = pics.show === 'ahead' ? 'shot' : 'ahead'; renderPics(); }
 });
 // the club label's strip: the bag with each club's typical carry (My game's Bag, else stock); Auto puts the suggestion back
-const stockCarry = new Map();
-function typicalCarry(i) {
-  const row = bagStats(recorder.shots).find(r => r.club === CLUBS[i].id);
-  if (row && row.enough && row.carry) return Math.round(row.carry);
-  if (!stockCarry.has(i)) stockCarry.set(i, Math.round(yardsOf2(carryForK(i, 1, 0, { headZ: 0, altFt: 0, tempF: 72, lie: 'fairway' }))));
-  return stockCarry.get(i);
-}
+// the hitting player's carry (src/distances.js: their level's estimate blended toward their own shots), stock with nobody
+function typicalCarry(i) { return Math.round(carryOf(profiles.current(), CLUBS[i].id).carry); }
 function clubTap() {
   if (!tool.on && !launchMonitor.live) { toast('The R10 isn’t connected', 'Connect it to swing.', 2200); $('lmBtn').click(); return; }
   const el = $('clubStrip');
   if (!el.hidden) { el.hidden = true; return; }
   const auto = tool.settings.clubAuto;
-  el.innerHTML = `<button type="button" class="auto" data-i="auto" aria-pressed="${auto}"><b>Auto</b><span>${CLUBS[state.sugg ?? state.club].id}</span></button>` + CLUBS.map((c, i) => `<button type="button" data-i="${i}" aria-pressed="${!auto && i === state.club}"><b>${c.id}</b><span>${typicalCarry(i)}</span></button>`).join('');
+  el.innerHTML = `<button type="button" class="auto" data-i="auto" aria-pressed="${auto}"><b>Auto</b><span>${CLUBS[state.sugg ?? state.club].id}</span></button>` + bagIdxNow().map(i => `<button type="button" data-i="${i}" aria-pressed="${!auto && i === state.club}"><b>${CLUBS[i].id}</b><span>${typicalCarry(i)}</span></button>`).join('');
   el.hidden = false;
 }
 $('clubStrip').addEventListener('click', e => {
@@ -2107,13 +2143,19 @@ let playStore = null; try { playStore = localStorage; } catch (e) { playStore = 
 const playLog = createPlayLog({ storage: playStore, key: `vibegolf.course.${CID}.play`, courseId: COURSE.id, recordSim: recorder.recordsSim });
 const playCond = () => ({ time: cond.time, wind: cond.wind, windFrom: cond.windFrom, weather: cond.weather, temp: cond.temp });
 function logRound(finished) {
-  const r = playLog.round({ scores: HOLES.map((h, i) => state.scores[i] ?? null), pars: HOLES.map(h => h.par), tee: cond.tee, cond: playCond(), rolls: state.rolls || null, tune: courseTune(COURSE.id),
-    at: finished ? null : state.phase === 'holed' ? { hole: state.holeIdx + 1, holed: true } : { hole: state.holeIdx + 1, stroke: state.strokes } }, finished);
-  if (r) recorder.round(r);
+  const at = finished ? null : state.phase === 'holed' ? { hole: state.holeIdx + 1, holed: true } : { hole: state.holeIdx + 1, stroke: state.strokes };
+  const n = nPlayers(), was = state.turn;
+  // a round of several players: one round record each, stamped with that player (turn set while it's written)
+  for (let j = 0; j < n; j++) {
+    if (n > 1) setTurn(j);
+    const e = entryNow(), r = playLog.round({ scores: HOLES.map((h, i) => state.cards[j][i] ?? null), pars: HOLES.map(h => h.par), tee: (e && e.tee) || cond.tee, cond: playCond(), rolls: state.rolls || null, tune: courseTune(COURSE.id), at }, finished && j === n - 1);
+    if (r) { if (n > 1) { r.rid += `.p${j + 1}`; r.players = n; r.seat = j + 1; } recorder.round(r); }
+  }
+  if (n > 1) setTurn(was);
 }
 addEventListener('pagehide', () => { // left mid-round: the round record says where (resumed and finished later, the same record is rewritten)
   if (state.phase === 'setup' || !playLog.rid) return;
-  if (state.strokes > 0 || state.scores.some(v => v != null)) logRound(false);
+  if (state.strokes > 0 || state.cards.some(c => c.some(v => v != null))) logRound(false);
 });
 launchMonitor.addEventListener('shot', e => receiveShot(e.detail));
 mountLaunchMonitorUI({ dot: document.getElementById('lmDot'), text: document.getElementById('lmText'), button: document.getElementById('lmBtn'), compact: true });
@@ -2326,15 +2368,18 @@ function putt() {
 /* ---------- hole flow ---------- */
 function holeOut() {
   state.phase = 'holed'; ball.visible = false;
-  state.scores[state.holeIdx] = state.strokes;
-  { const hr = playLog.holeOut({ hole: state.holeIdx + 1, par: HOLE.par, score: state.strokes, tee: cond.tee, cond: playCond(), rolls: state.rolls || null, tune: courseTune(COURSE.id) }); if (hr) recorder.round(hr); }
-  if (nextOpen(state.scores, state.holeIdx, HOLES.length) < 0) { clearRound(); logRound(true); } else saveRound(true);
+  state.cards[state.turn][state.holeIdx] = state.strokes;
+  { const hr = playLog.holeOut({ hole: state.holeIdx + 1, par: HOLE.par, score: state.strokes, tee: cond.tee, cond: playCond(), rolls: state.rolls || null, tune: courseTune(COURSE.id) });
+    if (hr) { if (nPlayers() > 1) { hr.rid += `.p${state.turn + 1}`; hr.players = nPlayers(); hr.seat = state.turn + 1; } recorder.round(hr); } }
+  const nextP = nPlayers() > 1 ? firstWithout(state.holeIdx) : -1;   // someone still to play this hole
+  if (nextP < 0 && nextOpen(doneNow(), state.holeIdx, HOLES.length) < 0) { clearRound(); logRound(true); } else saveRound(true);
   const diff = state.strokes - HOLE.par;
   const word = state.strokes === 1 ? 'Hole in one' : ({ '-3': 'Albatross', '-2': 'Eagle', '-1': 'Birdie', '0': 'Par', '1': 'Bogey', '2': 'Double bogey' }[diff] || `+${diff}`);
-  toast(word, `${state.strokes} strokes on ${HOLE.name}`, 2800);
+  { const e = nPlayers() > 1 ? entryNow() : null; toast(word, `${e ? e.name + ': ' : ''}${state.strokes} strokes on ${HOLE.name}`, 2800); }
   tick(220, 0.12, 0.6); setTimeout(() => tick(180, 0.15, 0.5), 90);
   setPhaseUI();
   const at = state.holeIdx;
+  if (nextP >= 0) { setTimeout(() => { if (state.phase === 'holed' && state.holeIdx === at) startTurn(nextP); }, 2400); return; }
   setTimeout(() => { if (state.phase === 'holed' && state.holeIdx === at) showCard(true); }, 2400);   // not if a hole was picked meanwhile
 }
 // The scorecard is also the hole picker (Rhys, 16 November 2026: "skip around on course holes"): tap a hole's row,
@@ -2350,14 +2395,18 @@ function showCard(afterHole) {
 }
 function drawCard() {
   const { afterHole, pick } = cardState, canPick = !ballMoving() && state.phase !== 'setup';
-  const rows = HOLES.map((h, i) => { const s = state.scores[i]; const d = s != null ? s - h.par : null; const cls = [i === state.holeIdx && state.phase !== 'holed' ? 'here' : '', i === pick ? 'picked' : ''].filter(Boolean).join(' '); return `<tr data-h="${i}"${cls ? ` class="${cls}"` : ''}><td>${i + 1}</td><td class="nm">${h.name}</td><td>${yardsOf(h)}</td><td>${h.par}</td><td class="${d < 0 ? 'u' : d > 0 ? 'o' : ''}">${s ?? '—'}</td></tr>`; }).join('');
-  const played = state.scores.filter(s => s != null), parPlayed = HOLES.filter((h, i) => state.scores[i] != null).reduce((a, h) => a + h.par, 0);
-  const tot = played.reduce((a, b) => a + b, 0), rel = tot - parPlayed;
-  $('scTable').innerHTML = `<thead><tr><th>Hole</th><th></th><th>Yds</th><th>Par</th><th>Score</th></tr></thead><tbody>${rows}<tr><td></td><td class="nm">Total</td><td>${HOLES.reduce((a, h) => a + yardsOf(h), 0)}</td><td>${HOLES.reduce((a, h) => a + h.par, 0)}</td><td class="${rel < 0 ? 'u' : rel > 0 ? 'o' : ''}">${played.length ? tot + ` (${rel === 0 ? 'E' : rel > 0 ? '+' + rel : rel})` : '—'}</td></tr></tbody>`;
-  const nx = nextOpen(state.scores, state.holeIdx, HOLES.length), last = afterHole && nx < 0;
+  const n = nPlayers(), E = profiles.lineup ? profiles.lineup.entries : null;
+  const cell = (s, h) => { const d = s != null ? s - h.par : null; return `<td class="${d < 0 ? 'u' : d > 0 ? 'o' : ''}">${s ?? '—'}</td>`; };
+  const rows = HOLES.map((h, i) => { const cls = [i === state.holeIdx && state.phase !== 'holed' ? 'here' : '', i === pick ? 'picked' : ''].filter(Boolean).join(' '); return `<tr data-h="${i}"${cls ? ` class="${cls}"` : ''}><td>${i + 1}</td><td class="nm">${h.name}</td><td>${n > 1 ? '' : yardsOf(h)}</td><td>${h.par}</td>${state.cards.map(c => cell(c[i], h)).join('')}</tr>`; }).join('');
+  const totals = state.cards.map(c => { const played = c.filter(s => s != null), par = HOLES.filter((h, i) => c[i] != null).reduce((a, h) => a + h.par, 0), tot = played.reduce((a, b) => a + b, 0), rel = tot - par;
+    return `<td class="${rel < 0 ? 'u' : rel > 0 ? 'o' : ''}">${played.length ? tot + (n > 1 ? `<small>${rel === 0 ? 'E' : rel > 0 ? '+' + rel : rel}</small>` : ` (${rel === 0 ? 'E' : rel > 0 ? '+' + rel : rel})`) : '—'}</td>`; }).join('');
+  const heads = n > 1 ? E.map((e, j) => `<th class="pcol${j === state.turn ? ' turn' : ''}" title="${e.name}">${avatar(e)}</th>`).join('') : '<th>Score</th>';
+  $('scTable').innerHTML = `<thead><tr><th>Hole</th><th></th><th>${n > 1 ? '' : 'Yds'}</th><th>Par</th>${heads}</tr></thead><tbody>${rows}<tr><td></td><td class="nm">Total</td><td>${n > 1 ? '' : HOLES.reduce((a, h) => a + yardsOf(h), 0)}</td><td>${HOLES.reduce((a, h) => a + h.par, 0)}</td>${totals}</tr></tbody>`;
+  $('scTable').classList.toggle('multi', n > 1);
+  const nx = nextOpen(doneNow(), state.holeIdx, HOLES.length), last = afterHole && nx < 0;
   const set = TEE_SETS.find(t => t.id === cond.tee);
   $('scTable').classList.toggle('pickable', canPick);
-  $('cardSub').textContent = (afterHole ? `Hole ${state.holeIdx + 1} complete` : 'Scorecard') + (TEE_SETS.length > 1 ? ` · ${set.name} tees` : '') + (COURSE.rolls && state.rolls ? ` · ${picksLabel(COURSE.rolls, state.rolls)}` : '');
+  $('cardSub').textContent = (afterHole ? `Hole ${state.holeIdx + 1} complete` : 'Scorecard') + (TEE_SETS.length > 1 && n < 2 ? ` · ${set.name} tees` : n > 1 ? ` · ${E.map(e => e.name).join(', ')}` : '') + (COURSE.rolls && state.rolls ? ` · ${picksLabel(COURSE.rolls, state.rolls)}` : '');
   $('cardTitle').textContent = last ? 'Round complete' : COURSE.name;
   const midHole = state.phase !== 'holed' && state.strokes > 0;
   if (pick != null) {
@@ -2376,13 +2425,14 @@ $('scTable').onclick = e => {
 function playHole(i) { if (state.phase !== 'holed' && state.strokes > 0) playLog.skip(state.holeIdx + 1, state.strokes); $('card').hidden = true; startHole(i); saveRound(); }
 $('cardNext').onclick = () => {
   if (cardState.pick != null) { playHole(cardState.pick); return; }
-  const nx = nextOpen(state.scores, state.holeIdx, HOLES.length);
-  if (nx < 0) { $('card').hidden = true; state.scores = []; state.rolls = null; openSetup(); } else playHole(nx);
+  const nx = nextOpen(doneNow(), state.holeIdx, HOLES.length);
+  if (nx < 0) { $('card').hidden = true; state.cards = state.cards.map(() => []); state.rolls = null; openSetup(); } else playHole(nx);
 };
 $('cardClose').onclick = () => { $('card').hidden = true; };
 $('btnCard').onclick = () => showCard(false);
 
 function startHole(i) {
+  if (nPlayers() > 1) { const f = firstWithout(i); setTurn(f >= 0 ? f : 0); if (chip) chip.draw(); }
   pics.cur = pics.last = null; pics.show = 'ahead';
   state.holeIdx = i; state.strokes = 0; state.rimDrop = null; state.tracks = []; state.previewAim = null;
   oldTracers.forEach(o => { scene.remove(o); o.geometry.dispose(); o.material.dispose(); }); oldTracers.length = 0;
@@ -2660,6 +2710,8 @@ function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); if (adaptR
 window.__advance = (sec, everyFrame) => { for (let i = 0; i < sec * 30; i++) { step(1 / 30); if (everyFrame && i % everyFrame === 0) { updateMirror(1 / 30); renderer.render(scene, camera); } } updateMirror(1 / 30); renderer.render(scene, camera); };
 window.__holePin = () => HOLE.pinPos.clone(); window.__nextLie = () => nextLie();
 window.__state = state; window.__startHole = i => startHole(i); window.__scene = scene; window.__camera = camera;
+// players (profiles): the line-up and a hole-out with a given score, for the headless checks (tools/profiles/check.mjs)
+window.__players = { profiles, startTurn, holeOutWith: n => { state.strokes = n; holeOut(); }, entryNow };
 
 function resize() { const w = stage.clientWidth, h = stage.clientHeight; fitW = w; fitH = h; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); resizeLines(); minimap.resize(); }
 // Fit the renderer to the screen. Phones (iOS especially) fire 'resize' on rotation before
@@ -2692,7 +2744,7 @@ const TEE_KEY = `vibegolf.course.${CID}.tee`;
 const ROUND_KEY = `vibegolf.course.${CID}.round`;
 function saveRound(holed = false) {
   if (!HOLE || state.phase === 'setup') return;
-  try { localStorage.setItem(ROUND_KEY, JSON.stringify(packRound({ courseId: CID, cond, windRoll, pinPick: state.pinPick, scores: state.scores, holeIdx: state.holeIdx, strokes: state.strokes, ball: [state.ball.x, state.ball.y, state.ball.z], lie: state.lie, holed, once: [...state.once], rolls: state.rolls || {} }))); } catch (e) { /* storage off */ }
+  try { localStorage.setItem(ROUND_KEY, JSON.stringify(packRound({ courseId: CID, cond, windRoll, pinPick: state.pinPick, scores: doneNow(), players: profiles.lineup ? profiles.lineup.entries : null, cards: state.cards, turn: state.turn, holeIdx: state.holeIdx, strokes: state.strokes, ball: [state.ball.x, state.ball.y, state.ball.z], lie: state.lie, holed, once: [...state.once], rolls: state.rolls || {} }))); } catch (e) { /* storage off */ }
 }
 function clearRound() { try { localStorage.removeItem(ROUND_KEY); } catch (e) { /* storage off */ } }
 function savedRound() { try { return readRound(localStorage.getItem(ROUND_KEY), { id: CID, holes: HOLES.length, teeIds: TEE_SETS.map(t => t.id) }); } catch (e) { return null; } }
@@ -2700,9 +2752,14 @@ function resumeRound(r) {
   Object.assign(cond, r.cond); cond.teeChosen = true;
   try { localStorage.setItem(TEE_KEY, cond.tee); } catch (e) { /* storage off */ }
   playLog.resume();
-  $('setup').hidden = true; windRoll = r.windRoll; state.scores = r.scores.slice(); state.pinPick = r.pinPick.slice(); state.once = new Set(r.once || []);
+  $('setup').hidden = true; windRoll = r.windRoll; state.pinPick = r.pinPick.slice(); state.once = new Set(r.once || []);
+  // the saved line-up comes back with the round (a player since removed from the device is dropped)
+  if (r.players) { profiles.startLineup(r.players); const ids = profiles.lineup.entries; state.cards = r.players.map((p, j) => r.cards[j].slice()).filter((c, j) => r.players[j].kind === 'guest' || profiles.get(r.players[j].id)); if (state.cards.length !== ids.length) state.cards = ids.map(() => r.scores.slice()); }
+  else state.cards = [r.scores.slice()];
   setRolls(checkPicks(COURSE.rolls, r.rolls) || rollPicks(COURSE.rolls));
-  startHole(r.holed ? nextOpen(r.scores, r.holeIdx, HOLES.length) : r.holeIdx); initAudio();
+  const resumeTurn = r.players ? Math.min(r.turn || 0, state.cards.length - 1) : 0;
+  startHole(r.holed ? nextOpen(doneNow(), r.holeIdx, HOLES.length) : r.holeIdx); initAudio();
+  if (!r.holed && nPlayers() > 1) { setTurn(resumeTurn); HOLE.tee = teeOf(HOLE); if (chip) chip.draw(); }
   if (r.holed) return;                       // holed out before leaving: the next hole from its tee
   const g = groundAt(r.ball[0], r.ball[2]);
   state.strokes = r.strokes;
@@ -2731,22 +2788,26 @@ function openSetup() {
   state.phase = 'setup'; state.flyT = 0;
   if (!state.rolls) setRolls(rollPicks(COURSE.rolls, window.__noVar ? () => 0 : Math.random));
   drawRolls();
-  const sugg = suggestTee(TEE_SETS, recentDrives());
+  // the tee: each player's own (profiles: pinned, from their drives, or from their level; Who's playing set it for a
+  // round of several, so the row is hidden then); with no profiles, the device's drives as before
+  const one = entryNow(), multi = nPlayers() > 1, pt = one ? teeFor(one, TEE_SETS, suggestTee) : null;
+  const sugg = pt ? { id: pt.id, guessed: !!pt.guessed, why: pt.why, median: pt.median } : suggestTee(TEE_SETS, recentDrives());
   let saved = null; try { saved = localStorage.getItem(TEE_KEY); } catch (e) { /* storage off */ }
-  if (!TEE_SETS.some(t => t.id === cond.tee) || !cond.teeChosen) cond.tee = TEE_SETS.some(t => t.id === saved) ? saved : sugg.id;
+  if (multi) { setTurn(0); cond.tee = (entryNow() && entryNow().tee) || sugg.id; }
+  else if (!TEE_SETS.some(t => t.id === cond.tee) || !cond.teeChosen) cond.tee = one && one.tee ? one.tee : one && one.tees !== 'suggested' ? sugg.id : TEE_SETS.some(t => t.id === saved) ? saved : sugg.id;
   if (!HOLE || state.holeIdx !== 0) { state.holeIdx = 0; buildHole(HOLES[0]); setupFlyover(); }
   for (const m of [aimRing, aimFill, restDot]) m.visible = false; previewArc.visible = false; ball.visible = false;
   $('suTitle').textContent = COURSE.name; $('suBlurb').textContent = COURSE.blurb || '';
   $('suAlt').textContent = COURSE.altFt ? `${COURSE.altFt.toLocaleString()} ft up: the ball carries a little farther here.` : '';
   const teesBox = $('suTees'); teesBox.innerHTML = '';
-  $('suTeeRow').hidden = TEE_SETS.length < 2;
+  $('suTeeRow').hidden = TEE_SETS.length < 2 || multi;
   for (const t of TEE_SETS) {
     const b = document.createElement('button'); b.className = 'suTee'; b.setAttribute('aria-pressed', String(cond.tee === t.id));
     b.innerHTML = `<i style="background:${t.color}"></i><b>${t.name}</b><span>${teeYards(HOLES, t.id).toLocaleString()} yd</span>${t.id === sugg.id ? '<em>Suggested</em>' : ''}`;
     b.onclick = () => { cond.tee = t.id; cond.teeChosen = true; openSetup(); };
     teesBox.appendChild(b);
   }
-  $('suTeeNote').textContent = sugg.guessed ? 'No drives saved yet, so this is a guess. Hit a few drivers on the range or the course and it will suggest from them.' : `From your recent drives (median ${sugg.median} yd).`;
+  $('suTeeNote').textContent = sugg.guessed ? 'No drives saved yet, so this is a guess. Hit a few drivers on the range or the course and it will suggest from them.' : sugg.why && !sugg.median ? `${one ? one.name + ': ' : ''}${sugg.why}.` : `${one ? one.name + ': f' : 'F'}rom ${one ? 'their' : 'your'} recent drives (median ${sugg.median} yd).`;
   const seg = (id, opts, key) => {
     const box = $(id); box.innerHTML = '';
     for (const [k, o] of Object.entries(opts)) { const b = document.createElement('button'); b.textContent = o.label; b.setAttribute('aria-pressed', String(cond[key] === k)); b.onclick = () => { cond[key] = k; openSetup(); }; box.appendChild(b); }
@@ -2764,7 +2825,7 @@ function openSetup() {
 $('suSig').onclick = () => { Object.assign(cond, COURSE.signature); openSetup(); };
 $('suGo').onclick = () => {
   try { localStorage.setItem(TEE_KEY, cond.tee); } catch (e) { /* storage off */ }
-  $('setup').hidden = true; windRoll = rollWind(cond); state.scores = []; state.once = new Set(); playLog.start();
+  $('setup').hidden = true; windRoll = rollWind(cond); state.cards = Array.from({ length: nPlayers() }, () => []); state.turn = 0; state.once = new Set(); playLog.start();
   state.pinPick = HOLES.map(h => (h.green && h.green.pins && !window.__noVar ? Math.floor(Math.random() * h.green.pins.length) : 0));
   startHole(0); initAudio();
 };
@@ -2772,6 +2833,18 @@ $('suGo').onclick = () => {
 /* ===================== boot ===================== */
 resize();
 $('cName').textContent = COURSE.name;
+// Who's playing (profiles): with more than one profile on the device, pick the players and their tees first; with
+// one, that profile plays (its tee, bag and hand); with none, as before. The name chip shows whose turn it is.
+chip = playerChip(document.querySelector('.hcClear'), { mode: 'turn' });
+if (needWhosPlaying() && !window.__soloCheck) {
+  const pick = await whosPlaying({ sub: `${COURSE.name} · ${HOLES.length} holes`, back: 'Courses', teeSets: TEE_SETS, suggestTee, start: 'Start round' });
+  if (!pick) { location.href = 'courses.html'; await new Promise(() => {}); }
+  profiles.startLineup(pick.entries); state.handicap = !!pick.handicap;
+} else if (profiles.current()) {
+  const e = profiles.current(); profiles.startLineup([e.kind === 'guest' ? { kind: 'guest', level: e.level, lefty: e.lefty } : { kind: 'profile', id: e.id }]);
+}
+state.cards = Array.from({ length: nPlayers() }, () => []);
+chip.draw();
 openSetup();
 renderPlan();
 requestAnimationFrame(t => { last = t; frame(t); });

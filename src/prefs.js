@@ -9,6 +9,8 @@
 // Left-handed: the picture bar mirrors the club from above and names shapes for a left-hander (a ball bending right
 // is his draw).
 // Detailed shot pictures: the picture bar's Simple/Detailed switch, the same for every mode.
+import { profiles } from './profiles.js';
+
 const KEY_TEST = 'vibegolf.testMode', KEY_LEFTY = 'vibegolf.lefty', KEY_DETAIL = 'vibegolf.pics.detail';
 const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } };
@@ -23,7 +25,10 @@ export function testMode() {
   return get(KEY_TEST) === '1';
 }
 export function setTestMode(on) { set(KEY_TEST, on ? '1' : '0'); }
-export function lefty() { return get(KEY_LEFTY) === '1'; }
-export function setLefty(on) { set(KEY_LEFTY, on ? '1' : '0'); }
-export function picsDetail() { return get(KEY_DETAIL) === '1'; }
-export function setPicsDetail(on) { set(KEY_DETAIL, on ? '1' : '0'); }
+// Per player since profiles (claude/brief-profiles-stage1.md): the hand and the shot view are the active player's (a
+// round's line-up turn, a guest at the tee, or the household's active profile, src/profiles.js). With no profile yet
+// they are the device's old switches, which the first profile inherits. Test mode stays with the device.
+export function lefty() { const p = profiles.current(); return p ? !!p.lefty : get(KEY_LEFTY) === '1'; }
+export function setLefty(on) { const p = profiles.current(); if (p && p.kind === 'profile') profiles.update(p.id, { lefty: on }); else if (!p) set(KEY_LEFTY, on ? '1' : '0'); }
+export function picsDetail() { const p = profiles.current(); return p && p.kind === 'profile' ? !!p.picsDetail : get(KEY_DETAIL) === '1'; }
+export function setPicsDetail(on) { const p = profiles.current(); if (p && p.kind === 'profile') profiles.update(p.id, { picsDetail: on }); else set(KEY_DETAIL, on ? '1' : '0'); }

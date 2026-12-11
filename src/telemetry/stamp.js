@@ -16,6 +16,8 @@
 //            than FAIR_MIN Bag shots with that club, no club, a game exempt from bag tracking, a partial swing asked
 //            for); 'seed' is reserved for the profiles' level-seeded numbers
 
+import { canonClub } from '../world/clubs.js';
+
 export const FAIR_MIN = 8;          // Bag shots with a club before its swings are judged
 export const FAIR_BAND = [0.1, 0.9]; // the middle 80%
 export const PARTIAL = 0.85;        // an ask under 85% of the club's typical carry is a partial swing: not judged
@@ -62,7 +64,8 @@ const median = a => quant(a, 0.5);
 // The Bag's shots: Practice Ground, live, flat and still (My game's practiceShots), the last 40 per club
 export function bagShots(shots, club, player = null) {
   const own = s => !player || !s.player || s.player === player;
-  return shots.filter(s => s.club === club && s.practice && s.live !== false && s.result && isFinite(s.result.carry) && !s.result.cond && s.ball && isFinite(s.ball.Speed) && own(s)).slice(-40);
+  const c = canonClub(club);
+  return shots.filter(s => canonClub(s.club) === c && !s.guest && s.practice && s.live !== false && s.result && isFinite(s.result.carry) && !s.result.cond && s.ball && isFinite(s.ball.Speed) && own(s)).slice(-40);
 }
 // a club's normal swing for this player: the middle 80% of ball speed and carry, and the typical carry
 export function bandOf(shots, club, player = null) {

@@ -5,6 +5,7 @@
 
 const DEG = Math.PI / 180;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+import { fillClubTable } from '../world/clubs.js';
 const fmt = (v, d = 1) => (Math.abs(v) < 0.05 ? 0 : v).toFixed(d);
 
 // Tour-average smash factor and attack angle per club (TrackMan PGA Tour averages; the wedges below PW as in
@@ -15,6 +16,7 @@ export const CLUB_DELIVERY = {
   '8i': { smash: 1.31, aoa: -4.5 }, '9i': { smash: 1.28, aoa: -4.7 }, PW: { smash: 1.23, aoa: -5.0 },
   GW: { smash: 1.19, aoa: -5.0 }, SW: { smash: 1.15, aoa: -5.0 }, LW: { smash: 1.12, aoa: -5.0 },
 };
+fillClubTable(CLUB_DELIVERY); // every club in the full list (src/world/clubs.js), the old ids kept
 
 // Rough D-plane inverse: start direction is mostly face, curvature follows face-to-path.
 // Used when a shot arrives without club data (or for slider-set simulated shots).

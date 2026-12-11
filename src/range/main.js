@@ -22,6 +22,9 @@ import { skillMetrics } from '../coach/skills.js';
 import { DEFAULT as COND0, normalize as normCond, isSet as condSet, lieSet, windSet, applyLie, envOf, refEnv, windOf, stamp as condStamp, surfaceName } from './conditions.js';
 import { createBay } from './bay.js';
 import { createCondUI } from './cond-ui.js';
+import { profiles } from '../profiles.js';
+import { carryOf as playerCarry, bagOf } from '../players.js';
+import { playerChip } from '../players-ui.js';
 
 THREE.ColorManagement.legacyMode = false; // hex colours below are sRGB
 /* ===================== world (shared with the mini games) ===================== */
@@ -782,19 +785,17 @@ picsEl.addEventListener('click', e => {
 picsEl.addEventListener('wheel', e => { if (!e.target.closest('.pv-past')) return; e.preventDefault(); const n = mineRows().length; pics.from = Math.max(0, Math.min(Math.max(0, n - SP.PAST.rows), pics.from + Math.sign(e.deltaY))); renderPics(); }, { passive: false });
 // the club label: green when a swing is taken now, amber while setting up or with the R10 link down (a tap says why);
 // a tap chooses the club from a strip of the bag with each club's typical carry (My game's Bag, else stock)
-const stockCarry = new Map();
-function typicalCarry(i) {
-  const row = bagStats(recorder.shots).find(b => b.club === CLUBS[i].id);
-  if (row && row.enough && row.carry) return Math.round(row.carry);
-  if (!stockCarry.has(i)) stockCarry.set(i, Math.round(carryOf(toolBall(CLUBS[i], 1, 0, { traj: 'normal' }), { tempF: 72, altFt: 0 })));
-  return stockCarry.get(i);
-}
+// the typical carry: the player's own (src/distances.js: their level's estimate blended toward their own shots,
+// fully theirs at 8 shots with a club), else stock with nobody
+function typicalCarry(i) { return Math.round(playerCarry(profiles.current(), CLUBS[i].id).carry); }
+// the strip shows only the hitting player's bag
+const bagIdx = () => bagOf(profiles.current()).map(id => CLUBS.findIndex(c => c.id === id)).filter(i => i >= 0);
 function closeClubStrip() { $('clubStrip').hidden = true; }
 function clubTap() {
   if (!tool.on && !launchMonitor.live) { toast('The R10 isn’t connected: connect it to swing'); $('lmBtn').click(); return; }
   const el = $('clubStrip');
   if (!el.hidden) { closeClubStrip(); return; }
-  el.innerHTML = CLUBS.map((c, i) => `<button type="button" data-i="${i}" aria-pressed="${i === state.club}"><b>${c.id}</b><span>${typicalCarry(i)}</span></button>`).join('');
+  el.innerHTML = bagIdx().map(i => `<button type="button" data-i="${i}" aria-pressed="${i === state.club}"><b>${CLUBS[i].id}</b><span>${typicalCarry(i)}</span></button>`).join('');
   el.hidden = false;
 }
 $('clubStrip').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (state.phase === 'idle' || state.phase === 'setup') { loadClub(+b.dataset.i); tool.setClub(+b.dataset.i); } closeClubStrip(); renderPics(); });
@@ -803,6 +804,21 @@ $('exactGroup').hidden = !testMode(); // the exact numbers only steer simulated 
 $('picsDetail').onclick = e => { pics.detail = !pics.detail; setPicsDetail(pics.detail); e.currentTarget.setAttribute('aria-pressed', String(pics.detail)); if (!pics.detail && pics.sel >= 0) selectShot(state.shots.length - 1); renderPics(); };
 launchMonitor.addEventListener('status', () => renderPics());
 window.__pics = { pics, render: renderPics, select: selectShot }; // test hook
+// Who is hitting (profiles): the name chip in the top bar opens "Who's hitting?"; a switch swaps the bag, the hand,
+// the shot view and whose numbers the next shot counts toward (the recorder reads the active player as it records)
+function playerChanged() {
+  const bag = bagIdx();
+  if (bag.length && !bag.includes(state.club)) { // the nearest club of the new bag by carry
+    const want = CLUBS[state.club].Speed, best = bag.reduce((a, i) => (Math.abs(CLUBS[i].Speed - want) < Math.abs(CLUBS[a].Speed - want) ? i : a), bag[0]);
+    if (state.phase === 'idle' || state.phase === 'setup') { loadClub(best); if (tool) tool.setClub(best); }
+  }
+  pics.detail = picsDetail(); $('picsDetail').setAttribute('aria-pressed', String(pics.detail));
+  launchMonitor.setPlayer({ handed: lefty() ? 'LH' : 'RH' });
+  closeClubStrip(); renderPics();
+}
+launchMonitor.setPlayer({ handed: lefty() ? 'LH' : 'RH' });
+playerChip(document.querySelector('#top .brand'), { mode: 'switch', onPick: playerChanged });
+window.__players = { profiles, playerChanged };
 pics.ok = true;
 
 /* ===================== practice modes: Range, Coaching, Short game ===================== */

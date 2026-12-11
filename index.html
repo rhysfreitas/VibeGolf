@@ -35,20 +35,23 @@
 html, body { height: 100%; }
 [hidden] { display: none !important; }
 body { margin: 0; background: #101c22; color: var(--bone); font-family: var(--f-body); -webkit-font-smoothing: antialiased; }
-body::before { content: ""; position: fixed; inset: 0; background: linear-gradient(90deg, rgba(10,18,22,0.82) 0%, rgba(10,18,22,0.55) 38%, rgba(10,18,22,0) 70%); pointer-events: none; }
+body::before { content: ""; position: fixed; inset: 0; background: linear-gradient(90deg, rgba(10,18,22,0.86) 0%, rgba(10,18,22,0.6) 60%, rgba(10,18,22,0.25) 100%); pointer-events: none; }
 .glass { background: var(--glass); border: 1px solid var(--line); border-radius: 12px; backdrop-filter: blur(10px) saturate(1.2); -webkit-backdrop-filter: blur(10px) saturate(1.2); }
 :focus-visible { outline: 2px solid var(--flag); outline-offset: 3px; }
-main { position: relative; min-height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 28px; max-width: 520px; padding-block: calc(env(safe-area-inset-top, 0px) + 72px) calc(env(safe-area-inset-bottom, 0px) + 40px); padding-left: max(32px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
+main { position: relative; min-height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 18px; max-width: 980px; padding-block: calc(env(safe-area-inset-top, 0px) + 64px) calc(env(safe-area-inset-bottom, 0px) + 16px); padding-left: max(32px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
 header { display: flex; flex-direction: column; gap: 6px; }
-h1 { margin: 0; font-family: var(--f-title); font-weight: 700; font-size: clamp(48px, 9vw, 76px); line-height: 0.92; letter-spacing: 0.02em; text-wrap: balance; }
+h1 { margin: 0; font-family: var(--f-title); font-weight: 700; font-size: clamp(44px, 7vw, 64px); line-height: 0.92; letter-spacing: 0.02em; text-wrap: balance; }
 .tagline { margin: 0; font-family: var(--f-data); font-size: 15px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--mist); }
-nav { display: flex; flex-direction: column; gap: 10px; }
-.mode { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 14px; align-items: center; padding: 10px; text-decoration: none; color: inherit; transition: background .15s ease, transform .15s ease, border-color .15s ease; }
-a.mode:hover { background: var(--glass-hi); border-color: rgba(245,197,66,0.5); transform: translateX(3px); }
-.thumb { width: 112px; aspect-ratio: 16 / 10; max-width: 100%; border-radius: 8px; background: #22343c center / cover no-repeat; }
-.mode h2 { margin: 0; font-family: var(--f-title); font-weight: 700; font-size: 26px; line-height: 1; letter-spacing: 0.02em; }
-.mode p { margin: 4px 0 0; font-size: 13.5px; line-height: 1.4; color: #d3dde0; }
-.mode .meta { display: block; margin-top: 6px; font-family: var(--f-data); font-size: 12.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--flag); }
+nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.mode { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 11px; align-items: center; padding: 9px; text-decoration: none; color: inherit; transition: background .15s ease, transform .15s ease, border-color .15s ease; }
+a.mode:hover { background: var(--glass-hi); border-color: rgba(245,197,66,0.5); transform: translateY(-2px); }
+.thumb { width: 84px; aspect-ratio: 14 / 9; max-width: 100%; border-radius: 8px; background: #22343c center / cover no-repeat; }
+.mode h2 { margin: 0; font-family: var(--f-title); font-weight: 700; font-size: 21px; line-height: 1; letter-spacing: 0.02em; }
+.mode p { margin: 3px 0 0; font-size: 11.5px; line-height: 1.3; color: #d3dde0; }
+.thumb.players { display: grid; place-items: center; background: linear-gradient(135deg, #1f3a4a, #0d161c); }
+.thumb.players .avs { display: flex; } .thumb.players .pl-av { width: 26px; height: 26px; font-size: 13px; box-shadow: 0 0 0 2px #15262e; } .thumb.players .pl-av + .pl-av { margin-left: -7px; }
+a.mode.mine { border-color: rgba(245,197,66,0.45); }
+.mode .meta { display: block; margin-top: 4px; font-family: var(--f-data); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--flag); }
 .mode.soon { opacity: 0.72; }
 .mode.soon .meta { color: var(--mist); }
 .thumb.online { display: grid; place-items: center; background: linear-gradient(135deg, #1f3a4a, #0d161c); }
@@ -66,9 +69,12 @@ a.mode:hover { background: var(--glass-hi); border-color: rgba(245,197,66,0.5); 
 .keep-note { font-size: 13px; color: var(--mist); }
 footer { font-family: var(--f-data); font-size: 12px; letter-spacing: 0.08em; color: var(--mist); }
 footer kbd { font-family: inherit; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+@media (max-width: 900px) and (orientation: landscape) { main { padding-top: calc(env(safe-area-inset-top, 0px) + 22px); gap: 14px; } h1 { font-size: 44px; } }
+@media (max-width: 700px) and (orientation: landscape) { .mode { grid-template-columns: 64px minmax(0, 1fr); gap: 8px; padding: 7px; } .thumb { width: 64px; } .mode h2 { font-size: 18px; } .mode p { display: none; } }
 @media (max-width: 560px) {
   body::before { background: linear-gradient(180deg, rgba(10,18,22,0.35) 0%, rgba(10,18,22,0.8) 55%); }
   main { justify-content: flex-end; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  nav { grid-template-columns: 1fr; }
   .mode { grid-template-columns: 88px minmax(0, 1fr); }
   .thumb { width: 88px; }
   .mode h2 { font-size: 23px; }
@@ -84,6 +90,7 @@ footer kbd { font-family: inherit; border: 1px solid var(--line); border-radius:
 .sw-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; cursor: pointer; }
 .sw-row b { display: block; font: 600 14px/1.2 var(--f-data); letter-spacing: .04em; }
 .sw-row small { display: block; color: var(--mist); font-size: 12px; line-height: 1.35; margin-top: 2px; }
+.set-note { margin: 0; font-size: 12.5px; color: var(--mist); line-height: 1.4; } .set-note a { color: var(--bone); }
 .sw-row input { width: 20px; height: 20px; accent-color: var(--flag); flex: none; }
 </style>
 <link rel="stylesheet" href="styles/shared.css">
@@ -95,10 +102,11 @@ footer kbd { font-family: inherit; border: 1px solid var(--line); border-radius:
 </div>
 <aside id="settings" class="glass" hidden aria-label="Settings">
   <h2>Settings <button class="x" id="setX" aria-label="Close">×</button></h2>
+  <p class="set-note" id="setNote" hidden>Each player's hand and shot view are in <a href="my-game.html#profile">My game › Profile</a>.</p>
   <label class="sw-row"><span><b>Test mode</b><small>Simulated swings: the shot tool and its aim line on every screen. Off, the game takes only your R10's shots.</small></span><input type="checkbox" id="setTest"></label>
-  <label class="sw-row"><span><b>Left-handed</b><small>The shot pictures show your club from your side and name your draws and fades.</small></span><input type="checkbox" id="setLefty"></label>
+  <label class="sw-row" id="rowLefty"><span><b>Left-handed</b><small>The shot pictures show your club from your side and name your draws and fades.</small></span><input type="checkbox" id="setLefty"></label>
   <label class="sw-row"><span><b>Share play data</b><small>Your shots, game results and round scores, used to tune the games and courses. Kept on this device for now; when VibeGolf has a server it uploads them, never with your name.</small></span><input type="checkbox" id="setShare"></label>
-  <label class="sw-row"><span><b>Detailed shot pictures</b><small>Adds the club from above (path, face, start), attack, smash, spin axis, landing angle and this club's last shots. Also on each play screen's Settings.</small></span><input type="checkbox" id="setDetail"></label>
+  <label class="sw-row" id="rowDetail"><span><b>Detailed shot pictures</b><small>Adds the club from above (path, face, start), attack, smash, spin axis, landing angle and this club's last shots. Also on each play screen's Settings.</small></span><input type="checkbox" id="setDetail"></label>
 </aside>
 <main>
   <header>
@@ -108,19 +116,23 @@ footer kbd { font-family: inherit; border: 1px solid var(--line); border-radius:
   <nav aria-label="Modes">
     <a class="mode glass" href="practice.html">
       <span class="thumb" style="background-image:url(assets/thumb-practice.jpg)" role="img" aria-label="A floodlit driving range at night with a big screen and a city skyline"></span>
-      <span><h2>Practice Ground</h2><p>A floodlit campus at night: the range, coaching in the Swing Lab, and soon the short game.</p><span class="meta">Range · Coaching</span></span>
+      <span><h2>Practice Ground</h2><p>Range, coaching, short game and putting.</p><span class="meta">Range · Coaching</span></span>
     </a>
     <a class="mode glass" href="courses.html">
       <span class="thumb" style="background-image:url(assets/thumb-home-golf.jpg)" role="img" aria-label="Four courses side by side: floating islands over the clouds, a glacier under the aurora, a red-rock canyon under an arch, a turquoise bay of limestone islands"></span>
-      <span><h2>Play Golf</h2><p>Pick a course: islands over the clouds, a glacier under the aurora, a ring in space and more.</p><span class="meta">13 courses · 117 holes</span></span>
+      <span><h2>Play Golf</h2><p>Islands over the clouds, a glacier, a ring in space.</p><span class="meta">13 courses</span></span>
     </a>
     <a class="mode glass" href="games.html">
       <span class="thumb" style="background-image:url(assets/thumb-home-games.jpg)" role="img" aria-label="Four mini games side by side: a spaceship launch bay, a zombie at night, a carnival shooting gallery, toy bowling pins"></span>
-      <span><h2>Mini games</h2><p>Seven games are ready, from Shape It to Golf Bowling. One more is on the way.</p><span class="meta">7 of 8 ready</span></span>
+      <span><h2>Mini games</h2><p>From Shape It to Golf Bowling.</p><span class="meta">7 of 8 ready</span></span>
+    </a>
+    <a class="mode glass mine" href="my-game.html" id="myGameTile">
+      <span class="thumb players" role="img" aria-label="The players on this device" id="myGameAvs"><svg viewBox="0 0 160 90" width="70%" aria-hidden="true"><g stroke-linecap="round" stroke-width="9"><path d="M24 76V58M50 76V48M76 76V40M102 76V30M128 76V22" stroke="rgba(242,239,230,0.35)"/><path d="M76 76V40" stroke="#f5c542"/></g></svg></span>
+      <span><h2>My game</h2><p>Players, bags and everyone's numbers.</p><span class="meta" id="myGameMeta">Your numbers</span></span>
     </a>
     <a class="mode glass" href="online.html">
       <span class="thumb online" role="img" aria-label="Friends linked up online"><svg viewBox="0 0 64 40" width="56" height="35" aria-hidden="true"><circle cx="20" cy="14" r="6" fill="#6ee38a"/><path d="M9 33c1-7 6-11 11-11s10 4 11 11" fill="#6ee38a"/><circle cx="44" cy="14" r="6" fill="#f5c542"/><path d="M33 33c1-7 6-11 11-11s10 4 11 11" fill="#f5c542"/><path d="M27 9q5-5 10 0" fill="none" stroke="#cfe2ea" stroke-width="2" stroke-linecap="round"/></svg></span>
-      <span><h2>Online</h2><p>Link up with your friends in a lobby and play together.</p><span class="meta">Coming soon</span></span>
+      <span><h2>Online</h2><p>Link up with friends in a lobby.</p><span class="meta">Coming soon</span></span>
     </a>
   </nav>
   <div class="install">
@@ -147,6 +159,21 @@ footer kbd { font-family: inherit; border: 1px solid var(--line); border-radius:
   $('setTest').checked = testMode(); $('setTest').onchange = e => setTestMode(e.target.checked);
   $('setLefty').checked = lefty(); $('setLefty').onchange = e => setLefty(e.target.checked);
   $('setDetail').checked = picsDetail(); $('setDetail').onchange = e => setPicsDetail(e.target.checked);
+</script>
+<script type="module">
+  // Players (src/profiles.js): the active-player chip in the top bar, the My game tile's faces. With profiles, the hand
+  // and the shot view are each player's (My game > Profile), so the Settings sheet drops those two switches.
+  import { profiles } from './src/profiles.js';
+  import { playerChip, avatar } from './src/players-ui.js';
+  const $ = id => document.getElementById(id);
+  playerChip($('topbar'), { mode: 'switch' });
+  const draw = () => {
+    const P = profiles.players, has = P.length > 0;
+    $('rowLefty').hidden = $('rowDetail').hidden = has; $('setNote').hidden = !has;
+    if (has) $('myGameAvs').innerHTML = `<span class="avs">${P.slice(0, 3).map(p => avatar({ kind: 'profile', ...p })).join('')}</span>`;
+    $('myGameMeta').textContent = has ? `${P.length} player${P.length === 1 ? '' : 's'}` : 'Add your profile';
+  };
+  profiles.onChange(draw); draw();
 </script>
 <script type="module">
   // Share play data (src/telemetry/player.js): on by default; every upload sink respects it

@@ -95,6 +95,11 @@
 <script src="vendor/three-r147/lines/LineSegments2.js"></script>
 <script src="vendor/three-r147/lines/Line2.js"></script>
 <script type="module" src="src/putting/main.js"></script>
+<script type="module">
+  // who is hitting (profiles): the name chip opens "Who's hitting?"; the recorder files each shot under that player
+  import { playerChip } from './src/players-ui.js';
+  playerChip(document.querySelector('#top .brand'), { mode: 'switch' });
+</script>
 <script type="module" src="src/app.js"></script>
 </body>
 </html>

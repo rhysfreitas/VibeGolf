@@ -1,0 +1,114 @@
+// Headless checks for the players screens (claude/brief-profiles-stage1.md), served straight from the repo:
+// the home grid with the chip, My game's Profile and Bag tabs, New player, Who's playing (a course and a mini game),
+// and Who's hitting on the range, at 844×390, 667×375 and desktop. Screenshots to tools/profiles/out/, and a line per
+// screen saying whether anything overflows the window.
+//   node tools/profiles/check.mjs [--only=home,mygame,new,whos,range,course,game] [--sizes=844x390,667x375,1280x800]
+import { createRequire } from 'module';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const OUT = path.join(REPO, 'tools/profiles/out'); fs.mkdirSync(OUT, { recursive: true });
+const arg = (k, d) => { const a = process.argv.find(x => x.startsWith(`--${k}=`)); return a ? a.split('=')[1] : d; };
+const ONLY = arg('only', 'home,mygame,new,whos,range').split(',');
+const SIZES = arg('sizes', '844x390,667x375,1280x800').split(',').map(s => s.split('x').map(Number));
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+
+// a household of three, with some range shots for Rhys (the old device shots) so the Bag has numbers
+const SEED = () => {
+  const now = Date.now(), H = { v: 1, active: 'p-rhys', updated: now, profiles: [
+    { id: 'p-rhys', name: 'Rhys', level: 'long', lefty: false, picsDetail: true, tees: 'suggested', bag: ['DR', '3W', '3H', '4i', '5i', '6i', '7i', '8i', '9i', 'PW', '52°', '56°', '60°'], created: now, updated: now },
+    { id: 'p-sam', name: 'Sam', level: 'average', lefty: true, picsDetail: false, tees: 'suggested', bag: ['DR', '3W', '5W', '4H', '5H', '6i', '7i', '8i', '9i', 'PW', '52°', '56°', '60°'], created: now, updated: now },
+    { id: 'p-mia', name: 'Mia', level: 'junior', lefty: false, picsDetail: false, tees: 2, bag: ['DR', '5W', '5H', '6i', '7i', '8i', '9i', 'PW', '56°'], created: now, updated: now }] };
+  localStorage.setItem('vibegolf.players.v1', JSON.stringify(H));
+  const C = { DR: 248, '3W': 226, '3H': 208, '4i': 196, '5i': 186, '6i': 175, '7i': 163, '8i': 151, '9i': 139, PW: 126 };
+  const shots = []; let k = 0;
+  for (const [club, c] of Object.entries(C)) for (let i = 0; i < (club === '9i' ? 3 : 10); i++) shots.push({ id: `s1.${++k}`, t: now - 1e6 + k, club: club === '3H' ? 'HY' : club, mode: 'range', practice: true, live: true, player: 'p-rhys', ball: { Speed: 120, VLA: 16, TotalSpin: 7000 }, result: { carry: c + (i % 5 - 2) * 3, total: c + 8, offline: (i % 3 - 1) * 4 } });
+  localStorage.setItem('vibegolf.sessions.v1', JSON.stringify({ v: 1, sessions: [{ id: 's1', start: now - 1e6, mode: 'range', page: 'range', shots }] }));
+};
+
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+async function open(url, [w, h], { seed = true, empty = false } = {}) {
+  const pg = await b.newPage({ viewport: { width: w, height: h } }); pg.setDefaultTimeout(600000);
+  const errs = []; pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
+  await pg.route('**/*', r => {
+    const u = new URL(r.request().url());
+    if (u.hostname !== 'vibegolf.local') return r.fulfill({ body: '', contentType: 'text/css' });
+    const f = path.join(REPO, decodeURIComponent(u.pathname));
+    try { return r.fulfill({ body: fs.readFileSync(f), contentType: MIME[path.extname(f)] || 'application/octet-stream' }); } catch (e) { return r.fulfill({ status: 404, body: '' }); }
+  });
+  await pg.addInitScript(([s, e]) => { window.__lowq = true; window.__noVar = true; if (!sessionStorage.getItem('seeded')) { localStorage.clear(); sessionStorage.setItem('seeded', '1'); if (s && !e) (0, eval)(`(${s})()`); } }, [seed ? SEED.toString() : null, empty]);
+  await pg.goto(`http://vibegolf.local/${url}`); await pg.waitForTimeout(1200);
+  return { pg, errs };
+}
+// does anything stick out of the window (a scroll bar, or an element past the edges)?
+const overflow = pg => pg.evaluate(() => {
+  const W = innerWidth, H = innerHeight, bad = [];
+  for (const el of document.querySelectorAll('.pl-screen *, .pl-sheet *, nav *, #topbar *, .pf *, .pf-bagWrap *, header *')) {
+    const r = el.getBoundingClientRect(); if (!r.width || getComputedStyle(el).visibility === 'hidden') continue;
+    if (r.right > W + 1 || r.left < -1) bad.push(`${el.tagName.toLowerCase()}.${el.className}`.slice(0, 50));
+  }
+  const scr = document.querySelector('.pl-screen'); const sc = scr ? scr.scrollHeight > scr.clientHeight + 1 : document.documentElement.scrollHeight > H + 1;
+  return { bad: [...new Set(bad)].slice(0, 6), scrolls: sc };
+});
+const shot = async (pg, name, size) => { const f = path.join(OUT, `${name}-${size.join('x')}.png`); await pg.screenshot({ path: f }); const o = await overflow(pg); console.log(`${name} ${size.join('x')}: ${o.bad.length ? 'OVERFLOW ' + o.bad.join(', ') : 'fits'}${o.scrolls ? ' (scrolls)' : ''}`); return f; };
+
+for (const size of SIZES) {
+  if (ONLY.includes('home')) { const { pg, errs } = await open('index.html', size); await shot(pg, 'home', size); await pg.click('.pl-chip'); await pg.waitForTimeout(200); await shot(pg, 'home-hitting', size); if (errs.length) console.log('  errors:', errs.join(' | ')); await pg.close(); }
+  if (ONLY.includes('mygame')) {
+    const { pg, errs } = await open('my-game.html#profile', size); await shot(pg, 'mygame-profile', size);
+    await pg.click('#tBag'); await pg.waitForTimeout(300); await shot(pg, 'mygame-bag', size);
+    if (errs.length) console.log('  errors:', errs.join(' | ')); await pg.close();
+    const e2 = await open('my-game.html', size, { empty: true }); await shot(e2.pg, 'mygame-empty', size); await e2.pg.close();
+  }
+  if (ONLY.includes('new')) {
+    const { pg, errs } = await open('my-game.html#new', size); await pg.waitForTimeout(300); await pg.fill('#plName', 'Dad'); await shot(pg, 'new-player', size);
+    await pg.click('.pl-level[data-act="lv:short"]'); await pg.click('[data-act="next"]'); await pg.waitForTimeout(200); await shot(pg, 'new-bag', size);
+    await pg.click('[data-act="done"]'); await pg.waitForTimeout(200);
+    console.log('  players now:', await pg.evaluate(() => JSON.parse(localStorage.getItem('vibegolf.players.v1')).profiles.map(p => `${p.name}:${p.level}:${p.bag.length}`).join(' ')));
+    if (errs.length) console.log('  errors:', errs.join(' | ')); await pg.close();
+  }
+  if (ONLY.includes('whos')) {
+    const { pg, errs } = await open('index.html', size);
+    await pg.evaluate(async () => { const m = await import('./src/players-ui.js'); window.__wp = m.whosPlaying({ sub: 'The Aerie · 9 holes', back: 'Courses', teeSets: [{ id: 'hawk', name: 'Hawk', color: '#2b2b2b', minDrive: 250 }, { id: 'swift', name: 'Swift', color: '#3a7bd5', minDrive: 210 }, { id: 'wren', name: 'Wren', color: '#e8e8e8', minDrive: 170 }, { id: 'finch', name: 'Finch', color: '#d64545', minDrive: 0 }], suggestTee: (await import('./src/course/conditions.js')).suggestTee, start: 'Start round' }); });
+    await pg.waitForTimeout(200); await pg.click('[data-act="tog:p-sam"]'); await pg.click('[data-act="guest"]'); await pg.waitForTimeout(150);
+    await shot(pg, 'whos-playing', size);
+    if (errs.length) console.log('  errors:', errs.join(' | ')); await pg.close();
+  }
+  if (ONLY.includes('range')) {
+    const { pg, errs } = await open('range.html?mode=range', size); await pg.waitForTimeout(4000);
+    await shot(pg, 'range', size);
+    await pg.evaluate(() => document.querySelector('.pl-chip').click()); await pg.waitForTimeout(300); await shot(pg, 'range-hitting', size);
+    await pg.evaluate(() => document.querySelector('.pl-sheet [data-act="p:p-mia"]').click()); await pg.waitForTimeout(300);
+    console.log('  after picking Mia:', JSON.stringify(await pg.evaluate(() => { __pics.render(); return { who: __players.profiles.current().name, strip: (() => { document.querySelector('#clubStrip').hidden = true; __players.playerChanged(); return 'ok'; })() }; })));
+    if (errs.length) console.log('  errors:', errs.join(' | ')); await pg.close();
+  }
+  if (ONLY.includes('course')) {
+    // two players on the Aerie: Who's playing, the setup, a hole for each (the second from their own tee), the card
+    const { pg, errs } = await open('course.html?c=aerie&recsim=1', size); await pg.waitForTimeout(3000);
+    await shot(pg, 'course-whos', size);
+    await pg.click('[data-act="tog:p-sam"]'); await pg.click('[data-act="tee:1"]'); await pg.click('[data-act="go"]'); await pg.waitForTimeout(1500);
+    await pg.evaluate(() => document.querySelector('#suGo').click()); await pg.waitForTimeout(1500);
+    await pg.evaluate(() => document.querySelector('#skip').click()); await pg.waitForTimeout(1500);
+    await shot(pg, 'course-p1', size);
+    const t1 = await pg.evaluate(() => ({ who: __players.entryNow().name, tee: __state.ball.toArray().map(v => Math.round(v)) }));
+    await pg.evaluate(() => __players.holeOutWith(4)); await pg.waitForTimeout(3200);
+    await shot(pg, 'course-p2', size);
+    const t2 = await pg.evaluate(() => ({ who: __players.entryNow().name, tee: __state.ball.toArray().map(v => Math.round(v)), cards: __state.cards }));
+    await pg.evaluate(() => __players.holeOutWith(5)); await pg.waitForTimeout(3200);
+    await shot(pg, 'course-card', size);
+    const t3 = await pg.evaluate(() => ({ cardOpen: !document.querySelector('#card').hidden, next: document.querySelector('#cardNext').textContent, holes: JSON.parse(localStorage.getItem('vibegolf.sessions.v1')).sessions.flatMap(x => x.rounds || []).filter(r => r.kind === 'hole').map(r => `${r.player}:${r.score}:${r.tee}:${r.rid.split('.').pop()}`) }));
+    console.log('  turn 1', JSON.stringify(t1), '\n  turn 2', JSON.stringify(t2), '\n  after', JSON.stringify(t3));
+    if (errs.length) console.log('  errors:', errs.join(' | ')); await pg.close();
+  }
+  if (ONLY.includes('game')) {
+    // two players and a guest in Shape It: Who's playing, the kit's start screen (names read-only), turns stamped per seat
+    const { pg, errs } = await open('shape-it.html?recsim=1', size); await pg.waitForTimeout(2500);
+    await pg.click('[data-act="tog:p-sam"]'); await pg.click('[data-act="guest"]'); await pg.click('[data-act="go"]'); await pg.waitForTimeout(600);
+    await shot(pg, 'game-start', size);
+    console.log('  roster:', await pg.evaluate(() => [...document.querySelectorAll('.mg-pl input')].map(i => `${i.value}${i.readOnly ? '(ro)' : ''}`).join(' ')));
+    if (errs.length) console.log('  errors:', errs.join(' | ')); await pg.close();
+  }
+}
+await b.close();
