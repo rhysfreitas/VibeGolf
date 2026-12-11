@@ -484,7 +484,7 @@ function lureBeep(secs) { for (let i = 0; i < secs * 2; i++) kit.sfx.tone(1100 +
 function blastHere(S, at, rM, { traps = true, cause = 'blast', nuke = false, small = false } = {}) {
   const run = G.run;
   const res = run.blast({ x: at.x, z: at.z }, rM, S.from, { traps, cause, sure: nuke });
-  FX.explosion(at, rM, nuke ? { nuke: true } : S.ball === 'standard' ? {} : { sparks: [S.B.color, 0xffb040], ring: new THREE.Color(S.B.color).lerp(new THREE.Color(0xffffff), 0.4).getHex() });
+  FX.explosion(at, rM, nuke ? { nuke: true } : S.ball === 'standard' ? {} : { sparks: [S.B.color, 0xffb040], color: new THREE.Color(S.B.color).lerp(new THREE.Color(0xffb050), 0.45).getHex(), ring: new THREE.Color(S.B.color).lerp(new THREE.Color(0xffffff), 0.4).getHex() }); // the blast in the ball's colour, like its sleeve and tracer
   if (nuke) { Z.flash.style.transition = 'none'; Z.flash.style.background = 'rgba(255,240,200,0.9)'; Z.flash.style.opacity = 0.9; requestAnimationFrame(() => { Z.flash.style.transition = 'opacity 1.6s'; Z.flash.style.opacity = 0; setTimeout(() => { Z.flash.style.background = ''; }, 1700); }); burst({ len: 3, freq: 60, q: 0.7, vol: 0.9, type: 'lowpass' }); }
   else if (!small) kit.sfx.boom(); else burst({ len: 0.25, freq: 600, q: 1, vol: 0.3, type: 'lowpass' });
   for (const f of res.fired) fireTrap(f);
@@ -797,7 +797,7 @@ function handle(ev) {
       countKills(e.kills); floatPts(e.pts); syncStats();
     } else if (e.type === 'mine' || e.type === 'lure') {
       const at = new V3(e.zone.x, P.floorAt(e.zone.x, e.zone.z), e.zone.z);
-      FX.explosion(at, e.zone.r, e.type === 'lure' ? { sparks: [0x7aff6a, 0xffb040], ring: 0xb8ffb0 } : {}); kit.sfx.boom();
+      FX.explosion(at, e.zone.r, (c => ({ sparks: [c, 0xffb040], ring: new THREE.Color(c).lerp(new THREE.Color(0xffffff), 0.4).getHex() }))(new THREE.Color(BALLS[e.type === 'lure' ? 'lure' : 'mine'].color).getHex())); kit.sfx.boom();
       handleTrapKills(e, at, e.zone.r); countKills(e.kills); if (e.pts) { floatPts(e.pts); syncStats(); }
       if (e.kills.length >= 3) kit.splash(`${e.type === 'mine' ? 'MINE' : 'LURE'} · ${e.kills.length} DOWN`, { gold: true, sub: `+${e.pts}` });
     } else if (e.type === 'sentryShot') { FX.sentryShot(e.zone, e.z); burst({ len: 0.09, freq: 2600, q: 3, vol: 0.14, pan: (Math.random() - 0.5) * 0.6 }); }

@@ -9,6 +9,7 @@
 // the ball display switches; you arrive at an item facing it and Buy is a separate tap.
 
 import { BALLS, PERKS, ballLabel } from './balls.js';
+import { iconSVG } from './ball-icons.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -19,16 +20,34 @@ export function createShopUI({ onSelect = () => {}, onBuy = () => {}, onBack = (
   const card = document.createElement('div'); card.className = 'zg-shop glass'; card.hidden = true;
   let lastBalls = '', lastPerks = '';
 
+  // Rhys (10 December 2026, with a photo of a sleeve of three): each slot a ball sleeve: a dark box with our own
+  // print, a die-cut window showing the balls you have left stacked in it, the ball's name and an icon medallion in
+  // its colour. The colour and icon are the ball's everywhere (the range machine, the tracer, the effect).
+  // A ball fired pops up out of the sleeve; a new or refilled sleeve slides in.
+  const prev = {};
   function renderBalls(run) {
     const items = [{ i: -1, ball: 'standard', up: false, left: Infinity }, ...run.slots.map((S, i) => S ? { i, ...S } : { i, empty: true })];
     const key = JSON.stringify([run.hand, items.map(o => o.empty ? 0 : [o.ball, o.left, o.up])]);
     if (key === lastBalls) return; lastBalls = key;
-    // each compartment is a sleeve: its balls as dots (the ones left lit), its name under them
-    balls.innerHTML = `<div class="zg-boxlid">Ball box</div>` + items.map(o => {
-      if (o.empty) return `<button class="zg-ball empty" data-i="${o.i}" aria-label="Empty sleeve"><span class="dots"><i></i><i></i><i></i></span><span class="nm">empty</span></button>`;
-      const b = BALLS[o.ball], on = run.hand === o.i, n = o.i < 0 ? 3 : Math.max(o.left, 3);
-      const dots = o.i < 0 ? '<i class="on"></i><i class="on"></i><i class="on"></i>' : Array.from({ length: Math.min(n, 5) }, (_, k) => `<i class="${k < o.left ? 'on' : ''}"></i>`).join('');
-      return `<button class="zg-ball${on ? ' on' : ''}" data-i="${o.i}" style="--c:${b.color}" aria-pressed="${on}" aria-label="${esc(o.i < 0 ? 'Standard ball' : ballLabel(o.ball, o.up))}"><span class="dots">${dots}</span><span class="nm">${esc(o.i < 0 ? 'Standard' : ballLabel(o.ball, o.up))}</span><b>${o.i < 0 ? '∞' : o.left}</b></button>`;
+    const fx = {};
+    for (const o of items) { if (o.i < 0) continue; const p = prev[o.i], now = o.empty ? null : [o.ball, o.left, o.up];
+      if (now && (!p || p[0] !== now[0] || now[1] > p[1] || p[2] !== now[2])) fx[o.i] = 'fresh'; else if (now && p && now[1] < p[1]) fx[o.i] = 'fired'; else if (!now && p) fx[o.i] = 'fired';
+      prev[o.i] = now; }
+    balls.innerHTML = items.map(o => {
+      if (o.empty) return `<button class="zg-ball empty" data-i="${o.i}" aria-label="Empty slot: buy a sleeve at a ball machine"><span class="br">empty</span><span class="win"></span><span class="nm">Buy at a<br>machine</span></button>`;
+      const b = BALLS[o.ball], on = run.hand === o.i, std = o.i < 0;
+      const cap = std ? 3 : Math.max(o.left, b.sleeve || 3), shown = Math.min(cap, 4);
+      const left = std ? shown : Math.min(o.left, shown);
+      const wins = Array.from({ length: shown }, (_, k) => `<i class="${k >= shown - left ? 'on' : ''}"></i>`).join('');
+      const name = std ? 'Range' : b.name.replace(' ball', '') + (o.up ? '+' : '');
+      return `<button class="zg-ball${on ? ' on' : ''}${std ? ' std' : ''}${o.up ? ' up' : ''}${fx[o.i] ? ' ' + fx[o.i] : ''}" data-i="${o.i}" style="--c:${b.color}" aria-pressed="${on}" aria-label="${esc(std ? 'Standard ball, unlimited' : `${ballLabel(o.ball, o.up)}, ${o.left} left`)}">
+        <span class="br">${std ? 'Old Park' : 'Long Night'}</span>
+        <span class="win">${wins}</span>
+        <span class="nm">${esc(name)}</span>
+        <span class="md">${iconSVG(o.ball, b.color)}</span>
+        <b>${std ? '∞' : o.left}</b>
+        ${fx[o.i] === 'fired' ? '<span class="pop"></span>' : ''}
+      </button>`;
     }).join('');
   }
   balls.addEventListener('click', e => {

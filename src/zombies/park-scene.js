@@ -13,6 +13,8 @@
 
 import { createStage, fbm, rng, GLSL_NOISE } from '../world/stage.js';
 import { createMerger, canvasTex } from './build-kit.js';
+import { BALLS } from './balls.js';
+import { drawIcon } from './ball-icons.js';
 import { weather, weatherGround, addParkArt } from './park-art.js';
 import { YD, makeGround, fieldFrame, fromField, halfWidth, windowOf, facing, toField, contraptionAt } from './park-map.js';
 
@@ -214,7 +216,23 @@ void main(){
     const [fx, fz] = facing(it.face), th = Math.atan2(fx, fz), fy = it.room === 'loft' ? FL : FG;
     return { th, fy, P: (u, y, v) => [it.at[0] + fz * u + fx * v, fy + y, it.at[1] - fx * u + fz * v] };
   };
-  const ballCol = { cluster: 0xff8a3a, skipper: 0x3aa8ff, fire: 0xff4a1a, freeze: 0x9ae8ff, mine: 0xe83a5a };
+  // the balls' colours and icons come from balls.js / ball-icons.js, so the machine matches the sleeve and the tracer
+  const ballCol = Object.fromEntries(Object.entries(BALLS).map(([k, b]) => [k, new THREE.Color(b.color).getHex()]));
+  const MACH = ['cluster', 'skipper', 'fire', 'freeze', 'mine'];
+  const plaqueTex = canvasTex(1280, 256, (g) => {
+    MACH.forEach((id, i) => {
+      const x0 = i * 256, col = BALLS[id].color;
+      g.fillStyle = '#1e3024'; g.fillRect(x0, 0, 256, 256);
+      g.fillStyle = col; g.fillRect(x0, 0, 256, 26); g.fillRect(x0, 230, 256, 26);
+      g.fillStyle = '#0c120e'; g.beginPath(); g.arc(x0 + 128, 100, 58, 0, 7); g.fill();
+      g.strokeStyle = col; g.lineWidth = 9; g.beginPath(); g.arc(x0 + 128, 100, 58, 0, 7); g.stroke();
+      drawIcon(g, id, x0 + 128, 100, 76, col);
+      g.fillStyle = '#e8dcbc'; g.textAlign = 'center'; g.font = '700 40px "Arial Narrow", Arial, sans-serif'; g.fillText(BALLS[id].name.toUpperCase(), x0 + 128, 196);
+      g.font = '600 17px "Arial Narrow", Arial, sans-serif'; g.fillStyle = 'rgba(232,220,188,0.75)'; g.fillText('RANGE BALLS · SLEEVE OF 3', x0 + 128, 220);
+      for (let k = 0; k < 260; k++) { g.fillStyle = `rgba(${10 + Math.random() * 40},${8 + Math.random() * 20},4,${Math.random() * 0.45})`; g.fillRect(x0 + Math.random() * 256, Math.random() * 256, 1 + Math.random() * 9, 1 + Math.random() * 4); }
+      for (let k = 0; k < 6; k++) { g.fillStyle = `rgba(110,50,20,${0.3 + Math.random() * 0.4})`; const xx = x0 + Math.random() * 256; g.fillRect(xx, 26, 2 + Math.random() * 4, 40 + Math.random() * 120); } // rust runs
+    });
+  });
   const BALLNAME = { cluster: 'CLUSTER', skipper: 'SKIPPER', fire: 'FIRE', freeze: 'FREEZE', mine: 'MINE' };
   const PRICE = { cluster: 500, skipper: 500, fire: 1250, freeze: 1250, mine: 1500 };
   const perkCol = { quick: 0x6ad1ff, thick: 0xd8a060, sleeves: 0x8aff9a, wind: 0xff6a6a };
@@ -223,16 +241,28 @@ void main(){
   const itemGlow = createMerger();
   for (const it of map.items) {
     const { th, fy, P } = itemFrame(it);
-    if (it.kind === 'machine') { // an old range ball dispenser: a cabinet, a glass globe full of balls, the chute
-      const c = ballCol[it.ball];
-      ins.box(1.0, 1.3, 0.8, 0x3e4246, ...P(0, 0.65, 0), 0, th, 0);
-      ins.box(1.02, 0.18, 0.82, c, ...P(0, 1.05, 0), 0, th, 0);
-      ins.box(0.5, 0.28, 0.2, 0x16181a, ...P(0, 0.42, 0.45), 0, th, 0);
-      ins.cyl(0.36, 0.3, 0.16, 16, 0x3e4246, ...P(0, 1.38, 0));
-      itemGlow.add(new THREE.SphereGeometry(0.42, 18, 12), new THREE.Color(c).multiplyScalar(0.18).getHex(), ...P(0, 1.78, 0));
-      for (let k = 0; k < 22; k++) { const a = R() * 6.28, r = Math.sqrt(R()) * 0.3, y = 1.55 + R() * 0.3; itemGlow.add(new THREE.SphereGeometry(0.06, 6, 5), k % 4 ? c : 0xffffff, ...P(Math.cos(a) * r, y, Math.sin(a) * r)); }
-      itemGlow.box(0.22, 0.08, 0.04, 0xffe0a0, ...P(0.28, 0.95, 0.42), 0, th, 0);
-      signAt(BALLNAME[it.ball], `${PRICE[it.ball]}`, c, P(0, 2.55, 0.1), th);
+    if (it.kind === 'machine') { // a run-down range ball dispenser (Rhys, 10 December 2026, from a photo of one): a tall
+      // green steel cabinet, a token door with locks, a basket of balls in the chute at its foot, a stripe and a plaque
+      // in the ball's colour with its icon. The colour and icon are the sleeve's, the tracer's and the effect's.
+      const c = ballCol[it.ball], lean = (R() - 0.5) * 0.03;
+      ins.box(1.12, 2.25, 0.76, 0x22362a, ...P(0, 1.125, 0), 0, th, lean);                        // the cabinet
+      ins.box(1.16, 0.06, 0.8, 0x1a2a20, ...P(0, 2.27, 0), 0, th, lean);                          // its lid
+      ins.box(1.0, 0.92, 0.03, 0x27402f, ...P(0, 1.02, 0.39), 0, th, 0);                          // the token door
+      ins.box(0.03, 0.9, 0.03, 0x6a6a64, ...P(0.5, 1.02, 0.4), 0, th, 0);                         // its hinge
+      for (const y of [1.32, 0.72]) ins.box(0.07, 0.13, 0.04, 0x9a9a92, ...P(-0.4, y, 0.41), 0, th, 0); // locks
+      ins.box(0.12, 0.12, 0.02, 0xb0904a, ...P(-0.2, 1.33, 0.41), 0, th, 0);                       // the token plate
+      itemGlow.box(0.05, 0.015, 0.01, 0xffc060, ...P(-0.2, 1.36, 0.425), 0, th, 0);                // its slot, lit
+      ins.box(0.56, 0.44, 0.06, 0x060606, ...P(0, 0.26, 0.37), 0, th, 0);                          // the chute's opening
+      for (const sx of [-0.3, 0.3]) ins.box(0.04, 0.48, 0.1, 0x8a8a84, ...P(sx, 0.26, 0.4), 0, th, 0);
+      ins.box(0.64, 0.04, 0.1, 0x8a8a84, ...P(0, 0.5, 0.4), 0, th, 0);
+      ins.cyl(0.19, 0.14, 0.27, 12, new THREE.Color(c).multiplyScalar(0.7).getHex(), ...P(0, 0.17, 0.42)); // the basket, in the ball's colour
+      for (let k = 0; k < 9; k++) { const a = k * 2.4, r = 0.03 + (k % 3) * 0.05; itemGlow.add(new THREE.SphereGeometry(0.045, 8, 6), k % 3 ? 0xd8d2c4 : c, ...P(Math.cos(a) * r, 0.33 + (k > 5 ? 0.03 : 0), 0.42 + Math.sin(a) * r)); }
+      ins.box(1.14, 0.16, 0.78, c, ...P(0, 1.98, 0), 0, th, lean);                                 // the colour stripe
+      // the plaque: one atlas for the five machines, each its own offset
+      const pl = plaqueTex.clone(); pl.needsUpdate = true; pl.repeat.set(1 / 5, 1); pl.offset.set(MACH.indexOf(it.ball) / 5, 0);
+      const plaque = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.66), new THREE.MeshStandardMaterial({ map: pl, emissive: 0xffffff, emissiveMap: pl, emissiveIntensity: 0.32, roughness: 0.75 }));
+      plaque.position.set(...P(0, 1.68, 0.385)); plaque.rotation.y = th; root.add(plaque);
+      signAt(BALLNAME[it.ball], `${PRICE[it.ball]}`, c, P(0, 2.78, -0.1), th);
     } else if (it.kind === 'perk') { // a prize booth: counter, striped awning, prizes
       const c = perkCol[it.perk];
       ins.box(2.2, 1.05, 0.8, 0x3a2a22, ...P(0, 0.53, 0.1), 0, th, 0);

@@ -248,7 +248,7 @@ export function itemPose(map, it) {
   const fy = floorY(map, it.room);
   if (it.stand) { const p = nodePos(map, it.stand); return { pos: p, look: [it.at[0], fy + (it.stairs ? 2.2 : 1.3), it.at[1]], room: it.room }; }
   // stand far enough back to see the whole thing: the High striker's bell, the claw machine's display over it
-  const [fx, fz] = facing(it.face), back = { upgrade: 3.0, box: 2.9, perk: 2.6, machine: 2.9 }[it.kind] || 2.3, lookY = { upgrade: 2.0, box: 1.7, perk: 1.5, machine: 1.55 }[it.kind] || 1.45;
+  const [fx, fz] = facing(it.face), back = { upgrade: 3.0, box: 2.9, perk: 2.6, machine: 3.4 }[it.kind] || 2.3, lookY = { upgrade: 2.0, box: 1.7, perk: 1.5, machine: 1.2 }[it.kind] || 1.45;
   return { pos: [it.at[0] + fx * back, fy + 1.6, it.at[1] + fz * back], look: [it.at[0], fy + lookY, it.at[1]], room: it.room };
 }
 // the window a room's view swings back to after buying (the nearest one to `x, z` in that room)
