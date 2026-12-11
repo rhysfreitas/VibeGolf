@@ -2,7 +2,7 @@
 // cross, its boarded windows and range mats, the four fields and their landmarks, a low moon, ground fog,
 // dead neon. Everything world-fixed lives under `root`; the page moves `root` so the window you're at has
 // its ball at the origin facing −z (the shot view's frame), so the shared shot view, aim line and kit
-// work unchanged. The art pass comes in stage 4.
+// work unchanged. Art pass 1 (10 December 2026) is park-art.js.
 //
 //   const P = createParkScene(container, PARK);
 //   P.setFrame(station)          // put that window's ball at the origin, facing −z
@@ -12,46 +12,12 @@
 //   P.animate(t, dt)
 
 import { createStage, fbm, rng, GLSL_NOISE } from '../world/stage.js';
+import { createMerger, canvasTex } from './build-kit.js';
+import { weather, weatherGround, addParkArt } from './park-art.js';
 import { YD, makeGround, fieldFrame, fromField, halfWidth, windowOf, facing, toField, contraptionAt } from './park-map.js';
 
 const C = c => new THREE.Color(c);
 
-/* ---------------- merging parts into one mesh per material ---------------- */
-function createMerger() {
-  const parts = [];
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1);
-  function add(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = one) {
-    const g = geo.index ? geo.toNonIndexed() : geo.clone();
-    g.applyMatrix4(m4.compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), s));
-    const n = g.attributes.position.count, col = new Float32Array(n * 3), cc = C(color);
-    for (let i = 0; i < n; i++) col.set([cc.r, cc.g, cc.b], i * 3);
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    parts.push(g); geo.dispose(); return g;
-  }
-  return {
-    add,
-    box: (w, h, d, color, x, y, z, rx = 0, ry = 0, rz = 0) => add(new THREE.BoxGeometry(w, h, d), color, x, y, z, rx, ry, rz),
-    cyl: (rt, rb, h, seg, color, x, y, z, rx = 0, ry = 0, rz = 0) => add(new THREE.CylinderGeometry(rt, rb, h, seg), color, x, y, z, rx, ry, rz),
-    // a beam between two points
-    beam: (a, b, r, color, seg = 5) => {
-      const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length();
-      const g = new THREE.CylinderGeometry(r, r, L, seg); g.translate(0, L / 2, 0);
-      g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
-      return add(g, color, a[0], a[1], a[2]);
-    },
-    get count() { return parts.length; },
-    mesh(material) {
-      let n = 0; for (const g of parts) n += g.attributes.position.count;
-      const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3); let o = 0;
-      for (const g of parts) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); col.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; g.dispose(); }
-      parts.length = 0;
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      geo.computeBoundingSphere();
-      const m = new THREE.Mesh(geo, material); return m;
-    },
-  };
-}
 // a flat wall from a 2D outline (u along the wall, v up) with rectangular holes, extruded `t` thick
 function wallGeo(outline, holes, t) {
   const sh = new THREE.Shape(outline.map(([u, v]) => new THREE.Vector2(u, v)));
@@ -59,12 +25,6 @@ function wallGeo(outline, holes, t) {
   const g = new THREE.ExtrudeGeometry(sh, { depth: t, bevelEnabled: false }); g.translate(0, 0, -t / 2); return g;
 }
 
-function canvasTex(w, h, draw, { repeat = null, srgb = true } = {}) {
-  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(cv); if (srgb) t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
-  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); }
-  return t;
-}
 
 export function createParkScene(container, map, { lowq = false } = {}) {
   const R = rng(4101);
@@ -157,7 +117,7 @@ void main(){
     }
     g.putImageData(im, 0, 0);
   }, { repeat: [520, 520] });
-  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: groundTex, vertexColors: true, roughness: 0.96 }));
+  const ground = new THREE.Mesh(geo, weatherGround(new THREE.MeshStandardMaterial({ map: groundTex, vertexColors: true, roughness: 0.96 })));
   ground.receiveShadow = true; root.add(ground);
   // the lake past the boardwalk
   const ferris = frames.ferris;
@@ -173,8 +133,9 @@ void main(){
     for (let i = 0; i < 3; i++) { g.fillStyle = 'rgba(30,20,14,0.7)'; g.beginPath(); g.ellipse(R() * 64, R() * 256, 3 + R() * 3, 6 + R() * 5, 0, 0, 7); g.fill(); }
   });
   const boardMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.85, color: 0xb0a090 });
-  const vc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.05 });
-  const vcMetal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.55 });
+  // art pass 1: rust streaks, peeling paint and grime on everything merged (park-art.js)
+  const vc = weather(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.05 }), { rust: 0.6, peel: 1 });
+  const vcMetal = weather(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.5 }), { rust: 1, peel: 0.7 });
   const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: true });
 
   /* ---------------- the building ---------------- */
@@ -523,7 +484,7 @@ void main(){
       } else if (L.kind === 'fountain') {
         const p = at(f.id, L.at, L.off); prop.cyl(5, 5.2, 0.7, 20, 0x6a6660, p[0], p[1] + 0.35, p[2]); prop.cyl(0.6, 0.9, 2.6, 10, 0x6a6660, p[0], p[1] + 1.6, p[2]); prop.cyl(1.8, 1.4, 0.3, 14, 0x6a6660, p[0], p[1] + 2.9, p[2]);
       } else if (L.kind === 'grove' || L.kind === 'lift' && false) {
-        for (let i = 0; i < 26; i++) { const p = at(f.id, L.at + (R() - 0.3) * 30, (R() - 0.5) * 120); const h = 7 + R() * 7; prop.cyl(0.25, 0.4, h, 5, 0x2a2018, p[0], p[1] + h / 2, p[2]); prop.add(new THREE.IcosahedronGeometry(2.4 + R() * 1.6, 0), 0x1e2a1e, p[0], p[1] + h, p[2]); }
+        // art pass 1: the grove's trees are dead ones now (park-art.js)
       } else if (L.kind === 'icecream') {
         const p = at(f.id, L.at, L.off); prop.box(3.2, 2.6, 2.6, 0xc8b8a8, p[0], p[1] + 1.3, p[2], 0, yaw, 0); prop.cyl(0.05, 1.6, 2.0, 12, 0xd8a0a8, p[0], p[1] + 3.6, p[2]);
       } else if (L.kind === 'wheel') { rideAt[L.kind] = { f, L };
@@ -549,7 +510,10 @@ void main(){
   // the park's fence round the far ends, the treeline beyond, and lamp posts
   for (let i = 0; i < 160; i++) {
     const a = R() * Math.PI * 2, r = 280 + R() * 140, x = Math.sin(a) * r, z = -Math.cos(a) * r, y = groundRaw(x, z);
-    const h = 9 + R() * 10; prop.cyl(0.3, 0.5, h, 5, 0x1e1a16, x, y + h / 2, z); prop.add(new THREE.IcosahedronGeometry(3.5 + R() * 2.5, 0), 0x172018, x, y + h, z);
+    // art pass 1: a ragged dark treeline (lumps of crown, some trees dead and bare), not lollipops
+    const h = 9 + R() * 10; prop.cyl(0.3, 0.5, h, 5, 0x15120f, x, y + h / 2, z);
+    if (R() < 0.3) { for (let k = 0; k < 4; k++) { const a2 = R() * 6.28; prop.add(new THREE.CylinderGeometry(0.06, 0.18, h * 0.45, 4), 0x15120f, x + Math.cos(a2) * 1.2, y + h * 0.8, z + Math.sin(a2) * 1.2, Math.sin(a2) * 0.7, 0, -Math.cos(a2) * 0.7); } }
+    else for (let k = 0; k < 3; k++) { const r2 = 2.2 + R() * 2.2; prop.add(new THREE.IcosahedronGeometry(r2, 0), 0x0f140f, x + (R() - 0.5) * 3.5, y + h * (0.75 + R() * 0.3), z + (R() - 0.5) * 3.5, R(), R(), R(), new THREE.Vector3(1, 0.7 + R() * 0.6, 1)); }
   }
   for (const f of map.fields) for (let d = 30; d < f.length; d += 40) for (const s of [-1, 1]) {
     const p = at(f.id, d, s * (f.id === 'midway' ? 15 : 6)); metal.cyl(0.07, 0.1, 4.2, 6, 0x2a2c30, p[0], p[1] + 2.1, p[2]);
@@ -679,7 +643,7 @@ void main(){
   const neonLight = new THREE.PointLight(0xff3060, 0, 9, 1.8); neonLight.position.set(-8, FL - 1, B.z0 - 2.5); root.add(neonLight);
 
   /* ---------------- ground fog (from the look test) ---------------- */
-  const fogU = { uT: { value: 0 }, uCol: { value: new THREE.Color(0x6a7c9c) } };
+  const fogU = { uT: { value: 0 }, uCol: { value: new THREE.Color(0x56647e) } }; // art pass 1: slighter, so the ground reads
   const fogMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: true, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, fogU]),
     vertexShader: `varying vec3 vW;
@@ -692,7 +656,7 @@ ${THREE.ShaderChunk.fog_pars_fragment}
 ${GLSL_NOISE}
 void main(){ vec2 p = vW.xz * 0.05 + vec2(uT * 0.02, uT * 0.008);
   float n = fb(p) * 0.65 + fb(p * 2.7 + 9.0) * 0.35;
-  float a = smoothstep(0.38, 0.85, n) * 0.26 * smoothstep(8.0, 30.0, length(vW.xz - cameraPosition.xz));
+  float a = smoothstep(0.42, 0.85, n) * 0.13 * smoothstep(8.0, 30.0, length(vW.xz - cameraPosition.xz));
   gl_FragColor = vec4(uCol, a);
 ${THREE.ShaderChunk.fog_fragment}
 }`,
@@ -944,8 +908,12 @@ ${THREE.ShaderChunk.fog_fragment}
   // the ground or the ground floor under a world point (zombies who get in stand on the floor)
   const floorAt = (x, z) => (inside(x, z) ? FG : groundRaw(x, z));
 
+  // art pass 1: weeds, dead trees, vines, the wreckage, fog banks, the clown, crows, rats, litter (park-art.js)
+  const art = addParkArt({ root, map, frames, groundRaw, at, headingOf, paveW, B, FG, FL, rides, bulbPts, lowq, mat: vc, R: rng(5151), frame });
+
   let neonT = 0;
   function animate(t, dt) {
+    art.update(t, dt);
     skyU.uT.value = t; fogU.uT.value = t;
     const fl = Math.sin(t * 37) * 0.5 + Math.sin(t * 13.3) * 0.5, out = Math.sin(t * 0.7) > 0.93 && Math.sin(t * 23) > -0.2;
     bulb.intensity = out ? 0.15 : 2.0 + fl * 0.25; bulbMesh.material.color.setHex(out ? 0x332a20 : 0xffd9a0);
@@ -964,7 +932,7 @@ ${THREE.ShaderChunk.fog_fragment}
   }
 
   return {
-    renderer, scene, camera, root, sun, hemi, fill, bulb, flash, moonW, map,
+    renderer, scene, camera, root, sun, hemi, fill, bulb, flash, moonW, map, art,
     boards, setBoards, setFrame, rides, setRideRadius: m => { for (const R2 of Object.values(rides)) R2.radius = m; }, openDoor, closeAllDoors, setBox, boxReveal, boxClose, strike, claw, toWorld, toScene, groundAt, surfaceAt, groundWorld: groundRaw, floorAt, traps, setTrapRadius, animate, frame,
     sunDir: new THREE.Vector3(0.2, 0.8, 0.3).normalize(), // for the shot view's ball shadow (a soft blob)
     aimShadows: () => {},

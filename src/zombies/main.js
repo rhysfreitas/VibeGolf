@@ -15,6 +15,7 @@ import { CLUBS } from '../minigames/shape-it-logic.js';
 import { makeToolShot } from '../minigames/aim.js';
 import { stanceView } from '../stance.js';
 import { createAmbience } from '../minigames/night-ambience.js';
+import { createParkSounds } from './park-audio.js';
 import { PARK, YD, station, windowOf, facing, nodePos, route, fieldOf, itemPose, roomWindow } from './park-map.js';
 import { createRun, TUNE, DIFFICULTIES, CHALLENGES, blastYd, packsInView, leadPoint, POINTS, SPECIAL_NAMES } from './zombies-logic.js';
 import { BALLS, PERKS, ballLabel, eff, clusterPoints, arcChain, seekerTargets, rayHits } from './balls.js';
@@ -52,6 +53,8 @@ const { renderer, scene, camera } = P;
 const sv = createShotView({ renderer, scene, camera, groundAt: P.groundAt, sunDir: P.sunDir, aimShadows: () => {} }, { tracerColor: '#ffd59a' });
 const horde = createHorde({ scene, camera, P, map: MAP });
 const amb = createAmbience(() => kit.sfx.on);
+const rideXZ = kind => { const r = Object.values(P.rides).find(o => o.kind === kind); return r ? [r.g.position.x, r.g.position.z] : [0, -150]; };
+const parkSounds = createParkSounds(() => kit.sfx.on, { musicBox: rideXZ('carousel'), pa: rideXZ('swing'), wheel: rideXZ('wheel'), clown: P.art.clown.at });
 const FX = createEffects({ P, camera });
 
 /* ---------------- the kit ---------------- */
@@ -172,7 +175,10 @@ function walkPoints(from, fromRoom, end, room) {
   const last = pts[pts.length - 1], n = Math.floor(last.distanceTo(end) / 1.6);
   for (let k = 1; k <= n; k++) pts.push(last.clone().lerp(end, k / (n + 1)));
   pts.push(end.clone());
-  if (pts.length === 2) pts.splice(1, 0, from.clone().lerp(end, 0.5).add(new V3(0, 0.05, 0)));
+  // two points in the same place break a centripetal curve (its length goes NaN): drop repeats
+  for (let i = pts.length - 2; i >= 1; i--) if (pts[i].distanceTo(pts[i - 1]) < 0.05 || pts[i].distanceTo(pts[i + 1]) < 0.05) pts.splice(i, 1);
+  if (pts.length === 2 && pts[0].distanceTo(pts[1]) < 0.05) pts[1].x += 0.06;
+  if (pts.length === 2) pts.splice(1, 0, pts[0].clone().lerp(pts[1], 0.5).add(new V3(0, 0.05, 0)));
   return pts;
 }
 function startWalk(room, end, fov1, dest) {
@@ -194,7 +200,7 @@ const easeIO = u => u * u * u * (u * (u * 6 - 15) + 10);
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function stepWalk(dt) {
   const W = G.walk; W.t += dt;
-  const u = Math.min(1, W.t / W.dur), s = easeIO(u);
+  const u = Math.min(1, W.t / W.dur), s = Math.min(1, Math.max(0, easeIO(u))); // the ease can land a hair past 1, off the curve's end
   const pos = W.curve.getPointAt(s), tan = W.curve.getTangentAt(Math.min(0.999, Math.max(0.001, s)));
   tan.y = 0; if (tan.lengthSq() < 1e-6) tan.set(0, 0, -1); tan.normalize();
   const qPath = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(pos, pos.clone().add(tan), UP));
@@ -605,13 +611,9 @@ function updateTarget(force) {
     kit.setPrompt(`<span class="kick">${G.pinned ? 'Your pick' : 'Aim'} · ${what}</span><span class="big">${Math.round(t.distYd)} yd</span><span class="sub">${side} · blast ${b0.toFixed(0)}–${b1.toFixed(0)} yd</span>`);
   } else {
     const coming = run.zombies.filter(z => z.state !== 'dead').length;
-    const sub = run.phase === 'breather' ? 'Breather · repair, then get set' : coming ? whereAre(run) : run.phase === 'wait' ? 'They’re coming' : '';
+    const sub = run.phase === 'breather' ? 'Breather · repair, then get set' : coming ? 'the map shows where, and how far' : run.phase === 'wait' ? 'They’re coming' : '';
     kit.setPrompt(`<span class="kick">Nothing in sight</span><span class="big">${coming ? `${coming} out there` : run.phase === 'round' ? 'More coming' : 'Quiet'}</span><span class="sub">${sub}</span>`);
   }
-}
-function whereAre(run) { // where the ones you can't see are
-  const c = {}; for (const z of run.zombies) if (z.state !== 'dead') { const k = z.state === 'window' ? `at the ${windowOf(MAP, z.target).name.toLowerCase()}` : fieldOf(MAP, z.field).name; c[k] = (c[k] || 0) + 1; }
-  return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, n]) => `${n} ${k}`).join(' · ');
 }
 function drawHighlight(t) {
   const show = G.at && !G.walk && !G.over && kit.phase !== 'setup';
@@ -769,10 +771,9 @@ function handle(ev) {
       if (e.clean) kit.stat('cleanRounds');
     } else if (e.type === 'pull') {
       P.setBoards(e.win, e.boards, run.windows[e.win].max); horde.pull(e.z); tear(e.win);
-      if (G.at !== e.win) warn(`Boards coming off · <b>${windowOf(MAP, e.win).name}</b> · ${e.boards} left ${panOf(e.win) < 0 ? '‹' : '›'}`, 2600, e.boards <= 2 ? 'bad' : '');
+      // the map flashes that window's field red (Rhys, 10 December 2026: no text warning)
       renderAct();
     } else if (e.type === 'climb') {
-      warn(`<b>They’re coming through the ${windowOf(MAP, e.win).name.toLowerCase()}!</b>`, 3000, 'bad');
       burst({ len: 0.9, freq: 120, q: 1, vol: 0.5, pan: panOf(e.win), type: 'lowpass' });
     } else if (e.type === 'breach') startEnding(e.win);
     else if (e.type === 'hurt') { horde.hurt(e.z); burst({ len: 0.2, freq: 160, q: 1, vol: 0.5, type: 'lowpass' }); kit.toast(`The Brute is hurt · ${e.hp} more`, 1200); }
@@ -913,6 +914,10 @@ function step(dt) {
     const live = run.zombies.filter(z => z.state !== 'dead'); let nearest = Infinity;
     for (const z of live) nearest = Math.min(nearest, Math.max(0, Math.hypot(z.x, z.z) - 14));
     amb.update(dt, { count: live.length, nearest });
+    { // the park's own sounds, placed and panned (art pass 1)
+      const c = camWorld(), dir = new V3(0, 0, -1).applyQuaternion(c.q);
+      if (parkSounds.update(dt, { x: c.pos.x, z: c.pos.z, heading: Math.atan2(dir.x, -dir.z) * 180 / Math.PI }) === 'laugh') P.art.clown.laugh(2.2);
+    }
   }
   if (G.warnT > 0) { G.warnT -= dt; if (G.warnT <= 0) Z.warn.classList.remove('on'); }
   mapT -= dt;
@@ -921,7 +926,11 @@ function step(dt) {
     const c = camWorld(), dir = new V3(0, 0, -1).applyQuaternion(c.q);
     const dst = G.walk ? (G.walk.dest.kind === 'item' ? (it => ({ x: it.at[0], z: it.at[1] }))(run.itemOf(G.walk.dest.id)) : { x: G.st.ball[0], z: G.st.ball[2] }) : null;
     const floor = G.walk ? (G.room === 'loft' ? 'loft' : 'ground') : (G.room === 'loft' ? 'loft' : 'ground');
-    mapUI.draw({ run, you: { x: c.pos.x, z: c.pos.z, heading: Math.atan2(dir.x, -dir.z) * 180 / Math.PI }, dest: dst, targetIds: G.target ? new Set(G.target.zs.map(z => z.id)) : null, items: mapItems(run), floor });
+    const atWin = !G.walk && G.at ? windowOf(MAP, G.at) : null;
+    mapUI.draw({ run, you: { x: c.pos.x, z: c.pos.z, heading: Math.atan2(dir.x, -dir.z) * 180 / Math.PI }, dest: dst, targetIds: G.target ? new Set(G.target.zs.map(z => z.id)) : null, items: mapItems(run), floor, atField: atWin ? atWin.field : null });
+    // under attack somewhere you aren't: the map's frame pulses red too
+    const elsewhere = Object.values(run.windows).some(W => W.id !== G.at && (W.climb >= 0 || run.zombies.some(z => z.state === 'window' && z.target === W.id)));
+    mapSlot.classList.toggle('zg-alarm', elsewhere);
   }
 }
 // what the zoomed map shows to buy: shut doors, the box where it is now, everything else in place

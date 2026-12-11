@@ -121,3 +121,24 @@ html.zg .zg-btn.ghost { background: var(--grime), rgba(12, 10, 10, 0.85); border
 .zg-ball.empty::before { display: none; }
 @media (max-width: 760px) and (orientation: landscape) { .zg-ball { width: 62px; min-height: 46px; font-size: 10px; } .zg-ball .dots i { width: 9px; height: 9px; } }
 html.zg-shopping .zg-balls, html.zg-shopping #mg .mg-play { opacity: 0; pointer-events: none; transition: opacity .2s; }
+
+/* the map's frame pulses red while a window you aren't at is under attack (Rhys, 10 December 2026) */
+@keyframes zg-alarm { 0%, 100% { box-shadow: 0 0 0 2px rgba(255, 40, 30, 0.95), 0 0 14px rgba(255, 30, 20, 0.7); } 50% { box-shadow: 0 0 0 1px rgba(255, 40, 30, 0.3), 0 0 4px rgba(255, 30, 20, 0.2); } }
+.zg-map.zg-alarm { animation: zg-alarm 0.7s ease-in-out infinite; }
+
+/* art pass 1: the HUD as things from the park (Rhys's pick, 10 December 2026). The game card is the park's old
+   ride board, its title painted on in horror-poster red; the points are a carnival ticket stub; the map sits in a
+   rusted steel frame; the prompt is a grimy stencilled plate. */
+html.zg .mg-card { position: relative; border-top: 3px solid #6a1a14; }
+html.zg .mg-card::after { content: ''; position: absolute; inset: 4px; border: 1px dashed rgba(216, 180, 120, 0.16); pointer-events: none; }
+html.zg .mg-title { font-family: 'Creepster', var(--f-data); font-weight: 400; letter-spacing: 0.08em; color: #d8332a; text-shadow: 0 0 8px rgba(200, 20, 10, 0.5), 0 1px 0 #000; font-size: 1.15em; }
+html.zg .mg-diff, html.zg .mg-player, html.zg .mg-shot { font-family: 'Special Elite', var(--f-data); }
+html.zg .mg-score { font-family: 'Special Elite', var(--f-data); color: #f0e2c0; }
+.zg-points.glass { --tk: #a3301f; background: radial-gradient(circle at 0 50%, transparent 7px, var(--tk) 7.5px) left / 51% 100% no-repeat, radial-gradient(circle at 100% 50%, transparent 7px, var(--tk) 7.5px) right / 51% 100% no-repeat; border: 0; border-radius: 0; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5); padding: 5px 18px; position: relative; }
+.zg-points.glass::before { content: ''; position: absolute; inset: 3px 12px; border: 1px dashed rgba(255, 220, 170, 0.45); pointer-events: none; }
+.zg-points.glass::after { content: ''; position: absolute; inset: 0; background: var(--grime); opacity: 0.3; pointer-events: none; mix-blend-mode: multiply; }
+.zg-points.glass span { color: #f4d8b0; font-family: 'Special Elite', var(--f-data); }
+.zg-points.glass b { color: #fff2d8; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5); }
+html.zg .zg-map.glass { background: #07080b; border: 3px solid #4a2c1e; border-radius: 2px; box-shadow: inset 0 0 0 1px #000, 0 0 0 1px rgba(120, 60, 30, 0.6), 0 4px 14px rgba(0, 0, 0, 0.5); }
+html.zg .mg-prompt.glass { border-left: 4px solid #8a2418; background: var(--grime), repeating-linear-gradient(135deg, rgba(40, 30, 26, 0.94) 0 14px, rgba(34, 26, 22, 0.94) 14px 28px); }
+html.zg .mg-prompt .sub { font-family: 'Special Elite', var(--f-data); color: #cfc2a8; }

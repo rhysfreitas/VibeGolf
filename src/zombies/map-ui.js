@@ -6,7 +6,7 @@
 // and buy it; tap anywhere else to close. It shrinks back to its corner while you walk and stays live.
 //
 //   const M = createMapUI({ map, corner, onGo, onNote });   M.draw(view) about 12 times a second
-//   view = { run, you: { x, z, heading } (world), dest, targetIds: Set, items: [...], floor: 'ground' | 'loft' }
+//   view = { run, you: { x, z, heading } (world), dest, targetIds: Set, items: [...], floor: 'ground' | 'loft', atField }
 // Stage 2: the zoomed building shows one floor at a time (Ground or Loft, a switch in its corner; it opens on
 // the floor you're on). Items show an icon, a name and a price, dimmed when you can't afford them; tap one to
 // walk there and buy it. On the loft's plan the Midway and Ferris wheel strips go to the loft's two openings.
@@ -33,6 +33,13 @@ export function createMapUI({ map, corner, onGo = () => {}, onNote = () => {} })
   const ov = document.createElement('div'); ov.className = 'zg-mapov'; ov.hidden = true;
   const ocv = document.createElement('canvas'); ov.appendChild(ocv); document.body.appendChild(ov);
   let open = false, u = 0, anim = null, last = null, hits = [], tapAt = 0, plan = 'ground';
+
+  // 0 = quiet, 1 = zombies pulling boards at this window, 2 = climbing in
+  function attackOf(run, wid) {
+    if (!run || !run.windows[wid]) return 0;
+    const W = run.windows[wid]; if (W.climb >= 0) return 2;
+    return run.zombies.some(z => z.state === 'window' && z.target === wid) ? 1 : 0;
+  }
 
   /* ---------- layouts ---------- */
   // proportional: a rect r = { x, y, w, h } in CSS px
@@ -89,7 +96,7 @@ export function createMapUI({ map, corner, onGo = () => {}, onNote = () => {} })
 
   // k: 0 = the corner's proportional map, 1 = the zoomed view; A/Bz: the two rects
   function paint(g, view, k, A, Bz) {
-    const P = propFn(A), L = zoomLayout(Bz), run = view.run;
+    const P = propFn(A), L = zoomLayout(Bz), run = view.run, now = performance.now() / 1000;
     const pos = (x, z) => { const a = P.p(x, z); if (k <= 0) return a; const b = zoomPos(L, x, z); return [lerp(a[0], b[0], k), lerp(a[1], b[1], k)]; };
     const panel = { x: lerp(A.x, Bz.x, k), y: lerp(A.y, Bz.y, k), w: lerp(A.w, Bz.w, k), h: lerp(A.h, Bz.h, k) };
     if (k > 0) { g.fillStyle = `rgba(10,12,18,${0.6 + 0.32 * k})`; rr(g, panel.x, panel.y, panel.w, panel.h, 10); g.fill(); g.strokeStyle = 'rgba(230,228,240,0.18)'; g.lineWidth = 1; g.stroke(); }
@@ -111,6 +118,17 @@ export function createMapUI({ map, corner, onGo = () => {}, onNote = () => {} })
       const tgt = [nL, fL, fR, nR];
       g.beginPath(); corners.forEach((c, i) => { const x = lerp(c[0], tgt[i][0], k), y = lerp(c[1], tgt[i][1], k); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.closePath();
       g.fillStyle = live ? `rgba(120,140,110,${0.2 + 0.12 * k})` : `rgba(90,90,100,${0.1 + 0.05 * k})`; g.fill();
+      // Rhys, 10 December 2026: the field you're at stands out, and a field whose window is under attack flashes red
+      // (no text warning). Faster and brighter once they're climbing in.
+      const atk = attackOf(run, fr.f.window);
+      if (atk) { const f = 0.5 + 0.5 * Math.sin(now * (atk > 1 ? 16 : 9)); g.fillStyle = `rgba(255,40,30,${(atk > 1 ? 0.35 : 0.22) + (atk > 1 ? 0.45 : 0.33) * f})`; g.fill(); }
+      if (view.atField === fr.f.id) { g.strokeStyle = 'rgba(255,214,110,0.95)'; g.lineWidth = 1.6 + k; g.stroke(); g.fillStyle = 'rgba(255,214,110,0.13)'; g.fill(); }
+      else if (atk) { g.strokeStyle = `rgba(255,70,50,${0.6 + 0.4 * Math.sin(now * 9)})`; g.lineWidth = 1.2 + k; g.stroke(); }
+      // a faint line every 50 yd across the field, so a dot's distance can be read at a glance
+      if (live) for (let d = 50; d < fr.f.length; d += 50) {
+        const hw = halfWidth(fr.f, d) * 0.92, a = pos(fr.o[0] + (fr.dir[0] * d - fr.side[0] * hw) * YD, fr.o[1] + (fr.dir[1] * d - fr.side[1] * hw) * YD), b = pos(fr.o[0] + (fr.dir[0] * d + fr.side[0] * hw) * YD, fr.o[1] + (fr.dir[1] * d + fr.side[1] * hw) * YD);
+        g.strokeStyle = `rgba(236,232,220,${d % 100 ? 0.1 : 0.2})`; g.lineWidth = 1; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
+      }
       if (k > 0.6) {
         g.globalAlpha = (k - 0.6) / 0.4;
         g.fillStyle = live ? 'rgba(236,232,220,0.85)' : 'rgba(200,200,210,0.4)'; g.font = '600 11px "Saira Semi Condensed", sans-serif'; g.textAlign = 'center';
@@ -193,6 +211,27 @@ export function createMapUI({ map, corner, onGo = () => {}, onNote = () => {} })
         g.beginPath(); g.arc(p[0], p[1], r * (sp ? sp[1] : 1), 0, 7); g.fill();
         if (z.kind === 'general') { g.strokeStyle = '#fff'; g.lineWidth = 1; g.stroke(); }
       }
+    }
+    // yardages: the nearest zombie in each field, in yards from that field's window, beside its dot
+    if (run) {
+      const near = {};
+      for (const z of run.zombies) {
+        if (z.state === 'dead' || z.state === 'window') continue;
+        const fr = sectorOf(z.x, z.z), w = windowOf(map, fr.f.window), yd = Math.hypot(z.x - w.at[0], z.z - w.at[1]) / YD;
+        if (yd < 8) continue;
+        if (!near[fr.f.window] || yd < near[fr.f.window].yd) near[fr.f.window] = { yd, z };
+      }
+      const fs = Math.round(9 + k * 4);
+      g.font = `700 ${fs}px "Saira Semi Condensed", "Arial Narrow", sans-serif`; g.textBaseline = 'middle';
+      for (const [wid, n] of Object.entries(near)) {
+        const p = pos(n.z.x, n.z.z), fr = byWin[wid], S = L.strips[wid];
+        // put the number on the side of the dot away from the field's middle line, or past it for a strip
+        const out = k > 0.5 ? S.out : [fr.dir[0], fr.dir[1]], side = k > 0.5 ? [Math.abs(out[1]), Math.abs(out[0])] : [-fr.dir[1], fr.dir[0]];
+        const t = `${Math.round(n.yd)}`, tw = g.measureText(t).width, ox = p[0] + side[0] * (5 + k * 4) + (side[0] < 0 ? -tw : 0), oy = p[1] + side[1] * (6 + k * 4);
+        g.textAlign = 'left'; g.lineWidth = 3; g.strokeStyle = 'rgba(8,8,12,0.95)'; g.strokeText(t, ox, oy);
+        g.fillStyle = n.yd < 60 ? '#ff8a6a' : '#f4ecd8'; g.fillText(t, ox, oy);
+      }
+      g.textBaseline = 'alphabetic'; g.textAlign = 'center';
     }
     // you, and where you're going
     if (view.you) {
