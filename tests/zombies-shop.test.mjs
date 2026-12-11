@@ -14,10 +14,11 @@ const from = (() => { const s = station(PARK, 'N'); return { x: s.ball[0], z: s.
 test('the catalogue: five machine balls with prices and sleeves, seven box balls, the box odds', () => {
   assert.deepEqual(MACHINE_BALLS, ['cluster', 'skipper', 'fire', 'freeze', 'mine']);
   assert.deepEqual(BOX_BALLS, ['lure', 'ray', 'nuke', 'seeker', 'arc', 'hole', 'sentry']);
-  assert.deepEqual(MACHINE_BALLS.map(b => [BALLS[b].price, BALLS[b].sleeve]), [[500, 8], [500, 8], [1250, 6], [1250, 6], [1500, 6]]);
+  assert.deepEqual(MACHINE_BALLS.map(b => [BALLS[b].price, BALLS[b].sleeve]), [[500, 3], [500, 3], [1250, 3], [1250, 3], [1500, 3]]);
+  assert.equal(BALLS.nuke.sleeve, 1, 'the Nuke is one ball');
   for (const b of BOX_BALLS) assert.ok(BOX_ODDS[b] > 0);
   assert.ok(BOX_ODDS.cluster && BOX_ODDS.skipper, 'the duds');
-  assert.equal(sleeveOf('fire', { sleeves: true }), 9); assert.equal(sleeveOf('nuke', { up: true }), 2);
+  assert.equal(sleeveOf('fire', { sleeves: true }), 4); assert.equal(sleeveOf('nuke', { up: true }), 2); assert.equal(sleeveOf('cluster', { sleeves: true, up: true }), 5);
   // every machine sits in its room in the map
   for (const it of PARK.items.filter(i => i.kind === 'machine')) assert.equal(BALLS[it.ball].from, it.room);
 });
@@ -39,15 +40,15 @@ test('the map: everything to buy has a place to stand, reachable through the doo
 
 test('ball machines: a sleeve into an empty slot, two slots, a third replaces the one in hand, half-price restock', () => {
   const r = rich();
-  assert.equal(r.buy('m-cluster').ok, true); assert.deepEqual(r.slots[0], { ball: 'cluster', up: false, left: 8 }); assert.equal(r.hand, 0);
+  assert.equal(r.buy('m-cluster').ok, true); assert.deepEqual(r.slots[0], { ball: 'cluster', up: false, left: 3 }); assert.equal(r.hand, 0);
   assert.equal(r.points, 99500);
   r.buy('m-skipper'); assert.equal(r.slots[1].ball, 'skipper'); assert.equal(r.hand, 1);
   // a third: wing machine (open the wing first), replaces the skipper in hand
   r.buy('door-A'); const res = r.buy('m-fire'); assert.equal(res.replaced, 'skipper'); assert.equal(r.slots[1].ball, 'fire');
   // restock: half price, back to a full sleeve
-  r.select(0); r.useBall(); r.useBall(); assert.equal(r.slots[0].left, 6);
+  r.select(0); r.useBall(); r.useBall(); assert.equal(r.slots[0].left, 1);
   const p0 = r.points, o = r.offer('m-cluster'); assert.equal(o.verb, 'Restock'); assert.equal(o.price, 250);
-  r.buy('m-cluster'); assert.equal(r.slots[0].left, 8); assert.equal(p0 - r.points, 250);
+  r.buy('m-cluster'); assert.equal(r.slots[0].left, 3); assert.equal(p0 - r.points, 250);
   assert.equal(r.offer('m-cluster').ok, false, 'full sleeve');
   // poor: can't
   r.points = 100; assert.equal(r.offer('m-skipper').ok, false); assert.match(r.offer('m-skipper').why, /need/);
@@ -57,7 +58,7 @@ test('the ball in hand: the standard ball is unlimited, a sleeve runs out and dr
   const r = rich();
   assert.deepEqual(r.inHand(), { ball: 'standard', up: false, left: Infinity });
   r.buy('m-skipper');
-  for (let i = 0; i < 7; i++) assert.equal(r.useBall().ball, 'skipper');
+  for (let i = 0; i < 2; i++) assert.equal(r.useBall().ball, 'skipper');
   assert.equal(r.slots[0].left, 1); r.useBall();
   assert.equal(r.slots[0], null); assert.equal(r.hand, -1); assert.equal(r.inHand().ball, 'standard');
   assert.equal(r.select(0), false, 'an empty slot can\'t be picked'); assert.equal(r.select(-1), true);
@@ -78,13 +79,13 @@ test('doors: door A opens the wing (its fields go live the round after), the sta
   const r2 = rich(); assert.match(r2.offer('m-fire').why, /shut/);
 });
 
-test('perks: Quick feet, Thick boards (8 a window), Full sleeves (half as many again), four at most', () => {
+test('perks: Quick feet, Thick boards (8 a window), Full sleeves (a fourth ball), four at most', () => {
   const r = rich();
   r.buy('m-cluster'); r.buy('p-quick'); assert.ok(r.perks.has('quick'));
   assert.equal(r.offer('p-quick').ok, false);
   r.buy('door-A'); r.buy('p-thick'); assert.equal(r.windows.N.max, 8); assert.equal(r.windows.N.boards, 5, 'repaired up');
   assert.equal(r.repair('N'), true); assert.equal(r.windows.N.boards, 6);
-  r.buy('door-B'); r.buy('p-sleeves'); assert.equal(r.slots[0].left, 12, 'topped up to the bigger sleeve');
+  r.buy('door-B'); r.buy('p-sleeves'); assert.equal(r.slots[0].left, 4, 'topped up to the bigger sleeve');
   r.buy('p-wind'); assert.equal(r.perks.size, 4);
 });
 
@@ -116,14 +117,14 @@ test('the mystery box: 950 a pull, an offer you don\'t already carry, take or le
   const g = seeded(9); for (let i = 0; i < 200; i++) assert.ok(!['ray', 'nuke'].includes(boxPick(g, ['ray', 'nuke'])));
 });
 
-test('the High striker upgrades the special in hand: a full, bigger sleeve and half as much again of its effect', () => {
+test('the High striker upgrades the special in hand: a full sleeve with one more ball and a quarter as much again of its effect', () => {
   const r = rich();
   assert.equal(r.offer('striker').ok, false);
   r.buy('m-cluster'); r.buy('door-B');
   assert.match(r.offer('striker').why, /^$/);
   r.useBall(); r.buy('striker');
-  assert.equal(r.slots[0].up, true); assert.equal(r.slots[0].left, 12);
-  assert.equal(r.eff(5, true), 8); assert.equal(r.eff(10), 15);
+  assert.equal(r.slots[0].up, true); assert.equal(r.slots[0].left, 4);
+  assert.equal(r.eff(5, true), 6); assert.equal(r.eff(10), 12.5);
   assert.equal(r.offer('striker').ok, false, 'once');
 });
 
@@ -192,6 +193,9 @@ test('ball geometry: the cluster strings along the line, the arc chains by hops,
   const chain = arcChain(zs, { x: 1, z: -101 }, { n: 10, startM: 10, hopM: 15 });
   assert.deepEqual(chain.map(z => zs.indexOf(z)), [0, 4, 1, 2]);
   assert.deepEqual(seekerTargets(zs, { x: 0, z: -100 }, { n: 2 }).map(z => zs.indexOf(z)), [0, 4]);
+  // Rhys: a complete miss finds nothing (the darts reach 15 yd from where the ball comes down)
+  assert.equal(seekerTargets(zs, { x: 40, z: -100 }, { n: 5, reachM: BALLS.seeker.reach * YD }).length, 0);
+  assert.ok(BALLS.seeker.reach <= 15 && BALLS.ray.r <= 10 && BALLS.hole.r <= 14 && BALLS.sentry.range <= 20);
   const floor = () => 0;
   // across the ground: the same at any normal height (nothing depends on a punch shot)
   assert.equal(rayHits(zs, { x: 0, y: 30, z: -100 }, 15, floor).length, 3);

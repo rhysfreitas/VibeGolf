@@ -10,30 +10,30 @@
 export const BALLS = {
   standard: { id: 'standard', name: 'Standard', short: 'Std', color: '#f4efe4', tracer: '#ffd59a', sleeve: Infinity, from: null,
     what: 'Explodes where it lands; a full swing blasts bigger than a pitch.' },
-  cluster: { id: 'cluster', name: 'Cluster', short: 'Clus', color: '#ff8a3a', tracer: '#ffa860', sleeve: 8, price: 500, from: 'arcade', tier: 1,
+  cluster: { id: 'cluster', name: 'Cluster', short: 'Clus', color: '#ff8a3a', tracer: '#ffa860', sleeve: 3, price: 500, from: 'arcade', tier: 1,
     what: 'Splits near the top into five bomblets strung along the line.', n: 5, k: 0.62, spread: [-0.30, -0.15, 0, 0.12, 0.24] },
-  skipper: { id: 'skipper', name: 'Skipper', short: 'Skip', color: '#3aa8ff', tracer: '#7cc4ff', sleeve: 8, price: 500, from: 'arcade', tier: 1,
+  skipper: { id: 'skipper', name: 'Skipper', short: 'Skip', color: '#3aa8ff', tracer: '#7cc4ff', sleeve: 3, price: 500, from: 'arcade', tier: 1,
     what: 'Explodes on landing and again on each of its next two bounces.', n: 3 },
-  fire: { id: 'fire', name: 'Fire', short: 'Fire', color: '#ff4a1a', tracer: '#ff7a3a', sleeve: 6, price: 1250, from: 'wing', tier: 2,
+  fire: { id: 'fire', name: 'Fire', short: 'Fire', color: '#ff4a1a', tracer: '#ff7a3a', sleeve: 3, price: 1250, from: 'wing', tier: 2,
     what: 'Leaves a burning patch for about 20 s; anything walking through it dies.', r: 6, secs: 20 },
-  freeze: { id: 'freeze', name: 'Freeze', short: 'Frz', color: '#9ae8ff', tracer: '#bdf0ff', sleeve: 6, price: 1250, from: 'wing', tier: 2,
-    what: 'Holds everything in a wide circle for about 15 s.', r: 15, secs: 15 },
-  mine: { id: 'mine', name: 'Mine', short: 'Mine', color: '#e83a5a', tracer: '#ff6a80', sleeve: 6, price: 1500, from: 'loft', tier: 3,
+  freeze: { id: 'freeze', name: 'Freeze', short: 'Frz', color: '#9ae8ff', tracer: '#bdf0ff', sleeve: 3, price: 1250, from: 'wing', tier: 2,
+    what: 'Holds everything in a wide circle for about 12 s.', r: 15, secs: 12 },
+  mine: { id: 'mine', name: 'Mine', short: 'Mine', color: '#e83a5a', tracer: '#ff6a80', sleeve: 3, price: 1500, from: 'loft', tier: 3,
     what: 'Waits where it stops for a zombie, then goes off. Good to lay in the breather.', trig: 4, r: 11 },
   lure: { id: 'lure', name: 'Lure', short: 'Lure', color: '#7aff6a', tracer: '#a8ff9a', sleeve: 3, box: true, tier: 4,
     what: 'Draws the zombies in that field to it, then explodes.', secs: 10, r: 16 },
-  ray: { id: 'ray', name: 'Ray ball', short: 'Ray', color: '#ff2a6a', tracer: '#ff5a8a', sleeve: 6, box: true, tier: 4,
-    what: 'Fires lasers down at every zombie it flies over or near, burning through them, then explodes where it lands.', r: 16 },
+  ray: { id: 'ray', name: 'Ray ball', short: 'Ray', color: '#ff2a6a', tracer: '#ff5a8a', sleeve: 3, box: true, tier: 4,
+    what: 'Fires lasers down at every zombie it flies over or near (within 10 yd of its path), burning through them, then explodes where it lands.', r: 10 },
   nuke: { id: 'nuke', name: 'Nuke', short: 'Nuke', color: '#ffe23a', tracer: '#fff07a', sleeve: 1, box: true, tier: 4,
     what: 'A huge blast, whatever the ball speed.', r: 45 },
-  seeker: { id: 'seeker', name: 'Seeker', short: 'Seek', color: '#c86aff', tracer: '#d89aff', sleeve: 4, box: true, tier: 4,
-    what: 'Splits into five homing darts; each finds the nearest zombie.', n: 5, reach: 90, r: 3 },
-  arc: { id: 'arc', name: 'Arc ball', short: 'Arc', color: '#6ac8ff', tracer: '#9adcff', sleeve: 5, box: true, tier: 4,
-    what: 'Chains lightning through up to ten zombies from where it lands.', n: 10, hop: 14 },
+  seeker: { id: 'seeker', name: 'Seeker', short: 'Seek', color: '#c86aff', tracer: '#d89aff', sleeve: 3, box: true, tier: 4,
+    what: 'Splits into five homing darts that find the zombies within 15 yd of where it comes down: land it near a pack.', n: 5, reach: 15, r: 3 },
+  arc: { id: 'arc', name: 'Arc ball', short: 'Arc', color: '#6ac8ff', tracer: '#9adcff', sleeve: 3, box: true, tier: 4,
+    what: 'Chains lightning through up to eight zombies, starting from one within a few yards of where it lands.', n: 8, hop: 10, start: 4 },
   hole: { id: 'hole', name: 'Black hole', short: 'Hole', color: '#8a5aff', tracer: '#a88aff', sleeve: 3, box: true, tier: 4,
-    what: 'Pulls a pack together and holds it for a few seconds: set up the next shot.', r: 22, secs: 5 },
-  sentry: { id: 'sentry', name: 'Sentry', short: 'Sent', color: '#ffb03a', tracer: '#ffc870', sleeve: 2, box: true, tier: 4,
-    what: 'Plants a turret that picks off zombies near it for about 30 s.', range: 30, every: 1.0, secs: 30 },
+    what: 'Pulls a pack within 14 yd together and holds it for a few seconds: set up the next shot.', r: 14, secs: 5 },
+  sentry: { id: 'sentry', name: 'Sentry', short: 'Sent', color: '#ffb03a', tracer: '#ffc870', sleeve: 3, box: true, tier: 4,
+    what: 'Plants a turret that picks off zombies near it for about 20 s.', range: 20, every: 1.0, secs: 20 },
 };
 export const BALL_IDS = Object.keys(BALLS).filter(k => k !== 'standard');
 export const MACHINE_BALLS = BALL_IDS.filter(k => !BALLS[k].box);
@@ -45,15 +45,20 @@ export const BOX_ODDS = { lure: 1, ray: 1, nuke: 0.6, seeker: 1, arc: 1, hole: 1
 export const PERKS = {
   quick: { id: 'quick', name: 'Quick feet', short: 'QF', color: '#6ad1ff', what: 'Walk in half the time.' },
   thick: { id: 'thick', name: 'Thick boards', short: 'TB', color: '#d8a060', what: 'Windows hold 8 boards (repair them up).' },
-  sleeves: { id: 'sleeves', name: 'Full sleeves', short: 'FS', color: '#8aff9a', what: 'Half as many balls again in every sleeve.' },
+  sleeves: { id: 'sleeves', name: 'Full sleeves', short: 'FS', color: '#8aff9a', what: 'A fourth ball in every sleeve.' },
   wind: { id: 'wind', name: 'Second wind', short: 'SW', color: '#ff6a6a', what: 'One breached window is rebuilt instead of ending the run. You lose your other perks.' },
 };
 export const MAX_PERKS = 4;
-export const UPGRADE = 1.5; // the High striker: half as much again
+// Rhys (10 December 2026): a complete miss mustn't still clear a whole side, so every ball that finds zombies by
+// itself (Seeker, Arc ball, Ray ball, Black hole, Sentry) reaches only a short way from where the ball goes.
+// Rhys (10 December 2026): a sleeve is 3, as a real sleeve of golf balls (the Nuke is one ball). Full sleeves adds
+// one ball to every sleeve; the High striker adds one and a quarter as much again of the ball's effect (it was half
+// again and a full, bigger sleeve: "the upgraded good balls are pretty strong").
+export const UPGRADE = 1.25;
 
 export const sleeveOf = (id, { sleeves = false, up = false } = {}) => {
   const b = BALLS[id]; if (!b || !isFinite(b.sleeve)) return Infinity;
-  return Math.ceil(b.sleeve * (sleeves ? 1.5 : 1) * (up ? UPGRADE : 1));
+  return b.sleeve + (sleeves ? 1 : 0) + (up ? 1 : 0);
 };
 // an effect number, upgraded or not (counts round up)
 export const eff = (v, up, count = false) => (up ? (count ? Math.round(v * UPGRADE) : v * UPGRADE) : v);

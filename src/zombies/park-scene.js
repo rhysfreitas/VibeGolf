@@ -235,13 +235,12 @@ void main(){
     for (let i = 0; i < 6; i++) cab(-6 + i * 0.9, 0.35, Math.PI, [0x3a1d38, 0x1d2a3a, 0x3a2a1d, 0x1d3a2a][i % 4]);
     for (let i = 0; i < 4; i++) cab(-7.8, -6.5 + i * 0.95, Math.PI / 2, [0x2a1d3a, 0x3a1d1d][i % 2]);
     // the wing's old workshop: ride parts, a bumper car on blocks, a carousel horse on its pole, a bench
-    ins.box(3, 0.9, 0.9, 0x4a3a2a, -1.5, FG + 0.45, 7.9); for (const x of [-2.6, -0.4]) ins.box(0.1, 0.9, 0.8, 0x2a2420, x, FG + 0.45, 7.9);
     ins.box(1.7, 0.55, 1.1, 0x2a6a8a, 7.5, FG + 0.75, 6.4, 0, 0.3, 0); ins.box(1.9, 0.18, 1.3, 0x202020, 7.5, FG + 0.42, 6.4, 0, 0.3, 0);
     for (const [dx, dz] of [[-0.6, -0.3], [0.6, 0.3]]) ins.box(0.4, 0.33, 0.4, 0x5a4a38, 7.5 + dx, FG + 0.16, 6.4 + dz);
     ins.cyl(0.03, 0.03, 0.9, 6, 0x9a9a9a, 7.7, FG + 1.25, 6.3);
-    ins.box(0.32, 0.75, 1.35, 0xd8d0c0, -0.6, FG + 1.25, 2.4, 0, 0.6, 0); ins.cyl(0.04, 0.04, 2.6, 6, 0xb09050, -0.6, FG + 1.3, 2.4);
-    ins.box(0.28, 0.5, 0.3, 0xd8d0c0, -0.6 + Math.sin(0.6) * 0.7, FG + 1.75, 2.4 + Math.cos(0.6) * 0.7, 0.5, 0.6, 0);
-    for (let i = 0; i < 5; i++) ins.box(0.6 + R() * 0.6, 0.5 + R() * 0.4, 0.6, [0x4a3a2a, 0x3a3a3a, 0x5a2a20][i % 3], -10.6 + R() * 1.2, FG + 0.3, 3.8 + i * 0.9);
+    ins.box(0.32, 0.75, 1.35, 0xd8d0c0, 6.8, FG + 1.25, 4.2, 0, 0.6, 0); ins.cyl(0.04, 0.04, 2.6, 6, 0xb09050, 6.8, FG + 1.3, 4.2);
+    ins.box(0.28, 0.5, 0.3, 0xd8d0c0, 6.8 + Math.sin(0.6) * 0.7, FG + 1.75, 4.2 + Math.cos(0.6) * 0.7, 0.5, 0.6, 0);
+    for (let i = 0; i < 3; i++) ins.box(0.55 + R() * 0.3, 0.5 + R() * 0.4, 0.55, [0x4a3a2a, 0x3a3a3a, 0x5a2a20][i % 3], -10.9 + i * 0.45, FG + 0.3 + (i === 1 ? 0.5 : 0), 8.45 - (i % 2) * 0.1);
     // the loft: crates, a rolled banner, old signs stacked against the beams
     for (let i = 0; i < 7; i++) { const x = (R() < 0.5 ? -1 : 1) * (1.5 + R() * 2.5), z = -7.6 + R() * 2.2; ins.box(0.8 + R() * 0.5, 0.6 + R() * 0.5, 0.8, 0x4a3a28, x, FL + 0.35, z, 0, R(), 0); }
     for (let i = 0; i < 3; i++) ins.box(2.2, 1.1, 0.06, [0x5a2a2a, 0x2a3a5a, 0x5a4a2a][i], -1.5 + i * 0.4, FL + 0.6, 7.6 - i * 0.1, -0.3, 0, 0);

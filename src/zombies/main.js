@@ -19,6 +19,7 @@ import { PARK, YD, station, windowOf, facing, nodePos, route, fieldOf, itemPose,
 import { createRun, TUNE, DIFFICULTIES, CHALLENGES, blastYd, packsInView, leadPoint, POINTS, SPECIAL_NAMES } from './zombies-logic.js';
 import { BALLS, PERKS, ballLabel, eff, clusterPoints, arcChain, seekerTargets, rayHits } from './balls.js';
 import { createEffects } from './effects.js';
+import { makePlanner } from './paths.js';
 import { createParkScene } from './park-scene.js';
 import { createHorde } from './horde.js';
 import { createMapUI } from './map-ui.js';
@@ -56,7 +57,7 @@ const FX = createEffects({ P, camera });
 /* ---------------- the kit ---------------- */
 const kit = createKit({
   id: 'zombies', title: 'The Long Night', accent: '#d84a3a', mode: 'run', idealShot: true, clubs: CLUBS,
-  multiplier: false, clubLabel: false, recordClub: false,
+  multiplier: false, clubLabel: false, recordClub: false, pictures: false,
   blurb: 'Hold the old arcade. Zombies come across the park in rounds; your ball explodes where it lands. Move between the windows, keep the boards up, and last as many rounds as you can.',
   rules: [
     'The ball explodes where it lands: a <b>full swing blasts bigger</b> than a pitch.',
@@ -76,7 +77,8 @@ const hud = document.createElement('div'); hud.className = 'zg-hud';
 hud.innerHTML = `
   <div class="zg-top"><div class="zg-points glass"><b class="num" data-z="pts">500</b><span>points</span></div><div class="zg-float" data-z="float"></div></div>
   <div class="zg-warn" data-z="warn"></div>
-  <div class="zg-act"><button class="zg-btn" data-z="repair" hidden></button><button class="zg-btn trap" data-z="rearm" hidden></button><button class="zg-btn ghost" data-z="next" hidden>Start the next round</button></div>
+  <div class="zg-act" data-z="act"><button class="zg-btn plank" data-z="repair" hidden></button><button class="zg-btn trap" data-z="rearm" hidden></button></div>
+  <button class="zg-btn ghost zg-next" data-z="next" hidden>Start the next round</button>
   <div class="zg-load glass" data-z="load">Loading zombies…</div>
   <button class="zg-tuneBtn glass" data-z="tuneBtn" hidden>Tune</button>
   <div class="zg-tune glass" data-z="tune" hidden></div>
@@ -85,7 +87,9 @@ hud.innerHTML = `
 document.body.appendChild(hud);
 const Z = {}; hud.querySelectorAll('[data-z]').forEach(el => { Z[el.dataset.z] = el; });
 const SH = createShopUI({ onSelect: i => { if (G.run && G.run.select(i)) { SH.renderBalls(G.run); kit.sfx.tick(); updateTarget(true); } }, onBack: () => leaveItem(), onEmpty: () => kit.toast('Buy special balls at the ball machines: tap the map', 2200) });
-hud.querySelector('.zg-top').append(SH.balls, SH.perks); hud.appendChild(SH.card);
+hud.querySelector('.zg-top').append(SH.perks); hud.append(SH.card, SH.balls);
+// Rhys (10 December): Repair and Re-arm in the bottom-left corner, under the prompt (where a lie would be)
+document.querySelector('#mg .mg-play').appendChild(Z.act);
 const mapSlot = document.createElement('div'); mapSlot.className = 'zg-map vg-map glass';
 document.querySelector('#mg .mg-tr').appendChild(mapSlot);
 const mapUI = createMapUI({ map: MAP, corner: mapSlot, onGo: h => { if (h.kind === 'window') walkTo(h.id); else if (h.kind === 'item') goItem(h.id); }, onNote: t => kit.toast(t, 1800) });
@@ -144,21 +148,38 @@ function goItem(id) {
   if (!G.run.open.has(it.room)) { kit.toast(it.room === 'loft' ? 'Buy the stairs to reach the loft first' : 'Open the door to the wing first', 1800); return; }
   if (it.kind === 'box' && G.run.box.at !== id) { kit.toast('The claw machine isn’t there now', 1600); return; }
   if (G.flight) { G.queued = { kind: 'item', id }; kit.toast('Once this ball lands', 1200); return; }
-  if (!G.walk && G.item === id) return;
+  if (!G.walk && G.item === id) { atItem(); return; } // standing here: open its card again
   const pose = itemPose(MAP, it), pos = new V3(...pose.pos), look = new V3(...pose.look);
   const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(pos, look, UP));
   G.itemCam = { pos, q };
   startWalk(pose.room, { pos, q }, tune.fov, { kind: 'item', id });
 }
+// the walk follows a planned path round the furniture and through open doors only (paths.js); the stairs only
+// when the walk needs the other floor
+const planner = makePlanner(MAP);
+const floorOf = room => (room === 'loft' ? 'loft' : 'ground');
+function walkPoints(from, fromRoom, end, room) {
+  const a = { x: from.x, z: from.z, floor: floorOf(fromRoom) }, b = { x: end.x, z: end.z, floor: floorOf(room) };
+  const path = planner(a, b, new Set(G.run.doors)); if (!path) return null;
+  const eye = f => MAP.floors[f] + 1.6, pts = [from.clone()];
+  for (let i = 1; i < path.length - 1; i++) {
+    const q = path[i], prev = path[i - 1], p = new V3(q.x, eye(q.floor), q.z), last = pts[pts.length - 1];
+    // a few points along each straight leg keep the camera's curve close to it (no cutting through a corner)
+    const n = q.floor === prev.floor ? Math.floor(last.distanceTo(p) / 1.6) : 0;
+    for (let k = 1; k <= n; k++) pts.push(last.clone().lerp(p, k / (n + 1)));
+    pts.push(p);
+  }
+  const last = pts[pts.length - 1], n = Math.floor(last.distanceTo(end) / 1.6);
+  for (let k = 1; k <= n; k++) pts.push(last.clone().lerp(end, k / (n + 1)));
+  pts.push(end.clone());
+  if (pts.length === 2) pts.splice(1, 0, from.clone().lerp(end, 0.5).add(new V3(0, 0.05, 0)));
+  return pts;
+}
 function startWalk(room, end, fov1, dest) {
   stopRepair(); SH.hide(); P.boxClose();
   const from = camWorld();
-  const hubs = route(MAP, G.room, room, new Set(G.run.doors));
-  if (!hubs) { kit.toast('Open the way there first', 1600); return false; }
-  const pts = [from.pos.clone()];
-  if (hubs.length > 1) for (const n of hubs) { const p = new V3(...nodePos(MAP, n)); if (p.distanceTo(pts[pts.length - 1]) > 0.8 && p.distanceTo(end.pos) > 0.8) pts.push(p); }
-  pts.push(end.pos.clone());
-  if (pts.length === 2) pts.splice(1, 0, from.pos.clone().lerp(end.pos, 0.5).add(new V3(0, 0.05, 0)));
+  const pts = walkPoints(from.pos, G.room, end.pos, room);
+  if (!pts) { kit.toast('Open the way there first', 1600); return false; }
   const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), len = curve.getLength();
   const quick = G.run.perks.has('quick') ? 0.5 : 1; // Quick feet halves it
   const dur = (1.3 + len / 2.6) * quick;
@@ -192,12 +213,22 @@ function arrive() {
   if (!G.over) { kit.phase = 'aim'; G.pinned = null; updateTarget(true); }
 }
 // after buying (or Back), the view swings to the window of the room you're in
+// Rhys (10 December): after Back (or a buy) don't walk all the way to a window far away. If a window in this room
+// is a few steps off, turn and go to it; otherwise stay here, and the map takes you on.
 function leaveItem() {
   const it = G.item ? G.run.itemOf(G.item) : null; SH.hide(); P.boxClose();
   if (G.run && G.run.box.offer && it && it.kind === 'box') { G.run.leave(); syncBox(); }
   if (!it) return;
-  const back = windowOf(MAP, G.lastWin) && windowOf(MAP, G.lastWin).room === it.room ? G.lastWin : roomWindow(MAP, it.room, it.at[0], it.at[1]);
-  if (back) walkTo(back);
+  const here = camWorld().pos;
+  let best = null, bl = 11;
+  for (const w of MAP.windows.filter(o => o.room === it.room)) {
+    const st = station(MAP, w.id), end = stanceWorld(st, fovFor(st)).pos, pts = walkPoints(here, G.room, end, st.room);
+    if (!pts) continue; let l = 0; for (let i = 1; i < pts.length; i++) l += pts[i].distanceTo(pts[i - 1]);
+    if (l < bl) { bl = l; best = w.id; }
+  }
+  if (best) { walkTo(best); return; }
+  kit.phase = 'shop';
+  kit.setPrompt(`<span class="kick">${titleOf(it)}</span><span class="big">Tap the map</span><span class="sub">to go to a window or buy something else</span>`);
 }
 
 /* ---------------- buying ---------------- */
@@ -222,7 +253,7 @@ function showCard() {
   const o = run.offer(G.item), buy = o.ok ? () => buyItem() : null, price = o.price ? fmt(o.price) : '';
   if (it.kind === 'machine') {
     const b = BALLS[it.ball], slotGoes = o.replaces != null && run.slots[o.replaces] ? `<b>Replaces</b> your ${ballLabel(run.slots[o.replaces].ball, run.slots[o.replaces].up)}` : '';
-    SH.show({ title: `${b.name} ball`, color: b.color, what: b.what, lines: [`A sleeve of <b>${b.sleeve}</b>${run.perks.has('sleeves') ? ' (+50% with Full sleeves)' : ''}${o.restock ? ' · restock at half price' : ''}`, slotGoes].filter(Boolean), buy, buyLabel: `${o.verb} · ${price}`, why: o.why });
+    SH.show({ title: `${b.name} ball`, color: b.color, what: b.what, lines: [`A sleeve of <b>${b.sleeve + (run.perks.has('sleeves') ? 1 : 0)}</b>${run.perks.has('sleeves') ? ' (one more with Full sleeves)' : ''}${o.restock ? ' · restock at half price' : ''}`, slotGoes].filter(Boolean), buy, buyLabel: `${o.verb} · ${price}`, why: o.why });
   } else if (it.kind === 'perk') {
     const P2 = PERKS[it.perk];
     SH.show({ title: P2.name, color: P2.color, what: P2.what, lines: [`Perks held: <b>${run.perks.size}</b> of 4`], buy, buyLabel: `Buy · ${price}`, why: o.why });
@@ -243,7 +274,7 @@ function showCard() {
       buyLabel: 'Every ride is ready', why: rides.some(Rd => !Rd.armed) && run.points < run.tune.rideCost ? `You need ${fmt(run.tune.rideCost)} points` : '' });
   } else if (it.kind === 'upgrade') {
     const S = run.hand >= 0 ? run.slots[run.hand] : null;
-    SH.show({ title: 'High striker', color: '#ffd257', what: S ? `Upgrades the ball in your hand: ${BALLS[S.ball].name} becomes ${BALLS[S.ball].name}+. A full, bigger sleeve and about half as much again of its effect.` : 'Upgrades the special ball in your hand: a full, bigger sleeve and about half as much again of its effect. Pick a special ball under the points first.', buy, buyLabel: `Upgrade · ${price}`, why: o.why });
+    SH.show({ title: 'High striker', color: '#ffd257', what: S ? `Upgrades the ball in your hand: ${BALLS[S.ball].name} becomes ${BALLS[S.ball].name}+. A full sleeve with one more ball, and a quarter as much again of its effect.` : 'Upgrades the special ball in your hand: a full sleeve with one more ball, and a quarter as much again of its effect. Pick a special ball in your sleeve box first.', buy, buyLabel: `Upgrade · ${price}`, why: o.why });
   }
 }
 function buyItem(opt = null) {
@@ -362,11 +393,11 @@ function split(S, bw) {
       FX.mini(bw.clone(), to, left * (0.85 + i * 0.06), S.B.color, at => { blastHere(S, at, Math.max(3, S.blastYd * S.B.k) * YD, { traps: false, cause: 'cluster' }); done(S); }, { arc: 3 });
     });
   } else { // the Seeker: darts at the nearest zombies to where it was going
-    const n = eff(S.B.n, S.up, true), targets = seekerTargets(run.zombies, land, { n, reachM: S.B.reach * YD });
+    const n = eff(S.B.n, S.up, true), targets = seekerTargets(run.zombies, land, { n, reachM: eff(S.B.reach, S.up) * YD });
     S.pending += n;
     for (let i = 0; i < n; i++) {
       const z = targets[i % Math.max(1, targets.length)];
-      const spot = new V3(land.x + (Math.random() - 0.5) * 12, 0, land.z + (Math.random() - 0.5) * 12); spot.y = P.groundWorld(spot.x, spot.z);
+      const spot = new V3(land.x + (Math.random() - 0.5) * 8, 0, land.z + (Math.random() - 0.5) * 8); spot.y = P.groundWorld(spot.x, spot.z);
       const homing = () => (z && z.state !== 'dead' ? new V3(z.x, P.floorAt(z.x, z.z) + 1.1, z.z) : null);
       FX.mini(bw.clone(), z ? homing : spot, 0.9 + i * 0.12, S.B.color, at => {
         if (z && z.state !== 'dead') { const res = run.killZombies([z], S.from, 'seeker'); for (const b of res.bursts || []) bloat(b); for (const k of res.kills) { horde.kill(k.z, at, 6); FX.blood(at); } tally(S, res); }
@@ -423,7 +454,7 @@ function landed(S) {
     case 'nuke': blastHere(S, at, eff(B.r, up) * YD, { nuke: true }); break;
     case 'arc': {
       blastHere(S, at, base, {});
-      const chain = arcChain(run.zombies, at, { n: eff(B.n, up, true), startM: base + 10 * YD, hopM: B.hop * YD });
+      const chain = arcChain(run.zombies, at, { n: eff(B.n, up, true), startM: base + B.start * YD, hopM: B.hop * YD });
       if (chain.length) {
         FX.lightning([at.clone().setY(at.y + 1), ...chain.map(z => new V3(z.x, P.floorAt(z.x, z.z) + 1.2, z.z))]);
         const res = run.killZombies(chain, S.from, 'arc'); for (const b of res.bursts || []) bloat(b); for (const k of res.kills) horde.kill(k.z, at, 30, { mark: FX.ember(0x9adcff) }); tally(S, res);

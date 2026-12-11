@@ -18,7 +18,9 @@ html.zg { --accent: #d84a3a; }
 .zg-warn.bad { background: rgba(120, 10, 8, 0.85); border-color: rgba(255, 90, 70, 0.7); animation: zgPulse .8s ease-in-out infinite; }
 @keyframes zgPulse { 50% { box-shadow: 0 0 18px rgba(255, 40, 20, 0.6); } }
 
-.zg-act { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); z-index: 6; display: flex; gap: 8px; }
+.zg-act { display: flex; flex-direction: column; gap: 6px; }
+.zg-act:not(:has(.zg-btn:not([hidden]))) { display: none; }
+.zg-next { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); z-index: 6; }
 .zg-btn { appearance: none; font-family: var(--f-data); font-size: 15px; font-weight: 600; color: #f4f1ea; background: rgba(110, 70, 40, 0.86); border: 1px solid rgba(255, 200, 150, 0.4); border-radius: 10px; padding: 8px 14px; min-height: 44px; cursor: pointer; display: flex; align-items: center; gap: 10px; }
 .zg-btn.on { background: rgba(160, 40, 30, 0.9); }
 .zg-btn.trap { background: rgba(40, 70, 110, 0.88); border-color: rgba(150, 200, 255, 0.45); }
@@ -51,17 +53,9 @@ html.zg { --accent: #d84a3a; }
 .zg-black h2 { margin: 0; font-family: var(--f-data); font-weight: 700; font-size: 30px; letter-spacing: .06em; color: #c41616; text-transform: uppercase; opacity: 0; }
 @media (max-width: 760px) and (orientation: landscape) { .zg-points b { font-size: 17px; } .zg-btn { font-size: 14px; padding: 6px 11px; min-height: 40px; } .zg-warn { font-size: 13px; top: calc(env(safe-area-inset-top, 0px) + 44px); } }
 
-/* stage 2: the balls you carry (a tap switches), your perks, the buy card */
-.zg-balls { display: flex; gap: 5px; margin-top: 5px; pointer-events: auto; }
-.zg-ball { appearance: none; display: flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 10px 4px 8px; border-radius: 9px; cursor: pointer;
-  font-family: var(--f-data); font-size: 13px; font-weight: 600; color: #f1ede4; background: rgba(14, 14, 20, 0.7); border: 1px solid rgba(255, 255, 255, 0.16); }
-.zg-ball i { width: 12px; height: 12px; border-radius: 50%; background: var(--c, #f4efe4); box-shadow: 0 0 8px var(--c, #fff); }
-.zg-ball b { font-size: 13px; color: var(--c, #f4efe4); min-width: 12px; text-align: right; }
-.zg-ball.on { background: rgba(40, 34, 24, 0.9); border-color: var(--c, #ffd257); box-shadow: 0 0 0 1px var(--c, #ffd257) inset, 0 0 12px rgba(255, 210, 87, 0.25); }
-.zg-ball.empty { color: rgba(230, 228, 240, 0.45); border-style: dashed; }
-.zg-ball.empty i { background: none; box-shadow: none; border: 1px dashed rgba(230, 228, 240, 0.4); }
+/* stage 2: perks under the points; the ball box bottom right (Rhys, 10 December 2026), the buy card */
 .zg-perks { display: flex; gap: 4px; margin-top: 4px; }
-.zg-perk { font-family: var(--f-data); font-size: 10px; font-weight: 700; color: #120e0a; background: var(--c); border-radius: 4px; padding: 1px 5px; box-shadow: 0 0 6px var(--c); }
+.zg-perk { font-family: var(--f-data); font-size: 10px; font-weight: 700; color: #120e0a; background: var(--c); border-radius: 2px; padding: 1px 5px; box-shadow: 0 0 6px var(--c); transform: rotate(-2deg); }
 .zg-shop { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); z-index: 7; width: min(380px, 52vw); padding: 10px 12px; font-family: var(--f-data); color: #f1ede4; }
 .zg-shop[hidden] { display: none; }
 .zg-shopHead { display: flex; align-items: center; gap: 8px; font-size: 17px; }
@@ -72,6 +66,58 @@ html.zg { --accent: #d84a3a; }
 .zg-shopGo { display: flex; gap: 8px; margin-top: 8px; }
 .zg-shopGo .buy { background: rgba(170, 120, 30, 0.92); border-color: rgba(255, 220, 140, 0.6); flex: 1; justify-content: center; }
 .zg-shopGo .buy[disabled] { opacity: 0.45; cursor: default; }
-@media (max-width: 760px) and (orientation: landscape) { .zg-ball { min-height: 30px; font-size: 12px; padding: 3px 8px 3px 6px; } .zg-shop { width: min(360px, 56vw); padding: 8px 10px; } .zg-shop p { font-size: 11.5px; } }
+@media (max-width: 760px) and (orientation: landscape) { .zg-shop { width: min(360px, 56vw); padding: 8px 10px; } .zg-shop p { font-size: 11.5px; } }
 .zg-shopGo:has(.buy + .buy) { flex-wrap: wrap; }
 .zg-shopGo .buy + .buy { flex: 1 1 40%; }
+
+/* ---------- the zombie look of the controls (first take; the art pass settles it) ----------
+   Rough, used things from the park, not framed text: the ball box is a beaten cardboard box of sleeves, Repair is a
+   board with nails, Re-arm a hazard-striped steel plate, the panels grimy and scuffed with a blood-red edge. */
+html.zg { --pics-h: 10px; --grime: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 0'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>"); }
+html.zg .glass { background: var(--grime), linear-gradient(170deg, rgba(30, 22, 20, 0.9), rgba(10, 8, 9, 0.9)); border: 1px solid rgba(160, 40, 30, 0.45); border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6), 0 4px 14px rgba(0, 0, 0, 0.45); }
+html.zg .mg-prompt .big, html.zg .mg-splash b { font-family: 'Creepster', var(--f-data); letter-spacing: 0.05em; font-weight: 400; }
+html.zg .mg-prompt .big { color: #e2332a; text-shadow: 0 0 10px rgba(200, 20, 10, 0.45); }
+html.zg .mg-splash b { color: #f0e6d0; text-shadow: 0 0 20px #b0140a, 0 4px 0 rgba(0, 0, 0, 0.5); }
+html.zg .mg-splash.gold b { color: #fff0c8; text-shadow: 0 0 22px #d8701a, 0 0 6px #ffb43c, 0 4px 0 rgba(0, 0, 0, 0.5); }
+html.zg .mg-prompt .kick, html.zg .mg-splash small, html.zg .zg-shop p.sub { font-family: 'Special Elite', var(--f-data); letter-spacing: 0.06em; }
+.zg-points { transform: rotate(-1deg); }
+.zg-points b { font-family: 'Special Elite', var(--f-data); color: #ffd890; text-shadow: 0 0 8px rgba(255, 160, 60, 0.4); }
+
+/* buttons: Repair is a board with nails, Re-arm a hazard plate, Buy a lit carnival ticket */
+html.zg .zg-btn { border-radius: 2px; font-family: 'Special Elite', var(--f-data); font-weight: 400; letter-spacing: 0.04em; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6); }
+.zg-btn.plank { color: #f4e8d4; border: 0; border-radius: 1px; clip-path: polygon(0 6%, 4% 0, 97% 4%, 100% 40%, 98% 100%, 2% 94%);
+  background: radial-gradient(circle at 8px 50%, #8a8a8a 0 2.5px, #2a2420 3px, transparent 4px), radial-gradient(circle at calc(100% - 8px) 50%, #8a8a8a 0 2.5px, #2a2420 3px, transparent 4px),
+    repeating-linear-gradient(92deg, rgba(0, 0, 0, 0.18) 0 2px, transparent 2px 9px), linear-gradient(180deg, #8a6238, #5e3f22); padding-left: 20px; padding-right: 20px; }
+.zg-btn.plank.on { background: radial-gradient(circle at 8px 50%, #8a8a8a 0 2.5px, #2a2420 3px, transparent 4px), radial-gradient(circle at calc(100% - 8px) 50%, #8a8a8a 0 2.5px, #2a2420 3px, transparent 4px), repeating-linear-gradient(92deg, rgba(0, 0, 0, 0.18) 0 2px, transparent 2px 9px), linear-gradient(180deg, #a8482a, #6a2414); }
+.zg-btn .pips i { width: 6px; height: 15px; border-radius: 0; background: rgba(0, 0, 0, 0.35); transform: rotate(-4deg); }
+.zg-btn .pips i.on { background: #d8b080; box-shadow: inset 0 0 0 1px rgba(60, 30, 10, 0.6); }
+.zg-btn.trap { color: #fff; border: 1px solid #1a1a1a; background: var(--grime), linear-gradient(180deg, #4a5058, #2a2e34); box-shadow: inset 0 3px 0 0 transparent; position: relative; padding-top: 11px; }
+.zg-btn.trap::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: repeating-linear-gradient(135deg, #e8b820 0 7px, #151515 7px 14px); }
+.zg-btn.trap.on { background: var(--grime), linear-gradient(180deg, #2a5a3a, #183624); }
+.zg-shopGo .buy { color: #1a0e06; border: 0; border-radius: 2px; text-shadow: none; font-size: 16px;
+  background: radial-gradient(circle at 0 50%, transparent 7px, #e8c060 7.5px) left / 51% 100% no-repeat, radial-gradient(circle at 100% 50%, transparent 7px, #e8c060 7.5px) right / 51% 100% no-repeat;
+  filter: drop-shadow(0 0 6px rgba(255, 180, 60, 0.35)); }
+.zg-shopGo .buy[disabled] { filter: grayscale(1) brightness(0.6); }
+html.zg .zg-btn.ghost { background: var(--grime), rgba(12, 10, 10, 0.85); border: 1px dashed rgba(200, 60, 40, 0.5); color: #e8dcc8; }
+
+/* the ball box: a beaten cardboard box of golf ball sleeves, bottom right */
+.zg-balls { position: fixed; right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); z-index: 6; display: flex; gap: 4px; padding: 16px 6px 6px; pointer-events: auto;
+  background: var(--grime), repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.05) 0 1px, transparent 1px 4px), linear-gradient(170deg, #7a5a3a, #4e3824); border-radius: 2px;
+  box-shadow: inset 0 0 0 2px rgba(30, 18, 10, 0.55), inset 0 -10px 18px rgba(0, 0, 0, 0.35), 0 6px 18px rgba(0, 0, 0, 0.5); transform: rotate(-0.8deg); }
+.zg-boxlid { position: absolute; left: 8px; top: 2px; font-family: 'Creepster', var(--f-data); font-size: 12px; letter-spacing: 0.12em; color: rgba(30, 14, 8, 0.75); text-transform: uppercase; }
+.zg-balls::after { content: ''; position: absolute; right: 10px; top: 4px; width: 26px; height: 8px; background: rgba(120, 10, 6, 0.55); border-radius: 40% 60% 50% 50%; filter: blur(0.5px); } /* a stain */
+.zg-ball { appearance: none; position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 70px; min-height: 52px; padding: 5px 4px 4px; cursor: pointer;
+  border: 0; border-radius: 1px; color: #f1ede4; font-family: 'Special Elite', var(--f-data); font-size: 11px; background: linear-gradient(180deg, #ece4d2, #c8bca4); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25), 0 2px 0 rgba(0, 0, 0, 0.35);
+  transition: transform .12s; }
+.zg-ball .dots { display: flex; gap: 3px; }
+.zg-ball .dots i { width: 11px; height: 11px; border-radius: 50%; background: rgba(0, 0, 0, 0.18); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35); }
+.zg-ball .dots i.on { background: radial-gradient(circle at 35% 30%, #fff, var(--c, #f4efe4) 55%, rgba(0, 0, 0, 0.4)); box-shadow: 0 0 5px var(--c, #fff); }
+.zg-ball .nm { color: #2a1a10; line-height: 1.05; text-align: center; }
+.zg-ball b { position: absolute; right: 4px; top: 2px; font-size: 10px; color: rgba(40, 20, 10, 0.7); }
+.zg-ball::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--c, #f4efe4); opacity: 0.85; }
+.zg-ball.on { transform: translateY(-7px) rotate(-1.5deg); box-shadow: 0 0 0 2px var(--c, #ffd257), 0 0 14px var(--c, #ffd257), 0 6px 10px rgba(0, 0, 0, 0.5); }
+.zg-ball.empty { background: rgba(30, 20, 12, 0.6); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.5); }
+.zg-ball.empty .nm { color: rgba(230, 220, 200, 0.45); }
+.zg-ball.empty::before { display: none; }
+@media (max-width: 760px) and (orientation: landscape) { .zg-ball { width: 62px; min-height: 46px; font-size: 10px; } .zg-ball .dots i { width: 9px; height: 9px; } }
+html.zg-shopping .zg-balls, html.zg-shopping #mg .mg-play { opacity: 0; pointer-events: none; transition: opacity .2s; }

@@ -67,6 +67,28 @@ export const PARK = {
       ],
     },
   ],
+  // the floor plan for walking (paths.js): the partition between the arcade and the wing (open at door A once it's
+  // bought), each stair's foot, its top in the loft and the step off it, and what stands on the floors besides the
+  // items (cabinets, the stairs themselves, the workshop, crates, the loft's stair holes). Rects [x0, z0, x1, z1].
+  partition: { z: 1, door: [-7.9, -6.1] },
+  stairs: [
+    { door: 'B', foot: [-10.1, -1.7], top: [-10.1, -8.6], off: [-7.9, -8.2] },
+    { door: 'C', foot: [10.1, 1.7], top: [10.1, 8.6], off: [7.9, 8.2] },
+  ],
+  blocks: [
+    { floor: 'ground', what: 'cabinets', rect: [-6.45, -0.05, -1.05, 0.75] },
+    { floor: 'ground', what: 'cabinets', rect: [-8.2, -6.95, -7.4, -3.2] },
+    { floor: 'ground', what: 'stairs B', rect: [-11.4, -8.4, -8.8, -2.4] },
+    { floor: 'ground', what: 'stairs C', rect: [8.8, 2.4, 11.4, 8.4] },
+    { floor: 'ground', what: 'bumper car', rect: [6.4, 5.6, 8.6, 7.2] },
+    { floor: 'ground', what: 'carousel horse', rect: [6.4, 3.8, 7.2, 4.6] },
+    { floor: 'ground', what: 'crates', rect: [-11.4, 7.9, -9.9, 9] },
+    { floor: 'loft', what: 'stair hole B', rect: [-11.6, -8.4, -8.6, -2.2] },
+    { floor: 'loft', what: 'stair hole C', rect: [8.6, 2.2, 11.6, 8.4] },
+    { floor: 'loft', what: 'crates', rect: [-4.6, -8.3, -1.1, -5.1] },
+    { floor: 'loft', what: 'crates', rect: [1.1, -8.3, 4.6, -5.1] },
+    { floor: 'loft', what: 'old signs', rect: [-2.9, 7.1, 0.7, 8.1] },
+  ],
   // the rides as traps (stage 3, defaults): a ball within 8 yd of `at` ([yd out, yd right] in its field) runs the
   // ride once, clearing zombies within `reach` yd of it; the coaster train sweeps the field's whole width within
   // `band` yd of its track. Re-armed at the ride controls in the wing. `platform`: where a General stands on a
@@ -94,8 +116,8 @@ export const PARK = {
     { id: 'm-fire', kind: 'machine', ball: 'fire', room: 'wing', at: [2.0, 8.2], face: 0 },
     { id: 'm-freeze', kind: 'machine', ball: 'freeze', room: 'wing', at: [5.4, 8.2], face: 0 },
     { id: 'p-thick', kind: 'perk', perk: 'thick', room: 'wing', at: [-8.0, 8.0], face: 0, price: 2000 },
-    { id: 'controls', kind: 'controls', room: 'wing', at: [-9.2, 1.7], face: 180, price: 500 },
-    { id: 'box-2', kind: 'box', room: 'wing', at: [6.0, 1.9], face: 180, price: 950 },
+    { id: 'controls', kind: 'controls', room: 'wing', at: [4.4, 1.75], face: 180, price: 500 },
+    { id: 'box-2', kind: 'box', room: 'wing', at: [0.6, 2.0], face: 180, price: 950 },
     { id: 'm-mine', kind: 'machine', ball: 'mine', room: 'loft', at: [-6, -3], face: 90 },
     { id: 'striker', kind: 'upgrade', room: 'loft', at: [6, 0.4], face: 270, price: 5000 },
     { id: 'p-sleeves', kind: 'perk', perk: 'sleeves', room: 'loft', at: [-6, 3], face: 90, price: 2000 },
@@ -226,7 +248,7 @@ export function itemPose(map, it) {
   const fy = floorY(map, it.room);
   if (it.stand) { const p = nodePos(map, it.stand); return { pos: p, look: [it.at[0], fy + (it.stairs ? 2.2 : 1.3), it.at[1]], room: it.room }; }
   // stand far enough back to see the whole thing: the High striker's bell, the claw machine's display over it
-  const [fx, fz] = facing(it.face), back = { upgrade: 3.0, box: 2.9, perk: 2.6 }[it.kind] || 2.3, lookY = { upgrade: 2.0, box: 1.7, perk: 1.5 }[it.kind] || 1.45;
+  const [fx, fz] = facing(it.face), back = { upgrade: 3.0, box: 2.9, perk: 2.6, machine: 2.9 }[it.kind] || 2.3, lookY = { upgrade: 2.0, box: 1.7, perk: 1.5, machine: 1.55 }[it.kind] || 1.45;
   return { pos: [it.at[0] + fx * back, fy + 1.6, it.at[1] + fz * back], look: [it.at[0], fy + lookY, it.at[1]], room: it.room };
 }
 // the window a room's view swings back to after buying (the nearest one to `x, z` in that room)

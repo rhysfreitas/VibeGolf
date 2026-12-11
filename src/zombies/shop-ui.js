@@ -1,7 +1,7 @@
 // The zombies game's ball slots, perks and the buy card (DOM only; the rules are in zombies-logic.js).
 //
 //   const S = createShopUI({ onSelect, onBuy, onBack });
-//   S.renderBalls(run)        // under the points: the standard ball and two special slots; a tap switches
+//   S.renderBalls(run)        // the sleeve box, bottom right: the standard ball and two special sleeves; a tap switches
 //   S.renderPerks(run)        // small chips beside the points
 //   S.card({ title, color, what, lines, buy, buyLabel, why, back, extra })  /  S.hide()
 //
@@ -13,7 +13,8 @@ import { BALLS, PERKS, ballLabel } from './balls.js';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export function createShopUI({ onSelect = () => {}, onBuy = () => {}, onBack = () => {}, onEmpty = () => {} } = {}) {
-  const balls = document.createElement('div'); balls.className = 'zg-balls';
+  // Rhys (10 December 2026): the balls out of the view, as a box of sleeves in the bottom-right corner
+  const balls = document.createElement('div'); balls.className = 'zg-balls'; balls.setAttribute('aria-label', 'Your balls');
   const perks = document.createElement('div'); perks.className = 'zg-perks';
   const card = document.createElement('div'); card.className = 'zg-shop glass'; card.hidden = true;
   let lastBalls = '', lastPerks = '';
@@ -22,10 +23,12 @@ export function createShopUI({ onSelect = () => {}, onBuy = () => {}, onBack = (
     const items = [{ i: -1, ball: 'standard', up: false, left: Infinity }, ...run.slots.map((S, i) => S ? { i, ...S } : { i, empty: true })];
     const key = JSON.stringify([run.hand, items.map(o => o.empty ? 0 : [o.ball, o.left, o.up])]);
     if (key === lastBalls) return; lastBalls = key;
-    balls.innerHTML = items.map(o => {
-      if (o.empty) return `<button class="zg-ball empty" data-i="${o.i}" aria-label="Empty slot"><i></i><span>empty</span></button>`;
-      const b = BALLS[o.ball], on = run.hand === o.i;
-      return `<button class="zg-ball${on ? ' on' : ''}" data-i="${o.i}" style="--c:${b.color}" aria-pressed="${on}"><i></i><span>${esc(o.i < 0 ? 'Standard' : ballLabel(o.ball, o.up))}</span>${o.i < 0 ? '<b>∞</b>' : `<b>${o.left}</b>`}</button>`;
+    // each compartment is a sleeve: its balls as dots (the ones left lit), its name under them
+    balls.innerHTML = `<div class="zg-boxlid">Ball box</div>` + items.map(o => {
+      if (o.empty) return `<button class="zg-ball empty" data-i="${o.i}" aria-label="Empty sleeve"><span class="dots"><i></i><i></i><i></i></span><span class="nm">empty</span></button>`;
+      const b = BALLS[o.ball], on = run.hand === o.i, n = o.i < 0 ? 3 : Math.max(o.left, 3);
+      const dots = o.i < 0 ? '<i class="on"></i><i class="on"></i><i class="on"></i>' : Array.from({ length: Math.min(n, 5) }, (_, k) => `<i class="${k < o.left ? 'on' : ''}"></i>`).join('');
+      return `<button class="zg-ball${on ? ' on' : ''}" data-i="${o.i}" style="--c:${b.color}" aria-pressed="${on}" aria-label="${esc(o.i < 0 ? 'Standard ball' : ballLabel(o.ball, o.up))}"><span class="dots">${dots}</span><span class="nm">${esc(o.i < 0 ? 'Standard' : ballLabel(o.ball, o.up))}</span><b>${o.i < 0 ? '∞' : o.left}</b></button>`;
     }).join('');
   }
   balls.addEventListener('click', e => {
@@ -49,12 +52,12 @@ export function createShopUI({ onSelect = () => {}, onBuy = () => {}, onBack = (
         <button class="zg-btn ghost" data-a="back">${esc(back)}</button>
       </div>
       ${why ? `<p class="why">${esc(why)}</p>` : ''}`;
-    card.hidden = false;
+    card.hidden = false; document.documentElement.classList.add('zg-shopping');
     card.querySelector('[data-a=buy]') && (card.querySelector('[data-a=buy]').onclick = () => buy && buy());
     card.querySelector('[data-a=alt]') && (card.querySelector('[data-a=alt]').onclick = () => alt && alt());
     card.querySelector('[data-a=back]').onclick = () => onBack();
     if (buttons) card.querySelectorAll('[data-b]').forEach(el => { const b = buttons[+el.dataset.b]; if (b.fn) el.onclick = () => b.fn(); });
   }
-  function hide() { card.hidden = true; }
+  function hide() { card.hidden = true; document.documentElement.classList.remove('zg-shopping'); }
   return { balls, perks, card, renderBalls, renderPerks, show, hide, get open() { return !card.hidden; }, reset() { lastBalls = lastPerks = ''; } };
 }

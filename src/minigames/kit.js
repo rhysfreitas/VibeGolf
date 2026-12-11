@@ -75,8 +75,9 @@ export function createKit(cfg) {
     id, title, blurb = '', shotsPerPlayer = 10, difficulties, challenges: pool = [], clubs = [],
     rules = [], accent, idealShot = false, mode = 'shots', summary = null,
     minPlayers = 1, cpu = null, rankBy = null, options = [], board = true,
-    multiplier = true, badge = null, clubLabel = true, recordClub = true,
+    multiplier = true, badge = null, clubLabel = true, recordClub = true, pictures = true,
   } = cfg;
+  // pictures: false → no picture bar at all (the zombies game uses both bottom corners for its own controls);
   // clubLabel: false → no club label (or club strip) in the picture bar; recordClub: false → live shots go in the
   // session record with no club (a game where you switch clubs constantly, like the zombies game)
   // multiplier: false → award() adds points as given (e.g. bowling, whose scoring is its own
@@ -330,6 +331,7 @@ export function createKit(cfg) {
   let picShot = null, picRec = null, picStage = '';
   function renderPics() {
     const el = R.pics; if (!el) return;
+    if (!pictures) { el.innerHTML = ''; return; }
     if (S.phase === 'setup' || S.phase === 'over' || (player() && player().cpu && S.phase === 'aim')) { el.innerHTML = ''; return; }
     const W = el.clientWidth || innerWidth, H = el.clientHeight || innerHeight, det = picsDetail(), parts = { left: [], right: [], bottom: [] };
     if (picRec) {
