@@ -77,7 +77,7 @@ for (const [w, h] of sizes) {
     await pg.evaluate(() => { __zg.tune.walkYdS = 30; }); await fresh(); await adv(14);
     const res = {};
     for (const win of ['N', 'E']) {
-      if (win === 'E') { await pg.evaluate(() => __zg.walkTo('E')); await adv(4); }
+      if (win === 'E') { await pg.waitForTimeout(1800); await adv(0.2); await pg.evaluate(() => __zg.walkTo('E')); await adv(6); }
       let n = 0; while (n++ < 40 && !(await pg.evaluate(w => __zg.run.zombies.some(z => z.state === 'window' && z.target === w), win))) await adv(1);
       await pg.evaluate(() => { __zg.tune.walkYdS = 1.25; for (const w of Object.values(__zg.run.windows)) w.boards = 5; __zg.updateTarget(true); });
       await adv(0.5);

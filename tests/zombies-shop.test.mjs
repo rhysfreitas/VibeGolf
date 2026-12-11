@@ -193,9 +193,9 @@ test('ball geometry: the cluster strings along the line, the arc chains by hops,
   const chain = arcChain(zs, { x: 1, z: -101 }, { n: 10, startM: 10, hopM: 15 });
   assert.deepEqual(chain.map(z => zs.indexOf(z)), [0, 4, 1, 2]);
   assert.deepEqual(seekerTargets(zs, { x: 0, z: -100 }, { n: 2 }).map(z => zs.indexOf(z)), [0, 4]);
-  // Rhys: a complete miss finds nothing (the darts reach 15 yd from where the ball comes down)
+  // Rhys: a complete miss finds nothing (the darts reach 18 yd from where the ball comes down)
   assert.equal(seekerTargets(zs, { x: 40, z: -100 }, { n: 5, reachM: BALLS.seeker.reach * YD }).length, 0);
-  assert.ok(BALLS.seeker.reach <= 15 && BALLS.ray.r <= 10 && BALLS.hole.r <= 14 && BALLS.sentry.range <= 20);
+  assert.ok(BALLS.seeker.reach <= 18 && BALLS.ray.r <= 12 && BALLS.hole.r <= 16 && BALLS.sentry.range <= 24);
   const floor = () => 0;
   // across the ground: the same at any normal height (nothing depends on a punch shot)
   assert.equal(rayHits(zs, { x: 0, y: 30, z: -100 }, 15, floor).length, 3);

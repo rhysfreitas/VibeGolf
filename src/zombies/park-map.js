@@ -20,14 +20,16 @@ export const PARK = {
     { id: 'loft', name: 'The loft', floor: 'loft', rect: [-12, -9, 12, 9] },
   ],
   // window openings: `at` is the middle of the opening on the wall (x, z); `w` wide; boards across the outside.
-  // Each ground window has a contraption (Rhys's picks, 10 December 2026): one accurate pitch onto its target out in
-  // the window's field (`at`: [yd out, yd right] in that field) fires it and clears the zombies at the window; it is
-  // re-armed for points at the window, like the boards.
+  // Each ground window has a contraption (Rhys's picks, 10 December 2026), re-armed for points at the window like
+  // the boards. Its target is a big lit green far out in the window's field (`at`: [yd out, yd right] in that field;
+  // Rhys, 10 December, after his first game: the old 45 yd pitch onto a 4 yd circle was far too hard, so it's now a
+  // full swing at 120-140 yd onto a target about 12 yd across), and landing on it fires the contraption, clearing
+  // every zombie in that field within `killYd` (80) of the window and any at it.
   windows: [
-    { id: 'N', name: 'North window', room: 'arcade', field: 'midway', at: [3, -9], heading: 0, w: 6.0, boards: 5, contraption: { kind: 'breaker', name: 'Breaker switch', at: [45, -9] } },
-    { id: 'E', name: 'East window', room: 'arcade', field: 'carousel', at: [12, -4.2], heading: 90, w: 6.0, boards: 5, contraption: { kind: 'gas', name: 'Gas valve', at: [38, 7] } },
-    { id: 'S', name: 'South window', room: 'wing', field: 'ferris', at: [-3, 9], heading: 180, w: 6.0, boards: 5, contraption: { kind: 'gondola', name: 'Gondola release', at: [50, 8] } },
-    { id: 'W', name: 'West window', room: 'wing', field: 'coaster', at: [-12, 5], heading: 270, w: 6.0, boards: 5, contraption: { kind: 'car', name: 'Brake lever', at: [42, -7] } },
+    { id: 'N', name: 'North window', room: 'arcade', field: 'midway', at: [3, -9], heading: 0, w: 6.0, boards: 5, contraption: { kind: 'breaker', name: 'Breaker switch', at: [125, -14] } },
+    { id: 'E', name: 'East window', room: 'arcade', field: 'carousel', at: [12, -4.2], heading: 90, w: 6.0, boards: 5, contraption: { kind: 'gas', name: 'Gas valve', at: [120, 20] } },
+    { id: 'S', name: 'South window', room: 'wing', field: 'ferris', at: [-3, 9], heading: 180, w: 6.0, boards: 5, contraption: { kind: 'gondola', name: 'Gondola release', at: [135, 12] } },
+    { id: 'W', name: 'West window', room: 'wing', field: 'coaster', at: [-12, 5], heading: 270, w: 6.0, boards: 5, contraption: { kind: 'car', name: 'Brake lever', at: [140, -14] } },
     // the loft's gable openings: a rail, no boards, never breached (default)
     { id: 'UN', name: 'Loft, north', room: 'loft', field: 'midway', at: [0, -9], heading: 0, w: 5.0, boards: 0, upper: true },
     { id: 'US', name: 'Loft, south', room: 'loft', field: 'ferris', at: [0, 9], heading: 180, w: 5.0, boards: 0, upper: true },

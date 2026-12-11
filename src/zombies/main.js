@@ -19,6 +19,7 @@ import { createParkSounds } from './park-audio.js';
 import { PARK, YD, station, windowOf, facing, nodePos, route, fieldOf, itemPose, roomWindow } from './park-map.js';
 import { createRun, TUNE, DIFFICULTIES, CHALLENGES, blastYd, packsInView, leadPoint, POINTS, SPECIAL_NAMES } from './zombies-logic.js';
 import { BALLS, PERKS, ballLabel, eff, clusterPoints, arcChain, seekerTargets, rayHits } from './balls.js';
+import { createWake } from '../voice/commands.js';
 import { createEffects } from './effects.js';
 import { makePlanner } from './paths.js';
 import { createParkScene } from './park-scene.js';
@@ -33,15 +34,15 @@ const fmt = n => Math.round(n).toLocaleString();
 const V3 = THREE.Vector3, UP = new V3(0, 1, 0), FWD = new V3(0, 0, -1), ORIGIN = new V3(0, 0, 0);
 
 /* ---------------- tuning (the hidden panel; remembered) ---------------- */
-const TUNE_KEY = 'vibegolf.zombies.tune';
+const TUNE_KEY = 'vibegolf.zombies.tune.v2'; // v2 (10 December 2026): new blast, trap and kill-zone defaults
 const tune = { ...TUNE };
 try { Object.assign(tune, JSON.parse(localStorage.getItem(TUNE_KEY) || '{}')); } catch (e) { /* none */ }
 const TUNE_UI = [
   ['walkYdS', 'Walk speed (yd/s)', 0.5, 3, 0.05], ['packMin', 'Pack size, fewest', 1, 8, 1], ['packMax', 'Pack size, most', 2, 12, 1],
-  ['packYd', 'Pack spread (yd)', 4, 40, 1], ['splitYd', 'Split distance (yd)', 30, 200, 5], ['blastMinYd', 'Blast at 60 mph (yd)', 1, 12, 0.5],
+  ['packYd', 'Pack spread (yd)', 4, 40, 1], ['splitYd', 'Split distance (yd)', 30, 200, 5], ['blastMinYd', 'Blast at 60 mph (yd)', 1, 30, 0.5],
   ['blastMaxYd', 'Blast at 150 mph (yd)', 4, 30, 0.5], ['boardSecs', 'A board every (s)', 2, 30, 0.5], ['repairSecs', 'Repair a board (s)', 0.3, 4, 0.1],
   ['breather', 'Breather (s)', 5, 120, 5], ['round1', 'Zombies in round 1', 1, 20, 1], ['roundStep', 'More each round', 0, 10, 1],
-  ['packGap', 'Seconds between packs', 2, 40, 1], ['trigYd', 'Contraption target radius (yd)', 1, 12, 0.5], ['rearmCost', 'Re-arm cost', 0, 2000, 50], ['rearmSecs', 'Re-arm time (s)', 0.5, 10, 0.5], ['maxAlive', 'Most alive at once', 4, 48, 1], ['fov', 'Window view (°)', 30, 70, 1],
+  ['packGap', 'Seconds between packs', 2, 40, 1], ['trigYd', 'Contraption target radius (yd)', 1, 15, 0.5], ['killYd', 'Contraption clears to (yd)', 20, 160, 5], ['rearmCost', 'Re-arm cost', 0, 2000, 50], ['rearmSecs', 'Re-arm time (s)', 0.5, 10, 0.5], ['maxAlive', 'Most alive at once', 4, 48, 1], ['fov', 'Window view (°)', 30, 70, 1],
   ['loftFov', 'Loft scope (°)', 10, 50, 1], ['highlight', 'Pack highlight (0–1)', 0, 1, 0.1],
 ];
 
@@ -65,7 +66,7 @@ const FX = createEffects({ P, camera });
 /* ---------------- the kit ---------------- */
 const kit = createKit({
   id: 'zombies', title: 'Golf Zombies', accent: '#d84a3a', mode: 'run', idealShot: true, clubs: CLUBS,
-  multiplier: false, clubLabel: false, recordClub: false, pictures: false,
+  multiplier: false, clubLabel: false, recordClub: false, pictures: 4,
   blurb: 'Hold the old arcade. Zombies come across the park in rounds; your ball explodes where it lands. Move between the windows, keep the boards up, and last as many rounds as you can.',
   rules: [
     'The ball explodes where it lands: a <b>full swing blasts bigger</b> than a pitch.',
@@ -90,6 +91,7 @@ hud.innerHTML = `
   <div class="zg-load glass" data-z="load">Loading zombies…</div>
   <button class="zg-tuneBtn glass" data-z="tuneBtn" hidden>Tune</button>
   <div class="zg-tune glass" data-z="tune" hidden></div>
+  <div class="zg-yards" data-z="yards" aria-hidden="true"></div>
   <div class="zg-hurt" data-z="hurt"></div><div class="zg-flash" data-z="flash"></div>
   <div class="zg-black" data-z="black"><h2 data-z="survived"></h2></div>`;
 document.body.appendChild(hud);
@@ -249,6 +251,43 @@ function atItem() {
   kit.phase = 'shop';
   kit.setPrompt(`<span class="kick">${it.room === 'loft' ? 'The loft' : it.room === 'wing' ? 'The wing' : 'Arcade floor'}</span><span class="big">${titleOf(it)}</span><span class="sub">zombies keep coming while you shop</span>`);
   showCard();
+  // asked for by voice ("Caddie, fire ball"): buy it on arrival, as if Buy were tapped
+  if (G.voiceBuy === it.id) { G.voiceBuy = null; if (run.offer(it.id).ok) buyItem(); else kit.toast(run.offer(it.id).why || 'Not enough points', 1800); }
+}
+
+/* ---------------- voice commands (src/voice/commands.js) ---------------- */
+const wake = createWake();
+// Rhys (10 December 2026): get around and buy without touching the phone. A heard command after the call word
+// does what the matching tap would: walk to a window, go to an item and buy it, switch balls, repair, re-arm, take
+// or leave the claw's ball, start the next round. The recognizer (src/voice/listen.js) hands commands here.
+function voiceCommand(c) {
+  const run = G.run; if (!run || !c || G.over || !G.started) return false;
+  const go = (id, buy) => { const it = run.itemOf(id); if (!it) return false; G.voiceBuy = buy ? id : null; goItem(id); return true; };
+  switch (c.act) {
+    case 'window': walkTo(c.win); return true;
+    case 'ball': {
+      const k = run.slots.findIndex(sl => sl && sl.ball === c.ball && sl.left > 0);
+      if (k >= 0 && !c.buy) { run.select(k); SH.renderBalls(run); updateTarget(true); kit.toast(`${BALLS[c.ball].name} in hand`, 1200); return true; }
+      return go('m-' + c.ball, true);
+    }
+    case 'item': {
+      let id = c.item;
+      if (id === 'box') id = run.box.at;
+      else if (id === 'door:A') id = 'door-A';
+      else if (id === 'door:loft') id = run.open.has('loft') ? null : (G.room === 'wing' ? 'door-C' : 'door-B');
+      if (!id) { kit.toast('The loft is open', 1400); return false; }
+      return go(id, true);
+    }
+    case 'buy': if (G.item && kit.phase === 'shop') { buyItem(); return true; } return false;
+    case 'take': if (G.item && run.box.offer) { takeBox(); return true; } return false;
+    case 'leave': if (G.item) { leaveItem(); return true; } return false;
+    case 'repair': startRepair(); return true;
+    case 'rearm': startRearm(); return true;
+    case 'standard': run.select(-1); SH.renderBalls(run); updateTarget(true); return true;
+    case 'slot1': case 'slot2': { const k = c.act === 'slot1' ? 0 : 1; if (run.slots[k] && run.select(k)) { SH.renderBalls(run); updateTarget(true); return true; } return false; }
+    case 'next': if (!Z.next.hidden) { Z.next.click(); return true; } return false;
+    default: kit.toast(`Didn’t catch that${c.heard ? `: “${c.heard}”` : ''}`, 1600); return false;
+  }
 }
 function titleOf(it) {
   if (it.kind === 'machine') return `${BALLS[it.ball].name} ball`;
@@ -546,6 +585,7 @@ function done(S) {
   const run = G.run, T = S.tally, n = T.kills;
   if (n >= 4) kit.splash(`${n} DOWN`, { gold: true, sub: `+${T.pts}` });
   else if (n && T.longest >= POINTS.farYd) kit.splash('LONG SHOT', { sub: `${Math.round(T.longest)} yd · +${T.pts}` });
+  else if (n && !T.fired.length) kit.toast(`<b>${n}</b> ${n === 1 ? 'kill' : 'kills'} · <b>+${T.pts}</b>${T.direct ? ' · right on one' : ''}`, 2200);
   else if (!n && !T.note && !T.fired.length) {
     const near = run.zombies.filter(z => z.state !== 'dead').reduce((m, z) => Math.min(m, Math.hypot(z.x - S.landW.x, z.z - S.landW.z)), Infinity), rM = S.blastYd * YD;
     if (near < rM + 6 * YD) kit.soClose(Math.max(0.1, (near - rM) / YD));
@@ -570,7 +610,9 @@ const TRAP_WORD = { breaker: 'BREAKER!', gas: 'GAS JETS', gondola: 'GONDOLA DROP
 function fireTrap(f) {
   const T = P.traps[f.win], w = windowOf(MAP, f.win); if (!T) return;
   T.fire();
-  kit.splash(TRAP_WORD[f.kind], { gold: true, sub: f.kills ? `${f.kills} cleared off the ${w.name.toLowerCase()}` : `the ${w.name.toLowerCase()}` });
+  const [hx, hz] = facing(w.heading);
+  FX.sweep(new V3(w.at[0] + hx * 2, P.groundWorld(w.at[0] + hx * 2, w.at[1] + hz * 2), w.at[1] + hz * 2), G.run.tune.killYd * YD, { breaker: 0x9ad4ff, gas: 0xff9a40, gondola: 0xff6a5a, car: 0xffd060 }[f.kind]);
+  kit.splash(TRAP_WORD[f.kind], { gold: true, sub: f.kills ? `${f.kills} cleared within ${G.run.tune.killYd} yd of the ${w.name.toLowerCase()}` : `the ${w.name.toLowerCase()} is clear to ${G.run.tune.killYd} yd` });
   const pan = panOf(f.win);
   if (f.kind === 'breaker') {
     FX.light(0x8ccaff, new V3(w.at[0] + facing(w.heading)[0], MAP.floors.ground - 2, w.at[1] + facing(w.heading)[1]), 10, 1.4);
@@ -608,12 +650,14 @@ function updateTarget(force) {
   const W = run.windows[G.at];
   if (t && atWindow(t) && W && W.trap) {
     const yd = Math.round(Math.hypot(W.trap.xz[0] - G.st.ball[0], W.trap.xz[1] - G.st.ball[2]) / YD);
-    if (W.armed) kit.setPrompt(`<span class="kick">At the window · ${t.n > 1 ? `${t.n} zombies` : 'one zombie'}</span><span class="big">${yd} yd</span><span class="sub">pitch onto the ${W.trap.name.toLowerCase()} to clear it</span>`);
+    if (W.armed) kit.setPrompt(`<span class="kick">At the window · ${t.n > 1 ? `${t.n} zombies` : 'one zombie'}</span><span class="big">${yd} yd</span><span class="sub">land on the green light: the ${W.trap.name.toLowerCase()} clears to ${run.tune.killYd} yd</span>`);
     else kit.setPrompt(`<span class="kick">At the window · ${t.n > 1 ? `${t.n} zombies` : 'one zombie'}</span><span class="big">Re-arm or repair</span><span class="sub">the ${W.trap.name.toLowerCase()} is spent · re-arm ${fmt(run.tune.rearmCost)}</span>`);
   } else if (t) {
     const lat = t.bearing, side = Math.abs(lat) < 1.5 ? 'straight out' : `${Math.round(Math.abs(Math.sin(lat * Math.PI / 180) * t.distYd))} yd ${lat < 0 ? 'left' : 'right'}`;
     const sp = t.zs.find(z => z.kind && z.kind !== 'walker'), what = sp && sp.kind === 'general' && t.n === 1 ? 'the General' : `${t.n > 1 ? `pack of ${t.n}` : 'one zombie'}${sp ? ` · ${sp.kind === 'general' ? 'the General' : 'a ' + SPECIAL_NAMES[sp.kind]}` : ''}`;
-    kit.setPrompt(`<span class="kick">${G.pinned ? 'Your pick' : 'Aim'} · ${what}</span><span class="big">${Math.round(t.distYd)} yd</span><span class="sub">${side} · blast ${b0.toFixed(0)}–${b1.toFixed(0)} yd</span>`);
+    const blast = Math.abs(b1 - b0) < 0.5 ? `blast ${b0.toFixed(0)} yd` : `blast ${b0.toFixed(0)}–${b1.toFixed(0)} yd`;
+    const wy = W && W.trap && W.armed && t.distYd <= run.tune.killYd ? Math.round(Math.hypot(W.trap.xz[0] - G.st.ball[0], W.trap.xz[1] - G.st.ball[2]) / YD) : 0;
+    kit.setPrompt(`<span class="kick">${G.pinned ? 'Your pick' : 'Aim'} · ${what}</span><span class="big">${Math.round(t.distYd)} yd</span><span class="sub">${side} · ${blast}${wy ? ` · or the green light, ${wy} yd` : ''}</span>`);
   } else {
     const coming = run.zombies.filter(z => z.state !== 'dead').length;
     const sub = run.phase === 'breather' ? 'Breather · repair, then get set' : coming ? 'the map shows where, and how far' : run.phase === 'wait' ? 'They’re coming' : '';
@@ -632,11 +676,46 @@ function drawHighlight(t) {
     m.scale.set(Math.max(ext * 2.4, minM * 1.6), Math.max(3.4, minM), 1);
     m.material.opacity = (p === G.target ? 0.9 : 0.5) * Math.max(0.35, tune.highlight) * (0.85 + 0.15 * Math.sin(t * 3 + i));
   });
+  drawYards(show ? packs : []);
   const tg = show ? G.target : null; chevron.visible = !!tg;
   if (tg) {
     const gy = P.groundWorld(tg.x, tg.z), d = camera.position.distanceTo(P.toScene(new V3(tg.x, gy, tg.z))), k = Math.max(1, d / 45) * (camera.fov / 50);
     chevron.position.set(tg.x, gy + 3.2 * k + 0.6 + Math.sin(t * 3) * 0.3 * k, tg.z); chevron.scale.setScalar(k); chevron.rotation.y += 0.03;
   }
+}
+// big yardages standing over every pack in view, and over the window's green light (Rhys, 10 December 2026: the
+// map's numbers were too small to read from a swing; "a way to tell the yardage that's super easy to see")
+const yardEls = [];
+const yardEl = i => { while (yardEls.length <= i) { const e = document.createElement('div'); e.className = 'zg-yd'; Z.yards.appendChild(e); yardEls.push(e); } return yardEls[i]; };
+function drawYards(packs) {
+  let k = 0;
+  const vw = innerWidth, vh = innerHeight, v = new V3(), placed = [], big = vw >= 900 && vh >= 560;
+  const put = (x, y, z, yd, cls, sub = '') => {
+    v.copy(P.toScene(new V3(x, y, z))).project(camera);
+    if (v.z > 1 || Math.abs(v.x) > 1.05 || v.y > 1.05 || v.y < -1.05) return;
+    const e = yardEl(k++), html = `${Math.round(yd)}<i>yd</i>${sub ? `<small>${sub}</small>` : ''}`;
+    if (e.innerHTML !== html) e.innerHTML = html;
+    // step a label up past any already placed, so two never sit on each other (sizes from the CSS, roughly)
+    const fs = (cls === 'on' ? 40 : cls === 'trap' ? 30 : 26) * (big ? 1.22 : 1), w = fs * 2.3, h = fs + (sub ? 14 : 0);
+    let px = (v.x + 1) / 2 * vw, py = (1 - v.y) / 2 * vh;
+    for (let tries = 0; tries < 6; tries++) {
+      const hit = placed.find(r => Math.abs(r.x - px) < (r.w + w) / 2 && py > r.y - r.h - h * 0.1 && py - h < r.y + 2);
+      if (!hit) break; py = hit.y - hit.h - 2;
+    }
+    placed.push({ x: px, y: py, w, h });
+    e.className = 'zg-yd ' + cls; e.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) translate(-50%, -100%)`;
+  };
+  if (G.st && !G.flight) {
+    const bx = G.st.ball[0], bz = G.st.ball[2];
+    for (const p of packs.slice(0, 6)) {
+      if (p.zs.every(z => z.state === 'window')) continue; // at the window: the prompt says it
+      const gy = P.groundWorld(p.x, p.z), d = camera.position.distanceTo(P.toScene(new V3(p.x, gy, p.z)));
+      put(p.x, gy + 3.4 + d * 0.035, p.z, Math.hypot(p.x - bx, p.z - bz) / YD, p === G.target ? 'on' : '');
+    }
+    const W = G.run && G.at ? G.run.windows[G.at] : null;
+    if (W && W.trap && W.armed && !G.st.upper) { const [tx, tz] = W.trap.xz; put(tx, P.groundWorld(tx, tz) + 9, tz, Math.hypot(tx - bx, tz - bz) / YD, 'trap', W.trap.name); }
+  }
+  for (let i = k; i < yardEls.length; i++) yardEls[i].className = 'zg-yd off';
 }
 // tap a pack in the view to aim at it
 {
@@ -966,6 +1045,8 @@ function frame(now) {
 window.__advance = (sec, n) => { const k = Math.max(1, Math.round(sec * 30)); for (let i = 0; i < k; i++) { step(sec / k); if (n && i % n === n - 1) renderer.render(scene, camera); } renderer.render(scene, camera); };
 window.__zg = {
   G, P, FX, SH, horde, kit, sv, mapUI, tune, walkTo, goItem, buyItem, takeBox, leaveItem, startRepair, startRearm, stopRepair, updateTarget, mapItems,
+  // a heard utterance, as the recognizer would hand it over ("caddie fire ball")
+  say(text) { return voiceCommand(wake.feed(text)); },
   give(ball, up = false) { const r = G.run; r.points += 0; const i = r.slots.findIndex(s2 => !s2); const k = i >= 0 ? i : (r.hand >= 0 ? r.hand : 0); r.slots[k] = { ball, up, left: 99 }; r.hand = k; SH.renderBalls(r); return k; },
   get run() { return G.run; },
   // a simulated shot at the target: ideal or a decent amateur's

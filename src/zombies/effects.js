@@ -60,6 +60,10 @@ export function createEffects({ P, camera }) {
     light(nuke ? 0xfff0c0 : 0xffa040, at, nuke ? 40 : big ? 14 : 6, nuke ? 1.6 : 0.5);
     shake = Math.max(shake, nuke ? 0.9 : big ? 0.3 : 0.12);
   }
+  // a fired contraption's kill zone: a ring sweeping out from the window across the near field
+  function sweep(at, radiusM, color = 0x8affa0) {
+    const rg = new THREE.Mesh(ringGeo, additive(color, 1)); rg.position.set(at.x, at.y + 0.3, at.z); rg.renderOrder = 4; add(rg, { kind: 'sweep', life: 1.3, r: radiusM });
+  }
   function blood(at) { particles(at, { n: 34, colors: [0x7a0808, 0x4a0404, 0x9a1010], speed: 4, up: 5, size: 0.5, life: 1.2, gravity: 14, isAdd: false }); }
 
   /* ---------- the Ray ball: lasers from the ball, burning through ---------- */
@@ -205,6 +209,7 @@ export function createEffects({ P, camera }) {
       } else if (f.kind === 'ball') { f.obj.scale.setScalar(f.r * (0.3 + 1.2 * Math.sqrt(Math.min(1, u * 1.6)))); f.obj.material.opacity = Math.max(0, 1 - u) * 0.9; f.obj.material.color.copy(f.hue).lerp(new THREE.Color(0x401000), u); }
       else if (f.kind === 'col') { const e = Math.min(1, u * 3); f.obj.scale.set(f.r * (0.6 + 0.6 * u), f.h * e, f.r * (0.6 + 0.6 * u)); f.obj.material.opacity = Math.max(0, 1 - u) * 0.8; }
       else if (f.kind === 'ring') { f.obj.scale.setScalar(f.r * Math.min(1, 0.2 + u * 2.2)); f.obj.material.opacity = u < 0.45 ? 0.95 : Math.max(0, 0.95 * (1 - (u - 0.45) / 0.55)); }
+      else if (f.kind === 'sweep') { f.obj.scale.setScalar(f.r * (0.04 + 0.96 * Math.pow(u, 0.7))); f.obj.material.opacity = 0.9 * (1 - u * u); }
       else if (f.kind === 'cap') { const e = 1 - Math.pow(1 - Math.min(1, u * 1.4), 3); f.obj.position.y = f.base + 10 + e * 55; f.obj.scale.set(f.r * (0.6 + e), f.r * (0.4 + 0.5 * e), f.r * (0.6 + e)); f.obj.material.opacity = Math.max(0, 1 - u) * 0.85; f.obj.material.color.setHSL(0.09 - 0.07 * u, 1, 0.6 - 0.4 * u); }
       else if (f.kind === 'beam') { const k = 1 - u; f.core.material.opacity = k; f.halo.material.opacity = 0.55 * k; f.halo.scale.x = f.halo.scale.y = 0.22 + 0.2 * u; }
       else if (f.kind === 'pop') { f.obj.scale.setScalar(f.s * (1 + u)); f.obj.material.opacity = 1 - u; }
@@ -225,5 +230,5 @@ export function createEffects({ P, camera }) {
   }
   function takeShake(dt) { const s = shake; shake = Math.max(0, shake - dt * 0.9); return s; }
 
-  return { explosion, particles, blood, laser, ember, lightning, mini, zone, zoneEnd, clearZones, sentryShot, frost, freezeBurst, light, update, takeShake, spark };
+  return { explosion, sweep, particles, blood, laser, ember, lightning, mini, zone, zoneEnd, clearZones, sentryShot, frost, freezeBurst, light, update, takeShake, spark };
 }

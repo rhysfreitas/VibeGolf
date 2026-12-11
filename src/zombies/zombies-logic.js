@@ -27,9 +27,13 @@ export const TUNE = {
   round1: 6, roundStep: 3,     // zombies in round 1, and more each round
   packGap: 10, maxAlive: 24,   // seconds between packs; most alive at once
   repairSecs: 1.2,      // a board goes back up
-  trigYd: 4,            // a window's contraption fires when a ball lands this close to its target (scaled like the blast)
+  trigYd: 6,            // a window's contraption fires when a ball lands this close to its target far out (scaled like the blast)
+  killYd: 80,           // and clears its field this far out from the window
   rearmCost: 500, rearmSecs: 3, // re-arming a contraption at its window
-  blastMinYd: 4, blastMaxYd: 14, blastMinMph: 60, blastMaxMph: 150, // blast size grows with ball speed
+  // blast size by ball speed. Rhys (10 December 2026, after his first game): a pitch's small blast made the hardest
+  // shot the least forgiving, so the standard ball blasts the same at any speed (both ends 10; the tuning panel can
+  // still make it grow)
+  blastMinYd: 10, blastMaxYd: 10, blastMinMph: 60, blastMaxMph: 150,
   startPoints: 500,
   boxMoves: 4,          // pulls before the claw machine moves to another of its spots
   // stage 3, the special zombies (Rhys's picks; first rounds and numbers are defaults)
@@ -58,10 +62,10 @@ export function specialsFor(r, t = TUNE) {
 }
 
 export const DIFFICULTIES = [
-  { id: 'easy', label: 'Easy', blast: 1.4, note: 'Bigger blasts: a full swing clears about 20 yd.' },
-  { id: 'normal', label: 'Normal', blast: 1, note: 'A pitch blasts about 4 yd, a full swing about 14.' },
-  { id: 'hard', label: 'Hard', blast: 0.75, note: 'Smaller blasts: land it close.' },
-  { id: 'nightmare', label: 'Nightmare', blast: 0.55, note: 'Every shot has to be a dart.' },
+  { id: 'easy', label: 'Easy', blast: 1.4, note: 'Big blasts: 14 yd round where it lands.' },
+  { id: 'normal', label: 'Normal', blast: 1, note: 'Every shot blasts 10 yd round where it lands.' },
+  { id: 'hard', label: 'Hard', blast: 0.75, note: 'Smaller blasts, 7.5 yd: land it close.' },
+  { id: 'nightmare', label: 'Nightmare', blast: 0.55, note: '5.5 yd blasts: every shot has to be a dart.' },
 ];
 
 export const CHALLENGES = [
@@ -75,7 +79,7 @@ export const CHALLENGES = [
   { id: 'kills40', text: 'Take down 40 zombies', key: 'kills', goal: 40 },
 ];
 
-// blast radius in yards for a ball speed: about 4 yd at 60 mph to 14 at 150, so a pitch is small and a full swing big
+// blast radius in yards for a ball speed (10 yd at any speed by default; see blastMinYd)
 export function blastYd(mph, t = TUNE, scale = 1) {
   const u = Math.min(1, Math.max(0, (mph - t.blastMinMph) / (t.blastMaxMph - t.blastMinMph)));
   return (t.blastMinYd + (t.blastMaxYd - t.blastMinYd) * u) * scale;
@@ -415,7 +419,7 @@ export function createRun(map, { tune = TUNE, rng = Math.random, blastScale = 1 
   // `opts.traps === false` for blasts that aren't the ball landing (bomblets, a mine, the lure): only where
   // the ball itself lands fires a window's contraption (a Skipper's bounces count: the page says so).
   function blast(at, r, from, opts = {}) {
-    // the ball landed on a window's contraption target: it fires, clearing that window (and anyone right at it)
+    // the ball landed on a window's contraption target far out: it fires, clearing that window's near field
     const fired = [];
     if (opts.traps !== false) for (const W of Object.values(R.windows)) {
       if (!W.trap || !W.armed || !winLive(W.id)) continue;
@@ -437,10 +441,13 @@ export function createRun(map, { tune = TUNE, rng = Math.random, blastScale = 1 
       }
       return null;
     };
+    // a fired contraption clears its window and everything coming at it within killYd: in its own field, or
+    // walking round the corner to it from a neighbour's
     const hitBy = z => {
       for (const f of fired) {
-        const w = windowOf(map, f.win);
-        if ((z.state === 'window' && z.target === f.win) || Math.hypot(z.x - w.at[0], z.z - w.at[1]) < 6) return f;
+        const w = windowOf(map, f.win), d = Math.hypot(z.x - w.at[0], z.z - w.at[1]);
+        if ((z.state === 'window' && z.target === f.win) || d < 6) return f;
+        if (d <= T.killYd * YD && (z.target === f.win || z.field === w.field)) return f;
       }
       return null;
     };

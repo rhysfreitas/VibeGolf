@@ -157,3 +157,21 @@ html.zg .mg-score { font-family: 'Special Elite', var(--f-data); color: #f0e2c0;
 html.zg .zg-map.glass { background: #07080b; border: 3px solid #4a2c1e; border-radius: 2px; box-shadow: inset 0 0 0 1px #000, 0 0 0 1px rgba(120, 60, 30, 0.6), 0 4px 14px rgba(0, 0, 0, 0.5); }
 html.zg .mg-prompt.glass { border-left: 4px solid #8a2418; background: var(--grime), repeating-linear-gradient(135deg, rgba(40, 30, 26, 0.94) 0 14px, rgba(34, 26, 22, 0.94) 14px 28px); }
 html.zg .mg-prompt .sub { font-family: 'Special Elite', var(--f-data); color: #cfc2a8; }
+
+/* big yardages over each pack in view and over the window's green light (Rhys, 10 December 2026: easy to read from a
+   swing). Numbers only, white with a dark edge; the pack you're aiming at gold and bigger */
+.zg-yards { position: fixed; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
+.zg-yd { position: absolute; left: 0; top: 0; font-family: var(--f-data); font-weight: 800; font-size: 26px; line-height: 1; color: #fff; white-space: nowrap;
+  -webkit-text-stroke: 1px rgba(0, 0, 0, 0.55); text-shadow: 0 0 3px #000, 0 0 6px rgba(0, 0, 0, 0.9), 0 2px 2px #000; opacity: 0.88; will-change: transform; }
+.zg-yd i { font-style: normal; font-size: 0.46em; font-weight: 700; margin-left: 2px; opacity: 0.85; }
+.zg-yd.on { font-size: 40px; color: #ffd36a; opacity: 1; }
+.zg-yd.trap { font-size: 30px; color: #8aff9a; opacity: 0.95; }
+.zg-yd.off { display: none; }
+@media (min-width: 900px) and (min-height: 560px) { .zg-yd { font-size: 32px; } .zg-yd.on { font-size: 50px; } .zg-yd.trap { font-size: 36px; } }
+html.zg-shopping .zg-yards { opacity: 0; }
+
+/* the shot's pictures stand in the bottom corners for a few seconds after each swing: the ball box steps aside, and
+   the kit's result card (which stood where the spin picture goes) gives way to a toast */
+html.zg.mg-pics-on .zg-balls { opacity: 0; pointer-events: none; transition: opacity .2s; }
+html.zg #mg .mg-result { display: none; }
+.zg-yd small { display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; text-align: center; -webkit-text-stroke: 0; margin-top: 2px; }

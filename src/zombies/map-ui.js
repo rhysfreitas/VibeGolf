@@ -221,7 +221,7 @@ export function createMapUI({ map, corner, onGo = () => {}, onNote = () => {} })
         if (yd < 8) continue;
         if (!near[fr.f.window] || yd < near[fr.f.window].yd) near[fr.f.window] = { yd, z };
       }
-      const fs = Math.round(9 + k * 4);
+      const fs = Math.round(13 + k * 3); // bigger (Rhys, 10 December 2026: too small to read)
       g.font = `700 ${fs}px "Saira Semi Condensed", "Arial Narrow", sans-serif`; g.textBaseline = 'middle';
       for (const [wid, n] of Object.entries(near)) {
         const p = pos(n.z.x, n.z.z), fr = byWin[wid], S = L.strips[wid];

@@ -1,7 +1,7 @@
 // The zombies game's rules (src/zombies/zombies-logic.js) and its map as data (src/zombies/park-map.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PARK, YD, makeGround, station, fieldFrame, toField, route, profileAt, fieldOf, contraptionAt } from '../src/zombies/park-map.js';
+import { PARK, YD, makeGround, station, fieldFrame, toField, route, profileAt, fieldOf, contraptionAt, fromField } from '../src/zombies/park-map.js';
 import { createRun, TUNE, blastYd, killPoints, roundSize, neighbours, cornerPoint, packsInView, POINTS } from '../src/zombies/zombies-logic.js';
 
 const seeded = (s = 7) => () => { s = Math.imul(s ^ (s >>> 15), 2246822507) + 0x6d2b79f5 >>> 0; return (s >>> 8) / 16777216; };
@@ -38,9 +38,11 @@ test('walking graph: doors must be open to pass', () => {
   assert.ok(route(PARK, 'arcade', 'loft', new Set(['B'])).includes('B-top'));
 });
 
-test('blast size grows with ball speed; long kills pay more', () => {
-  assert.equal(blastYd(60), 4); assert.equal(blastYd(150), 14); assert.equal(blastYd(40), 4); assert.ok(Math.abs(blastYd(105) - 9) < 1e-9);
-  assert.equal(blastYd(150, TUNE, 0.5), 7);
+test('blast size is the same at any speed; long kills pay more', () => {
+  // the same at any speed (Rhys, 10 December 2026), still able to grow from the tuning panel
+  assert.equal(blastYd(60), 10); assert.equal(blastYd(150), 10); assert.equal(blastYd(40), 10);
+  assert.equal(blastYd(150, TUNE, 0.5), 5);
+  const grow = { ...TUNE, blastMinYd: 4, blastMaxYd: 14 }; assert.ok(Math.abs(blastYd(105, grow) - 9) < 1e-9);
   assert.equal(killPoints(50, 5), POINTS.near); assert.equal(killPoints(100, 5), POINTS.mid); assert.equal(killPoints(170, 5), POINTS.far);
   assert.equal(killPoints(170, 1.5), POINTS.far + POINTS.direct);
   assert.equal(roundSize(1), 6); assert.equal(roundSize(4), 15);
@@ -150,21 +152,27 @@ test('the zombies game\'s live shots are recorded with no club and stay out of M
   assert.equal(r.club, null); assert.equal(r.mode, 'game'); assert.equal(r.practice, false);
 });
 
-test('one pitch onto a window\'s contraption clears the zombies at it; re-armed for points at the window', () => {
+test('a full swing onto a window\'s far target fires its contraption, clearing the field to 80 yd; re-armed for points at the window', () => {
   const run = createRun(PARK, { rng: seeded(5), tune: { firstWait: 0.1, walkYdS: 40 } });
   for (let i = 0; i < 400 && !run.zombies.some(z => z.state === 'window' && z.target === 'N'); i++) run.step(0.1);
   const atN = run.zombies.filter(z => z.state === 'window' && z.target === 'N');
   assert.ok(atN.length > 0);
   const st = station(PARK, 'N'), from = { x: st.ball[0], z: st.ball[2] }, trap = contraptionAt(PARK, 'N');
   assert.equal(run.windows.N.trap.kind, 'breaker');
-  assert.ok(Math.abs(Math.hypot(trap[0] - from.x, trap[1] - from.z) / YD - 47) < 3, 'the breaker about 45 yd out');
+  const trapYd = Math.hypot(trap[0] - from.x, trap[1] - from.z) / YD;
+  assert.ok(trapYd > 115 && trapYd < 145, `the breaker's target a full swing out (${trapYd.toFixed(0)} yd)`);
+  // a walker in the field 60 yd out and one 110 yd out (both coming at the window)
+  const mk = (d, id) => { const [x, z] = fromField(fieldFrame(PARK, fieldOf(PARK, 'midway')), d, 0); const zb = { id, pack: 99, field: 'midway', x, z, state: 'walk', kind: 'walker', target: 'N', path: [], split: true, slot: -1, pullT: 0, speed: 1, wob: 0 }; run.zombies.push(zb); return zb; };
+  const near = mk(60, 9001), far = mk(110, 9002);
   // a ball well off the target does nothing at the window
-  let res = run.blast({ x: trap[0] + 8, z: trap[1] }, 2 * YD, from);
+  let res = run.blast({ x: trap[0] + 9, z: trap[1] }, 2 * YD, from);
   assert.ok(atN.every(z => z.state !== 'dead')); assert.equal(res.fired.length, 0); assert.equal(run.windows.N.armed, true);
   // on it: the breaker fires, the window is cleared, it's spent
   res = run.blast({ x: trap[0] + 2, z: trap[1] - 1 }, 2 * YD, from);
   assert.equal(res.fired.length, 1); assert.equal(res.fired[0].kind, 'breaker');
   assert.ok(atN.every(z => z.state === 'dead'));
+  assert.equal(near.state, 'dead', 'the one 60 yd out is inside the kill zone');
+  assert.notEqual(far.state, 'dead', 'the one 110 yd out is past it');
   assert.equal(run.windows.N.armed, false);
   // again while spent: nothing
   assert.equal(run.blast({ x: trap[0], z: trap[1] }, 1, from).fired.length, 0);

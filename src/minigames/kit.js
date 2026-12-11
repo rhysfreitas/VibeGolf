@@ -77,7 +77,9 @@ export function createKit(cfg) {
     minPlayers = 1, cpu = null, rankBy = null, options = [], board = true,
     multiplier = true, badge = null, clubLabel = true, recordClub = true, pictures = true,
   } = cfg;
-  // pictures: false → no picture bar at all (the zombies game uses both bottom corners for its own controls);
+  // pictures: false → no picture bar at all; a number → the shot's pictures only while it flies and for that many
+  // seconds after it stops, then gone (the zombies game, whose bottom corners hold its own controls: Rhys wanted to
+  // see what each swing did); `html.mg-pics-on` marks while they show, so a game can step its controls aside;
   // clubLabel: false → no club label (or club strip) in the picture bar; recordClub: false → live shots go in the
   // session record with no club (a game where you switch clubs constantly, like the zombies game)
   // multiplier: false → award() adds points as given (e.g. bowling, whose scoring is its own
@@ -328,9 +330,11 @@ export function createKit(cfg) {
   // when it stops). The kit knows the ball (the tool's or the R10's) and the shot view tells it the flight
   // ('vibegolf:flight' events from src/world/shot-view.js). The shot stays up until the next one (Rhys, 5 December);
   // the computer's swings show nothing. The game's own result card stands top right, out of the way.
-  let picShot = null, picRec = null, picStage = '';
+  let picShot = null, picRec = null, picStage = '', picHold = 0;
+  const picBrief = typeof pictures === 'number';
   function renderPics() {
     const el = R.pics; if (!el) return;
+    document.documentElement.classList.toggle('mg-pics-on', !!(pictures && picRec && S.phase !== 'setup' && S.phase !== 'over'));
     if (!pictures) { el.innerHTML = ''; return; }
     if (S.phase === 'setup' || S.phase === 'over' || (player() && player().cpu && S.phase === 'aim')) { el.innerHTML = ''; return; }
     const W = el.clientWidth || innerWidth, H = el.clientHeight || innerHeight, det = picsDetail(), parts = { left: [], right: [], bottom: [] };
@@ -351,7 +355,10 @@ export function createKit(cfg) {
     const { phase, r } = e.detail;
     if (phase === 'fly') { if (!picShot || picShot.used) { picRec = null; picStage = ''; renderPics(); return; } picShot.used = true; picRec = { ...picShot, r }; }
     else if (!picRec || picRec.r !== r) return;
-    picStage = phase; R.clubStrip.hidden = true; renderPics();
+    picStage = phase; R.clubStrip.hidden = true;
+    clearTimeout(picHold);
+    if (picBrief && phase === 'done') { const rec = picRec; picHold = setTimeout(() => { if (picRec === rec) { picRec = null; picStage = ''; renderPics(); } }, pictures * 1000); }
+    renderPics();
   });
   R.pics.addEventListener('click', e => {
     if (!e.target.closest('.pv-club')) return;

@@ -724,7 +724,7 @@ ${THREE.ShaderChunk.fog_fragment}
     if (!w.contraption) continue;
     const kind = w.contraption.kind, [fx, fz] = facing(w.heading), side = [-fz, fx], ry = -THREE.MathUtils.degToRad(w.heading);
     const [tx, tz] = contraptionAt(map, w.id), ty = groundRaw(tx, tz);
-    const T = { kind, win: w.id, armed: true, t: -1, radius: 4 * YD };
+    const T = { kind, win: w.id, armed: true, t: -1, radius: 6 * YD };
     // the target out in the field
     const post = new THREE.Group(); post.position.set(tx, ty, tz); post.rotation.y = ry + Math.PI; root.add(post); // faces back at the window
     mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.6, 8), steel, 0, 1.3, 0, post);
@@ -739,7 +739,14 @@ ${THREE.ShaderChunk.fog_fragment}
     T.ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffc45a, transparent: true, opacity: 0.7, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
     T.ring.position.set(tx, ty + 0.25, tz); T.ring.renderOrder = 4; root.add(T.ring);
     T.lamp = new THREE.Sprite(new THREE.SpriteMaterial({ map: lampTex, color: 0x8aff8a, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
-    T.lamp.position.set(tx, ty + 2.85, tz); T.lamp.scale.setScalar(1.6); root.add(T.lamp);
+    T.lamp.position.set(tx, ty + 6.3, tz); T.lamp.scale.setScalar(3.4); root.add(T.lamp);
+    // far out now (120-140 yd; Rhys, 10 December 2026), so it's a big lit green: the post twice the size, a glowing
+    // disc the trigger's size and a column of light that reads from the window
+    post.scale.setScalar(2.2);
+    T.disc = new THREE.Mesh(new THREE.CircleGeometry(1, 56).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x5aff6a, transparent: true, opacity: 0.3, fog: false, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
+    T.disc.position.set(tx, ty + 0.2, tz); T.disc.renderOrder = 3; root.add(T.disc);
+    T.beam = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 30, 16, 1, true), new THREE.MeshBasicMaterial({ map: beamTex, color: 0x7aff8a, transparent: true, opacity: 0.9, fog: false, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    T.beam.position.set(tx, ty + 15, tz); T.beam.renderOrder = 3; T.beam.userData.halo = true; root.add(T.beam);
     // at the window
     const wx = w.at[0], wz = w.at[1], at = (u, y, out) => [wx + side[0] * u + fx * out, y, wz + side[1] * u + fz * out];
     if (kind === 'breaker') {
@@ -799,6 +806,7 @@ ${THREE.ShaderChunk.fog_fragment}
     T.update = (dt, t) => {
       const lit = T.armed;
       T.ring.visible = lit; T.ring.scale.setScalar(T.radius * (1 + 0.04 * Math.sin(t * 3)));
+      T.disc.visible = lit; T.disc.scale.setScalar(T.radius); T.beam.visible = lit; T.beam.material.opacity = 0.75 + 0.2 * Math.sin(t * 2.2);
       T.lamp.material.color.setHex(lit ? 0x8aff8a : 0xff4a3a); T.lamp.material.opacity = lit ? 0.85 + 0.15 * Math.sin(t * 4) : 0.35;
       // the handle: thrown when it fires
       const thrown = T.t >= 0;
