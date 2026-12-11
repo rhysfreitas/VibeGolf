@@ -67,6 +67,16 @@ export const PARK = {
       ],
     },
   ],
+  // the rides as traps (stage 3, defaults): a ball within 8 yd of `at` ([yd out, yd right] in its field) runs the
+  // ride once, clearing zombies within `reach` yd of it; the coaster train sweeps the field's whole width within
+  // `band` yd of its track. Re-armed at the ride controls in the wing. `platform`: where a General stands on a
+  // long field, in front of the ride.
+  rides: [
+    { id: 'swing', kind: 'swing', name: 'Swing ride', field: 'midway', at: [160, 0], reach: 22, platform: [148, 9] },
+    { id: 'carousel', kind: 'carousel', name: 'Carousel', field: 'carousel', at: [100, 0], reach: 17 },
+    { id: 'wheel', kind: 'wheel', name: 'Ferris wheel', field: 'ferris', at: [200, 0], reach: 22, platform: [188, -10] },
+    { id: 'coaster', kind: 'coaster', name: 'Coaster train', field: 'coaster', at: [115, 2], band: 12 },
+  ],
   // doors and stairs, bought like any item (defaults; stage 2)
   doors: [
     { id: 'A', name: 'Door to the wing', from: 'arcade', to: 'wing', price: 750, at: [-7, 1], stand: 'A-arc', face: 180 },
@@ -84,7 +94,7 @@ export const PARK = {
     { id: 'm-fire', kind: 'machine', ball: 'fire', room: 'wing', at: [2.0, 8.2], face: 0 },
     { id: 'm-freeze', kind: 'machine', ball: 'freeze', room: 'wing', at: [5.4, 8.2], face: 0 },
     { id: 'p-thick', kind: 'perk', perk: 'thick', room: 'wing', at: [-8.0, 8.0], face: 0, price: 2000 },
-    { id: 'controls', kind: 'controls', room: 'wing', at: [-9.2, 1.7], face: 180, price: 500, later: true },
+    { id: 'controls', kind: 'controls', room: 'wing', at: [-9.2, 1.7], face: 180, price: 500 },
     { id: 'box-2', kind: 'box', room: 'wing', at: [6.0, 1.9], face: 180, price: 950 },
     { id: 'm-mine', kind: 'machine', ball: 'mine', room: 'loft', at: [-6, -3], face: 90 },
     { id: 'striker', kind: 'upgrade', room: 'loft', at: [6, 0.4], face: 270, price: 5000 },

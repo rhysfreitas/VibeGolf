@@ -32,10 +32,30 @@ export const TUNE = {
   blastMinYd: 4, blastMaxYd: 14, blastMinMph: 60, blastMaxMph: 150, // blast size grows with ball speed
   startPoints: 500,
   boxMoves: 4,          // pulls before the claw machine moves to another of its spots
+  // stage 3, the special zombies (Rhys's picks; first rounds and numbers are defaults)
+  bloaterFrom: 3, sprinterFrom: 5, bruteFrom: 7, generalFrom: 9,
+  burstYd: 5, bloaterBoards: 3,             // a Bloater takes its neighbours, or three boards at a window
+  dashYd: 40, dashMul: 8, restMin: 6, restMax: 8, // a Sprinter dashes about 40 yd, then stands 6–8 s
+  bruteHp: 3, bruteBoards: 2,               // three blasts, or one landing within 2 yd; two boards a pull
+  generalYd: 180, generalPack: 3, falterSecs: 4, generalLift: 3.2, // on a ride platform; bigger packs; they falter when he falls
+  rideYd: 8, rideCost: 500,                 // a ball within 8 yd of a ride runs it once; re-armed at the ride controls
   fov: 50, loftFov: 22, highlight: 1,
 };
 
 export const POINTS = { near: 60, mid: 90, far: 130, midYd: 75, farYd: 150, direct: 40, directYd: 2, board: 10, round: 100 };
+// the special zombies pay their own (plus the landing bonus); walkers pay by distance
+export const SPECIAL_POINTS = { bloater: 100, sprinter: 150, brute: 250, general: 400 };
+export const SPECIAL_NAMES = { bloater: 'Bloater', sprinter: 'Sprinter', brute: 'Brute', general: 'General' };
+// which special zombies come in a round, used sparingly: Bloaters from round 3 (one more every three rounds),
+// Sprinters from 5 (one more every four), a Brute every other round from 7, a General every third from 9
+export function specialsFor(r, t = TUNE) {
+  const out = [], n = (from, every) => (r >= from ? 1 + Math.floor((r - from) / every) : 0);
+  for (let i = 0; i < n(t.bloaterFrom, 3); i++) out.push('bloater');
+  for (let i = 0; i < n(t.sprinterFrom, 4); i++) out.push('sprinter');
+  if (r >= t.bruteFrom && (r - t.bruteFrom) % 2 === 0) out.push('brute');
+  if (r >= t.generalFrom && (r - t.generalFrom) % 3 === 0) out.push('general');
+  return out;
+}
 
 export const DIFFICULTIES = [
   { id: 'easy', label: 'Easy', blast: 1.4, note: 'Bigger blasts: a full swing clears about 20 yd.' },
@@ -61,8 +81,8 @@ export function blastYd(mph, t = TUNE, scale = 1) {
   return (t.blastMinYd + (t.blastMaxYd - t.blastMinYd) * u) * scale;
 }
 // points for a kill: by how far it was from your ball, plus a bonus for landing right on it
-export function killPoints(distYd, nearYd) {
-  const P = POINTS, base = distYd >= P.farYd ? P.far : distYd >= P.midYd ? P.mid : P.near;
+export function killPoints(distYd, nearYd, kind = null) {
+  const P = POINTS, base = SPECIAL_POINTS[kind] || (distYd >= P.farYd ? P.far : distYd >= P.midYd ? P.mid : P.near);
   return base + (nearYd <= P.directYd ? P.direct : 0);
 }
 export const roundSize = (r, t = TUNE) => t.round1 + t.roundStep * (r - 1);
@@ -103,6 +123,8 @@ export function createRun(map, { tune = TUNE, rng = Math.random, blastScale = 1 
     // stage 2: the economy. Two special slots (null or { ball, left, up }), the one in hand (−1 = standard)
     slots: [null, null], hand: -1, perks: new Set(), doors: new Set(),
     box: { at: map.boxStart || null, pulls: 0, offer: null }, zones: [],
+    // stage 3: rides as traps (armed until a ball lands on one), the specials still to come this round
+    rides: Object.fromEntries((map.rides || []).map(rd => [rd.id, { ...rd, armed: true, xz: fromField(fieldFrame(map, fieldOf(map, rd.field)), rd.at[0], rd.at[1]) }])), specials: [],
   };
   for (const r of R.open) R.openedRound[r] = 0;
   let nextId = 1, nextPack = 1, ev = [], pend = [], inStep = false;
@@ -131,15 +153,43 @@ export function createRun(map, { tune = TUNE, rng = Math.random, blastScale = 1 
       }
       pts.push(p || [d0 + i * 2, l0]);
     }
+    // a General on this field: his packs come bigger and together (no splitting, one pace)
+    const gen = R.zombies.find(z => z.kind === 'general' && z.state !== 'dead' && z.field === f.id);
+    if (gen) for (let i = 0; i < T.generalPack; i++) { const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * T.packYd / 2; pts.push([d0 + Math.cos(a) * r, l0 + Math.sin(a) * r]); }
+    const made = [];
     for (const [d, l] of pts) {
       const [x, z] = fromField(fr, d, l);
-      const zb = { id: nextId++, pack, field: f.id, x, z, state: 'walk', target: f.window, path: [approach(f.window)], split: false, slot: -1, pullT: 0, speed: speed() * (0.94 + rng() * 0.12), wob: rng() };
-      R.zombies.push(zb); emit('spawn', { z: zb });
+      const zb = { id: nextId++, pack, field: f.id, x, z, state: 'walk', kind: 'walker', target: f.window, path: [approach(f.window)], split: false, slot: -1, pullT: 0, speed: speed() * (0.94 + rng() * 0.12), wob: rng() };
+      made.push(zb);
     }
+    // one special in a pack at most, the first packs of the round first
+    const sp = R.specials.length ? R.specials.shift() : null;
+    if (sp && made.length) makeSpecial(made[made.length - 1], sp);
+    if (gen) { const slow = Math.min(...made.map(z => z.speed)); for (const z of made) { if (z.kind === 'walker') z.speed = slow; z.noSplit = true; z.general = gen.id; } }
+    for (const zb of made) { R.zombies.push(zb); emit('spawn', { z: zb }); }
     R.queue -= n;
   }
+  function makeSpecial(z, kind) {
+    z.kind = kind; z.noSplit = kind !== 'bloater';
+    if (kind === 'sprinter') { z.dash = T.dashYd * YD; z.rest = 0; }
+    if (kind === 'brute') { z.hp = T.bruteHp; z.speed *= 0.85; }
+    if (kind === 'bloater') z.speed *= 0.8;
+  }
+  // the General: on a ride platform about 180 yd out on a long field, standing; while he lives his field's packs
+  // are bigger and come together; when he falls they falter
+  function spawnGeneral() {
+    const long = liveFields().filter(f => f.length >= 200);
+    const f = long[Math.floor(rng() * long.length)] || liveFields()[0]; if (!f) return null;
+    const ride = (map.rides || []).find(rd => rd.field === f.id && rd.platform);
+    const [x, z] = ride ? fromField(frames[f.id], ride.platform[0], ride.platform[1]) : fromField(frames[f.id], T.generalYd, (rng() - 0.5) * 16);
+    const g = { id: nextId++, pack: nextPack++, field: f.id, x, z, state: 'stand', kind: 'general', target: f.window, path: [], split: true, noSplit: true, slot: -1, pullT: 0, speed: 0, wob: rng(), lift: T.generalLift, head: 1.8 + T.generalLift, heading: windowOf(map, f.window).heading + 180 };
+    R.zombies.push(g); emit('spawn', { z: g }); emit('general', { z: g, field: f.id });
+    return g;
+  }
   function splitPack(pack, f) {
-    const fr = frames[f.id], members = R.zombies.filter(z => z.pack === pack && z.state === 'walk' && !z.split);
+    const fr = frames[f.id], all = R.zombies.filter(z => z.pack === pack && z.state === 'walk' && !z.split);
+    for (const z of all) if (z.noSplit) z.split = true; // Sprinters, Brutes and the General's packs go to their own window
+    const members = all.filter(z => !z.noSplit);
     const near = neighbours(map, f.window).filter(n => winLive(n.id));
     const sorted = members.map(z => ({ z, l: toField(fr, z.x, z.z).l })).sort((a, b) => a.l - b.l);
     const stay = Math.ceil(sorted.length / 2), off = sorted.length - stay;
@@ -174,6 +224,8 @@ export function createRun(map, { tune = TUNE, rng = Math.random, blastScale = 1 
 
   function startRound() {
     R.round++; R.stats.round = R.round; R.phase = 'round'; R.queue = roundSize(R.round, T); R.packT = 0;
+    R.specials = specialsFor(R.round, T);
+    if (R.specials.includes('general')) { R.specials = R.specials.filter(k => k !== 'general'); spawnGeneral(); }
     R.packCap = Math.ceil(R.queue / Math.max(1, liveFields().length)); // a round is shared across the live fields
     R.clean = true; for (const w of Object.values(R.windows)) w.lostThisRound = 0;
     emit('round', { round: R.round, total: R.queue });
@@ -198,21 +250,34 @@ export function createRun(map, { tune = TUNE, rng = Math.random, blastScale = 1 
         if (nA + Math.min(R.queue, T.packMin) <= T.maxAlive) { spawnPack(f); R.nextField++; R.packT = T.packGap; }
       }
     }
-    for (const z of R.zombies) if (z.frozen > 0) z.frozen = Math.max(0, z.frozen - dt);
+    for (const z of R.zombies) { if (z.frozen > 0) z.frozen = Math.max(0, z.frozen - dt); if (z.falter > 0) z.falter = Math.max(0, z.falter - dt); if (z.fireCd > 0) z.fireCd -= dt; }
     stepZones(dt);
     // walking, splitting, arriving (a frozen zombie stands; one in a black hole is dragged; one lured walks to the lure)
     for (const z of R.zombies) {
-      if (z.state !== 'walk' || z.frozen > 0) continue;
+      if (z.state !== 'walk' || z.frozen > 0 || z.falter > 0) continue;
       if (z.held) continue;
+      // a Sprinter: dashes about 40 yd, then stands 6–8 s to get its breath (a standing target)
+      let mul = 1;
+      if (z.kind === 'sprinter') {
+        if (z.rest > 0) { z.rest -= dt; if (z.rest <= 0) { z.dash = T.dashYd * YD; emit('dash', { z }); } continue; }
+        mul = T.dashMul; z.dash -= z.speed * mul * dt;
+        if (z.dash <= 0) { z.rest = T.restMin + rng() * (T.restMax - T.restMin); emit('rest', { z }); }
+      }
       const f = fieldOf(map, z.field);
       if (!z.split && toField(frames[f.id], z.x, z.z).d <= T.splitYd) splitPack(z.pack, f);
-      const goal = z.lured ? [z.lured.x, z.lured.z] : z.path[0], dx = goal[0] - z.x, dz = goal[1] - z.z, d = Math.hypot(dx, dz), s = z.speed * dt * (z.lured ? 2.2 : 1);
+      const goal = z.lured ? [z.lured.x, z.lured.z] : z.path[0], dx = goal[0] - z.x, dz = goal[1] - z.z, d = Math.hypot(dx, dz), s = z.speed * dt * (z.lured ? 2.2 : mul);
       if (z.lured) { if (d > 1.2) { z.x += dx / d * s; z.z += dz / d * s; z.heading = Math.atan2(dx, -dz) * 180 / Math.PI; } continue; }
       if (d <= Math.max(0.05, s)) {
         z.x = goal[0]; z.z = goal[1];
         if (z.path.length > 1) z.path.shift();
         else if (z.slot < 0) takeSlot(z);
-        else { z.state = 'window'; z.pullT = T.boardSecs * (0.8 + rng() * 0.4); z.heading = windowOf(map, z.target).heading + 180; emit('arrive', { z, win: z.target }); }
+        else {
+          z.state = 'window'; z.pullT = T.boardSecs * (0.8 + rng() * 0.4); z.heading = windowOf(map, z.target).heading + 180; emit('arrive', { z, win: z.target });
+          if (z.kind === 'bloater') { // it bursts on the boards: three gone, no points
+            const W = R.windows[z.target], lost = Math.min(W.boards, T.bloaterBoards); W.boards -= lost; W.lost += lost; if (lost) R.clean = false;
+            z.state = 'dead'; z.diedAt = R.t; z.burst = true; emit('bloaterWindow', { z, win: z.target, boards: W.boards, lost }); moveUp(z.target);
+          }
+        }
       } else { z.x += dx / d * s; z.z += dz / d * s; z.heading = Math.atan2(dx, -dz) * 180 / Math.PI; }
       if (z.slot < 0 && z.path.length === 1) { // close to the window: take a place
         const a = approach(z.target); if (Math.hypot(a[0] - z.x, a[1] - z.z) < 0.6) takeSlot(z);
@@ -226,7 +291,8 @@ export function createRun(map, { tune = TUNE, rng = Math.random, blastScale = 1 
       for (const z of moving) {
         z.pullT -= dt;
         if (z.pullT <= 0 && w.boards > 0) {
-          w.boards--; w.lost++; R.clean = false; z.pullT = T.boardSecs;
+          const k = z.kind === 'brute' ? Math.min(w.boards, T.bruteBoards) : 1;
+          w.boards -= k; w.lost += k; R.clean = false; z.pullT = T.boardSecs;
           emit('pull', { win: w.id, boards: w.boards, z });
         }
       }
@@ -266,7 +332,8 @@ export function createRun(map, { tune = TUNE, rng = Math.random, blastScale = 1 
     for (const zn of R.zones) {
       zn.t -= dt; zn.age = (zn.age || 0) + dt;
       if (zn.kind === 'fire') { // anything walking through it dies
-        const hit = R.zombies.filter(z => z.state !== 'dead' && Math.hypot(z.x - zn.x, z.z - zn.z) <= zn.r);
+        const hit = R.zombies.filter(z => z.state !== 'dead' && !(z.fireCd > 0) && Math.hypot(z.x - zn.x, z.z - zn.z) <= zn.r);
+        for (const z of hit) z.fireCd = 1; // a Brute burns a hit a second
         if (hit.length) emitKills(killList(hit, zn.from, null, 'fire'), 'fire', zn);
       } else if (zn.kind === 'mine') { // waits for a zombie, then goes off
         const near = R.zombies.some(z => z.state !== 'dead' && Math.hypot(z.x - zn.x, z.z - zn.z) <= zn.trig);
@@ -298,25 +365,49 @@ export function createRun(map, { tune = TUNE, rng = Math.random, blastScale = 1 
     if (done.length) { R.zones = R.zones.filter(zn => zn.t > 0); for (const zn of done) emit('zoneEnd', { zone: zn }); }
   }
   // kills from a list of zombies, paid by their distance from your ball (`from`); `at` for the landing bonus
-  function killList(list, from, at, cause) {
+  // a hit: a Brute loses one of its three (a landing within 2 yd, a contraption or the Nuke kills it outright)
+  function hurts(z, { nearYd = Infinity, sure = false } = {}) {
+    if (z.kind !== 'brute' || sure || nearYd <= POINTS.directYd) return true;
+    z.hp = (z.hp || 1) - 1; z.hitT = R.t;
+    if (z.hp > 0) { emit('hurt', { z, hp: z.hp }); return false; }
+    return true;
+  }
+  function killList(list, from, at, cause, sure = false) {
     const kills = [];
     for (const z of list) {
       if (z.state === 'dead') continue;
       const distYd = Math.hypot(z.x - from.x, z.z - from.z) / YD, nearYd = at ? Math.hypot(z.x - at.x, z.z - at.z) / YD : Infinity;
-      kills.push({ z, distYd, nearYd, pts: killPoints(distYd, nearYd), direct: nearYd <= POINTS.directYd, cause });
+      if (!hurts(z, { nearYd, sure })) continue;
+      kills.push({ z, distYd, nearYd, pts: killPoints(distYd, nearYd, z.kind), direct: nearYd <= POINTS.directYd, cause });
     }
-    return settle(kills);
+    return settle(kills, from);
   }
-  function settle(kills) {
-    let pts = 0; const wins = new Set();
+  function settle(kills, from = null) {
+    let pts = 0; const wins = new Set(), bursts = [];
+    // a Bloater bursts when it dies and takes its neighbours with it (they can be Bloaters too)
+    for (let i = 0; i < kills.length; i++) {
+      const z = kills[i].z; z.state = 'dying';
+      if (z.kind !== 'bloater' || !from) continue;
+      bursts.push({ x: z.x, z: z.z });
+      for (const o of R.zombies) {
+        if (o.state === 'dead' || o.state === 'dying' || Math.hypot(o.x - z.x, o.z - z.z) > T.burstYd * YD) continue;
+        if (!hurts(o, {})) continue;
+        o.state = 'dying'; const distYd = Math.hypot(o.x - from.x, o.z - from.z) / YD;
+        kills.push({ z: o, distYd, nearYd: Infinity, pts: killPoints(distYd, Infinity, o.kind), direct: false, cause: 'burst' });
+      }
+    }
     for (const k of kills) {
       const z = k.z; z.state = 'dead'; z.diedAt = R.t; z.lured = null; z.held = null; pts += k.pts;
+      if (z.kind === 'general') { // his packs falter for a few seconds
+        for (const o of R.zombies) if (o.state !== 'dead' && o.general === z.id) { o.falter = T.falterSecs; o.noSplit = false; }
+        emit('generalDown', { z });
+      }
       if (z.slot >= 0 && z.slot < 3) wins.add(z.target);
       R.stats.kills++; if (k.distYd >= POINTS.farYd) R.stats.longKills++; if (k.direct) R.stats.directs++;
     }
     for (const w of wins) moveUp(w);
     R.points += pts; R.earned += pts;
-    return { kills, pts };
+    return { kills, pts, bursts };
   }
   function emitKills(res, cause, zone) { if (res.kills.length) emit('kills', { ...res, cause, zone }); }
 
@@ -331,6 +422,21 @@ export function createRun(map, { tune = TUNE, rng = Math.random, blastScale = 1 
       if (Math.hypot(W.trap.xz[0] - at.x, W.trap.xz[1] - at.z) > T.trigYd * R.blastScale * YD) continue;
       W.armed = false; fired.push({ win: W.id, kind: W.trap.kind, name: W.trap.name, kills: 0 });
     }
+    // a ride as a trap: the ball within 8 yd of it runs it once, clearing what's near (the coaster train sweeps
+    // the field's whole width along its track)
+    const rides = [];
+    if (opts.traps !== false) for (const Rd of Object.values(R.rides)) {
+      if (!Rd.armed || Math.hypot(Rd.xz[0] - at.x, Rd.xz[1] - at.z) > T.rideYd * R.blastScale * YD) continue;
+      Rd.armed = false; rides.push({ id: Rd.id, kind: Rd.kind, name: Rd.name, kills: 0 });
+    }
+    const rideHit = z => {
+      for (const f of rides) {
+        const Rd = R.rides[f.id];
+        if (Rd.band) { if (z.field === Rd.field) { const { d } = toField(frames[Rd.field], z.x, z.z); if (Math.abs(d - Rd.at[0]) <= Rd.band) return f; } }
+        else if (Math.hypot(z.x - Rd.xz[0], z.z - Rd.xz[1]) <= Rd.reach * YD) return f;
+      }
+      return null;
+    };
     const hitBy = z => {
       for (const f of fired) {
         const w = windowOf(map, f.win);
@@ -341,15 +447,17 @@ export function createRun(map, { tune = TUNE, rng = Math.random, blastScale = 1 
     const kills = [];
     for (const z of R.zombies) {
       if (z.state === 'dead') continue;
-      const near = Math.hypot(z.x - at.x, z.z - at.z), trap = hitBy(z);
-      if (near > r && !trap) continue;
-      const distYd = Math.hypot(z.x - from.x, z.z - from.z) / YD, nearYd = near / YD, pts = killPoints(distYd, trap ? Infinity : nearYd);
-      if (trap) trap.kills++;
-      kills.push({ z, distYd, nearYd, pts, direct: !trap && nearYd <= POINTS.directYd, trap: trap ? trap.win : null, cause: opts.cause || 'blast' });
+      const near = Math.hypot(z.x - at.x, z.z - at.z), trap = hitBy(z), ride = trap ? null : rideHit(z);
+      if (near > r && !trap && !ride) continue;
+      const nearYd = near / YD;
+      if (!hurts(z, { nearYd, sure: !!(trap || ride || opts.sure) })) continue;
+      const distYd = Math.hypot(z.x - from.x, z.z - from.z) / YD, pts = killPoints(distYd, trap || ride ? Infinity : nearYd, z.kind);
+      if (trap) trap.kills++; if (ride) ride.kills++;
+      kills.push({ z, distYd, nearYd, pts, direct: !trap && !ride && nearYd <= POINTS.directYd, trap: trap ? trap.win : null, ride: ride ? ride.id : null, cause: opts.cause || 'blast' });
     }
-    const res = settle(kills);
-    R.stats.bestBlast = Math.max(R.stats.bestBlast, kills.length);
-    return { kills: res.kills, pts: res.pts, fired };
+    const res = settle(kills, from);
+    R.stats.bestBlast = Math.max(R.stats.bestBlast, res.kills.length);
+    return { kills: res.kills, pts: res.pts, fired, rides, bursts: res.bursts };
   }
   const blastCore = (at, r, from, cause) => blast(at, r, from, { traps: false, cause });
   // specific zombies killed by a ball's effect (lasers, darts, lightning, fire): paid by distance
@@ -367,7 +475,7 @@ export function createRun(map, { tune = TUNE, rng = Math.random, blastScale = 1 
   const has = (ballId) => R.slots.findIndex(s => s && s.ball === ballId);
   const priceOf = it => it.kind === 'machine' ? BALLS[it.ball].price : it.price;
   // what buying an item would do now: { ok, price, verb, why, label }
-  function offer(id) {
+  function offer(id, opt = null) {
     const it = itemOf(id); if (!it) return { ok: false, why: 'Nothing to buy here' };
     const reach = R.open.has(it.room);
     const pay = (price, verb, label, extra = {}) => ({ ok: reach && R.points >= price && !extra.why, price, verb, label, why: !reach ? 'Its room is shut' : extra.why || (R.points < price ? `You need ${price.toLocaleString()} points` : ''), ...extra });
@@ -394,6 +502,12 @@ export function createRun(map, { tune = TUNE, rng = Math.random, blastScale = 1 
       if (R.box.offer) return { ok: true, price: 0, verb: 'Take', label: 'Claw machine', taking: R.box.offer };
       return pay(it.price, 'Pull', 'Claw machine');
     }
+    if (it.kind === 'controls') { // the ride controls: re-arm a ride that has run (opts.ride, else the first spent)
+      const spent = Object.values(R.rides).filter(Rd => !Rd.armed), Rd = (opt && R.rides[opt]) || spent[0];
+      if (!Rd) return { ok: false, price: T.rideCost, verb: 'Re-arm', label: 'Ride controls', why: 'Every ride is ready', spent };
+      if (Rd.armed) return { ok: false, price: T.rideCost, verb: 'Re-arm', label: Rd.name, why: 'It’s ready', spent };
+      return pay(T.rideCost, 'Re-arm', Rd.name, { ride: Rd.id, spent });
+    }
     if (it.kind === 'upgrade') {
       const S = R.hand >= 0 ? R.slots[R.hand] : null;
       if (!S) return { ok: false, price: it.price, verb: 'Upgrade', label: 'High striker', why: 'Hold a special ball to upgrade it' };
@@ -410,8 +524,8 @@ export function createRun(map, { tune = TUNE, rng = Math.random, blastScale = 1 
     R.hand = i; emit('slots', { gave: ballId, slot: i, replaced: old && old.ball !== ballId ? old.ball : null });
     return i;
   }
-  function buy(id) {
-    const it = itemOf(id), o = offer(id); if (!o.ok) return { ok: false, why: o.why };
+  function buy(id, opt = null) {
+    const it = itemOf(id), o = offer(id, opt); if (!o.ok) return { ok: false, why: o.why };
     if (it.kind === 'box' && o.taking) return take();
     if (!spend(o.price)) return { ok: false, why: o.why };
     const res = { ok: true, kind: it.kind, price: o.price };
@@ -428,6 +542,8 @@ export function createRun(map, { tune = TUNE, rng = Math.random, blastScale = 1 
       const d = map.doors.find(o2 => o2.id === it.door); if (d && !R.open.has(d.to)) { openRoom(d.to); res.opened = d.to; }
     } else if (it.kind === 'box') {
       R.box.pulls++; R.box.offer = boxPick(rng, R.slots.filter(Boolean).map(S => S.ball)); res.offer = R.box.offer;
+    } else if (it.kind === 'controls') {
+      R.rides[o.ride].armed = true; res.ride = o.ride;
     } else if (it.kind === 'upgrade') {
       const S = R.slots[R.hand]; S.up = true; S.left = sleeveOf(S.ball, { sleeves: R.perks.has('sleeves'), up: true }); res.ball = S.ball;
     }
@@ -503,7 +619,7 @@ export function canSee(eye, x, z, groundAt, head = 1.6) {
 export function packsInView(run, st, { cone = 42, joinYd = 9, groundAt = null } = {}) {
   const [bx, , bz] = st.ball, [fx, fz] = st.dir;
   const eye = [bx - fx * 3.2, st.ball[1] + 1.55, bz - fz * 3.2];
-  const seen = run.zombies.filter(z => z.state !== 'dead' && (!groundAt || canSee(eye, z.x, z.z, groundAt))).map(z => {
+  const seen = run.zombies.filter(z => z.state !== 'dead' && (!groundAt || canSee(eye, z.x, z.z, groundAt, z.head || 1.6))).map(z => {
     const dx = z.x - bx, dz = z.z - bz, fwd = dx * fx + dz * fz, lat = dx * -fz + dz * fx;
     return { z, fwd, lat, bearing: Math.atan2(lat, fwd) * 180 / Math.PI };
   }).filter(o => o.fwd > 2 && Math.abs(o.bearing) <= cone);

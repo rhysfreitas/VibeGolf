@@ -38,13 +38,13 @@ export function createShopUI({ onSelect = () => {}, onBuy = () => {}, onBack = (
   }
 
   // the buy card: you arrive at the item facing it; Buy is its own tap
-  function show({ title, color = '#ffd257', what = '', lines = [], buy = null, buyLabel = 'Buy', why = '', back = 'Back', alt = null, altLabel = '' }) {
+  function show({ title, color = '#ffd257', what = '', lines = [], buy = null, buyLabel = 'Buy', why = '', back = 'Back', alt = null, altLabel = '', buttons = null }) {
     card.innerHTML = `
       <div class="zg-shopHead"><i style="background:${color}"></i><b>${esc(title)}</b></div>
       ${what ? `<p>${esc(what)}</p>` : ''}
       ${lines.map(l => `<p class="sub">${l}</p>`).join('')}
       <div class="zg-shopGo">
-        ${buy ? `<button class="zg-btn buy" data-a="buy">${buyLabel}</button>` : `<button class="zg-btn buy" disabled>${buyLabel}</button>`}
+        ${buttons ? buttons.map((b, i) => `<button class="zg-btn buy" data-b="${i}" ${b.fn ? '' : 'disabled'}>${b.label}</button>`).join('') : buy ? `<button class="zg-btn buy" data-a="buy">${buyLabel}</button>` : `<button class="zg-btn buy" disabled>${buyLabel}</button>`}
         ${alt ? `<button class="zg-btn ghost" data-a="alt">${altLabel}</button>` : ''}
         <button class="zg-btn ghost" data-a="back">${esc(back)}</button>
       </div>
@@ -53,6 +53,7 @@ export function createShopUI({ onSelect = () => {}, onBuy = () => {}, onBack = (
     card.querySelector('[data-a=buy]') && (card.querySelector('[data-a=buy]').onclick = () => buy && buy());
     card.querySelector('[data-a=alt]') && (card.querySelector('[data-a=alt]').onclick = () => alt && alt());
     card.querySelector('[data-a=back]').onclick = () => onBack();
+    if (buttons) card.querySelectorAll('[data-b]').forEach(el => { const b = buttons[+el.dataset.b]; if (b.fn) el.onclick = () => b.fn(); });
   }
   function hide() { card.hidden = true; }
   return { balls, perks, card, renderBalls, renderPerks, show, hide, get open() { return !card.hidden; }, reset() { lastBalls = lastPerks = ''; } };

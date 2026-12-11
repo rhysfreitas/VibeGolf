@@ -499,7 +499,7 @@ void main(){
   const prop = createMerger(), metal = createMerger();
   const at = (fid, d, l, dy = 0) => { const [x, z] = fromField(frames[fid], d, l); return [x, groundRaw(x, z) + dy, z]; };
   const headingOf = fid => Math.atan2(frames[fid].dir[0], frames[fid].dir[1]); // yaw so local +z points out along the field
-  const bulbs = [];
+  const bulbs = [], rideAt = {};
   for (const f of map.fields) {
     const yaw = headingOf(f.id);
     for (const L of f.landmarks) {
@@ -511,11 +511,7 @@ void main(){
           prop.box(4.8, 1.0, 0.12, c, p[0] - Math.cos(yaw) * s * 1.7 * 0, p[1] + 3.4, p[2], 0, yaw + Math.PI / 2, 0);
           if (R() < 0.35) bulbs.push([p[0], p[1] + 2.75, p[2], 0xffc070]);
         }
-      } else if (L.kind === 'swing') { // a chair swing ride: a mast, a tilted top, chains and seats
-        const p = at(f.id, L.at, L.off);
-        metal.cyl(0.6, 0.9, 14, 8, 0x3a3f44, p[0], p[1] + 7, p[2]);
-        metal.cyl(6.5, 6.5, 0.6, 16, 0x5a3a40, p[0], p[1] + 14, p[2], 0.12, 0, 0.05);
-        for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, x = p[0] + Math.cos(a) * 6.2, z = p[2] + Math.sin(a) * 6.2; metal.beam([x, p[1] + 13.7, z], [x, p[1] + 4.2, z], 0.03, 0x555555); prop.box(0.7, 0.1, 0.6, 0x6a4a2a, x, p[1] + 4.1, z); }
+      } else if (L.kind === 'swing') { rideAt[L.kind] = { f, L };
       } else if (L.kind === 'booths') {
         for (const s of [-1, 1]) { const p = at(f.id, L.at, s * 9); prop.box(3, 3, 3, 0x5a2a22, p[0], p[1] + 1.5, p[2], 0, yaw, 0); prop.cyl(0.1, 2.4, 1.6, 4, 0x2a1a18, p[0], p[1] + 3.8, p[2], 0, yaw + Math.PI / 4, 0); }
       } else if (L.kind === 'gate') { // the main gate: two towers and an arch
@@ -524,25 +520,14 @@ void main(){
         for (let k = -5; k <= 5; k++) if (R() < 0.4) { const q = at(f.id, L.at - 0.6, k * 2); bulbs.push([q[0], q[1] + 8.3, q[2], 0xffd890]); }
       } else if (L.kind === 'carts') {
         for (const s of [-1, 0.5]) { const p = at(f.id, L.at + s * 4, s * 14); prop.box(2.6, 1.3, 1.5, 0x6a5a40, p[0], p[1] + 0.95, p[2], 0, yaw + 0.4 * s, 0); prop.box(2.8, 0.1, 1.8, 0x8a3a30, p[0], p[1] + 2.6, p[2], 0, yaw + 0.4 * s, 0); for (const k of [-1, 1]) prop.cyl(0.18, 0.18, 0.1, 10, 0x222222, p[0] + k, p[1] + 0.25, p[2], Math.PI / 2, yaw, 0); }
-      } else if (L.kind === 'carousel') {
-        const p = at(f.id, L.at, L.off);
-        prop.cyl(8.5, 8.5, 0.5, 24, 0x5a4a3a, p[0], p[1] + 0.25, p[2]);
-        metal.cyl(0.5, 0.5, 5, 8, 0x8a7a50, p[0], p[1] + 2.8, p[2]);
-        prop.cyl(0.2, 9.2, 2.4, 24, 0x6a2a2a, p[0], p[1] + 6.4, p[2]);
-        for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, x = p[0] + Math.cos(a) * 7, z = p[2] + Math.sin(a) * 7; metal.cyl(0.05, 0.05, 4.8, 4, 0x9a8a5a, x, p[1] + 2.9, z); prop.box(0.35, 0.9, 1.4, 0xd8d0c0, x, p[1] + 1.5 + (i % 2) * 0.4, z, 0, -a, 0); if (i % 3 === 0) bulbs.push([x, p[1] + 5.2, z, 0xffe0a0]); }
+      } else if (L.kind === 'carousel') { rideAt[L.kind] = { f, L };
       } else if (L.kind === 'fountain') {
         const p = at(f.id, L.at, L.off); prop.cyl(5, 5.2, 0.7, 20, 0x6a6660, p[0], p[1] + 0.35, p[2]); prop.cyl(0.6, 0.9, 2.6, 10, 0x6a6660, p[0], p[1] + 1.6, p[2]); prop.cyl(1.8, 1.4, 0.3, 14, 0x6a6660, p[0], p[1] + 2.9, p[2]);
       } else if (L.kind === 'grove' || L.kind === 'lift' && false) {
         for (let i = 0; i < 26; i++) { const p = at(f.id, L.at + (R() - 0.3) * 30, (R() - 0.5) * 120); const h = 7 + R() * 7; prop.cyl(0.25, 0.4, h, 5, 0x2a2018, p[0], p[1] + h / 2, p[2]); prop.add(new THREE.IcosahedronGeometry(2.4 + R() * 1.6, 0), 0x1e2a1e, p[0], p[1] + h, p[2]); }
       } else if (L.kind === 'icecream') {
         const p = at(f.id, L.at, L.off); prop.box(3.2, 2.6, 2.6, 0xc8b8a8, p[0], p[1] + 1.3, p[2], 0, yaw, 0); prop.cyl(0.05, 1.6, 2.0, 12, 0xd8a0a8, p[0], p[1] + 3.6, p[2]);
-      } else if (L.kind === 'wheel') { // the dead Ferris wheel, on the low ground
-        const p = at(f.id, L.at, L.off), Rw = 26, cy = p[1] + Rw + 4;
-        const wg = new THREE.TorusGeometry(Rw, 0.45, 6, 64); metal.add(wg, 0x2a2e36, p[0], cy, p[2], 0, yaw + Math.PI / 2, 0);
-        const wg2 = new THREE.TorusGeometry(Rw * 0.62, 0.3, 6, 48); metal.add(wg2, 0x2a2e36, p[0], cy, p[2], 0, yaw + Math.PI / 2, 0);
-        const ax = [Math.cos(yaw), 0, -Math.sin(yaw)];
-        for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, c = Math.cos(a) * Rw, s = Math.sin(a) * Rw; const rim = [p[0] + ax[0] * c, cy + s, p[2] + ax[2] * c]; metal.beam([p[0], cy, p[2]], rim, 0.15, 0x2a2e36); prop.box(1.6, 1.4, 1.6, [0x5a2a2a, 0x2a3a5a, 0x5a5a2a][i % 3], rim[0], rim[1] - 1.2, rim[2], 0, yaw, 0.03); }
-        for (const s of [-1, 1]) metal.beam([p[0] + ax[0] * s * 10 + Math.sin(yaw) * 2, p[1], p[2] + ax[2] * s * 10 + Math.cos(yaw) * 2], [p[0], cy, p[2]], 0.5, 0x22262c);
+      } else if (L.kind === 'wheel') { rideAt[L.kind] = { f, L };
       } else if (L.kind === 'boardwalk') {
         for (let k = -8; k <= 8; k++) { const p = at(f.id, L.at, k * 6); prop.box(6.6, 0.25, 4, 0x4a3a2a, p[0], Math.max(p[1], lakeY) + 0.6, p[2], 0, yaw + Math.PI / 2, 0); if (k % 2 === 0) prop.box(0.15, 1.6, 0.15, 0x3a2a1e, p[0], Math.max(p[1], lakeY) + 1.2, p[2]); }
       } else if (L.kind === 'queue') {
@@ -554,7 +539,7 @@ void main(){
           prop.box(0.3, h + Math.max(0, -p[1]), 0.3, 0x5a4a38, p[0], p[1] + h / 2, p[2]); prop.box(2.2, 0.25, 0.25, 0x5a4a38, p[0], p[1] + h, p[2], 0, yaw, 0);
           const top = [p[0], p[1] + h + 0.2, p[2]]; if (prev) for (const o of [-0.6, 0.6]) metal.beam([prev[0] + Math.sin(yaw + Math.PI / 2) * 0 + Math.cos(yaw) * o, prev[1], prev[2] - Math.sin(yaw) * o], [top[0] + Math.cos(yaw) * o, top[1], top[2] - Math.sin(yaw) * o], 0.08, 0x7a7a7a); prev = top;
         }
-        const tp = at(f.id, L.at, 2); prop.box(2.0, 1.2, 9, 0x8a2020, tp[0], tp[1] + 9.9, tp[2], 0, yaw + Math.PI / 2, 0);
+        rideAt.track = { f, L };
       } else if (L.kind === 'lift') {
         for (let l = -20; l <= 20; l += 4) { const p = at(f.id, L.at + (l + 20) * 0.6, l * 0.3); const h = 4 + (l + 20) * 0.7; prop.box(0.35, h, 0.35, 0x5a4a38, p[0], p[1] + h / 2, p[2]); }
         const a = at(f.id, L.at, -6), b = at(f.id, L.at + 24, 6); metal.beam([a[0], a[1] + 4, a[2]], [b[0], b[1] + 32, b[2]], 0.25, 0x7a7a7a);
@@ -840,6 +825,93 @@ ${THREE.ShaderChunk.fog_fragment}
   }
   const setTrapRadius = m => { for (const T of Object.values(traps)) T.radius = m; };
 
+  /* ---------------- the rides as traps (stage 3) ---------------- */
+  // Each ride is its own moving group now (the swing ride's top and chairs, the carousel, the Ferris wheel, the
+  // coaster train), with a target like the contraptions': a lit lamp over a ring at the ride. A ball within 8 yd
+  // runs it once; `fire()` plays the run, `setArmed()` re-arms it. A General's platform stands in front of the
+  // swing ride and the Ferris wheel.
+  const rides = {};
+  const rideMesh = (build, mat = vc) => { const m = createMerger(); build(m); const mesh = m.mesh(mat); mesh.castShadow = true; mesh.receiveShadow = true; return mesh; };
+  for (const rd of map.rides || []) {
+    const src = rideAt[rd.kind === 'coaster' ? 'track' : rd.kind]; if (!src) continue;
+    const { f, L } = src, yaw = headingOf(f.id), c = at(f.id, rd.at[0], rd.at[1]);
+    const R2 = { id: rd.id, kind: rd.kind, armed: true, t: -1, radius: 8 * YD };
+    const g = new THREE.Group(); g.position.set(...c); root.add(g); R2.g = g;
+    if (rd.kind === 'swing') { // a mast; a tilted top with twelve chairs on chains that turns and flies them out
+      g.add(rideMesh(m => { m.cyl(0.6, 0.9, 14, 8, 0x3a3f44, 0, 7, 0); m.cyl(2.2, 2.6, 0.8, 12, 0x4a3a30, 0, 0.4, 0); }, vcMetal));
+      const top = new THREE.Group(); top.position.y = 14; g.add(top); R2.top = top;
+      top.add(rideMesh(m => { m.cyl(6.5, 6.5, 0.6, 16, 0x5a3a40, 0, 0, 0); m.cyl(0.2, 6.8, 1.6, 16, 0x6a2a3a, 0, 1.0, 0); }));
+      R2.chairs = [];
+      for (let i = 0; i < 12; i++) {
+        const a = i / 12 * Math.PI * 2, arm = new THREE.Group(); arm.position.set(Math.cos(a) * 6.2, -0.2, Math.sin(a) * 6.2); arm.rotation.y = -a; top.add(arm);
+        arm.add(rideMesh(m => { m.beam([0, 0, 0], [0, -9.6, 0], 0.03, 0x666666); m.box(0.7, 0.1, 0.6, 0x6a4a2a, 0, -9.7, 0); m.box(0.7, 0.5, 0.06, 0x6a4a2a, 0, -9.45, -0.28); }, vcMetal));
+        R2.chairs.push(arm);
+      }
+    } else if (rd.kind === 'carousel') { // the platform, poles and horses turn
+      g.add(rideMesh(m => { m.cyl(8.9, 8.9, 0.3, 24, 0x3a3028, 0, 0.15, 0); m.cyl(0.5, 0.5, 6, 8, 0x8a7a50, 0, 3, 0); }));
+      const spin = new THREE.Group(); g.add(spin); R2.top = spin;
+      spin.add(rideMesh(m => {
+        m.cyl(8.5, 8.5, 0.45, 24, 0x5a4a3a, 0, 0.5, 0); m.cyl(0.2, 9.2, 2.4, 24, 0x6a2a2a, 0, 6.4, 0); m.cyl(9.2, 9.2, 0.6, 24, 0xc8a050, 0, 5.3, 0);
+        for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, x = Math.cos(a) * 7, z = Math.sin(a) * 7; m.cyl(0.05, 0.05, 4.8, 4, 0x9a8a5a, x, 2.9, z); m.box(0.35, 0.9, 1.4, [0xd8d0c0, 0x8a5a3a, 0x3a3a3a][i % 3], x, 1.5 + (i % 2) * 0.4, z, 0, -a, 0); m.box(0.25, 0.5, 0.3, 0xd8d0c0, x + Math.cos(a + 1.57) * 0.0, 2.2 + (i % 2) * 0.4, z, 0.5, -a, 0); }
+      }));
+    } else if (rd.kind === 'wheel') { // the wheel turns on its axle; the gondolas hang level
+      const Rw = 26, cy = Rw + 4, ax = [Math.cos(yaw), 0, -Math.sin(yaw)];
+      g.add(rideMesh(m => { for (const s2 of [-1, 1]) m.beam([ax[0] * s2 * 10 + Math.sin(yaw) * 2, 0, ax[2] * s2 * 10 + Math.cos(yaw) * 2], [0, cy, 0], 0.5, 0x22262c); }, vcMetal));
+      const hub = new THREE.Group(); hub.position.y = cy; hub.rotation.y = yaw + Math.PI / 2; g.add(hub);
+      const spin = new THREE.Group(); hub.add(spin); R2.top = spin;
+      spin.add(rideMesh(m => { m.add(new THREE.TorusGeometry(Rw, 0.45, 6, 64), 0x2a2e36); m.add(new THREE.TorusGeometry(Rw * 0.62, 0.3, 6, 48), 0x2a2e36); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; m.beam([0, 0, 0], [Math.cos(a) * Rw, Math.sin(a) * Rw, 0], 0.15, 0x2a2e36); } }, vcMetal));
+      R2.gondolas = [];
+      for (let i = 0; i < 16; i++) {
+        const a = i / 16 * Math.PI * 2, gd = new THREE.Group(); gd.position.set(Math.cos(a) * Rw, Math.sin(a) * Rw, 0); spin.add(gd);
+        gd.add(rideMesh(m => { m.box(1.6, 1.4, 1.6, [0x5a2a2a, 0x2a3a5a, 0x5a5a2a][i % 3], 0, -1.2, 0); m.beam([0, 0, 0], [0, -0.5, 0], 0.05, 0x555555); }));
+        R2.gondolas.push(gd);
+      }
+      R2.hub = hub;
+    } else if (rd.kind === 'coaster') { // the train sits at the station on the track; it runs across the field
+      const path = [];
+      for (let l = -70; l <= 70; l += 2.5) { const p = at(f.id, L.at + Math.sin(l * 0.04) * 8, l), h = 6 + 3 * Math.cos(l * 0.05); path.push(new THREE.Vector3(p[0] - c[0], p[1] + h + 0.9 - c[1], p[2] - c[2])); }
+      R2.curve = new THREE.CatmullRomCurve3(path); R2.home = 0.5 + 2 / 140;
+      const train = new THREE.Group(); g.add(train); R2.train = train;
+      for (let k = 0; k < 3; k++) train.add(Object.assign(rideMesh(m => { m.box(2.0, 1.1, 3.0, 0x8a2020, 0, 0, 0); m.box(2.05, 0.3, 0.4, 0xc8a040, 0, 0.6, 1.2); for (const s2 of [-0.8, 0.8]) for (const z2 of [-1, 1]) m.cyl(0.25, 0.25, 0.2, 10, 0x111111, s2, -0.6, z2, 0, 0, Math.PI / 2); }), { name: 'car' + k }));
+      R2.placeTrain = u => { train.children.forEach((car, k) => { const t2 = Math.min(1, Math.max(0, u - k * 0.024)); car.position.copy(R2.curve.getPointAt(t2)); car.lookAt(g.localToWorld(R2.curve.getPointAt(Math.min(1, t2 + 0.01)).clone())); }); };
+      R2.u = R2.home; R2.placeTrain(R2.u);
+    }
+    // the target: a lamp over a ring at the ride (on the ground in front of the coaster's station)
+    const ty = groundRaw(c[0], c[2]);
+    R2.ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffc45a, transparent: true, opacity: 0.7, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    R2.ring.position.set(c[0], ty + 0.3, c[2]); R2.ring.renderOrder = 4; root.add(R2.ring);
+    R2.lamp = new THREE.Sprite(new THREE.SpriteMaterial({ map: lampTex, color: 0x8aff8a, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
+    R2.lamp.position.set(c[0], ty + (rd.kind === 'coaster' ? 3 : rd.kind === 'carousel' ? 8.2 : rd.kind === 'swing' ? 16.5 : 2.5), c[2]); R2.lamp.scale.setScalar(rd.kind === 'swing' || rd.kind === 'carousel' ? 3.2 : 2.2); root.add(R2.lamp);
+    // the General's platform: a ride operator's stand on legs, a rail round it
+    if (rd.platform) {
+      const pp = at(f.id, rd.platform[0], rd.platform[1]), h = 3.2;
+      root.add(Object.assign(rideMesh(m => {
+        m.box(3.4, 0.25, 3.4, 0x4a3a2a, pp[0], pp[1] + h, pp[2], 0, yaw, 0);
+        for (const [u, v] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) m.box(0.2, h, 0.2, 0x3a2a1e, pp[0] + Math.cos(yaw) * u + Math.sin(yaw) * v, pp[1] + h / 2, pp[2] - Math.sin(yaw) * u + Math.cos(yaw) * v);
+        for (let k = 0; k < 5; k++) m.box(0.12, 0.12, 2.2, 0x3a2a1e, pp[0] + Math.sin(yaw) * (k * 0.6 - 0.2), pp[1] + k * 0.6 + 0.3, pp[2] + Math.cos(yaw) * (k * 0.6 - 0.2) - 1.8, 0, yaw, 0);
+      })));
+    }
+    R2.setArmed = on => { R2.armed = on; if (on) R2.t = -1; };
+    R2.fire = () => { R2.armed = false; R2.t = 0; };
+    R2.update = (dt, t) => {
+      R2.ring.visible = R2.armed; R2.ring.scale.setScalar(R2.radius * (1 + 0.04 * Math.sin(t * 3)));
+      R2.lamp.material.color.setHex(R2.armed ? 0x8aff8a : 0xff4a3a); R2.lamp.material.opacity = R2.armed ? 0.85 + 0.15 * Math.sin(t * 4) : 0.3;
+      if (R2.t < 0) { // idle: the dead rides creak a little in the wind
+        if (R2.kind === 'swing') { R2.top.rotation.y += dt * 0.02; for (const a of R2.chairs) a.rotation.z = 0.03 * Math.sin(t * 0.7 + a.rotation.y * 3); }
+        if (R2.kind === 'wheel') { R2.top.rotation.z = 0.02 * Math.sin(t * 0.3); for (const gd of R2.gondolas) gd.rotation.z = -R2.top.rotation.z; }
+        if (R2.kind === 'coaster' && R2.u !== R2.home) { R2.u += (R2.home - R2.u) * Math.min(1, dt * 0.6); R2.placeTrain(R2.u); }
+        return;
+      }
+      R2.t += dt; const T2 = R2.t, run = Math.min(1, T2 / 0.8) * Math.max(0, Math.min(1, (6 - T2) / 1.5));
+      if (R2.kind === 'swing') { R2.top.rotation.y += dt * 4.2 * run; R2.top.rotation.x = 0.14 * run * Math.sin(T2 * 1.3); for (const a of R2.chairs) a.rotation.z = 0.95 * run; }
+      if (R2.kind === 'carousel') R2.top.rotation.y += dt * 5 * run;
+      if (R2.kind === 'wheel') { R2.top.rotation.z += dt * 1.6 * run; for (const gd of R2.gondolas) gd.rotation.z = -R2.top.rotation.z + 0.4 * run * Math.sin(T2 * 3 + gd.position.x); }
+      if (R2.kind === 'coaster') { R2.u = Math.min(1, R2.home + Math.pow(T2 / 3, 1.6) * (1 - R2.home) * 1.08); R2.placeTrain(R2.u); if (T2 > 4.2) { R2.u = 0; R2.placeTrain(0); } }
+      if (T2 > 6.5) R2.t = -1;
+    };
+    rides[rd.id] = R2;
+  }
+
   /* ---------------- the frame: the window you're at is the origin ---------------- */
   const frame = { ball: new THREE.Vector3(), heading: 0 };
   const _v = new THREE.Vector3();
@@ -889,11 +961,12 @@ ${THREE.ShaderChunk.fog_fragment}
     if (bolt > 0) { bolt = Math.max(0, bolt - dt * 2.6); const f = bolt * (0.6 + 0.4 * Math.sin(t * 60)); skyU.uFlash.value = f; hemi.intensity = 0.42 + f * 0.9; } else { skyU.uFlash.value = 0; hemi.intensity = 0.42; }
     animateBoards(dt); animateDoors(dt); animateBox(dt, t); animateStriker(dt);
     for (const T of Object.values(traps)) T.update(dt, t);
+    for (const R2 of Object.values(rides)) R2.update(dt, t);
   }
 
   return {
     renderer, scene, camera, root, sun, hemi, fill, bulb, flash, moonW, map,
-    boards, setBoards, setFrame, openDoor, closeAllDoors, setBox, boxReveal, boxClose, strike, claw, toWorld, toScene, groundAt, surfaceAt, groundWorld: groundRaw, floorAt, traps, setTrapRadius, animate, frame,
+    boards, setBoards, setFrame, rides, setRideRadius: m => { for (const R2 of Object.values(rides)) R2.radius = m; }, openDoor, closeAllDoors, setBox, boxReveal, boxClose, strike, claw, toWorld, toScene, groundAt, surfaceAt, groundWorld: groundRaw, floorAt, traps, setTrapRadius, animate, frame,
     sunDir: new THREE.Vector3(0.2, 0.8, 0.3).normalize(), // for the shot view's ball shadow (a soft blob)
     aimShadows: () => {},
   };

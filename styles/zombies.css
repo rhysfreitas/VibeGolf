@@ -73,3 +73,5 @@ html.zg { --accent: #d84a3a; }
 .zg-shopGo .buy { background: rgba(170, 120, 30, 0.92); border-color: rgba(255, 220, 140, 0.6); flex: 1; justify-content: center; }
 .zg-shopGo .buy[disabled] { opacity: 0.45; cursor: default; }
 @media (max-width: 760px) and (orientation: landscape) { .zg-ball { min-height: 30px; font-size: 12px; padding: 3px 8px 3px 6px; } .zg-shop { width: min(360px, 56vw); padding: 8px 10px; } .zg-shop p { font-size: 11.5px; } }
+.zg-shopGo:has(.buy + .buy) { flex-wrap: wrap; }
+.zg-shopGo .buy + .buy { flex: 1 1 40%; }

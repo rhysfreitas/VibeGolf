@@ -16,7 +16,7 @@ import { makeToolShot } from '../minigames/aim.js';
 import { stanceView } from '../stance.js';
 import { createAmbience } from '../minigames/night-ambience.js';
 import { PARK, YD, station, windowOf, facing, nodePos, route, fieldOf, itemPose, roomWindow } from './park-map.js';
-import { createRun, TUNE, DIFFICULTIES, CHALLENGES, blastYd, packsInView, leadPoint, POINTS } from './zombies-logic.js';
+import { createRun, TUNE, DIFFICULTIES, CHALLENGES, blastYd, packsInView, leadPoint, POINTS, SPECIAL_NAMES } from './zombies-logic.js';
 import { BALLS, PERKS, ballLabel, eff, clusterPoints, arcChain, seekerTargets, rayHits } from './balls.js';
 import { createEffects } from './effects.js';
 import { createParkScene } from './park-scene.js';
@@ -211,6 +211,7 @@ function atItem() {
 function titleOf(it) {
   if (it.kind === 'machine') return `${BALLS[it.ball].name} ball`;
   if (it.kind === 'perk') return PERKS[it.perk].name;
+  if (it.kind === 'controls') return 'Ride controls';
   if (it.kind === 'door') return it.name;
   if (it.kind === 'box') return 'Claw machine';
   if (it.kind === 'upgrade') return 'High striker';
@@ -234,13 +235,19 @@ function showCard() {
       SH.show({ title: b.name, color: b.color, what: b.what, lines: [`A sleeve of <b>${b.sleeve}</b> · ${rep2} · the box gives no refills`], buy: () => takeBox(), buyLabel: 'Take it', back: 'Leave it' });
       return; }
     SH.show({ title: 'Claw machine', color: '#c86aff', what: 'A random special ball, from the seven you can only get here (Ray ball, Nuke, Seeker, Arc ball, Black hole, Sentry, Lure). It might give a Cluster or a Skipper. After four pulls it moves to another of its spots.', lines: [`Pulls here: <b>${run.box.pulls}</b> of ${run.tune.boxMoves}`], buy, buyLabel: `Pull · ${price}`, why: o.why });
+  } else if (it.kind === 'controls') { // the ride controls: a lever per ride; re-arm one that has run
+    const rides = Object.values(run.rides);
+    SH.show({ title: 'Ride controls', color: '#8aff8a', what: 'Land a ball within 8 yd of a ride out in the park and it runs once, clearing the zombies near it (the coaster train sweeps its whole field). Re-arm one here when it has run.',
+      lines: [rides.map(Rd => `${Rd.name} <b style="color:${Rd.armed ? '#8aff8a' : '#ff8a6a'}">${Rd.armed ? 'ready' : 'spent'}</b>`).join(' · ')],
+      buttons: rides.filter(Rd => !Rd.armed).map(Rd => ({ label: `Re-arm the ${Rd.name.toLowerCase()} · ${fmt(run.tune.rideCost)}`, fn: run.points >= run.tune.rideCost ? () => buyItem(Rd.id) : null })),
+      buyLabel: 'Every ride is ready', why: rides.some(Rd => !Rd.armed) && run.points < run.tune.rideCost ? `You need ${fmt(run.tune.rideCost)} points` : '' });
   } else if (it.kind === 'upgrade') {
     const S = run.hand >= 0 ? run.slots[run.hand] : null;
     SH.show({ title: 'High striker', color: '#ffd257', what: S ? `Upgrades the ball in your hand: ${BALLS[S.ball].name} becomes ${BALLS[S.ball].name}+. A full, bigger sleeve and about half as much again of its effect.` : 'Upgrades the special ball in your hand: a full, bigger sleeve and about half as much again of its effect. Pick a special ball under the points first.', buy, buyLabel: `Upgrade · ${price}`, why: o.why });
   }
 }
-function buyItem() {
-  const run = G.run, it = run.itemOf(G.item), res = run.buy(G.item);
+function buyItem(opt = null) {
+  const run = G.run, it = run.itemOf(G.item), res = run.buy(G.item, opt);
   if (!res.ok) { kit.toast(res.why || 'Not now', 1500); showCard(); return; }
   syncStats(); SH.renderBalls(run); SH.renderPerks(run);
   kit.sfx.tone(520, { len: 0.12, vol: 0.2, type: 'square' }); kit.sfx.tone(780, { len: 0.18, vol: 0.18, type: 'square', t: 0.1 });
@@ -248,6 +255,7 @@ function buyItem() {
   if (it.kind === 'machine') kit.splash(res.restock ? 'RESTOCKED' : `${BALLS[it.ball].name.toUpperCase()} BALL`, { sub: res.replaced ? `replaces your ${BALLS[res.replaced].name}` : `${run.slots[run.hand].left} in the sleeve` });
   else if (it.kind === 'perk') { kit.splash(PERKS[it.perk].name.toUpperCase(), { gold: true, sub: PERKS[it.perk].what }); if (it.perk === 'thick') for (const w of MAP.windows) if (!w.upper) P.setBoards(w.id, run.windows[w.id].boards, run.windows[w.id].max); }
   else if (it.kind === 'door') { P.openDoor(it.door); burst({ len: 0.6, freq: 300, q: 1, vol: 0.5, type: 'lowpass' }); burst({ len: 0.25, freq: 1400, q: 2, vol: 0.3, t: 0.15 }); kit.splash(it.door === 'A' ? 'THE WING IS OPEN' : 'THE LOFT IS OPEN', { sub: it.door === 'A' ? 'two more windows to hold' : 'the long-shot floor' }); }
+  else if (it.kind === 'controls') { P.rides[res.ride].setArmed(true); burst({ len: 0.5, freq: 160, q: 2, vol: 0.4, type: 'lowpass' }); burst({ len: 0.2, freq: 2400, q: 3, vol: 0.2, t: 0.2 }); kit.splash(`${run.rides[res.ride].name.toUpperCase()} READY`, { sub: 'land within 8 yd of it' }); }
   else if (it.kind === 'upgrade') { P.strike(); kit.sfx.tone(1320, { len: 0.8, vol: 0.25, type: 'sine', t: 0.5 }); kit.splash(`${ballLabel(res.ball, true).toUpperCase()}`, { gold: true, sub: 'upgraded' }); }
   setTimeout(() => { if (G.item === it.id && kit.phase === 'shop') leaveItem(); }, it.kind === 'upgrade' ? 1600 : 900);
 }
@@ -331,7 +339,7 @@ function stepShot() {
     for (const z of hits) {
       z.zapped = true; const chest = new V3(z.x, P.floorAt(z.x, z.z) + 1.25, z.z);
       FX.laser(bw.clone(), chest, 0xff2a6a);
-      const res = run.killZombies([z], S.from, 'ray');
+      const res = run.killZombies([z], S.from, 'ray'); for (const b of res.bursts || []) bloat(b);
       for (const k of res.kills) horde.kill(k.z, bw, 90, { mark: FX.ember(0xff4a8a) });
       tally(S, res);
       burst({ len: 0.18, freq: 3200, q: 6, vol: 0.18, slide: 0.25, pan: (Math.random() - 0.5) });
@@ -361,7 +369,7 @@ function split(S, bw) {
       const spot = new V3(land.x + (Math.random() - 0.5) * 12, 0, land.z + (Math.random() - 0.5) * 12); spot.y = P.groundWorld(spot.x, spot.z);
       const homing = () => (z && z.state !== 'dead' ? new V3(z.x, P.floorAt(z.x, z.z) + 1.1, z.z) : null);
       FX.mini(bw.clone(), z ? homing : spot, 0.9 + i * 0.12, S.B.color, at => {
-        if (z && z.state !== 'dead') { const res = run.killZombies([z], S.from, 'seeker'); for (const k of res.kills) { horde.kill(k.z, at, 6); FX.blood(at); } tally(S, res); }
+        if (z && z.state !== 'dead') { const res = run.killZombies([z], S.from, 'seeker'); for (const b of res.bursts || []) bloat(b); for (const k of res.kills) { horde.kill(k.z, at, 6); FX.blood(at); } tally(S, res); }
         at.y = P.groundWorld(at.x, at.z); blastHere(S, at, S.B.r * YD, { traps: false, cause: 'seeker', small: true });
         done(S);
       }, { arc: 2 });
@@ -418,7 +426,7 @@ function landed(S) {
       const chain = arcChain(run.zombies, at, { n: eff(B.n, up, true), startM: base + 10 * YD, hopM: B.hop * YD });
       if (chain.length) {
         FX.lightning([at.clone().setY(at.y + 1), ...chain.map(z => new V3(z.x, P.floorAt(z.x, z.z) + 1.2, z.z))]);
-        const res = run.killZombies(chain, S.from, 'arc'); for (const k of res.kills) horde.kill(k.z, at, 30, { mark: FX.ember(0x9adcff) }); tally(S, res);
+        const res = run.killZombies(chain, S.from, 'arc'); for (const b of res.bursts || []) bloat(b); for (const k of res.kills) horde.kill(k.z, at, 30, { mark: FX.ember(0x9adcff) }); tally(S, res);
         for (let i = 0; i < 4; i++) burst({ len: 0.15, freq: 3500, q: 1, vol: 0.25, type: 'highpass', t: i * 0.08 });
       }
       break;
@@ -438,21 +446,44 @@ function lureBeep(secs) { for (let i = 0; i < secs * 2; i++) kit.sfx.tone(1100 +
 // one explosion: the run's blast, the effect, bodies, and the shot's tally
 function blastHere(S, at, rM, { traps = true, cause = 'blast', nuke = false, small = false } = {}) {
   const run = G.run;
-  const res = run.blast({ x: at.x, z: at.z }, rM, S.from, { traps, cause });
+  const res = run.blast({ x: at.x, z: at.z }, rM, S.from, { traps, cause, sure: nuke });
   FX.explosion(at, rM, nuke ? { nuke: true } : S.ball === 'standard' ? {} : { sparks: [S.B.color, 0xffb040], ring: new THREE.Color(S.B.color).lerp(new THREE.Color(0xffffff), 0.4).getHex() });
   if (nuke) { Z.flash.style.transition = 'none'; Z.flash.style.background = 'rgba(255,240,200,0.9)'; Z.flash.style.opacity = 0.9; requestAnimationFrame(() => { Z.flash.style.transition = 'opacity 1.6s'; Z.flash.style.opacity = 0; setTimeout(() => { Z.flash.style.background = ''; }, 1700); }); burst({ len: 3, freq: 60, q: 0.7, vol: 0.9, type: 'lowpass' }); }
   else if (!small) kit.sfx.boom(); else burst({ len: 0.25, freq: 600, q: 1, vol: 0.3, type: 'lowpass' });
   for (const f of res.fired) fireTrap(f);
+  for (const f of res.rides || []) fireRide(f);
   handleTrapKills(res, at, rM);
   tally(S, res);
   return res;
 }
 function handleTrapKills(res, at, rM) {
+  for (const b of res.bursts || []) bloat(b);
   for (const k of res.kills) {
     if (k.trap) { const w = windowOf(MAP, k.trap); horde.kill(k.z, { x: w.at[0], z: w.at[1] }, 7); }
+    else if (k.ride) { const Rd = G.run.rides[k.ride]; horde.kill(k.z, { x: Rd.xz[0], z: Rd.xz[1] }, 30); }
+    else if (k.cause === 'burst') horde.kill(k.z, k.z, 6, { mark: FX.ember(0x9adc5a) });
     else horde.kill(k.z, at || k.z, rM || 6);
     FX.blood(new V3(k.z.x, P.floorAt(k.z.x, k.z.z) + 1.2, k.z.z));
   }
+}
+// a Bloater bursting: a green cloud and what was inside it
+function bloat(b) {
+  const at = new V3(b.x, P.floorAt(b.x, b.z) + 1.2, b.z);
+  FX.particles(at, { n: 90, colors: [0x6a8a2a, 0x8aaa3a, 0x3a4a10], speed: 7, up: 6, size: 2.2, life: 2.2, gravity: 1, isAdd: false });
+  FX.particles(at, { n: 50, colors: [0x6a0808, 0x4a0404, 0x5a5a10], speed: 6, up: 7, size: 0.6, life: 1.4, gravity: 14, isAdd: false });
+  FX.light(0x9adc5a, at, 6, 0.4);
+  burst({ len: 0.5, freq: 220, q: 1.2, vol: 0.5, type: 'lowpass' }); burst({ len: 0.3, freq: 900, q: 2, vol: 0.25, t: 0.05 });
+}
+// a ride runs (Rhys's rides as traps): it clears what's near it
+const RIDE_WORD = { swing: 'SWING RIDE!', carousel: 'CAROUSEL!', wheel: 'FERRIS WHEEL!', coaster: 'RUNAWAY TRAIN!' };
+function fireRide(f) {
+  const Rd = G.run.rides[f.id]; P.rides[f.id].fire();
+  kit.splash(RIDE_WORD[f.kind] || f.name.toUpperCase(), { gold: true, sub: f.kills ? `${f.kills} cleared` : f.name });
+  const at = new V3(Rd.xz[0], P.floorAt(Rd.xz[0], Rd.xz[1]) + 2, Rd.xz[1]);
+  FX.particles(at, { n: 80, colors: [0xffe0a0, 0xffb040, 0xffffff], speed: 10, up: 8, size: 1.2, life: 1.4, gravity: 10 });
+  FX.light(0xffd080, at, 12, 1.2);
+  for (let i = 0; i < 6; i++) burst({ len: 0.25, freq: 900 + i * 180, q: 6, vol: 0.18, t: i * 0.12, slide: 1.4 });
+  burst({ len: 2.5, freq: 140, q: 1, vol: 0.45, type: 'lowpass' });
 }
 function tally(S, res) {
   const T = S.tally;
@@ -539,7 +570,8 @@ function updateTarget(force) {
     else kit.setPrompt(`<span class="kick">At the window · ${t.n > 1 ? `${t.n} zombies` : 'one zombie'}</span><span class="big">Re-arm or repair</span><span class="sub">the ${W.trap.name.toLowerCase()} is spent · re-arm ${fmt(run.tune.rearmCost)}</span>`);
   } else if (t) {
     const lat = t.bearing, side = Math.abs(lat) < 1.5 ? 'straight out' : `${Math.round(Math.abs(Math.sin(lat * Math.PI / 180) * t.distYd))} yd ${lat < 0 ? 'left' : 'right'}`;
-    kit.setPrompt(`<span class="kick">${G.pinned ? 'Your pick' : 'Aim'} · ${t.n > 1 ? `pack of ${t.n}` : 'one zombie'}</span><span class="big">${Math.round(t.distYd)} yd</span><span class="sub">${side} · blast ${b0.toFixed(0)}–${b1.toFixed(0)} yd</span>`);
+    const sp = t.zs.find(z => z.kind && z.kind !== 'walker'), what = sp && sp.kind === 'general' && t.n === 1 ? 'the General' : `${t.n > 1 ? `pack of ${t.n}` : 'one zombie'}${sp ? ` · ${sp.kind === 'general' ? 'the General' : 'a ' + SPECIAL_NAMES[sp.kind]}` : ''}`;
+    kit.setPrompt(`<span class="kick">${G.pinned ? 'Your pick' : 'Aim'} · ${what}</span><span class="big">${Math.round(t.distYd)} yd</span><span class="sub">${side} · blast ${b0.toFixed(0)}–${b1.toFixed(0)} yd</span>`);
   } else {
     const coming = run.zombies.filter(z => z.state !== 'dead').length;
     const sub = run.phase === 'breather' ? 'Breather · repair, then get set' : coming ? whereAre(run) : run.phase === 'wait' ? 'They’re coming' : '';
@@ -680,6 +712,7 @@ function resetRun() {
   G.run.tune = tune; // the panel changes the live run
   for (const w of MAP.windows) if (!w.upper) P.setBoards(w.id, w.boards, w.boards);
   for (const T of Object.values(P.traps)) T.setArmed(true);
+  for (const R2 of Object.values(P.rides)) R2.setArmed(true); P.setRideRadius(tune.rideYd * diff().blast * YD);
   P.closeAllDoors(); P.setBox(G.run.box.at); P.boxClose(); FX.clearZones(); SH.hide(); SH.reset(); SH.renderBalls(G.run); SH.renderPerks(G.run);
   G.item = null; G.shot = null; G.lastWin = 'N'; sv.tracerColor(BALLS.standard.tracer); ballGlow.visible = false;
   P.setTrapRadius(tune.trigYd * diff().blast * YD);
@@ -711,10 +744,23 @@ function handle(ev) {
       warn(`<b>They’re coming through the ${windowOf(MAP, e.win).name.toLowerCase()}!</b>`, 3000, 'bad');
       burst({ len: 0.9, freq: 120, q: 1, vol: 0.5, pan: panOf(e.win), type: 'lowpass' });
     } else if (e.type === 'breach') startEnding(e.win);
+    else if (e.type === 'hurt') { horde.hurt(e.z); burst({ len: 0.2, freq: 160, q: 1, vol: 0.5, type: 'lowpass' }); kit.toast(`The Brute is hurt · ${e.hp} more`, 1200); }
+    else if (e.type === 'bloaterWindow') {
+      const w = windowOf(MAP, e.win), [fx, fz] = facing(w.heading); bloat({ x: w.at[0] + fx * 0.8, z: w.at[1] + fz * 0.8 });
+      P.setBoards(e.win, e.boards, run.windows[e.win].max); tear(e.win);
+      warn(`A Bloater burst on the <b>${w.name.toLowerCase()}</b> · ${e.lost} boards gone ${panOf(e.win) < 0 ? '‹' : '›'}`, 3000, 'bad'); renderAct();
+    } else if (e.type === 'general') {
+      const f = fieldOf(MAP, e.field), rd = (MAP.rides || []).find(o => o.field === e.field && o.platform);
+      kit.splash('THE GENERAL', { sub: `on the ${rd ? rd.name.toLowerCase() + '’s' : 'ride'} platform · the ${f.name}` });
+      warn(`<b>The General</b> stands over the ${f.name}: while he lives its packs come bigger and together`, 4500);
+      burst({ len: 2, freq: 90, q: 2, vol: 0.5, type: 'lowpass', slide: 0.7 });
+    } else if (e.type === 'generalDown') { kit.splash('THE GENERAL IS DOWN', { gold: true, sub: 'his pack falters' }); burst({ len: 1.5, freq: 120, q: 1, vol: 0.5, type: 'lowpass' }); }
+    else if (e.type === 'dash') burst({ len: 0.4, freq: 1800, q: 4, vol: 0.12, slide: 0.6, pan: (e.z.x > 0 ? 0.4 : -0.4) });
     else if (e.type === 'zone') FX.zone(e.zone);
     else if (e.type === 'zoneEnd') FX.zoneEnd(e.zone);
     else if (e.type === 'kills') { // fire and sentries killing between shots
-      for (const k of e.kills) horde.kill(k.z, e.zone ? { x: e.zone.x, z: e.zone.z } : k.z, 8, { mark: FX.ember(e.cause === 'fire' ? 0xff7a2a : 0xffc060) });
+      for (const b of e.bursts || []) bloat(b);
+      for (const k of e.kills) horde.kill(k.z, e.zone ? { x: e.zone.x, z: e.zone.z } : k.z, 8, { mark: FX.ember(k.cause === 'burst' ? 0x9adc5a : e.cause === 'fire' ? 0xff7a2a : 0xffc060) });
       if (e.cause === 'fire') for (const k of e.kills) FX.particles(new V3(k.z.x, P.floorAt(k.z.x, k.z.z) + 0.5, k.z.z), { n: 24, speed: 2, up: 5, size: 0.9, life: 1.2, gravity: -2 });
       countKills(e.kills); floatPts(e.pts); syncStats();
     } else if (e.type === 'mine' || e.type === 'lure') {
@@ -848,12 +894,12 @@ function step(dt) {
   }
 }
 // what the zoomed map shows to buy: shut doors, the box where it is now, everything else in place
-const ITEM_ICON = { machine: '●', perk: '★', door: '⇢', box: '?', upgrade: '↑' };
+const ITEM_ICON = { machine: '●', perk: '★', door: '⇢', box: '?', upgrade: '↑', controls: '⟳' };
 function mapItems(run) {
   return run.shop.filter(it => (it.kind !== 'door' || !run.doors.has(it.door)) && (it.kind !== 'box' || run.box.at === it.id)).map(it => {
     const o = run.offer(it.id), reach = run.open.has(it.room), price = o.price || 0;
-    const color = it.kind === 'machine' ? BALLS[it.ball].color : it.kind === 'perk' ? PERKS[it.perk].color : it.kind === 'box' ? '#c86aff' : it.kind === 'upgrade' ? '#ffd257' : '#e8d0a0';
-    const name = it.kind === 'machine' ? BALLS[it.ball].name : it.kind === 'perk' ? PERKS[it.perk].name : it.kind === 'door' ? (it.stairs ? 'Stairs' : 'Door') : it.kind === 'box' ? 'Claw' : 'Striker';
+    const color = it.kind === 'machine' ? BALLS[it.ball].color : it.kind === 'perk' ? PERKS[it.perk].color : it.kind === 'box' ? '#c86aff' : it.kind === 'upgrade' ? '#ffd257' : it.kind === 'controls' ? '#8aff8a' : '#e8d0a0';
+    const name = it.kind === 'machine' ? BALLS[it.ball].name : it.kind === 'perk' ? PERKS[it.perk].name : it.kind === 'door' ? (it.stairs ? 'Stairs' : 'Door') : it.kind === 'box' ? 'Claw' : it.kind === 'controls' ? 'Rides' : 'Striker';
     const got = it.kind === 'perk' && run.perks.has(it.perk);
     return { id: it.id, at: it.at, floor: it.room === 'loft' ? 'loft' : 'ground', price: got ? '✓' : it.kind === 'machine' && o.restock ? fmt(price) : fmt(price), afford: reach && !got && run.points >= price, reach, color, icon: ITEM_ICON[it.kind], name, kind: it.kind };
   });

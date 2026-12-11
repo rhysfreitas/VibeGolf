@@ -187,8 +187,11 @@ export function createMapUI({ map, corner, onGo = () => {}, onNote = () => {} })
       for (const z of run.zombies) {
         if (z.state === 'dead') continue;
         const p = pos(z.x, z.z), tg = view.targetIds && view.targetIds.has(z.id);
-        g.fillStyle = z.frozen > 0 ? '#9ae8ff' : tg ? '#ffd257' : z.state === 'window' ? '#ff4a3a' : '#e8b0a0';
-        g.beginPath(); g.arc(p[0], p[1], r, 0, 7); g.fill();
+        // the specials stand out: the General a big red star-dot, a Brute bigger, a Bloater green, a Sprinter pink
+        const sp = { general: ['#ff3a2a', 2.2], brute: ['#c86a3a', 1.6], bloater: ['#9adc5a', 1.3], sprinter: ['#ff8ac8', 1.1] }[z.kind];
+        g.fillStyle = z.frozen > 0 ? '#9ae8ff' : tg ? '#ffd257' : z.state === 'window' ? '#ff4a3a' : sp ? sp[0] : '#e8b0a0';
+        g.beginPath(); g.arc(p[0], p[1], r * (sp ? sp[1] : 1), 0, 7); g.fill();
+        if (z.kind === 'general') { g.strokeStyle = '#fff'; g.lineWidth = 1; g.stroke(); }
       }
     }
     // you, and where you're going
