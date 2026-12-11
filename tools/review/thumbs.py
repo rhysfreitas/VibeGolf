@@ -15,9 +15,9 @@ BG = (16, 28, 34)
 GAP = 6
 
 # what each picture shows: courses chosen for contrast (golden sky, a glacier at night, the volcano at dusk, the ring,
-# the islands); the seven playable mini games
+# the islands); the eight playable mini games (Golf Zombies first on the home card)
 GOLF = ['aerie', 'rimeholm', 'redmesa', 'emeraldbay', 'halcyon']
-GAMES = ['shape-it', 'zombie-siege', 'island-hopper', 'horse', 'carnival-booth', 'wedge-ladder', 'golf-bowling']
+GAMES = ['zombies', 'shape-it', 'zombie-siege', 'island-hopper', 'horse', 'carnival-booth', 'wedge-ladder', 'golf-bowling']
 
 def cover(im, w, h, focus=(0.5, 0.5)):
   """scale and crop im to fill w x h, keeping the point focus (fractions) in view"""
@@ -87,7 +87,7 @@ def fan(names, n_show=5):
 
 LAYOUTS = {
   'golf': {'slices3': lambda: slices(GOLF[:3]), 'slices4': lambda: slices(GOLF[:4], 0.3), 'grid4': lambda: grid(GOLF[:4], 2, 2), 'fan3': lambda: fan(GOLF[:3], 3), 'grid6': lambda: grid(GOLF[:3] + ['halcyon', 'cloudrest', 'lostvalley'], 3, 2)},
-  'games': {'grid7': lambda: grid(GAMES, 4, 2, soon_tile), 'grid6': lambda: grid(GAMES[:6], 3, 2), 'fan5': lambda: fan(GAMES, 5), 'slices4': lambda: slices([GAMES[0], GAMES[1], GAMES[4], GAMES[6]], 0.3)},
+  'games': {'grid7': lambda: grid(GAMES, 4, 2, soon_tile), 'grid6': lambda: grid(GAMES[:6], 3, 2), 'fan5': lambda: fan(GAMES, 5), 'slices4': lambda: slices(['zombies', 'shape-it', 'carnival-booth', 'golf-bowling'], 0.3)},
 }
 PICK = {'golf': 'slices4', 'games': 'slices4'}
 

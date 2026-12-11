@@ -10,7 +10,7 @@ import path from 'path';
 import { REPO, OUT } from './page.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-export const GAMES = ['shape-it', 'zombie-siege', 'island-hopper', 'horse', 'carnival-booth', 'wedge-ladder', 'golf-bowling'];
+export const GAMES = ['zombies', 'shape-it', 'zombie-siege', 'island-hopper', 'horse', 'carnival-booth', 'wedge-ladder', 'golf-bowling'];
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const CLEAN = '.mg-tl,.mg-tr,.mg-play,.mg-result,.mg-splash,.mg-board,.st,#rotate,.mg-rotate{visibility:hidden!important}';
@@ -56,9 +56,10 @@ for (const g of games) {
   if (only.includes('wide')) {
     await pg.evaluate(() => { // the game re-places its camera every frame, so hold the wide pose at render time
       const c = __world.camera, f = new THREE.Vector3(); c.getWorldDirection(f); f.y = 0; f.normalize();
-      const to = c.position.clone().addScaledVector(f, -14).add(new THREE.Vector3(0, 9, 0)), R = __world.renderer, orig = R.render.bind(R);
+      let to = c.position.clone().addScaledVector(f, -14).add(new THREE.Vector3(0, 9, 0)), R = __world.renderer, orig = R.render.bind(R);
+      if (window.__widePose) { to = new THREE.Vector3(...__widePose.pos); f.set(...__widePose.look).sub(to).normalize(); } // a game inside a building names its own
       window.__wideFrom = c.position.clone(); window.__unwide = () => { R.render = orig; };
-      R.render = (s, cam) => { if (cam === c) { cam.position.copy(to); cam.updateMatrixWorld(); } orig(s, cam); };
+      R.render = (s, cam) => { if (cam === c && window.__wideHide) s.traverse(o => { if (__wideHide(o)) o.visible = false; }); if (cam === c) { cam.position.copy(to); if (window.__widePose) { cam.up.set(0, 1, 0); cam.lookAt(...__widePose.look); if (__widePose.fov && cam.fov !== __widePose.fov) { cam.fov = __widePose.fov; cam.updateProjectionMatrix(); } } cam.updateMatrixWorld(); } orig(s, cam); };
       __advance(0);
     });
     await pg.waitForTimeout(400);

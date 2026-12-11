@@ -41,7 +41,7 @@ export function createShopUI({ onSelect = () => {}, onBuy = () => {}, onBack = (
       const wins = Array.from({ length: shown }, (_, k) => `<i class="${k >= shown - left ? 'on' : ''}"></i>`).join('');
       const name = std ? 'Range' : b.name.replace(' ball', '') + (o.up ? '+' : '');
       return `<button class="zg-ball${on ? ' on' : ''}${std ? ' std' : ''}${o.up ? ' up' : ''}${fx[o.i] ? ' ' + fx[o.i] : ''}" data-i="${o.i}" style="--c:${b.color}" aria-pressed="${on}" aria-label="${esc(std ? 'Standard ball, unlimited' : `${ballLabel(o.ball, o.up)}, ${o.left} left`)}">
-        <span class="br">${std ? 'Old Park' : 'Long Night'}</span>
+        <span class="br">${std ? 'Old Park' : 'Golf Zombies'}</span>
         <span class="win">${wins}</span>
         <span class="nm">${esc(name)}</span>
         <span class="md">${iconSVG(o.ball, b.color)}</span>

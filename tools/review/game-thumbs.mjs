@@ -52,6 +52,37 @@ const v = (a, dx = 0, dy = 0, dz = 0) => [a[0] + dx, a[1] + dy, a[2] + dz];
 // `poses(info, B)` → named poses ({ pos, look, fov }, or `game: true` for the game's own camera), B the ball.
 // The first time and the first pose are the pick; --cand renders every pose at every time.
 const RECIPES = {
+  // Golf Zombies: a pack walking up the lit Midway between the booths, a ball landing among them and throwing
+  // them up; from low on the avenue behind the pack, the swing ride and the skyline's rides beyond
+  'zombies': {
+    async setup(pg) {
+      await pg.waitForFunction(() => window.__ready, null, { timeout: 600000 });
+      return pg.evaluate(() => {
+        Object.assign(__zg.tune, { walkYdS: 9, packMin: 9, packMax: 10, packYd: 12, round1: 10, splitYd: 20 });
+        if (__zg.kit.phase === 'setup') document.querySelector('[data-go]')?.click();
+        let n = 0; while (n++ < 240 && !(__zg.G.target && __zg.G.target.distYd < 95 && __zg.G.target.n >= 6)) __advance(0.5);
+        __zg.tune.walkYdS = 1.25; for (const z of __zg.run.zombies) z.speed = 1.25 * 0.9144;
+        __zg.updateTarget(true);
+        return __zg.G.target ? __zg.G.target.distYd : null;
+      });
+    },
+    fire: pg => pg.evaluate(() => {
+      __zg.shoot(true);
+      let n = 0; while (n++ < 600 && !(__zg.sv.flight && __zg.sv.flight.landed)) __advance(1 / 30);
+      const f = __zg.sv.flight, L = f.pts[f.landIdx].p;
+      // the aim line, the target rings, and the blast's flat translucent dome and fire column (a dome and a pillar at
+      // tile size, as in Zombie Siege's): the sparks, smoke and the bodies carry it
+      window.__thumbHide = o => o.isLine2 || (o.isMesh && (o.geometry.type === 'RingGeometry'
+        || (o.material.transparent && !o.isPoints && /^(Sphere|Cylinder)Geometry$/.test(o.geometry.type) && (o.geometry.parameters.widthSegments === 20 || o.geometry.parameters.radialSegments === 14))));
+      return { x: L[0], z: L[2] };
+    }),
+    times: [0.22, 0.35, 0.55],
+    poses: at => ({
+      low: { pos: [at.x - 6, 1.2, at.z + 15], look: [at.x + 1, 4.5, at.z - 8], fov: 60 },
+      avenue: { pos: [at.x + 5, 2.0, at.z + 20], look: [at.x - 1, 4.2, at.z - 12], fov: 58 },
+      high: { pos: [at.x + 2, 9, at.z + 30], look: [at.x, 2, at.z - 30], fov: 55 },
+    }),
+  },
   'zombie-siege': {
     diff: 'normal',
     async setup(pg) {

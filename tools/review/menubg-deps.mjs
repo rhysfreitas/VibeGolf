@@ -70,6 +70,8 @@ export function deps(name) {
   if (name.startsWith('game-')) {
     const id = name.slice(5), html = id + '.html';
     if (!fs.existsSync(path.join(REPO, html))) return null;
+    const own = read(html).match(/src="(src\/(?!minigames\/)[\w-]+)\/main\.js"/); // a game with its own folder (Golf Zombies): the whole folder
+    if (own) return { files: fs.readdirSync(path.join(REPO, own[1])).filter(f => f.endsWith('.js')).sort().map(f => own[1] + '/' + f), view: 'wide' };
     const mod = read(html).match(/src="(src\/minigames\/[\w-]+\.js)"/)[1];
     const scene = (read(mod).match(/scenes\/([\w-]+\.js)/) || [])[1];
     return { files: [mod, ...(scene ? ['src/minigames/scenes/' + scene] : [])], view: 'wide' };

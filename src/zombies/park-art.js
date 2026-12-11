@@ -77,7 +77,7 @@ float aWet = 0.0;
   asphalt *= 1.0 - 0.55 * crack;
   asphalt = mix(asphalt, vec3(0.07, 0.1, 0.05), weed * 0.75);
   asphalt *= 1.0 - 0.35 * smoothstep(0.66, 0.74, aF3(vec3(P * 0.25, 9.0))); // oil stains
-  float pud = smoothstep(0.7, 0.74, aF3(vec3(P * 0.07, 5.0)));
+  float pud = smoothstep(0.68, 0.78, aF3(vec3(P * 0.07, 5.0))); // soft-edged, so the moon's reflection in one has no hard outline
   asphalt = mix(asphalt, asphalt * 0.45, pud);
   // grass: dead patches, bare mud, darker clumps
   float dn = aF3(vec3(P * 0.12, 3.0));
@@ -87,8 +87,8 @@ float aWet = 0.0;
   diffuseColor.rgb = mix(grass, asphalt, paved);
   aWet = pud * paved;
 }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.12, aWet);')
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= mix(0.2, 1.0, aWet); material.specularF90 = mix(0.12, 1.0, aWet); // dry ground doesn\'t glare at the moon at grazing angles');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.5, aWet);')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= mix(0.2, 1.0, aWet); material.specularF90 = mix(0.12, 0.3, aWet); // dry ground doesn\'t glare at the moon at grazing angles');
   };
   mat.customProgramCacheKey = () => 'weatherGround';
   return mat;

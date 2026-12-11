@@ -1,4 +1,4 @@
-// The zombies game (zombies.html; working name "The Long Night"), stages 1–2: the core and the economy. The project's
+// Golf Zombies (zombies.html; named by Rhys, 10 December 2026; it was "The Long Night" while it was built), stages 1–2: the core and the economy. The project's
 // claude/brief-zombies-game.md. You hold an old arcade in an abandoned amusement park at night, hitting
 // golf balls from range mats at its windows as zombies come in rounds. Your ball explodes where it lands.
 // No win: the score is the round reached.
@@ -47,6 +47,11 @@ const TUNE_UI = [
 
 /* ---------------- the scene and the shot view ---------------- */
 const P = createParkScene($('#stage'), MAP, { lowq: LOWQ });
+// for the review tools (tools/review/games.mjs, game-thumbs.mjs): the 3D view, and the menu background's pose, out
+// over the lit Midway from just outside the north window (the play camera stands inside the building)
+window.__world = { renderer: P.renderer, scene: P.scene, camera: P.camera };
+window.__widePose = { pos: [2, 7.5, -16], look: [2, 3, -150], fov: 55 };
+window.__wideHide = o => !!(o.isMesh && o.geometry && o.geometry.type === 'RingGeometry') || !!(o.userData && o.userData.halo); // play aids, not in the menu's picture
 const { renderer, scene, camera } = P;
 // the shot view gets the park's ground in the scene's frame; the camera is ours (walks, the scope), so its
 // own stance is overridden each frame with the same stance maths
@@ -59,7 +64,7 @@ const FX = createEffects({ P, camera });
 
 /* ---------------- the kit ---------------- */
 const kit = createKit({
-  id: 'zombies', title: 'The Long Night', accent: '#d84a3a', mode: 'run', idealShot: true, clubs: CLUBS,
+  id: 'zombies', title: 'Golf Zombies', accent: '#d84a3a', mode: 'run', idealShot: true, clubs: CLUBS,
   multiplier: false, clubLabel: false, recordClub: false, pictures: false,
   blurb: 'Hold the old arcade. Zombies come across the park in rounds; your ball explodes where it lands. Move between the windows, keep the boards up, and last as many rounds as you can.',
   rules: [
@@ -581,7 +586,7 @@ function fireTrap(f) {
 // a ring on the ground can't be seen edge-on at 150 yd, so the highlight is a soft halo standing round the pack,
 // never smaller than a thumbnail on screen
 const haloTex = (() => { const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64; const g = cv.getContext('2d'); const gr = g.createRadialGradient(32, 32, 4, 32, 32, 32); gr.addColorStop(0, 'rgba(255,220,140,0.55)'); gr.addColorStop(0.55, 'rgba(255,200,110,0.22)'); gr.addColorStop(1, 'rgba(255,190,100,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(cv); })();
-const rings = Array.from({ length: 8 }, () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, fog: false })); m.visible = false; m.renderOrder = 4; P.root.add(m); return m; });
+const rings = Array.from({ length: 8 }, () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, fog: false })); m.visible = false; m.renderOrder = 4; m.userData.halo = true; P.root.add(m); return m; });
 const chevron = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.2, 4), new THREE.MeshBasicMaterial({ color: 0xffc860, toneMapped: false, transparent: true, opacity: 0.85 }));
 chevron.rotation.x = Math.PI; chevron.visible = false; P.root.add(chevron);
 function aimPoint() { // the target in the scene's frame, led for the flight (for auto-aim and simulated shots)
