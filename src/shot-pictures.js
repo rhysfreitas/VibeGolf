@@ -130,6 +130,7 @@ export function readShot(shot, r, { clubDelivery = { smash: 1.33, aoa: -4.3 }, t
     face: hasClub ? +c.FaceToTarget : null, path: hasClub ? +c.Path : null, trusted: hasClub,
     carry, total: r ? r.totalDown : null, side, curve,
     apexFt: r ? r.apexFt : null, landAngle: r ? r.descent : null, landOffline,
+    tempo: tempoOf(shot.Meta && shot.Meta.timing),
   };
 }
 // which picture of the club: the driver for the woods, the wedge for the wedges, else the iron
@@ -409,6 +410,33 @@ export function windFigure({ mph = 0, from = 0, effect = '' } = {}) {
   if (w2) s += text(cx + 32, cy + 9, esc(w2), { size: 10.5, weight: 500, op: 0.9 });
   if (effect) s += text(cx + 32, cy + (w2 ? 23 : 11), esc(effect), { size: 11, weight: 600, cls: 'pv-windeffect' });
   return `<g class="pv pv-wind">${s}</g>`;
+}
+
+/* ---------- tempo (coaching only) ---------- */
+// Backswing against downswing from the R10's swing timing (Meta.timing, device ms): back = takeaway to the top,
+// down = the top to impact. null when a time is missing or the swing isn't a believable full motion.
+export const TEMPO = { x0: 492, w: 118, y: 362, lo: 2.7, hi: 3.3 };
+export function tempoOf(t) {
+  if (!t || t.takeaway == null || t.transition == null || t.impact == null) return null;
+  const back = (t.transition - t.takeaway) / 1000, down = (t.impact - t.transition) / 1000;
+  if (!(back >= 0.25 && back <= 2.5 && down >= 0.08 && down <= 0.9)) return null;
+  return { back, down, ratio: back / down };
+}
+// Right of the ball: the ratio as the number, a bar split where the backswing ends (white back, yellow down), a green
+// band where a 3 : 1 swing splits it, the last few swings as dots, this swing's split white inside the band, red outside
+export function tempoFigure(t, { goal = { lo: TEMPO.lo, hi: TEMPO.hi }, recent = [] } = {}) {
+  if (!t) return '';
+  const T = TEMPO, X = r => T.x0 + T.w * r / (r + 1), xs = X(t.ratio), ok = !goal || (t.ratio >= goal.lo && t.ratio <= goal.hi);
+  let s = text(T.x0, T.y - 8, `${t.ratio.toFixed(1)} : 1`, { size: 22, weight: 800, fill: goal ? (ok ? GOAL.inside : GOAL.outside) : COLORS.white });
+  s += text(T.x0 + T.w, T.y - 8, 'TEMPO', { size: 8.5, weight: 500, op: 0.8, anchor: 'end', ls: 1 });
+  s += `<rect x="${n(T.x0)}" y="${n(T.y)}" width="${n(T.w)}" height="7" rx="3.5" fill="rgba(0,0,0,.45)"/>`
+    + `<path d="M${n(T.x0 + 3.5)},${n(T.y)} H${n(xs)} V${n(T.y + 7)} H${n(T.x0 + 3.5)} a3.5,3.5 0 0 1 0,-7 z" fill="#fff" fill-opacity=".92"/>`
+    + `<path d="M${n(xs)},${n(T.y)} H${n(T.x0 + T.w - 3.5)} a3.5,3.5 0 0 1 0,7 H${n(xs)} z" fill="${COLORS.face}"/>`;
+  if (goal) s += `<rect x="${n(X(goal.lo))}" y="${n(T.y - 2.5)}" width="${n(X(goal.hi) - X(goal.lo))}" height="12" rx="2" fill="${GOAL.band}" stroke="${GOAL.edge}" stroke-width=".9" class="pv-goal"/>`;
+  for (const r of recent.slice(-4)) if (r != null && isFinite(r)) s += `<circle cx="${n(X(r))}" cy="${n(T.y - 5.5)}" r="1.9" fill="#fff" fill-opacity=".6" stroke="rgba(0,0,0,.5)" stroke-width=".5"/>`;
+  s += `<rect x="${n(xs - 1.5)}" y="${n(T.y - 3.5)}" width="3" height="14" rx="1.5" fill="${ok ? GOAL.inside : GOAL.outside}" stroke="rgba(0,0,0,.55)" stroke-width=".6"/>`;
+  s += text(T.x0, T.y + 19, `${t.back.toFixed(2)} s back · ${t.down.toFixed(2)} s down`, { size: 9.5, weight: 600, op: 0.9 });
+  return `<g class="pv-tempo">${s}</g>`;
 }
 
 /* ---------- the club label ---------- */

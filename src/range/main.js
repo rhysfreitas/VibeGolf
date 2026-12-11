@@ -367,7 +367,7 @@ recorder.attach(launchMonitor, { page: 'range', mode: () => (coachUI.active ? 'c
 launchMonitor.addEventListener('shot', e => receiveShot(e.detail));
 keepAwake();
 mountLaunchMonitorUI({ dot: $('lmDot'), text: $('lmText'), button: $('lmBtn') });
-window.PracticeGround = window.WoodsonRange = { receiveShot: msg => { const shot = parseShot(msg); if (shot) receiveShot(shot); } };
+window.PracticeGround = window.WoodsonRange = { receiveShot: msg => { const shot = parseShot(msg); if (shot) { if (msg && msg.Meta) shot.Meta = { ...(shot.Meta || {}), ...msg.Meta }; receiveShot(shot); } } }; // Meta (swing timing) passes through for the checks
 
 // the ball for a simulated shot: your exact numbers, or the club's average at the tool's swing
 // length with its trajectory and shape (started out so the curve comes back toward the target line)
@@ -755,6 +755,11 @@ function renderPics() {
   if (det && mine.length) parts.topRight.push(SP.pastShotsFigure(mine.map(o => ({ n: o.s.n, idx: o.i, total: o.s.r.totalDown, side: o.s.r.offline, shank: !!o.s.shank })).reverse(), { selected: selIdx, from: pics.from, clubLabel: CLUBS[state.club].id.toUpperCase() }));
   const ready = state.phase === 'idle' && (tool.on || launchMonitor.live);
   parts.bottom.push(SP.clubLabel(CLUBS[state.club].name, ready ? 'ready' : 'wait'));
+  // coaching: the swing's tempo right of the ball (the R10's timing; simulated swings have none), this club's last four as dots
+  if (typeof coachUI !== 'undefined' && coachUI && coachUI.active && (flying || sel || kept)) {
+    const rec = flying ? { club: state.club, shot: state.flight.shot } : sel || last, tp = SP.tempoOf(rec.shot.Meta && rec.shot.Meta.timing);
+    if (tp) parts.bottom.push(SP.tempoFigure(tp, { recent: mine.filter(o => o.s !== rec).slice(-4).map(o => (SP.tempoOf(o.s.shot.Meta && o.s.shot.Meta.timing) || {}).ratio) }));
+  }
   const c = SP.compose(parts, W, H, { pad: SP.safePad(), slot: SP.mapSlot() });
   picsEl.setAttribute('viewBox', c.viewBox); picsEl.innerHTML = c.svg;
 }

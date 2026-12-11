@@ -161,3 +161,22 @@ test('coaching: a goal on its picture, this shot white inside and red outside, t
   assert.match(P.flightFigure(D, { goals: { carry: { lo: 60, hi: 68, value: 64 } } }), />CARRY</);
   assert.equal(P.goalGauge(0, 0, 60, null), '');
 });
+
+test('tempo: backswing against downswing from the R10 timing, left out when missing or not a swing; the figure and its goal', () => {
+  const t = P.tempoOf({ takeaway: 1000, transition: 1810, impact: 2080, finish: null });
+  assert.ok(Math.abs(t.back - 0.81) < 1e-9 && Math.abs(t.down - 0.27) < 1e-9 && Math.abs(t.ratio - 3) < 1e-9);
+  assert.equal(P.tempoOf(null), null);
+  assert.equal(P.tempoOf({ takeaway: 1000, transition: null, impact: 2080 }), null);
+  assert.equal(P.tempoOf({ takeaway: 1000, transition: 1050, impact: 2080 }), null); // no backswing
+  assert.equal(P.readShot({ ...SHOT, Meta: { timing: { takeaway: 0, transition: 810, impact: 1080 } } }, R).tempo.ratio.toFixed(1), '3.0');
+  assert.equal(P.readShot(SHOT, R).tempo, null);
+  assert.equal(P.tempoFigure(null), '');
+  const ok = P.tempoFigure(t, { recent: [2.6, 3.4, null] });
+  assert.ok(ok.includes('3.0 : 1') && ok.includes('0.81 s back · 0.27 s down') && ok.includes('pv-goal'));
+  assert.ok(ok.includes(`fill="${P.GOAL.inside}"`) && !ok.includes(P.GOAL.outside));
+  assert.equal((ok.match(/<circle/g) || []).length, 2);
+  // the split sits three quarters along the bar at 3 : 1
+  assert.ok(ok.includes(`H${P.TEMPO.x0 + P.TEMPO.w * 0.75} `));
+  const quick = P.tempoFigure(P.tempoOf({ takeaway: 0, transition: 600, impact: 900 }));
+  assert.ok(quick.includes('2.0 : 1') && quick.includes(P.GOAL.outside));
+});

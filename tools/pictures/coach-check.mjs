@@ -31,7 +31,7 @@ const run = async (key, watch) => {
   const n = watch ? 2 : 7;
   for (let i = 0; i < n; i++) {
     const j = (i * 37 % 11) / 10 - 0.5;
-    await pg.evaluate(s => window.PracticeGround.receiveShot(s), { BallData: { Speed: sp * (1 + j * 0.03), VLA: vla + j * 2, HLA: -1.5 + j * 2, TotalSpin: spin * (1 + j * 0.1), SpinAxis: -4 + j * 5 }, ClubData: { Speed: cs * (1 + j * 0.02), Path: 2 + j, FaceToTarget: -0.5 + j, AngleOfAttack: -3 + j } });
+    await pg.evaluate(s => window.PracticeGround.receiveShot(s), { Meta: { timing: { takeaway: 1000, transition: 1000 + 840 + j * 160, impact: 1000 + 840 + j * 160 + 275 - j * 40, finish: null } }, BallData: { Speed: sp * (1 + j * 0.03), VLA: vla + j * 2, HLA: -1.5 + j * 2, TotalSpin: spin * (1 + j * 0.1), SpinAxis: -4 + j * 5 }, ClubData: { Speed: cs * (1 + j * 0.02), Path: 2 + j, FaceToTarget: -0.5 + j, AngleOfAttack: -3 + j } });
     if (i === n - 1 && !watch) { await pg.evaluate(() => __advance(1.0, 3)); await snap('flight'); }
     await pg.evaluate(() => __advance(10, 6));
   }

@@ -197,7 +197,7 @@ tests/                physics calibration, coaching rules, mini games, bridge an
 
 ## Roadmap
 
-- Coaching: tune the thresholds from recorded R10 sessions (a replay tool), tempo, hands-free, the swing profile in My game; more lessons; the short game's art pass and the R10 chip test
+- Coaching: tune the thresholds from recorded R10 sessions (a replay tool), tempo as a skill and a coach read (the tempo bar is on the coaching pictures), hands-free, the swing profile in My game; more lessons; the short game's art pass and the R10 chip test
 - Mini games: the zombies game (stages 1 and 2 built, the core and the economy: `zombies.html`; then the special zombies and its place on the menu), then Glass Tower
 - Play Golf: multiple players, each on their own tee (set by their difficulty)
 - Course builder that reads and writes the hole format
