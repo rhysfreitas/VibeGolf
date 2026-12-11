@@ -4,7 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { simulate } from '../src/physics.js';
-import { createRecorder, MAX_SHOTS } from '../src/recorder.js';
+import { createRecorder, MAX_SHOTS, backfill } from '../src/recorder.js';
+import { supabaseTransport, request } from '../src/telemetry/supabase.js';
 import { fnv, buildOf, repoPath, deviceOf, deployOf, bandOf, judgeFair, isPartial, FAIR_MIN } from '../src/telemetry/stamp.js';
 import { createSink, registerTransport } from '../src/telemetry/sink.js';
 import { deviceId } from '../src/telemetry/player.js';
@@ -285,4 +286,47 @@ test('the report maps a build fingerprint to the files a page hashes', () => {
   const show = p => (p === 'shape-it.html' ? '<script type="module" src="src/minigames/shape-it.js"></script><script type="module" src="src/app.js"></script>' : p === 'course.html' ? '<script type="module" src="src/course/main.js"></script>' : p === 'src/course/main.js' ? "const COURSES = { aerie: './aerie.js', redmesa: './red-mesa.js' };" : '');
   assert.deepEqual(pageFiles(show, 'game', 'shape-it').sort(), ['src/app.js', 'src/minigames/kit.js', 'src/minigames/shape-it-logic.js', 'src/minigames/shape-it.js', 'src/physics.js', 'src/recorder.js']);
   assert.ok(pageFiles(show, 'course', 'redmesa').includes('src/course/red-mesa.js'));
+});
+
+/* ---------- the Supabase sink ---------- */
+test('the Supabase transport: one RPC call a batch, the publishable key, false when offline or refused', async () => {
+  const cfg = { url: 'https://abc.supabase.co/', key: 'sb_publishable_xyz' };
+  const q = request(cfg, 'd-abcdef12', [{ id: 'a' }]);
+  assert.equal(q.url, 'https://abc.supabase.co/rest/v1/rpc/add_play_records');
+  assert.equal(q.init.headers.apikey, 'sb_publishable_xyz'); assert.equal(q.init.headers.Authorization, undefined, 'a publishable key is not a JWT');
+  assert.deepEqual(JSON.parse(q.init.body), { device: 'd-abcdef12', records: [{ id: 'a' }] });
+  assert.equal(request({ url: 'https://x.supabase.co', key: 'eyJhbGc.old.anon' }, 'd-abcdef12', []).init.headers.Authorization, 'Bearer eyJhbGc.old.anon');
+  assert.equal(supabaseTransport({ cfg: { url: '', key: '' }, device: 'd-abcdef12', fetchFn: () => 0 }), null, 'no project, no sink');
+  const calls = []; let ok = true;
+  const t = supabaseTransport({ cfg, device: () => 'd-abcdef12', fetchFn: async (u, init) => { calls.push(JSON.parse(init.body).records.length); return { ok }; } });
+  assert.equal(await t.deliver([...Array(250)].map((_, i) => ({ id: 'r' + i }))), true); assert.deepEqual(calls, [100, 100, 50]);
+  ok = false; assert.equal(await t.deliver([{ id: 'x' }]), false);
+  const off = supabaseTransport({ cfg, device: 'd-abcdef12', fetchFn: async () => { throw new Error('offline'); } });
+  assert.equal(await off.deliver([{ id: 'x' }]), false);
+});
+
+test('the page sink waits before sending, sends a small batch as the page hides, and backfills once', async () => {
+  const recs = new Map(), get = id => recs.get(id) || null, later = [], sent = [];
+  const r = id => { const x = { id, t: 1, live: true }; recs.set(id, x); return x; };
+  registerTransport('later', { batch: 100, deliver: async (list, o) => { sent.push([list.length, !!o.keepalive]); return true; } });
+  const s = createSink({ storage: mem(), transport: 'later', getRecord: get, delay: 20e3, schedule: (f, ms) => { later.push([f, ms]); return later.length; }, cancel: () => {} });
+  s.send([r('a')]); s.send([r('b')]);
+  assert.equal(sent.length, 0, 'nothing yet'); assert.deepEqual(later.map(x => x[1]), [20000], 'one timer');
+  await later[0][0](); assert.deepEqual(sent, [[2, false]]);
+  for (let i = 0; i < 60; i++) s.send([r('k' + i)]);
+  await s.flush({ keepalive: true }); assert.deepEqual(sent.at(-1), [40, true], 'a small batch that outlives the page');
+  // backfill: everything the device kept, once per server
+  const store = mem(), rec = createRecorder({ storage: mem(), now: () => 1e12 }); rec.setContext({ mode: 'range', club: () => '7i' });
+  rec.capture(ball()); rec.round({ kind: 'round', rid: 'x' });
+  const got = []; const sink = { kind: 'supabase', send: list => { got.push(...list); return list.length; } };
+  assert.equal(backfill(rec, sink, store, 'https://abc.supabase.co'), 2);
+  assert.equal(backfill(rec, sink, store, 'https://abc.supabase.co'), 0, 'only once');
+  assert.equal(backfill(rec, { kind: 'none', send: () => 1 }, mem(), 'https://abc.supabase.co'), 0);
+});
+
+test('the server table: keyed by device and id, locked, one way in', () => {
+  const sql = fs.readFileSync(new URL('../supabase/migrations/20261211000000_play_records.sql', import.meta.url), 'utf8');
+  assert.match(sql, /primary key \(device, id\)/); assert.match(sql, /enable row level security/); assert.match(sql, /revoke all on table public\.play_records from anon, authenticated/);
+  assert.match(sql, /security definer/); assert.match(sql, /set search_path = public/); assert.match(sql, /grant execute on function public\.add_play_records\(text, jsonb\) to anon/);
+  assert.match(sql, /'live', 'true'\) = 'false'/, 'simulated records left out on the server too');
 });

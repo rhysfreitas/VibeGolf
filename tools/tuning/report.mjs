@@ -1,5 +1,5 @@
-// The numbers for a tuning review (claude/brief-play-data.md): reads exported play data (My game › Sessions › Export
-// all, or the file sink's play-data file; later the server's pull) and writes what a review page needs.
+// The numbers for a tuning review (claude/brief-play-data.md): reads play data (the server's, pulled with pull.mjs;
+// or My game › Sessions › Export all files) and writes what a review page needs.
 //
 //   node tools/tuning/report.mjs <file.json ...> [--out=tools/tuning/out] [--sim] [--builds[=200]]
 //
@@ -31,14 +31,17 @@ const files = args.filter(a => !a.startsWith('--'));
 // ---------- reading ----------
 export function readRecords(texts, { sim = false } = {}) {
   const shots = [], rounds = [], seen = new Set();
-  const add = (list, r) => { if (!r || typeof r.id !== 'string' || seen.has(r.id)) return; if (!sim && r.live === false) return; seen.add(r.id); list.push(r); };
+  // a record is its device's: ids are only unique on one device (the server pull marks each with _device; an export's
+  // records carry the device id as player until profiles exist)
+  const dev = r => r._device || r.player || '';
+  const add = (list, r) => { if (!r || typeof r.id !== 'string' || seen.has(`${dev(r)}|${r.id}`)) return; if (!sim && r.live === false) return; seen.add(`${dev(r)}|${r.id}`); list.push(r); };
   for (const t of texts) {
     const d = typeof t === 'string' ? JSON.parse(t) : t;
     if (d.kind === 'sessions') for (const s of d.sessions || []) { for (const r of s.shots || []) add(shots, r); for (const r of s.rounds || []) add(rounds, r); }
     else if (d.kind === 'play-data') for (const r of d.records || []) add(r.kind === 'round' || r.kind === 'hole' ? rounds : shots, r);
   }
   // a round written twice (left, then resumed and finished) keeps its last copy
-  const byRid = new Map(); for (const r of rounds.sort((a, b) => a.t - b.t)) byRid.set(r.rid || r.id, r);
+  const byRid = new Map(); for (const r of rounds.sort((a, b) => a.t - b.t)) byRid.set(`${dev(r)}|${r.rid || r.id}`, r);
   return { shots, rounds: [...byRid.values()] };
 }
 

@@ -29,8 +29,9 @@
 import { shotMetrics } from './coach/coach-logic.js';
 import { simulate } from './physics.js';
 import { bandOf, judgeFair, isPartial, buildOf, repoPath, deviceOf, deployOf } from './telemetry/stamp.js';
-import { activePlayer, shareOn } from './telemetry/player.js';
-import { createSink, SINK_KEY } from './telemetry/sink.js';
+import { activePlayer, shareOn, deviceId } from './telemetry/player.js';
+import { createSink, registerTransport, SINK_KEY } from './telemetry/sink.js';
+import { supabaseTransport, SUPABASE } from './telemetry/supabase.js';
 
 export const STORE_KEY = 'vibegolf.sessions.v1';
 export const FEELS = ['pure', 'fat', 'thin', 'toe', 'heel'];
@@ -241,9 +242,28 @@ if (BW) addBuildFiles([...document.querySelectorAll('script[type=module][src]')]
 const pageStamp = () => { const p = activePlayer(); return { player: p.id, guest: !!p.guest, build: build.build, deploy: build.deploy, device: pageDevice() }; };
 
 export const recorder = createRecorder({ storage: ls, recordSim: simFlag, stamp: pageStamp });
-// the upload sink: 'none' until a server exists (localStorage 'vibegolf.telemetry.sink' = 'file' queues for Export)
-let sinkName = 'none'; try { sinkName = (ls && ls.getItem(SINK_KEY)) || 'none'; } catch (e) { sinkName = 'none'; }
-recorder.setSink(createSink({ storage: ls, transport: sinkName, share: shareOn, getRecord: id => recorder.get(id),
+// The upload sink: the Supabase project when one is set (src/telemetry/supabase.js), else 'none'; localStorage
+// 'vibegolf.telemetry.sink' overrides it ('none' to stop uploads on this device, 'file' to queue them for Export).
+// It waits 20 s after a record arrives (so a shot's outcome joins it) and sends what's waiting when the page is hidden.
+export const BACKFILL_KEY = 'vibegolf.telemetry.backfill';
+const supa = supabaseTransport({ device: () => deviceId() });
+if (supa) registerTransport('supabase', supa);
+let sinkName = supa ? 'supabase' : 'none'; try { sinkName = (ls && ls.getItem(SINK_KEY)) || sinkName; } catch (e) { /* storage off */ }
+recorder.setSink(createSink({ storage: ls, transport: sinkName, share: shareOn, getRecord: id => recorder.get(id), delay: 20e3,
   online: () => (typeof navigator === 'undefined' || navigator.onLine !== false),
   onSent: recs => recorder.markSent(Math.max(...recs.map(r => r.t || 0))) }));
-if (BW) addEventListener('online', () => recorder.sink.flush());
+// the first time this device meets a server, everything it already kept goes up too (live records only)
+export function backfill(rec, sink, storage, server) {
+  if (!server || sink.kind === 'none' || sink.kind === 'file' || !shareOn()) return 0;
+  let done = null; try { done = storage && storage.getItem(BACKFILL_KEY); } catch (e) { done = null; }
+  if (done === server) return 0;
+  const n = sink.send(rec.shots.concat(rec.rounds));
+  try { if (storage) storage.setItem(BACKFILL_KEY, server); } catch (e) { /* storage off */ }
+  return n;
+}
+if (BW) {
+  setTimeout(() => backfill(recorder, recorder.sink, ls, SUPABASE.url), 5000);
+  addEventListener('online', () => recorder.sink.flush());
+  addEventListener('pagehide', () => recorder.sink.flush({ keepalive: true }));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') recorder.sink.flush({ keepalive: true }); });
+}

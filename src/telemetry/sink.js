@@ -6,9 +6,11 @@
 //   none   the default until a server exists: nothing is queued or sent
 //   file   the existing export: records queue up and leave in a file (sink.exportFile(), My game › Sessions);
 //          nothing goes anywhere by itself
-//   supa…  the server sink, built with the profiles plan's step 2 (accounts and sync): registerTransport('supabase',
-//          { deliver(records) → Promise<true | false> }) and pick it. deliver gets whole records (by id, so a record
-//          sent again after it changed is an upsert) and resolves true when the server has them.
+//   supabase  the play-data server (src/telemetry/supabase.js), registered by the page when the project is set:
+//          registerTransport(name, { deliver(records, { keepalive }) → Promise<true | false>, batch }). deliver gets
+//          whole records (by id, so a record sent again after it changed is an upsert) and resolves true when the
+//          server has them. The page's sink waits `delay` ms after a record arrives before sending, so a shot's outcome
+//          usually joins it first, and sends what's waiting when the page is hidden (keepalive).
 //
 // Every sink respects the Share play data switch (shareOn() in player.js) and never sends simulated or test-mode
 // records (live: false).
@@ -26,11 +28,11 @@ export const TRANSPORTS = {
 export function registerTransport(name, t) { TRANSPORTS[name] = { kind: name, queues: true, ...t }; }
 
 export function createSink({ storage = null, transport = 'none', share = () => true, getRecord = () => null, online = () => true,
-  now = () => Date.now(), schedule = (f, ms) => setTimeout(f, ms), onSent = null } = {}) {
+  now = () => Date.now(), schedule = (f, ms) => setTimeout(f, ms), cancel = t => clearTimeout(t), onSent = null, delay = 0 } = {}) {
   let T = typeof transport === 'string' ? TRANSPORTS[transport] || TRANSPORTS.none : transport;
   let queue = [];
   try { const q = storage && JSON.parse(storage.getItem(QUEUE_KEY) || 'null'); if (Array.isArray(q)) queue = q.filter(x => typeof x === 'string'); } catch (e) { queue = []; }
-  let busy = false, fails = 0, timer = null;
+  let busy = false, fails = 0, timer = null, soon = null;
   const save = () => { try { if (storage) storage.setItem(QUEUE_KEY, JSON.stringify(queue)); } catch (e) { /* full or blocked */ } };
 
   function send(records) {
@@ -43,24 +45,26 @@ export function createSink({ storage = null, transport = 'none', share = () => t
       n++;
     }
     if (queue.length > MAX_QUEUE) queue.splice(0, queue.length - MAX_QUEUE);
-    if (n) { save(); flush(); }
+    if (n) { save(); if (delay) { if (!soon) soon = schedule(() => { soon = null; flush(); }, delay); } else flush(); }
     return n;
   }
   // the records waiting, as they are now (a record gone from the store is dropped from the queue)
   function pendingRecords(ids = queue) { return ids.map(id => getRecord(id)).filter(Boolean); }
-  async function flush() {
+  // keepalive: the page is going away; send one small batch that outlives it
+  async function flush({ keepalive = false } = {}) {
     if (busy || !queue.length || !T.deliver || !online() || !share()) return false;
     busy = true;
-    const ids = queue.slice(0, BATCH), recs = pendingRecords(ids);
+    if (soon) { cancel(soon); soon = null; }
+    const ids = queue.slice(0, keepalive ? 40 : (T.batch || BATCH) * 4), recs = pendingRecords(ids);
     let ok = false;
-    try { ok = recs.length ? !!(await T.deliver(recs)) : true; } catch (e) { ok = false; }
+    try { ok = recs.length ? !!(await T.deliver(recs, { keepalive })) : true; } catch (e) { ok = false; }
     busy = false;
     if (ok) {
       const sent = new Set(ids); queue = queue.filter(id => !sent.has(id)); save(); fails = 0;
       if (onSent && recs.length) onSent(recs);
-      if (queue.length) schedule(flush, 0);
-    } else {
-      clearTimeout(timer); timer = schedule(flush, RETRY[Math.min(fails++, RETRY.length - 1)]);
+      if (queue.length && !keepalive) schedule(flush, 0);
+    } else if (!keepalive) {
+      cancel(timer); timer = schedule(flush, RETRY[Math.min(fails++, RETRY.length - 1)]);
     }
     return ok;
   }
