@@ -16,6 +16,7 @@ import { createMerger, canvasTex } from './build-kit.js';
 import { BALLS } from './balls.js';
 import { drawIcon } from './ball-icons.js';
 import { weather, weatherGround, addParkArt } from './park-art.js';
+import { addParkFill } from './park-fill.js';
 import { YD, makeGround, fieldFrame, fromField, halfWidth, windowOf, facing, toField, contraptionAt } from './park-map.js';
 
 const C = c => new THREE.Color(c);
@@ -63,6 +64,7 @@ void main(){
   vec3 d = normalize(vDir); float h = d.y;
   vec3 c = mix(vec3(0.05, 0.065, 0.10), vec3(0.008, 0.01, 0.022), smoothstep(-0.02, 0.5, h));
   c += vec3(0.09, 0.05, 0.06) * exp(-max(h, 0.0) * 22.0) * smoothstep(-0.1, 0.0, h);
+  c += vec3(0.05, 0.13, 0.13) * exp(-max(h, 0.0) * 9.0) * smoothstep(-0.08, 0.0, h); // a stormy teal glow low over the park, so the rides stand out against it
   vec3 sp = d * 240.0, cell = floor(sp); float r = h31(cell);
   c += vec3(0.85, 0.9, 1.0) * step(0.983, r) * smoothstep(0.3, 0.0, length(fract(sp) - 0.5)) * smoothstep(0.04, 0.25, h) * (0.5 + 0.5 * sin(uT * (1.5 + r * 4.0) + r * 30.0));
   float a = acos(clamp(dot(d, uMoon), -1.0, 1.0));
@@ -71,7 +73,7 @@ void main(){
   c += vec3(0.5, 0.55, 0.68) * (exp(-a * 9.0) * 0.32 + exp(-a * 2.6) * 0.07);
   vec2 cp = d.xz / max(d.y + 0.06, 0.04) * 0.5 + vec2(uT * 0.003, 0.0);
   float cl = smoothstep(0.45, 0.8, fb(cp * 1.4)) * smoothstep(-0.02, 0.12, h);
-  c = mix(c, vec3(0.03, 0.035, 0.05) + vec3(0.4, 0.45, 0.58) * exp(-a * 4.5) * 0.45, cl * 0.85);
+  c = mix(c, vec3(0.04, 0.06, 0.07) + vec3(0.4, 0.45, 0.58) * exp(-a * 4.5) * 0.45 + vec3(0.06, 0.09, 0.08) * exp(-max(h, 0.0) * 6.0), cl * 0.85);
   c += vec3(0.55, 0.6, 0.8) * uFlash * (0.25 + cl * 0.9) * smoothstep(-0.05, 0.3, h) * (0.6 + 0.4 * fb(d.xz * 3.0));
   gl_FragColor = vec4(c, 1.0);
 }`,
@@ -494,7 +496,7 @@ void main(){
     const yaw = headingOf(f.id);
     for (const L of f.landmarks) {
       if (L.kind === 'stalls') { // game stalls both sides of the avenue
-        for (let d = L.from; d <= L.to; d += 15) for (const s of [-1, 1]) {
+        for (let d = L.from; d <= L.to && false; d += 15) for (const s of [-1, 1]) { // art pass 1: the Midway's booths are park-fill.js's lit ones now
           const p = at(f.id, d, s * (L.side - 4 + R() * 3)); const c = [0x6a2a2a, 0x2a4a6a, 0x6a5a2a, 0x3a5a3a][Math.floor(R() * 4)];
           prop.box(4.6, 2.6, 3.4, 0x3a3028, p[0], p[1] + 1.3, p[2], 0, yaw, 0);
           prop.box(5.0, 0.25, 4.0, c, p[0], p[1] + 2.85, p[2], 0.12 * s, yaw, 0);
@@ -939,11 +941,13 @@ ${THREE.ShaderChunk.fog_fragment}
   const floorAt = (x, z) => (inside(x, z) ? FG : groundRaw(x, z));
 
   // art pass 1: weeds, dead trees, vines, the wreckage, fog banks, the clown, crows, rats, litter (park-art.js)
-  const art = addParkArt({ root, map, frames, groundRaw, at, headingOf, paveW, B, FG, FL, rides, bulbPts, lowq, mat: vc, R: rng(5151), frame });
+  // the fairground round the fields: booths, rides, tents, bunting (park-fill.js; Rhys: "an actual carnival")
+  const fair = addParkFill({ root, map, frames, groundRaw, at, headingOf, B, rides, lowq, mat: vc, R: rng(6161) });
+  const art = addParkArt({ root, map, frames, groundRaw, at, headingOf, paveW, B, FG, FL, rides, bulbPts, lowq, mat: vc, R: rng(5151), frame, avoid: fair.occupied, perches: fair.perches });
 
   let neonT = 0;
   function animate(t, dt) {
-    art.update(t, dt);
+    art.update(t, dt); fair.update(t, dt);
     skyU.uT.value = t; fogU.uT.value = t;
     const fl = Math.sin(t * 37) * 0.5 + Math.sin(t * 13.3) * 0.5, out = Math.sin(t * 0.7) > 0.93 && Math.sin(t * 23) > -0.2;
     bulb.intensity = out ? 0.15 : 2.0 + fl * 0.25; bulbMesh.material.color.setHex(out ? 0x332a20 : 0xffd9a0);
@@ -962,7 +966,7 @@ ${THREE.ShaderChunk.fog_fragment}
   }
 
   return {
-    renderer, scene, camera, root, sun, hemi, fill, bulb, flash, moonW, map, art,
+    renderer, scene, camera, root, sun, hemi, fill, bulb, flash, moonW, map, art, fair,
     boards, setBoards, setFrame, rides, setRideRadius: m => { for (const R2 of Object.values(rides)) R2.radius = m; }, openDoor, closeAllDoors, setBox, boxReveal, boxClose, strike, claw, toWorld, toScene, groundAt, surfaceAt, groundWorld: groundRaw, floorAt, traps, setTrapRadius, animate, frame,
     sunDir: new THREE.Vector3(0.2, 0.8, 0.3).normalize(), // for the shot view's ball shadow (a soft blob)
     aimShadows: () => {},

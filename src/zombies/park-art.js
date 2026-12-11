@@ -193,11 +193,11 @@ export function addParkArt(ctx) {
       }
     };
     // the picnic grove behind the carousel: all dead now
-    for (let i = 0; i < (lowq ? 14 : 22); i++) { const p = at('carousel', 150 + (R() - 0.3) * 30, (R() - 0.5) * 120), h = 8 + R() * 8; grow([p[0], p[1] - 0.4, p[2]], [(R() - 0.5) * 0.2, 1, (R() - 0.5) * 0.2], h * 0.42, 0.22 + h * 0.014, 3); }
+    for (let i = 0; i < (lowq ? 14 : 22); i++) { const p = at('carousel', 150 + (R() - 0.3) * 30, (R() - 0.5) * 120), h = 8 + R() * 8; if (ctx.avoid && ctx.avoid(p[0], p[2], 5)) continue; grow([p[0], p[1] - 0.4, p[2]], [(R() - 0.5) * 0.2, 1, (R() - 0.5) * 0.2], h * 0.42, 0.22 + h * 0.014, 3); }
     let placed = 0;
     for (let tries = 0; placed < (lowq ? 34 : 52) && tries < 900; tries++) {
       const a = (Math.floor(R() * 4) + 0.5) * Math.PI / 2 + (R() - 0.5) * 0.7, r = 28 + R() * 230, x = Math.sin(a) * r, z = Math.cos(a) * r;
-      if (inField(x, z, 3) || nearBuilding(x, z, 6)) continue;
+      if (inField(x, z, 3) || nearBuilding(x, z, 6) || (ctx.avoid && ctx.avoid(x, z, 5))) continue;
       const h = 7 + R() * 9; grow([x, groundRaw(x, z) - 0.4, z], [(R() - 0.5) * 0.2, 1, (R() - 0.5) * 0.2], h * 0.42, 0.2 + h * 0.014, 3); placed++;
     }
     const m = T.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })); m.castShadow = true; root.add(m);
@@ -497,7 +497,7 @@ ${THREE.ShaderChunk.fog_fragment}
     cm.add(new THREE.ConeGeometry(0.025, 0.09, 5).rotateX(Math.PI / 2), 0x1a1a1a, 0, 0.09, 0.3); cm.add(new THREE.BoxGeometry(0.12, 0.02, 0.18), 0x0a0a0c, 0, 0.02, -0.28, 0.25);
     const crowGeo = cm.mesh(null).geometry, crowMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2 });
     const perch = [];
-    for (let d = 63; d <= 147; d += 15) for (const s of [-1, 1]) if (R() < 0.4) { const p = at('midway', d, s * (31 + R() * 2)); perch.push([p[0], p[1] + 3.55, p[2]]); }
+    for (const q of (ctx.perches || [])) if (R() < 0.18) perch.push([q[0] + (R() - 0.5) * 2, q[1], q[2] + (R() - 0.5) * 2]); // on the booths' roofs
     for (let k = -5; k <= 5; k += 2) if (R() < 0.6) { const p = at('midway', 240, k * 2 + R()); perch.push([p[0], p[1] + 10.05, p[2]]); }
     for (let z = B.z0 + 2; z < B.z1 - 1; z += 2.6) if (R() < 0.5) perch.push([0, FL + 2.0 + 3.6 + 0.34, z]);
     const fe = at('ferris', 80, -22); perch.push([fe[0], fe[1] + 5.0, fe[2]]);

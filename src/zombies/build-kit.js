@@ -9,9 +9,11 @@ export function createMerger() {
   function add(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = one) {
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
     g.applyMatrix4(m4.compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), s));
-    const n = g.attributes.position.count, col = new Float32Array(n * 3), cc = C(color);
-    for (let i = 0; i < n; i++) col.set([cc.r, cc.g, cc.b], i * 3);
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    if (color != null || !g.attributes.color) { // color null keeps the geometry's own vertex colours (striped tents)
+      const n = g.attributes.position.count, col = new Float32Array(n * 3), cc = C(color == null ? 0xffffff : color);
+      for (let i = 0; i < n; i++) col.set([cc.r, cc.g, cc.b], i * 3);
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    }
     parts.push(g); geo.dispose(); return g;
   }
   return {
