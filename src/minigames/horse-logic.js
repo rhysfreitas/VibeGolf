@@ -4,6 +4,9 @@
 // Design: docs/MINIGAMES.md §5. The setter calls a target, a shape and a height; everyone else copies it.
 
 import { toolBall } from './aim.js';
+// The tuning version (play data, claude/brief-play-data.md): bump it whenever a tuning number in this game changes, so
+// a review never mixes results from before and after.
+export const TUNE_V = 1;
 export const YD = 0.9144;
 export const FT = 0.3048;
 export const TEE_H = 11;         // the deck is this far above the street (a top-floor bay)

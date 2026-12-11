@@ -55,6 +55,10 @@ test('simulated shots are only kept when asked for, and the oldest sessions go p
   const sim = createRecorder({ storage: mem(), now: () => t, recordSim: true });
   assert.ok(sim.get(sim.capture(shot(), { live: false })).live === false);
   for (let i = 0; i < MAX_SHOTS + 10; i++) { t += i % 500 === 0 ? GAP_MS + 1 : 1000; rec.capture(shot(), { club: '7i' }); }
+  // nothing has been exported or sent yet, so the oldest session stays (up to HARD_MAX)…
+  assert.equal(rec.shots.length, MAX_SHOTS + 10);
+  // …and goes once everything has left the device
+  rec.markSent(t); rec.capture(shot(), { club: '7i' });
   assert.ok(rec.shots.length <= MAX_SHOTS);
   const out = JSON.parse(rec.exportJSON());
   assert.equal(out.app, 'VibeGolf'); assert.equal(out.kind, 'sessions'); assert.ok(out.sessions.length >= 1);

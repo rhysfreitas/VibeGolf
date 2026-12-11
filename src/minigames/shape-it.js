@@ -9,7 +9,8 @@ import { makeToolShot, TRAJ_MUL } from './aim.js';
 import { createLaunchBay, createFlightPlanMonitor, BAY } from './scenes/launch-bay.js';
 import { createShotView } from '../world/shot-view.js';
 import { shotShape } from '../range/shot-detail.js';
-import { CLUBS, SHAPES, DIFFICULTIES, CHALLENGES, YD, clubIndex, pickShape, shapeBall, buildRings, testRings, scoreShot } from './shape-it-logic.js';
+import { CLUBS, SHAPES, DIFFICULTIES, CHALLENGES, YD, clubIndex, pickShape, shapeBall, buildRings, testRings, scoreShot, TUNE_V } from './shape-it-logic.js';
+import * as PD from './play-data.js';
 
 const stage = document.getElementById('stage');
 const world = createLaunchBay(stage);
@@ -19,7 +20,7 @@ const VOID_Y = -60; // off the flight deck the ball drops away into space
 const flySim = b => simulate(b, { groundAt, surfaceAt, voidY: VOID_Y });
 
 const kit = createKit({
-  id: 'shape-it', title: 'Shape It', accent: '#36e2ff',
+  id: 'shape-it', title: 'Shape It', accent: '#36e2ff', tune: TUNE_V, logic: new URL('./shape-it-logic.js', import.meta.url),
   blurb: 'Fly your ball through three glowing rings that trace a shot shape: straight, draw, fade, hook, slice, high or low.',
   rules: [
     'Beginner and Amateur fly through tall <b>gates</b>: only left and right count, so start it on line and curve it through. Pro and Tour fly through <b>rings</b>, where height counts too.',
@@ -306,7 +307,7 @@ function newShape() {
   const club = CLUBS[clubIndex(clubId)];
   const res = simulate(shapeBall(club, key), { groundAt: () => 0 });
   cur.status = { text: 'CLEARED FOR LAUNCH', color: '#7dffa8' };
-  cur.shape = key; cur.club = cur.refClub = clubIndex(clubId); cur.ref = res.pts;
+  cur.shape = key; cur.club = cur.refClub = clubIndex(clubId); cur.ref = res.pts; cur.refCarry = res.carry;
   rings = buildRings(res.pts, diff); makeRings(rings);
   // guide line through the rings (Beginner, Amateur)
   if (!guide) { guide = sv.mkLine(1.4, 0.45); guide.material.color.set(CYAN); guide.material.dashed = true; guide.material.dashSize = 2.5; guide.material.gapSize = 2.5; guide.material.defines.USE_DASH = ''; }
@@ -384,6 +385,8 @@ function finishShot() {
   const shotPts = pl.shotPts;
   const end = kit.endShot(s.rings > 0);
   const hit = shotShape(cur.ball.HLA || 0, cur.ball.SpinAxis || 0);
+  const pd = PD.shapeIt({ asked: cur.shape, rings, results: cur.results, ball: cur.ball, r: cur.r, refCarryYd: cur.refCarry, read: hit });
+  kit.record({ ...pd.ask, clubSuggested: CLUBS[cur.refClub].id }, pd.outcome);
   kit.showResult(`
     <div class="top"><span class="lbl">${SHAPES[cur.shape].name} · ${pl.name}</span><span class="pts ${shotPts ? '' : 'zero'}">${shotPts ? '+' + shotPts : '0'}</span></div>
     <div class="items">${cur.results.map((r, i) => `<span>Gate ${i + 1} · ${r.hit ? `<b>${r.perfect ? 'Perfect' : 'Through'}</b>` : Number.isFinite(r.missYd) ? `missed by ${r.missYd < 10 ? r.missYd.toFixed(1) : Math.round(r.missYd)} yd` : 'not reached'}</span>`).join('')}</div>

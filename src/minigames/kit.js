@@ -12,9 +12,14 @@
 //   for Hit carries a decent amateur's miss; s also has the tool's club / traj / axis / target)
 //   during a shot: kit.award(points, opts) / kit.splash(word) / kit.soClose(yd) / kit.stat(key, n)
 //   when the shot is over: kit.endShot(scored) → then kit.next()
+//   play data (claude/brief-play-data.md): kit.record(ask, outcome) once a shot is judged, so the session record keeps
+//   what the game asked and what happened (recorder.game); the kit adds the club suggested and used, the scaling
+//   (always 'stock' until profiles scale distances), the seat and the game's tuning version (cfg.tune, its logic
+//   file's TUNE). The kit writes the round record itself (recorder.round): at the end screen, which also asks the
+//   one-tap feel rating (Too easy / About right / Too hard, skippable), or when the page is left mid-round.
 
 import { launchMonitor, mountLaunchMonitorUI } from '../launch-monitor.js';
-import { recorder } from '../recorder.js';
+import { recorder, addBuildFiles } from '../recorder.js';
 import { createLiveQueue } from '../live-queue.js';
 import { keepAwake } from '../wake.js';
 import { createSimTool } from '../sim-tool.js';
@@ -76,7 +81,11 @@ export function createKit(cfg) {
     rules = [], accent, idealShot = false, mode = 'shots', summary = null,
     minPlayers = 1, cpu = null, rankBy = null, options = [], board = true,
     multiplier = true, badge = null, clubLabel = true, recordClub = true, pictures = true,
+    tune = 1, logic = null, fair: fairOn = true,
   } = cfg;
+  // tune: the game's tuning version (its logic file's TUNE); logic: the logic file's URL, for the build fingerprint;
+  // fair: false → never judge a swing fair (a game exempt from bag tracking, like the zombies game)
+  addBuildFiles([import.meta.url, logic]);
   // pictures: false → no picture bar at all; a number → the shot's pictures only while it flies and for that many
   // seconds after it stops, then gone (the zombies game, whose bottom corners hold its own controls: Rhys wanted to
   // see what each swing did); `html.mg-pics-on` marks while they show, so a game can step its controls aside;
@@ -166,6 +175,9 @@ export function createKit(cfg) {
         st = { ...st, ball: st.ideal ? b : amateurMiss(b) };
       }
       picShot = { shot: st.ball, club: clubs[st.club] ? clubs[st.club].id : null, used: false };
+      const used = recordClub && clubs[st.club] ? clubs[st.club].id : null;
+      recorder.capture(st.ball, { live: false, club: used }); // kept only with ?recsim=1
+      noteShot(st.ball, used, false);
       emit(st.ideal ? 'ideal' : 'hit', st);
     },
     onTarget: t => { emit('spot', t); refreshAim(); },
@@ -262,12 +274,12 @@ export function createKit(cfg) {
     g.strokeStyle = 'rgba(255,210,87,0.5)'; g.lineWidth = 1; g.beginPath(); g.arc(x, y, 7, 0, 7); g.stroke();
   }
   // live shots go in the session record (they don't feed your numbers: mini-game swings vary on purpose)
-  recorder.attach(launchMonitor, { page: cfg.id || location.pathname.split('/').pop(), mode: 'game', club: () => (recordClub && clubs[tool.club] ? clubs[tool.club].id : null) });
+  recorder.attach(launchMonitor, { page: cfg.id || location.pathname.split('/').pop(), mode: 'game', club: () => (recordClub && clubs[tool.club] ? clubs[tool.club].id : null), tune, fair: fairOn });
   const syncClub = () => { const c = tool.club; if (c !== lastClub && clubs[c]) { lastClub = c; launchMonitor.setPlayer({ club: clubs[c].id }); emit('club', c); } };
   tool.el.addEventListener('click', () => setTimeout(syncClub, 0));
   // games call setClub(i, true) with their suggestion (and suggest({ club, axis }) to suggest a shape too)
-  function setClub(i, isSuggestion) { if (isSuggestion) { tool.suggest({ club: i }); syncClub(); refreshAim(); } }
-  function suggest(o) { tool.suggest(o); syncClub(); refreshAim(); }
+  function setClub(i, isSuggestion) { if (isSuggestion) { if (clubs[i]) sugg = clubs[i].id; tool.suggest({ club: i }); syncClub(); refreshAim(); } }
+  function suggest(o) { if (o && clubs[o.club]) sugg = clubs[o.club].id; tool.suggest(o); syncClub(); refreshAim(); }
   if (!clubs.length) tool.el.hidden = true;
   void idealShot;
   addEventListener('keydown', e => {
@@ -317,7 +329,7 @@ export function createKit(cfg) {
   function live(play, ok = () => true) {
     liveQ = createLiveQueue({
       ready: () => S.phase === 'aim' && ok(), canHold: () => S.phase !== 'setup' && S.phase !== 'over',
-      play: shot => { picShot = { shot, club: recordClub && clubs[tool.club] ? clubs[tool.club].id : null, used: false }; play(shot); },
+      play: shot => { picShot = { shot, club: recordClub && clubs[tool.club] ? clubs[tool.club].id : null, used: false }; noteShot(shot, picShot.club, true); play(shot); },
       onHold: () => toast('Swing received · it plays when the ball is ready', 2200),
       onDrop: (s, why) => { if (why === 'too-early') toast('That swing came too early to count', 2200); },
     });
@@ -371,6 +383,49 @@ export function createKit(cfg) {
   R.clubStrip.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; tool.setClub(b.dataset.i === 'auto' ? null : +b.dataset.i); syncClub(); refreshAim(); R.clubStrip.hidden = true; renderPics(); });
   launchMonitor.addEventListener('status', () => renderPics());
   addEventListener('resize', () => setTimeout(renderPics, 60));
+
+  /* ---------- play data (src/recorder.js, claude/brief-play-data.md) ---------- */
+  // The shot in play (the R10's or the tool's), so kit.record can find its session record; the round's shot times
+  // (seconds between swings), whether any of it was live; the round record's id while it's open.
+  let sugg = null, curShot = null, R0 = null;
+  const STOCK = { source: 'stock', level: null, factor: 1 };
+  function noteShot(shot, club, live) {
+    const p = player(); if (!p || p.cpu) return;
+    curShot = { shot, club, live };
+    if (R0) { R0.times.push(Date.now()); R0.shots++; if (live) R0.live = true; }
+  }
+  // kit.record(ask, outcome): once the game has judged the shot. ask: what the game asked (target, distances and
+  // sizes that applied, `yd` the main distance in yards); outcome: hit or miss, points, the miss in yards (long,
+  // right, high), the reason from a fixed list. The kit adds the clubs, the scale and the seat.
+  function record(ask = {}, outcome = {}) {
+    const p = player(); if (!p || p.cpu || !curShot) return null;
+    const a = { ...ask, clubSuggested: ask.clubSuggested !== undefined ? ask.clubSuggested : sugg, clubUsed: curShot.club, scale: ask.scale || STOCK };
+    const o = { points: p.shotPts, ...outcome };
+    const prev = R0 && R0.times.length > 1 ? R0.times[R0.times.length - 2] : null;
+    if (prev) a.sinceLast = Math.round((R0.times[R0.times.length - 1] - prev) / 100) / 10;   // seconds since the last swing
+    const rid = recorder.game(curShot.shot, { game: id, difficulty: p.difficulty.id, seat: S.cur + 1, round: R0 ? R0.rid : null, tune, ask: a, outcome: o, fair: fairOn ? undefined : null });
+    curShot = null;
+    return rid;
+  }
+  const median = a => { const b = a.slice().sort((x, y) => x - y), n = b.length; return n ? (n % 2 ? b[(n - 1) / 2] : (b[n / 2 - 1] + b[n / 2]) / 2) : null; };
+  // the round record: every seat's level, score and challenges, the shots, how long, the pace, finished or left
+  // (and where), the feel rating; written again with the same rid when the rating comes in
+  function roundRecord(finished, extra = {}) {
+    if (!R0 || !R0.shots || (!R0.live && !recorder.recordsSim)) return null;
+    const gaps = R0.times.slice(1).map((t, i) => (t - R0.times[i]) / 1000);
+    const seats = S.players.map((q, i) => ({ seat: i + 1, cpu: !!q.cpu, difficulty: q.difficulty.id, score: q.score, shots: q.shots,
+      challenges: S.challenges.filter((c, k) => q.done[k]).map(c => c.id || c.key), ...(q.finished ? { runOver: true } : {}) }));
+    const people = S.players.filter(q => !q.cpu);
+    const r = { kind: 'round', mode: 'game', rid: R0.rid, game: id, difficulty: people.length && people.every(q => q.difficulty.id === people[0].difficulty.id) ? people[0].difficulty.id : 'mixed',
+      players: people.length, cpu: S.players.length - people.length, seats, score: people.length === 1 ? people[0].score : null, handicap: null,
+      challenges: S.challenges.map(c => c.id || c.key), shots: R0.shots, duration: Math.round((Date.now() - R0.t0) / 1000), gapMedian: median(gaps),
+      finished, live: R0.live, feel: R0.feel || null, tune, ...extra };
+    if (!finished) r.quit = { shot: R0.shots, at: S.shotLabel || null, phase: S.phase };
+    recorder.round(r);
+    return r;
+  }
+  addEventListener('pagehide', () => { if (R0 && !R0.closed && S.phase !== 'setup' && S.phase !== 'over') { R0.closed = true; roundRecord(false); } });
+  const FEEL = [['easy', 'Too easy'], ['right', 'About right'], ['hard', 'Too hard']];
 
   /* ---------- feedback ---------- */
   let splashT = 0, closeT = 0, toastT = 0;
@@ -524,6 +579,7 @@ export function createKit(cfg) {
     if (bot) store.set(`mg.${id}.cpuDiff`, bot.diff);
     S.players = S.roster.map(r => ({ name: r.name, difficulty: findDiff(r.diff), score: 0, shots: 0, streak: 0, stats: {}, done: [false, false, false], shotPts: 0, finished: false, cpu: !!r.cpu }));
     S.cur = 0; showScore(0);
+    R0 = { rid: `${id}.${Date.now().toString(36)}`, t0: Date.now(), times: [], shots: 0, live: false, feel: null, closed: false };
     R.startScr.hidden = true; R.endScr.hidden = true; R.play.hidden = false; R.result.hidden = true;
     emit('start', { players: S.players, options: { ...S.opts } });
     if (MANUAL) return; // the game calls turnTo()
@@ -545,6 +601,8 @@ export function createKit(cfg) {
       if (p.newBest || (best && p.stars > (best.stars || 0))) store.set(key, { score: Math.max(p.score, best ? best.score : 0), stars: Math.max(p.stars, best ? best.stars || 0 : 0), name: p.name });
     });
     const top = ranked[0], solo = S.players.length === 1;
+    const rec = R0 && !R0.closed ? roundRecord(true) : null; if (R0) R0.closed = true;
+    const rated = !!rec; // the feel rating rides on the round record (live rounds; simulated ones with ?recsim=1)
     const youLost = !solo && top.cpu && S.players.filter(p => !p.cpu).length === 1;
     sfx.fanfare();
     R.endPanel.innerHTML = `
@@ -552,16 +610,22 @@ export function createKit(cfg) {
       ${solo ? (top.newBest ? '<div class="mg-newBest">NEW BEST!</div>' : top.prevBest ? `<p>Best: <b class="num">${fmt(top.prevBest.score)}</b></p>` : '') : ''}</div>
       <ol class="mg-standings">${ranked.map((p, r) => `<li class="${r === 0 ? 'win' : ''}"><span class="pos">${r + 1}</span><span class="nm">${esc(p.name)}<small>${esc(p.difficulty.label)}${summary ? ' · ' + esc(summary(p)) : ''}</small></span><span class="st">${!solo && p.newBest ? '<em class="nb">NEW BEST</em>' : ''}${'<i class="on">★</i>'.repeat(p.stars)}${'<i>★</i>'.repeat(3 - p.stars)}</span><b class="num">${fmt(p.score)}</b></li>`).join('')}</ol>
       <ul class="mg-chal done">${S.challenges.map((c, i) => `<li class="${S.players.some(p => p.done[i]) ? 'got' : ''}"><i>★</i>${esc(c.text)}${!solo ? ` <small>${S.players.filter(p => p.done[i]).map(p => esc(p.name)).join(', ')}</small>` : ''}</li>`).join('')}</ul>
+      ${rated ? `<div class="mg-feel" role="group" aria-label="How did that feel?"><span>How did that feel?</span>${FEEL.map(([k, t]) => `<button type="button" data-feel="${k}">${t}</button>`).join('')}</div>` : ''}
       <div class="mg-sBtns"><a class="mg-ghost" href="games.html">Mini games</a><button class="mg-ghost" data-setup>Change setup</button><button class="mg-go" data-again>Play again</button></div>`;
     R.endPanel.querySelector('[data-again]').onclick = () => { S.challenges = pickChallenges(); beginGame(); };
     R.endPanel.querySelector('[data-setup]').onclick = showStart;
+    R.endPanel.querySelectorAll('[data-feel]').forEach(b => b.onclick = () => {
+      R.endPanel.querySelectorAll('[data-feel]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      if (rec) recorder.round({ ...rec, feel: b.dataset.feel });
+      sfx.tick();
+    });
     R.endScr.hidden = false;
     emit('end', { ranked });
   }
 
   return {
     on(ev, f) { (handlers[ev] = handlers[ev] || []).push(f); return this; },
-    live, showStart, award, stat, statMax, splash, soClose, toast, endShot, next, showResult, setClub, suggest, mapSpot, drawSpot, finishRun, turnTo,
+    live, record, showStart, award, stat, statMax, splash, soClose, toast, endShot, next, showResult, setClub, suggest, mapSpot, drawSpot, finishRun, turnTo,
     aimLine, refreshAim, aimAt, get aimYaw() { return yaw; }, set aimYaw(v) { yaw = clampYaw(v); refreshAim(); },
     finishGame: () => finish(),
     setShotLabel(t) { S.shotLabel = t; if (RUN || MANUAL) R.shot.textContent = t; },

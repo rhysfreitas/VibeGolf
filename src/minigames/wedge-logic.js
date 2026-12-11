@@ -3,6 +3,9 @@
 // numbers are true carries. Design: docs/MINIGAMES.md §7. Hit the band → climb a rung; miss → drop one.
 
 export const YD = 0.9144;
+// The tuning version (play data, claude/brief-play-data.md): bump it whenever a tuning number in this game changes, so
+// a review never mixes results from before and after.
+export const TUNE_V = 1;
 export const SHOTS = 15;
 export const LATERAL_YD = 22;        // the runway is ~44 yd wide: land anywhere across it
 

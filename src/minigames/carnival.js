@@ -7,7 +7,8 @@ import { createKit } from './kit.js';
 import { createShotView } from '../world/shot-view.js';
 import { CLUBS } from './shape-it-logic.js';
 import { createCalliope } from './calliope.js';
-import { YD, SHOTS, DIFFICULTIES, CHALLENGES, ROWS, ROW_IDS, PRIZES, layout, duckX, duckLap, findHit, bounceOff, scoreHit, aimPoint, solveAim, prizeFor, nextPrize } from './carnival-logic.js';
+import { YD, SHOTS, DIFFICULTIES, CHALLENGES, ROWS, ROW_IDS, PRIZES, layout, duckX, duckLap, findHit, bounceOff, scoreHit, aimPoint, solveAim, prizeFor, nextPrize, TUNE_V } from './carnival-logic.js';
+import * as PD from './play-data.js';
 
 // the painted signs use a carnival typeface: give it a moment to arrive before drawing them
 if (document.fonts) await Promise.race([document.fonts.load('40px "Rye"'), new Promise(r => setTimeout(r, 1500))]).catch(() => {});
@@ -20,7 +21,7 @@ const sv = createShotView(world, { tracerColor: '#fff3c4', stance: { back: 4.5, 
 const music = createCalliope(() => kit.sfx.on);
 
 const kit = createKit({
-  id: 'carnival-booth', title: 'Carnival Booth', accent: '#ffcf4a', shotsPerPlayer: SHOTS, idealShot: true, clubs: CLUBS,
+  id: 'carnival-booth', title: 'Carnival Booth', accent: '#ffcf4a', shotsPerPlayer: SHOTS, idealShot: true, clubs: CLUBS, tune: TUNE_V, logic: new URL('./carnival-logic.js', import.meta.url),
   blurb: 'Step right up! Knock down tin cans, spin the bullseye boards, flip the ducks and ring the prize bell. Tickets win a plush.',
   rules: [
     `Cans <b>${ROWS.cans.points}</b> · boards <b>${ROWS.boards.points}</b> · ducks <b>${ROWS.ducks.points}</b> · the bell <b>${ROWS.bell.points}</b>. Bullseyes and dead-centre ducks are worth double.`,
@@ -102,7 +103,7 @@ function launch(ball, src) {
   const r = simulate(ball, { groundAt, surfaceAt });
   const { hit, near } = findHit(r.pts, G.lay, state());
   const shown = hit ? { ...r, pts: bounceOff(r.pts, hit) } : r;
-  G.shot = { r, hit, near, ball, src, fired: false, pts: 0 };
+  G.shot = { r, hit, near, ball, src, fired: false, pts: 0, row: G.row, aim: G.aim ? { ...G.aim } : null };
   const fl = sv.fly(shown);
   fl.onDone = () => setTimeout(finishShot, hit ? 900 : 600);
   kit.sfx.tone(160, { len: 0.08, vol: 0.25, type: 'triangle' }); kit.sfx.noise(0.08, 3000, 0.5);
@@ -144,6 +145,7 @@ function finishShot() {
     else kit.sfx.miss();
   }
   const end = kit.endShot(!!S.hit);
+  { const pd = PD.carnival({ row: S.row, rowYd: ROWS[S.row].yd, aim: S.aim, hit: S.hit, near: S.near, pts: S.r.pts }); kit.record({ ...pd.ask, clubSuggested: G.sol ? CLUBS[G.sol.club].id : undefined }, pd.outcome); }
   const h = S.hit, what = h ? (h.kind === 'cans' ? 'Knocked down a can' : h.kind === 'boards' ? (h.perfect ? 'Bullseye!' : 'Hit a board') : h.kind === 'ducks' ? (h.perfect ? 'Duck, dead centre!' : 'Flipped a duck') : 'Rang the bell!') : 'Missed';
   const carry = Math.round(S.r.carry);
   kit.showResult(`

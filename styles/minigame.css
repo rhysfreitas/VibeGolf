@@ -156,6 +156,11 @@ button { font: inherit; color: inherit; }
 .mg-snd input { accent-color: var(--gold); width: 16px; height: 16px; }
 .mg-go { appearance: none; border: 0; border-radius: 10px; background: var(--gold); color: var(--flag-ink); padding: 0 26px; min-height: 46px; cursor: pointer; font-family: var(--f-data); font-weight: 700; font-size: 17px; letter-spacing: 0.14em; text-transform: uppercase; }
 .mg-ghost { appearance: none; border: 1px solid var(--line); background: rgba(255,255,255,0.04); border-radius: 10px; padding: 0 14px; min-height: 46px; display: inline-flex; align-items: center; cursor: pointer; font-family: var(--f-data); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--bone); text-decoration: none; }
+/* the one-tap feel rating on the end screen (play data): three buttons, skippable */
+.mg-feel { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.mg-feel span { font-family: var(--f-data); font-size: 13px; color: var(--mist); margin-right: 4px; }
+.mg-feel button { appearance: none; border: 1px solid var(--line); background: rgba(255,255,255,0.04); border-radius: 999px; padding: 0 14px; min-height: 40px; cursor: pointer; font-family: var(--f-data); font-size: 13px; letter-spacing: 0.04em; color: var(--bone); }
+.mg-feel button[aria-pressed="true"] { background: rgba(255,210,87,0.16); border-color: rgba(255,210,87,0.6); color: var(--gold); }
 .mg-newBest { display: inline-block; margin-top: 6px; font-family: var(--f-data); font-weight: 800; font-size: 18px; letter-spacing: 0.14em; color: #1a1206; background: linear-gradient(135deg, #ffd257, #ff9a3c); padding: 3px 12px; border-radius: 999px; animation: mgHot 1.2s ease-in-out infinite; }
 .mg-standings { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .mg-standings li { display: grid; grid-template-columns: 1.6em minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 7px 10px; border-radius: 9px; background: rgba(0,0,0,0.2); font-family: var(--f-data); }
@@ -191,6 +196,7 @@ button { font: inherit; color: inherit; }
   .mg-panel { gap: 8px; padding: 10px 16px 14px; }
   .mg-rules li { font-size: 11.5px; }
   .mg-chal li { font-size: 13px; }
+  .mg-feel button { min-height: 36px; padding: 0 11px; }
 }
 @media (orientation: portrait) {
   .mg-sGrid { grid-template-columns: minmax(0, 1fr); }

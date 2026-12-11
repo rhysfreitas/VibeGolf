@@ -97,6 +97,7 @@ footer kbd { font-family: inherit; border: 1px solid var(--line); border-radius:
   <h2>Settings <button class="x" id="setX" aria-label="Close">×</button></h2>
   <label class="sw-row"><span><b>Test mode</b><small>Simulated swings: the shot tool and its aim line on every screen. Off, the game takes only your R10's shots.</small></span><input type="checkbox" id="setTest"></label>
   <label class="sw-row"><span><b>Left-handed</b><small>The shot pictures show your club from your side and name your draws and fades.</small></span><input type="checkbox" id="setLefty"></label>
+  <label class="sw-row"><span><b>Share play data</b><small>Your shots, game results and round scores, used to tune the games and courses. Kept on this device for now; when VibeGolf has a server it uploads them, never with your name.</small></span><input type="checkbox" id="setShare"></label>
   <label class="sw-row"><span><b>Detailed shot pictures</b><small>Adds the club from above (path, face, start), attack, smash, spin axis, landing angle and this club's last shots. Also on each play screen's Settings.</small></span><input type="checkbox" id="setDetail"></label>
 </aside>
 <main>
@@ -146,6 +147,11 @@ footer kbd { font-family: inherit; border: 1px solid var(--line); border-radius:
   $('setTest').checked = testMode(); $('setTest').onchange = e => setTestMode(e.target.checked);
   $('setLefty').checked = lefty(); $('setLefty').onchange = e => setLefty(e.target.checked);
   $('setDetail').checked = picsDetail(); $('setDetail').onchange = e => setPicsDetail(e.target.checked);
+</script>
+<script type="module">
+  // Share play data (src/telemetry/player.js): on by default; every upload sink respects it
+  import { shareOn, setShare } from './src/telemetry/player.js';
+  const el = document.getElementById('setShare'); el.checked = shareOn(); el.onchange = e => setShare(e.target.checked);
 </script>
 <script type="module">import { menuBackground } from './src/menu-bg.js'; menuBackground('home');</script>
 <script type="module" src="src/app.js"></script>

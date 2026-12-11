@@ -17,7 +17,8 @@ import { stanceView } from '../stance.js';
 import { createAmbience } from '../minigames/night-ambience.js';
 import { createParkSounds } from './park-audio.js';
 import { PARK, YD, station, windowOf, facing, nodePos, route, fieldOf, itemPose, roomWindow } from './park-map.js';
-import { createRun, TUNE, DIFFICULTIES, CHALLENGES, blastYd, packsInView, leadPoint, POINTS, SPECIAL_NAMES } from './zombies-logic.js';
+import { createRun, TUNE, TUNE_V, DIFFICULTIES, CHALLENGES, blastYd, packsInView, leadPoint, POINTS, SPECIAL_NAMES } from './zombies-logic.js';
+import { blast as blastRecord } from '../minigames/play-data.js';
 import { BALLS, PERKS, ballLabel, eff, clusterPoints, arcChain, seekerTargets, rayHits } from './balls.js';
 import { createWake } from '../voice/commands.js';
 import { createEffects } from './effects.js';
@@ -66,7 +67,7 @@ const FX = createEffects({ P, camera });
 /* ---------------- the kit ---------------- */
 const kit = createKit({
   id: 'zombies', title: 'Golf Zombies', accent: '#d84a3a', mode: 'run', idealShot: true, clubs: CLUBS,
-  multiplier: false, clubLabel: false, recordClub: false, pictures: 4,
+  multiplier: false, clubLabel: false, recordClub: false, pictures: 4, fair: false, tune: TUNE_V, logic: new URL('./zombies-logic.js', import.meta.url),
   blurb: 'Hold the old arcade. Zombies come across the park in rounds; your ball explodes where it lands. Move between the windows, keep the boards up, and last as many rounds as you can.',
   rules: [
     'The ball explodes where it lands: a <b>full swing blasts bigger</b> than a pitch.',
@@ -398,6 +399,7 @@ function launch(ball, src) {
     from: { x: st.ball[0], z: st.ball[2] }, apexT: pts[apex].t, landT: pts[landIdx].t, landW: wv(pts[landIdx].p), split: false, pending: 1,
     tally: { kills: 0, pts: 0, longest: 0, direct: 0, fired: [], note: '' }, bounces: [],
   };
+  S.aim = playAim(S.from); // play data: what this swing was at
   if (whole) { // the Skipper's next bounces: where it touches down again after landing
     for (let i = landIdx + 1; i < pts.length - 1 && S.bounces.length < eff(B.n || 3, up, true) - 1; i++) {
       const p = pts[i], a = pts[i - 1], c = pts[i + 1], gy = P.groundAt(p.p[0], p.p[2]);
@@ -591,6 +593,10 @@ function done(S) {
     if (near < rM + 6 * YD) kit.soClose(Math.max(0.1, (near - rM) / YD));
   }
   syncStats();
+  { const a = S.aim || {}, rM = S.blastYd * YD, near = run.zombies.filter(z => z.state !== 'dead').reduce((m, z) => Math.min(m, Math.hypot(z.x - S.landW.x, z.z - S.landW.z)), Infinity);
+    const pd = blastRecord({ target: a.target, threatYd: a.threatYd, land: { x: S.landW.x, z: S.landW.z }, from: S.from, kills: n, direct: T.direct > 0, blastYd: S.blastYd, ball: S.ball, up: S.up,
+      missYd: !n && isFinite(near) ? Math.max(0, near - rM) / YD : null, extra: { points: T.pts, longest: Math.round(T.longest), traps: T.fired.length, window: a.window, round: run.round } });
+    kit.record(pd.ask, pd.outcome); }
   kit.showResult(`
     <div class="top"><span class="lbl">${kit.player.name} · ${S.src} · <span style="color:${S.B.color}">${S.ball === 'standard' ? 'Standard' : ballLabel(S.ball, S.up)}</span></span><span class="pts ${T.pts ? '' : 'zero'}">${T.pts ? '+' + T.pts : '0'}</span></div>
     <div class="items"><span><b>${n}</b> ${n === 1 ? 'kill' : 'kills'}${n ? ` · longest <b>${Math.round(T.longest)}</b> yd` : ''}</span>
@@ -638,6 +644,13 @@ function aimPoint() { // the target in the scene's frame, led for the flight (fo
   return { x: v.x, z: v.z };
 }
 const atWindow = t => t && t.zs.every(z => z.state === 'window');
+// play data: the target a swing was at (the led pack, or the window's contraption) and the nearest threat, park metres
+function playAim(from) {
+  const live = G.run.zombies.filter(z => z.state !== 'dead'), threat = live.reduce((m, z) => Math.min(m, Math.hypot(z.x - from.x, z.z - from.z)), Infinity);
+  let target = null;
+  if (G.target) { if (atWindow(G.target)) { const W = G.run.windows[G.at]; if (W && W.trap) target = { x: W.trap.xz[0], z: W.trap.xz[1] }; } else { const l = leadPoint(G.target); target = { x: l.x, z: l.z }; } }
+  return { target, threatYd: isFinite(threat) ? threat / YD : null, window: G.at };
+}
 function updateTarget(force) {
   const run = G.run; if (!run || !G.at) { G.target = null; return; }
   const packs = packsInView(run, G.st, { cone: G.st.upper ? 40 : 46, groundAt: P.groundWorld });

@@ -9,6 +9,7 @@ import { createCulDeSac } from './scenes/cul-de-sac.js';
 import { createShotView } from '../world/shot-view.js';
 import { CLUBS } from './shape-it-logic.js';
 import * as H from './horse-logic.js';
+import * as PD from './play-data.js';
 
 const { TARGETS, YD, FT, TEE_H } = H;
 const stage = document.getElementById('stage');
@@ -20,7 +21,7 @@ const sv = createShotView(world, { tracerColor: '#fff3c4', stance: { back: 7, up
 const G = { word: 'HORSE', setter: 0, role: 'set', call: { ring: 3, shape: 'any', height: 'any' }, queue: [], matchers: 0, stumped: 0, calls: 0, landings: [], shot: null, sol: null, busy: false };
 
 const kit = createKit({
-  id: 'horse', title: 'Golf HORSE', accent: '#ff8a2a', mode: 'manual', idealShot: true, clubs: CLUBS, board: false,
+  id: 'horse', title: 'Golf HORSE', accent: '#ff8a2a', mode: 'manual', idealShot: true, clubs: CLUBS, board: false, tune: H.TUNE_V, logic: new URL('./horse-logic.js', import.meta.url),
   blurb: 'Call your shot on the scoreboard: a target, a shape and a height. Make it, and everyone else has to copy it or take a letter.',
   rules: [
     'The setter calls a <b>target ring</b>, a <b>shape</b> (straight, draw or fade) and a <b>height</b> (high or low), or leaves them on Any.',
@@ -266,6 +267,9 @@ function missFeedback(j) {
 }
 function showResult(j) {
   const S = G.shot, r = S.r, p = kit.player, T = TARGETS[G.call.ring], pts = p.shotPts;
+  { const d = p.difficulty, pd = PD.horse({ call: G.call, T, ringRm: H.ringR(T, d), bullRm: H.bullR(T, d), apexLineFt: H.heightLine(G.call.height, T, d) ? H.heightLine(G.call.height, T, d) / FT : null,
+    j, land: S.land, apexFt: r.apexFt, role: G.role, caller: G.setter + 1, letter: G.role === 'match' && !j.made });
+  kit.record({ ...pd.ask, clubSuggested: G.sol ? CLUBS[G.sol.club].id : undefined }, pd.outcome); }
   const tick = ok => (ok ? '<b class="ok">✓</b>' : '<b class="no">✗</b>');
   const landed = j.landedIn >= 0 ? TARGETS[j.landedIn] : null;
   const rows = [

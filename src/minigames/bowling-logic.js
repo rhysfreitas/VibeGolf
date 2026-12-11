@@ -10,6 +10,9 @@
 // A small top-down rigid-body sim knocks the pins: the ball shoves the pins it touches, pins fly
 // as hard as they're hit, and a pin that tips over sweeps whatever it falls into.
 
+// The tuning version (play data, claude/brief-play-data.md): bump it whenever a tuning number in this game changes, so
+// a review never mixes results from before and after.
+export const TUNE_V = 1;
 export const YD = 0.9144;
 export const FRAMES = 10;
 

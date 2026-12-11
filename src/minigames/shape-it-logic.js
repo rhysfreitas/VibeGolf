@@ -2,6 +2,9 @@
 // Frame: tee at the origin, aim down -z, x right, y up, metres. Ball data in GSPro naming.
 
 export const YD = 0.9144;
+// The tuning version (play data, claude/brief-play-data.md): bump it whenever a tuning number in this game changes, so
+// a review never mixes results from before and after.
+export const TUNE_V = 1;
 
 // Tour-average launch per club (same table as the range) — reference shots are built from these.
 export const CLUBS = [

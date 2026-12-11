@@ -14,12 +14,23 @@
 //
 // Live shots only. `?recsim=1` also records simulated ones (marked live: false), for testing.
 //
+// Play data (the play-data brief, claude/brief-play-data.md): every record carries the stamp (src/telemetry/stamp.js:
+// player, build, device, and fair on a swing; tune on a game or course result), and mini-game shots carry what the
+// game asked and what happened (recorder.game). Round records (a mini-game round, a course round, each course hole)
+// go in the session's `rounds` list, not its shots, so nothing that reads shots changes and they never push shots
+// out of the store: recorder.round({ ... }). Every record goes to the upload sink (src/telemetry/sink.js) as it is
+// written or changes; the store keeps unsent records past MAX_SHOTS (up to HARD_MAX) until they are exported or sent.
+//
 // Putts are their own record (`kind: 'putt'`, mode 'putt' on the Practice Ground), kept out of the Bag and the
 // practice numbers (practice: false, no ball data): recorder.putt({ source, auto, distFt, stimp, ... }). Simulated
 // putts are kept too (live: false, source 'sim'): with the tool you still judge the pace and the line yourself;
 // `auto: true` marks the ones auto-aim played, so My game's Putting tab can leave them out.
 
 import { shotMetrics } from './coach/coach-logic.js';
+import { simulate } from './physics.js';
+import { bandOf, judgeFair, isPartial, buildOf, repoPath, deviceOf, deployOf } from './telemetry/stamp.js';
+import { activePlayer, shareOn } from './telemetry/player.js';
+import { createSink, SINK_KEY } from './telemetry/sink.js';
 
 export const STORE_KEY = 'vibegolf.sessions.v1';
 export const FEELS = ['pure', 'fat', 'thin', 'toe', 'heel'];
@@ -29,20 +40,30 @@ export const MODE_NAMES = { range: 'Range', coach: 'Coaching', course: 'Course',
 export const PUTT_KEYS = ['source', 'auto', 'drill', 'shape', 'distFt', 'stimp', 'speed', 'hla', 'lineDeg', 'longFt', 'sideFt', 'leaveFt', 'holed', 'gimme', 'strokes', 'cup', 'ideal', 'routing', 'hole'];
 export const GAP_MS = 30 * 60 * 1000;
 export const MAX_SHOTS = 2500;                         // oldest sessions go first past this
+export const HARD_MAX = 3500;                          // …but sessions not yet exported or sent stay up to this
+export const ROUND_KINDS = ['round', 'hole'];
 
 const r1 = v => (v === undefined || v === null || !isFinite(+v) ? null : Math.round(+v * 10) / 10);
 const pick = (o, keys) => { if (!o) return null; const out = {}; for (const k of keys) if (o[k] !== undefined && o[k] !== null) out[k] = typeof o[k] === 'number' ? r1(o[k]) : o[k]; return out; };
 
-export function createRecorder({ storage = null, now = () => Date.now(), recordSim = false } = {}) {
+// a shot's carry on flat ground at the range's air (for the fair-swing check): physics.js, flight only
+const flatCarry = b => { try { return simulate({ Speed: b.Speed, VLA: b.VLA, HLA: b.HLA || 0, TotalSpin: b.TotalSpin, SpinAxis: b.SpinAxis || 0 }, { groundAt: () => 0, flightOnly: true }).carry; } catch (e) { return NaN; } };
+
+// stamp(): { player, guest, build, deploy, device } for the record being written (the page's instance reads the
+// active player, the build fingerprint and the device; tests pass their own)
+export function createRecorder({ storage = null, now = () => Date.now(), recordSim = false, stamp = () => ({}), carryOf = flatCarry } = {}) {
   let data = { v: 1, sessions: [] };
   try { const s = storage && JSON.parse(storage.getItem(STORE_KEY) || 'null'); if (s && s.v === 1 && Array.isArray(s.sessions)) data = s; } catch (e) { /* corrupt or blocked: start fresh */ }
   const ids = new WeakMap();                           // shot object -> record id
-  let ctx = { mode: 'range', page: null, club: () => null }, session = null, seq = 0;
+  let ctx = { mode: 'range', page: null, club: () => null, fair: true, tune: null }, session = null, seq = 0, sink = null;
   const listeners = new Set();
 
+  // past MAX_SHOTS the oldest sessions go, but not one with records newer than the last export or send (data.sent)
+  // until HARD_MAX; round records don't count
   function save() {
     let n = data.sessions.reduce((s, x) => s + x.shots.length, 0);
-    while (n > MAX_SHOTS && data.sessions.length > 1) n -= data.sessions.shift().shots.length;
+    const sent = data.sent || 0, lastT = x => Math.max(x.start, ...x.shots.map(r => r.t), ...(x.rounds || []).map(r => r.t));
+    while (n > MAX_SHOTS && data.sessions.length > 1 && (n > HARD_MAX || lastT(data.sessions[0]) <= sent)) n -= data.sessions.shift().shots.length;
     try { if (storage) storage.setItem(STORE_KEY, JSON.stringify(data)); } catch (e) { /* full or blocked: keep it in memory */ }
     for (const f of listeners) f();
   }
@@ -55,7 +76,17 @@ export function createRecorder({ storage = null, now = () => Date.now(), recordS
     data.sessions.push(session);
     return session;
   }
-  const find = id => { for (let i = data.sessions.length - 1; i >= 0; i--) { const s = data.sessions[i].shots.find(x => x.id === id); if (s) return s; } return null; };
+  const find = id => { for (let i = data.sessions.length - 1; i >= 0; i--) { const S = data.sessions[i], s = S.shots.find(x => x.id === id) || (S.rounds && S.rounds.find(x => x.id === id)); if (s) return s; } return null; };
+  const touch = rec => { if (sink && rec) sink.send([rec]); };
+  // the stamp on every record: who, which code, which device (no names)
+  function stampOf() {
+    let st = {}; try { st = stamp() || {}; } catch (e) { st = {}; }
+    const o = { player: st.player || null, build: st.build || null, device: st.device || null };
+    if (st.guest) o.guest = true;
+    if (st.deploy) o.deploy = st.deploy;
+    return o;
+  }
+  const tuneNow = () => (typeof ctx.tune === 'function' ? ctx.tune() : ctx.tune) ?? null;
   const recOf = shot => (typeof shot === 'string' ? find(shot) : ids.has(shot) ? find(ids.get(shot)) : null);
 
   // record one shot as it arrives
@@ -64,40 +95,87 @@ export function createRecorder({ storage = null, now = () => Date.now(), recordS
     const t = now(), mode = modeNow(), S = sessionFor(t, mode), clubId = club || ctx.club() || null;
     let trust = null;
     try { const m = shotMetrics(shot, clubId || '7i'); trust = { club: m.clubTrust, spin: m.spinTrust, spinWhy: m.spinWhy }; } catch (e) { /* bad shot data */ }
+    const st = stampOf();
+    let fair = null;
+    if (clubId && ctx.fair !== false && shot.Speed > 0) { const band = bandOf(allShots(), clubId, st.player); if (band) fair = judgeFair(band, { speed: shot.Speed, carry: carryOf(shot) }); }
     const rec = {
-      id: `${S.id}.${++seq}`, t, club: clubId, mode, practice: PRACTICE_MODES.includes(mode), live: !!live,
+      id: `${S.id}.${++seq}`, t, club: clubId, mode, practice: PRACTICE_MODES.includes(mode), live: !!live, ...st, fair,
       ball: pick(shot, ['Speed', 'VLA', 'HLA', 'TotalSpin', 'SpinAxis']),
       clubData: shot.Club ? pick(shot.Club, ['Speed', 'Path', 'FaceToTarget', 'AngleOfAttack', 'Loft']) : null,
       meta: shot.Meta ? { source: shot.Meta.source || null, shotNumber: shot.Meta.shotNumber ?? null, spinSource: shot.Meta.spinSource || null,
         marking: shot.Meta.marking || null, timing: shot.Meta.timing || null } : null,
       trust, result: null, course: null, coach: null, feel: null,
     };
-    S.shots.push(rec); ids.set(shot, rec.id); save();
+    if (mode === 'course' || mode === 'game') { const tn = tuneNow(); if (tn !== null) rec.tune = tn; }
+    S.shots.push(rec); ids.set(shot, rec.id); save(); touch(rec);
+    return rec.id;
+  }
+  function allShots() { return data.sessions.flatMap(s => s.shots); }
+
+  // a mini-game shot's ask (what the game asked for: target, distances and sizes, what set them, club suggested) and
+  // outcome (hit or miss, points, the miss in yards, the reason). A partial swing asked for can't be judged fair.
+  function game(shot, g = {}) {
+    const rec = recOf(shot); if (!rec) return null;
+    const ask = g.ask || {}, outcome = g.outcome || {};
+    rec.game = { game: g.game || null, difficulty: g.difficulty || null, seat: g.seat ?? null, round: g.round || null, ask, outcome };
+    if (g.tune !== undefined && g.tune !== null) rec.tune = g.tune;
+    if (g.fair === null) rec.fair = null;
+    else if (rec.fair !== null && rec.club && isFinite(ask.yd)) { const band = bandOf(allShots(), rec.club, rec.player); if (isPartial(band, ask.yd)) { rec.fair = null; rec.fairWhy = 'partial'; } }
+    save(); touch(rec);
+    return rec.id;
+  }
+
+  // a round record: a mini-game round or a course round ({ kind: 'round' }), or one course hole ({ kind: 'hole' }).
+  // `rid` identifies it: written again with the same rid (a round left, then resumed and finished) it replaces the
+  // first. Kept in the session's `rounds`, never counted against the shot cap.
+  function round(r = {}) {
+    const t = now(), mode = r.mode || modeNow(), kind = ROUND_KINDS.includes(r.kind) ? r.kind : 'round';
+    const rid = r.rid || `${kind}.${t.toString(36)}.${++seq}`;
+    let S = null, old = null;
+    for (const x of data.sessions) { const i = (x.rounds || []).findIndex(q => q.rid === rid); if (i >= 0) { S = x; old = x.rounds[i]; break; } }
+    if (!S) S = sessionFor(t, mode);
+    S.rounds = S.rounds || [];
+    const rec = { ...r, kind, rid, id: old ? old.id : `${S.id}.r${++seq}`, t, mode, live: r.live !== false, ...stampOf() };
+    if (rec.tune === undefined) { const tn = tuneNow(); if (tn !== null) rec.tune = tn; }
+    if (old) S.rounds[S.rounds.indexOf(old)] = rec; else S.rounds.push(rec);
+    save(); touch(rec);
     return rec.id;
   }
 
   // one putt, as it comes to rest (or drops)
   function putt(p = {}) {
     const t = now(), mode = p.mode || 'putt', S = sessionFor(t, mode);
-    const rec = { id: `${S.id}.${++seq}`, t, kind: 'putt', mode, practice: false, live: p.source === 'cam' || p.source === 'r10', club: 'Putter' };
+    const rec = { id: `${S.id}.${++seq}`, t, kind: 'putt', mode, practice: false, live: p.source === 'cam' || p.source === 'r10', club: 'Putter', ...stampOf() };
     for (const k of PUTT_KEYS) if (p[k] !== undefined && p[k] !== null) rec[k] = typeof p[k] === 'number' ? Math.round(p[k] * 100) / 100 : p[k];
-    S.shots.push(rec); save();
+    S.shots.push(rec); save(); touch(rec);
     return rec.id;
   }
 
   return {
-    putt,
+    putt, game, round,
+    setSink(s) { sink = s; },
+    get recordsSim() { return !!recordSim; },
+    get sink() { return sink; },
+    // everything up to time t has left the device (an Export of everything, or the server sink's delivery)
+    markSent(t = now()) { data.sent = Math.max(data.sent || 0, t); save(); },
+    get sentAt() { return data.sent || 0; },
+    get rounds() { return data.sessions.flatMap(s => s.rounds || []); },
     // what the page is: a mode and the club in hand (a function, read when each shot arrives)
     // mode may be a function, read when each shot arrives
     setContext(c) { ctx = { ...ctx, ...c }; },
     // record every live shot from a launch monitor (subscribe before the page's own listener)
     attach(lm, c) { if (c) this.setContext(c); lm.addEventListener('shot', e => capture(e.detail, { live: true })); return this; },
     capture,
-    result(shot, r) { const rec = recOf(shot); if (!rec) return; rec.result = { ...rec.result, ...r }; save(); },
-    course(shot, c) { const rec = recOf(shot); if (!rec) return; rec.course = { ...rec.course, ...c }; save(); },
-    note(shot, n) { const rec = recOf(shot); if (!rec) return; if (n.coach) rec.coach = (rec.coach || []).concat(n.coach); save(); },
+    result(shot, r) { const rec = recOf(shot); if (!rec) return; rec.result = { ...rec.result, ...r }; save(); touch(rec); },
+    course(shot, c) {
+      const rec = recOf(shot); if (!rec) return; rec.course = { ...rec.course, ...c };
+      // a partial swing (an approach shorter than the club's full carry) isn't judged against the full swings
+      if (rec.fair !== null && rec.club && isFinite(c.aimYd)) { const band = bandOf(allShots(), rec.club, rec.player); if (isPartial(band, c.aimYd)) { rec.fair = null; rec.fairWhy = 'partial'; } }
+      save(); touch(rec);
+    },
+    note(shot, n) { const rec = recOf(shot); if (!rec) return; if (n.coach) rec.coach = (rec.coach || []).concat(n.coach); save(); touch(rec); },
     // a feel tag on a shot (null clears it)
-    tag(shotOrId, feel) { const rec = recOf(shotOrId); if (!rec) return; rec.feel = FEELS.includes(feel) ? feel : null; save(); },
+    tag(shotOrId, feel) { const rec = recOf(shotOrId); if (!rec) return; rec.feel = FEELS.includes(feel) ? feel : null; save(); touch(rec); },
     idOf: shot => ids.get(shot) || null,
     get: id => find(id),
     get sessions() { return data.sessions; },
@@ -108,6 +186,7 @@ export function createRecorder({ storage = null, now = () => Date.now(), recordS
       return JSON.stringify({ app: 'VibeGolf', kind: 'sessions', v: 1, exported: new Date(now()).toISOString(), sessions }, null, 1);
     },
     clear() { data = { v: 1, sessions: [] }; session = null; save(); },
+    stampNow: () => stampOf(),
     // Sessions from an exported file (another browser, or the PC app's first run): merged by session id, so
     // importing the same file twice adds nothing. Returns { added, shots, skipped } or { error }.
     importJSON(text) {
@@ -119,8 +198,9 @@ export function createRecorder({ storage = null, now = () => Date.now(), recordS
         if (!x || typeof x.id !== 'string' || !isFinite(x.start) || !Array.isArray(x.shots)) continue;
         if (have.has(x.id)) { skipped++; continue; }
         const ok = x.shots.filter(r => r && typeof r.id === 'string' && isFinite(r.t));
-        if (!ok.length) continue;
-        data.sessions.push({ ...x, shots: ok }); have.add(x.id); added++; shots += ok.length;
+        const okR = (Array.isArray(x.rounds) ? x.rounds : []).filter(r => r && typeof r.id === 'string' && isFinite(r.t));
+        if (!ok.length && !okR.length) continue;
+        data.sessions.push({ ...x, shots: ok, ...(okR.length ? { rounds: okR } : {}) }); have.add(x.id); added++; shots += ok.length;
       }
       data.sessions.sort((a, b) => a.start - b.start);
       session = null; save();
@@ -131,4 +211,39 @@ export function createRecorder({ storage = null, now = () => Date.now(), recordS
 
 let ls = null; try { ls = typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { ls = null; }
 const simFlag = typeof location !== 'undefined' && /[?&]recsim=1\b/.test(location.search);
-export const recorder = createRecorder({ storage: ls, recordSim: simFlag });
+
+// The page's stamp: the active player (player.js), the device, and the build fingerprint of the page's own files
+// (its entry modules, physics.js, this file, and what a mode adds with addBuildFiles: the kit, a game's logic, a
+// course's module), worked out once the page has loaded them (they come from the cache).
+const BW = typeof window !== 'undefined' && typeof document !== 'undefined';
+const build = { files: new Set(), build: null, deploy: null, timer: 0 };
+let device = null;
+function pageDevice() {
+  if (device || !BW) return device;
+  let app = false; try { app = !!(window.top && window.top.vibegolfApp); } catch (e) { app = false; }
+  let standalone = false; try { standalone = !!(matchMedia('(display-mode: standalone)').matches || navigator.standalone); } catch (e) { standalone = false; }
+  return (device = deviceOf({ ua: navigator.userAgent || '', maxTouch: navigator.maxTouchPoints || 0, app, standalone }));
+}
+async function workOutBuild() {
+  const urls = [...build.files];
+  const files = await Promise.all(urls.map(u => fetch(u, { cache: 'force-cache' }).then(r => (r.ok ? r.text() : null)).then(text => ({ path: repoPath(u), text })).catch(() => null)));
+  build.build = buildOf(files.filter(Boolean));
+  let appSha = null; try { const A = window.top && window.top.vibegolfApp; if (A && A.info) appSha = (await A.info()).game; } catch (e) { appSha = null; }
+  build.deploy = deployOf({ lastModified: document.lastModified, loadedAt: performance.timeOrigin || Date.now(), appSha });
+}
+// a mode's own files (absolute URLs or URL objects), for the build fingerprint
+export function addBuildFiles(list) {
+  if (!BW) return;
+  for (const u of list) if (u) build.files.add(String(u));
+  clearTimeout(build.timer); build.timer = setTimeout(workOutBuild, 400);
+}
+if (BW) addBuildFiles([...document.querySelectorAll('script[type=module][src]')].map(s => s.src).concat([new URL('./physics.js', import.meta.url), import.meta.url]));
+const pageStamp = () => { const p = activePlayer(); return { player: p.id, guest: !!p.guest, build: build.build, deploy: build.deploy, device: pageDevice() }; };
+
+export const recorder = createRecorder({ storage: ls, recordSim: simFlag, stamp: pageStamp });
+// the upload sink: 'none' until a server exists (localStorage 'vibegolf.telemetry.sink' = 'file' queues for Export)
+let sinkName = 'none'; try { sinkName = (ls && ls.getItem(SINK_KEY)) || 'none'; } catch (e) { sinkName = 'none'; }
+recorder.setSink(createSink({ storage: ls, transport: sinkName, share: shareOn, getRecord: id => recorder.get(id),
+  online: () => (typeof navigator === 'undefined' || navigator.onLine !== false),
+  onSent: recs => recorder.markSent(Math.max(...recs.map(r => r.t || 0))) }));
+if (BW) addEventListener('online', () => recorder.sink.flush());

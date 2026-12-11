@@ -4,6 +4,9 @@
 
 import { toolBall } from './aim.js';
 export const YD = 0.9144;
+// The tuning version (play data, claude/brief-play-data.md): bump it whenever a tuning number in this game changes, so
+// a review never mixes results from before and after.
+export const TUNE_V = 1;
 export const LIVES = 3;
 export const PAD_FRAC = 0.22;     // the glowing pad is this share of the island's radius
 export const VOID_Y = -140;       // below this (relative to the ball) the ball is lost in the clouds

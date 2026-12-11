@@ -72,6 +72,8 @@ If it won't connect, pair the R10 once in the phone's or PC's Bluetooth settings
 - **Your saved data** (sessions, best scores, settings) doesn't move over from Chrome by itself: in Chrome, open **My game › Sessions › Export all**, then **Import** that file in the app.
 - **Help › Open the log folder** has the app's log for when something's off; **R10 › R10 capture** turns on the R10 capture.
 
+**Play data.** To tune the games and courses from real play, every shot keeps more than the R10's numbers: in a mini game, what the game asked (the shape and gates, the lane, the rung, the call, the target) and what happened (through or not, the miss in yards and why); on a course, where each shot came to rest on the hole, on what, the club the game suggested and the one you used, and any hazard it found; and a record for each round (each player's level and score, the shots, how long it took, finished or left and where) and each course hole (score, putts, tee, conditions, time on it). Each mini game's end screen asks **How did that feel?** (Too easy / About right / Too hard; one tap, skip it if you like). Records carry an id for the device (or, later, the player's profile), never a name, plus which version of the game and its tuning ran, and whether the swing was a normal one for you with that club (judged against your Bag once a club has 8 shots there). It is all kept on the device and leaves only through **My game › Sessions › Export all** until VibeGolf has a server, which will upload it automatically. **Share play data** on the home screen's Settings (on by default) is the switch every upload respects. Simulated swings are never uploaded (`?recsim=1` records them, marked as simulated, for testing).
+
 **Debugging.** Open any page with `?r10debug=1` (it stays on across pages until `?r10debug=0`). The popover then shows a **Capture** row: play a few shots, then **Save** (or **Copy**) and send the file. It holds the frames and decoded messages both ways; the R10's own identity (serial number, names) is left out.
 
 The protocol comes from [10over](https://github.com/divotmaker/10over) by Eric Thill (MIT or Apache-2.0), a reverse-engineered client for the R10. VibeGolf isn't affiliated with or endorsed by Garmin.
@@ -148,7 +150,12 @@ src/lie.js            the lie rules, shared by the course and the range (pure)
 src/coach/            coaching rules (pure), club windows from the flight model, the condition
                       catalogue, fault presets, the trust checks (club data, spin), and the 3D
                       swing mannequin with its lessons
-src/recorder.js       the session record: every live shot, kept on this device, with export
+src/recorder.js       the session record: every live shot, kept on this device, with export; play data's
+                      game asks and outcomes, round and hole records, and the stamp on each
+src/telemetry/        play data: the stamp (player, build, device, fair swing), who is hitting, the
+                      upload sink and its queue, the courses' tuning versions
+src/minigames/play-data.js each mini game's ask and outcome (pure); targets.js the design targets
+tools/tuning/         the tuning review's report (report.mjs), the targets table, the headless check
 src/mygame/           My game's numbers and tendencies (pure), its page, example data
 src/course/main.js    course renderer, round setup, course-management UI, cameras, scoring
 src/course/terrain.js ground, surfaces and rock for a hole (pure; shared with the physics and tests)

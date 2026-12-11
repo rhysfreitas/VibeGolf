@@ -7,6 +7,7 @@ import { createKit } from './kit.js';
 import { createToyRoom } from './scenes/toy-room.js';
 import { createShotView } from '../world/shot-view.js';
 import * as BL from './bowling-logic.js';
+import * as PD from './play-data.js';
 const { YD, CLUBS, DIFFICULTIES, CHALLENGES, ALL_PINS, SHAPES, FRAMES } = BL;
 
 const stage = document.getElementById('stage');
@@ -15,7 +16,7 @@ const { renderer, scene, camera, groundAt, surfaceAt } = world;
 const sv = createShotView(world, { tracerColor: '#ffe39a', stance: { back: 6, up: 2.6, ballAt: 0.93, fov: 36 } });
 
 const kit = createKit({
-  id: 'golf-bowling', title: 'Golf Bowling', accent: '#ee5a3c', mode: 'manual', idealShot: true, clubs: CLUBS,
+  id: 'golf-bowling', title: 'Golf Bowling', accent: '#ee5a3c', mode: 'manual', idealShot: true, clubs: CLUBS, tune: BL.TUNE_V, logic: new URL('./bowling-logic.js', import.meta.url),
   multiplier: false,
   badge: p => { const r = p.strikeRun || 0; return { text: r > 3 ? `X×${r}` : 'X'.repeat(Math.max(1, r)), level: r ? Math.min(4, r + 1) : 1 }; },
   blurb: 'Ten frames of bowling down the hallway rug of a giant toy room. Fly the ball into the pins: the harder it comes in, the bigger the crash.',
@@ -146,6 +147,8 @@ function resolve() {
     if (!mark && f < FRAMES - 1 && fr[0] + fr[1] === 9) setTimeout(() => kit.soClose('1 pin left'), strike || spare ? 0 : 500);
   }
   kit.endShot(strike);
+  const pd = PD.bowling({ res, L: d.lane * YD, up: shot.before, frame: f + 1, ball: fr.length, aimX: sol ? sol.x : null, laneYd: d.lane, split });
+  kit.record({ ...pd.ask, clubSuggested: sol ? CLUBS[sol.club].id : undefined }, pd.outcome);
   const left = res.standing.length;
   const ct = res.contact, mph = ct ? Math.round(ct.speed * 2.237) : 0, ang = ct ? Math.round(Math.abs(ct.angle)) : 0;
   const how = ct ? `${ct.y > 0.4 ? 'Flew in' : 'Rolled in'} at ${mph} mph${ang >= 1 ? ` · ${ang}° angle` : ''}${res.bumped ? ' · off the bumper' : ''}`

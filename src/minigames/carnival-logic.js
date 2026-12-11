@@ -4,6 +4,9 @@
 // ducks gliding slowly across, and the prize bell. Difficulty sets target size.
 
 import { toolBall } from './aim.js';
+// The tuning version (play data, claude/brief-play-data.md): bump it whenever a tuning number in this game changes, so
+// a review never mixes results from before and after.
+export const TUNE_V = 1;
 export const YD = 0.9144;
 export const SHOTS = 12;
 

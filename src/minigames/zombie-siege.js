@@ -10,8 +10,9 @@ import { createShotView } from '../world/shot-view.js';
 import { CLUBS } from './shape-it-logic.js';
 import {
   YD, FENCE_Z, FENCE_HP, WAVE_TIMEOUT, DIFFICULTIES, CHALLENGES, TYPES, POINTS, CRATES, LANES, CHAIN_YD,
-  waveSpawns, stepZombies, active, resolveBlast, blastPoints, chooseTarget, solveShot, makeCrate, crateGrabYd, bestLane, fieldHalf,
+  waveSpawns, stepZombies, active, resolveBlast, blastPoints, chooseTarget, solveShot, makeCrate, crateGrabYd, bestLane, fieldHalf, TUNE_V,
 } from './zombie-logic.js';
+import * as PD from './play-data.js';
 import { makeToolShot } from './aim.js';
 
 const stage = document.getElementById('stage');
@@ -21,7 +22,7 @@ const { renderer, scene, camera, groundAt } = world;
 const sv = createShotView(world, { tracerColor: '#ffd59a', stance: { back: 5.5, up: 2.4, ballAt: 0.95, fov: 38 } });
 
 const kit = createKit({
-  id: 'zombie-siege', title: 'Zombie Siege', accent: '#9dff5a', mode: 'run', idealShot: true, clubs: CLUBS,
+  id: 'zombie-siege', title: 'Zombie Siege', accent: '#9dff5a', mode: 'run', idealShot: true, clubs: CLUBS, tune: TUNE_V, logic: new URL('./zombie-logic.js', import.meta.url),
   blurb: 'The horde is walking out of the corn toward your fence. Your ball explodes where it lands. Keep them off the fence as long as you can.',
   rules: [
     'Difficulty only changes your <b>blast radius</b>. Zombies always walk at the same steady pace.',
@@ -238,7 +239,8 @@ function launch(ball, src) {
   const li = r.pts.findIndex(p => p.phase !== 'flight');
   const pts = r.pts.slice(0, (li < 0 ? r.pts.length - 1 : li) + 1);   // it explodes on landing
   const fl = sv.fly({ ...r, pts });
-  G.shot = { src, carry: r.carry };
+  const near = active(G.zombies).reduce((m, z) => Math.min(m, Math.abs(z.z - FENCE_Z)), Infinity);
+  G.shot = { src, carry: r.carry, target: G.target ? { x: G.target.x, z: G.target.z } : null, threatYd: isFinite(near) ? near / YD : null };
   kit.sfx.tone(160, { len: 0.08, vol: 0.25, type: 'triangle' }); kit.sfx.noise(0.08, 3000, 0.5);
   fl.onLand = () => {
     const p = fl.pts[fl.pts.length - 1].p, at = new THREE.Vector3(p[0], groundAt(p[0], p[2]), p[2]);
@@ -272,6 +274,8 @@ function blast(at) {
   if (crate) { grabCrate(crate); total += kit.award(POINTS.crate); }
   const scored = res.kills.length > 0 || res.wounded.length > 0 || !!crate;
   kit.endShot(scored);
+  { const pd = PD.blast({ target: G.shot.target, threatYd: G.shot.threatYd, land: { x: at.x, z: at.z }, kills: res.kills.length, wounded: res.wounded.length, chain: res.chain.length, direct: res.direct, blastYd,
+    missYd: Number.isFinite(res.missYd) ? res.missYd : null, extra: { crate: crate ? crate.kind : null, wave: G.wave } }); kit.record(pd.ask, pd.outcome); }
   const shotPts = kit.player.shotPts;
   kit.showResult(`
     <div class="top"><span class="lbl">${kit.player.name} · ${G.shot.src}</span><span class="pts ${shotPts ? '' : 'zero'}">${shotPts ? '+' + shotPts : '0'}</span></div>

@@ -17,6 +17,9 @@ import { YD, facing, windowOf, fieldOf, fieldFrame, toField, fromField, halfWidt
 import { BALLS, PERKS, MAX_PERKS, UPGRADE, sleeveOf, eff, boxPick } from './balls.js';
 
 // Defaults Rhys can tune by feel (the page's hidden tuning panel). Marked (default) in the brief.
+// The tuning version (play data, claude/brief-play-data.md): bump it whenever a tuning number in this game changes, so
+// a review never mixes results from before and after.
+export const TUNE_V = 1;
 export const TUNE = {
   walkYdS: 1.25,        // walking pace, yd/s
   packMin: 3, packMax: 6, packYd: 15, // pack size and how bunched (yd across)

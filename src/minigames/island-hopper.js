@@ -6,7 +6,8 @@ import { createKit } from './kit.js';
 import { createSkyIslands } from './scenes/sky-islands.js';
 import { createShotView } from '../world/shot-view.js';
 import { CLUBS } from './shape-it-logic.js';
-import { YD, LIVES, VOID_Y, DIFFICULTIES, CHALLENGES, BANDS, band, startIsland, makeOptions, resolveHop, solveHop, distYd, padRadius, teeSpot } from './island-logic.js';
+import { YD, LIVES, VOID_Y, DIFFICULTIES, CHALLENGES, BANDS, band, startIsland, makeOptions, resolveHop, solveHop, distYd, padRadius, teeSpot, TUNE_V } from './island-logic.js';
+import * as PD from './play-data.js';
 
 const stage = document.getElementById('stage');
 const world = createSkyIslands(stage);
@@ -15,7 +16,7 @@ const { renderer, scene, camera } = world;
 const sv = createShotView({ ...world, groundAt: world.safeGround }, { tracerColor: '#fff3c4', stance: { back: 6, up: 4.2, ballAt: 0.86 } });
 
 const kit = createKit({
-  id: 'island-hopper', title: 'Island Hopper', accent: '#6dffb0', mode: 'run', idealShot: true, clubs: CLUBS,
+  id: 'island-hopper', title: 'Island Hopper', accent: '#6dffb0', mode: 'run', idealShot: true, clubs: CLUBS, tune: TUNE_V, logic: new URL('./island-logic.js', import.meta.url),
   blurb: 'Hop from island to island above the clouds. Farther islands score more, but miss and the clouds take your ball.',
   rules: [
     'Each hop offers three islands: <b>Short</b> 100, <b>Mid</b> 200, <b>Long</b> 350.',
@@ -147,6 +148,7 @@ function resolveShot() {
   const r = G.shot.r, res = resolveHop(r.pts, r.outcome, G.from, G.current, G.options);
   G.track = r.pts.filter((_, i) => i % 6 === 0).map(q => q.p);
   const pl = kit.player;
+  if (G.target) { const lp = PD.landOf(r.pts), pd = PD.island({ target: G.target, from: G.from, res, land: { x: lp[0] + G.from.x, z: lp[2] + G.from.z }, padRm: padRadius(G.target), options: G.options.length }); kit.record(pd.ask, pd.outcome); }
   if (res.kind === 'hop') {
     const b = band(res.island.band);
     if (res.pad) { kit.splash('PERFECT', { gold: true, sub: `${b.name} hop` }); kit.sfx.perfect(); kit.stat('pads'); }

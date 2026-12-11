@@ -2,6 +2,9 @@
 // Frame: tee at the origin, aim down -z, x right, metres. Zombies walk toward the fence (+z).
 // Design: docs/MINIGAMES.md §2. Difficulty only changes the blast radius; zombies walk at a steady pace.
 
+// The tuning version (play data, claude/brief-play-data.md): bump it whenever a tuning number in this game changes, so
+// a review never mixes results from before and after.
+export const TUNE_V = 1;
 export const YD = 0.9144;
 export const FENCE_Z = -14;            // ≈15 yd in front of the tee
 export const SPAWN_Z = [-275, -255];   // edge of the cornfield, ≈280–300 yd

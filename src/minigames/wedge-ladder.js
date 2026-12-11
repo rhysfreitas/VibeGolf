@@ -6,7 +6,8 @@ import { createKit } from './kit.js';
 import { createAirfield } from './scenes/airfield.js';
 import { createShotView } from '../world/shot-view.js';
 import { solveShot, makeToolShot } from './aim.js';
-import { YD, SHOTS, CLUBS, DIFFICULTIES, CHALLENGES, judge, step, points } from './wedge-logic.js';
+import { YD, SHOTS, CLUBS, DIFFICULTIES, CHALLENGES, judge, step, points, TUNE_V } from './wedge-logic.js';
+import * as PD from './play-data.js';
 
 const stage = document.getElementById('stage');
 const world = createAirfield(stage);
@@ -14,7 +15,7 @@ const { renderer, scene, camera, groundAt, surfaceAt } = world;
 const sv = createShotView(world, { tracerColor: '#fff3c4', stance: { back: 8, up: 4.5, ballAt: 0.92, fov: 36 } });
 
 const kit = createKit({
-  id: 'wedge-ladder', title: 'Wedge Ladder', accent: '#f2c31a', shotsPerPlayer: SHOTS, idealShot: true, clubs: CLUBS,
+  id: 'wedge-ladder', title: 'Wedge Ladder', accent: '#f2c31a', shotsPerPlayer: SHOTS, idealShot: true, clubs: CLUBS, tune: TUNE_V, logic: new URL('./wedge-logic.js', import.meta.url),
   blurb: 'Climb the ladder of landing zones down the runway. Land in the lit zone to climb a rung, miss and you drop one.',
   rules: [
     'Land your ball in the <b>lit zone</b> to climb to the next rung. Miss and you drop one.',
@@ -122,6 +123,7 @@ function resolve() {
   (p.landings = p.landings || []).push({ yd: j.yd, x: shot.land.x / YD, ok: j.inBand });
   const before = i; p.rung = mv.rung; p.best = Math.max(p.best || 0, p.rung);
   const end = kit.endShot(j.inBand);
+  const pd = PD.wedge({ j, diff: d, rung: before, move: mv, landX: shot.land.x }); kit.record(pd.ask, pd.outcome);
   const sign = j.off > 0 ? '+' : '';
   kit.showResult(`
     <div class="top"><span class="lbl">${p.name} · ${shot.src}</span><span class="pts ${pts ? '' : 'zero'}">${pts ? '+' + pts : '0'}</span></div>

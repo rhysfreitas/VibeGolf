@@ -8,7 +8,9 @@ import { createTreeField } from './trees.js';
 import { cloudDrop } from './relief.js';
 import { TIMES, WINDS, WEATHER, TEMPS, WIND_FROM, rollWind, holeWind, windVector, windInShot, skyAngles, suggestTee, teeYards } from './conditions.js';
 import { recentDrives, recordDrive } from '../drives.js';
-import { recorder } from '../recorder.js';
+import { recorder, addBuildFiles } from '../recorder.js';
+import { createPlayLog, hazardOf } from './play-log.js';
+import { courseTune } from '../telemetry/tunes.js';
 import { createLiveQueue } from '../live-queue.js';
 import { keepAwake } from '../wake.js';
 import { attachAdaptiveRes } from '../adaptive-res.js';
@@ -34,6 +36,7 @@ THREE.ColorManagement.legacyMode = false;
 const COURSES = { emeraldbay: './emeraldbay.js', cloudrest: './cloudrest.js', aerie: './aerie.js', redmesa: './red-mesa.js', aerie2: './aerie.js', hollowmere: './hollowmere.js', reclaim: './reclaim.js', rimeholm: './rimeholm.js', emberfell: './emberfell.js', lostvalley: './lostvalley.js', halcyon: './halcyon.js', buriedkingdom: './buriedkingdom.js', wreckersreach: './wreckersreach.js', eldergrove: './eldergrove.js' };
 const CID = COURSES[new URLSearchParams(location.search).get('c')] ? new URLSearchParams(location.search).get('c') : 'aerie';
 const { COURSE, HOLES, LANDMARKS } = await import(COURSES[CID]);
+addBuildFiles([import.meta.url, new URL(COURSES[CID], import.meta.url)]); // play data: the code behind each record
 const CAVE = COURSE.theme === 'cave'; // underground: built like Red Mesa (floor, playfield, rocks), under a roof
 // a ruined city (The Reclaim): ground from a sampled field, built like Red Mesa's playfield, the city drawn by city-world.js
 const CITY = COURSE.theme === 'city';
@@ -2098,7 +2101,20 @@ const liveQ = createLiveQueue({
 function receiveShot(shot) { initAudio(); if (state.phase === 'intro') endIntro(); liveQ.push(shot); }
 keepAwake();
 // every live shot goes in the session record (My game's On the course tab)
-recorder.attach(launchMonitor, { page: 'course', mode: 'course', club: () => CLUBS[state.club].id });
+recorder.attach(launchMonitor, { page: 'course', mode: 'course', club: () => CLUBS[state.club].id, tune: courseTune(COURSE.id) });
+// play data (play-log.js): the round in play, its hole records and the round record (claude/brief-play-data.md)
+let playStore = null; try { playStore = localStorage; } catch (e) { playStore = null; }
+const playLog = createPlayLog({ storage: playStore, key: `vibegolf.course.${CID}.play`, courseId: COURSE.id, recordSim: recorder.recordsSim });
+const playCond = () => ({ time: cond.time, wind: cond.wind, windFrom: cond.windFrom, weather: cond.weather, temp: cond.temp });
+function logRound(finished) {
+  const r = playLog.round({ scores: HOLES.map((h, i) => state.scores[i] ?? null), pars: HOLES.map(h => h.par), tee: cond.tee, cond: playCond(), rolls: state.rolls || null, tune: courseTune(COURSE.id),
+    at: finished ? null : state.phase === 'holed' ? { hole: state.holeIdx + 1, holed: true } : { hole: state.holeIdx + 1, stroke: state.strokes } }, finished);
+  if (r) recorder.round(r);
+}
+addEventListener('pagehide', () => { // left mid-round: the round record says where (resumed and finished later, the same record is rewritten)
+  if (state.phase === 'setup' || !playLog.rid) return;
+  if (state.strokes > 0 || state.scores.some(v => v != null)) logRound(false);
+});
 launchMonitor.addEventListener('shot', e => receiveShot(e.detail));
 mountLaunchMonitorUI({ dot: document.getElementById('lmDot'), text: document.getElementById('lmText'), button: document.getElementById('lmBtn'), compact: true });
 window.Aerie = { receiveShot(msg) { const b = msg.BallData || msg; if (b.Speed > 0) receiveShot({ Speed: +b.Speed, VLA: +b.VLA, HLA: +(b.HLA || 0), TotalSpin: +b.TotalSpin, SpinAxis: +(b.SpinAxis || 0) }); } };
@@ -2106,6 +2122,8 @@ window.Aerie = { receiveShot(msg) { const b = msg.BallData || msg; if (b.Speed >
 function swing(s = { ideal: false }) { if (state.phase !== 'address') return; initAudio(); launch(s.ideal ? planShot() : realSwing(planShot())); }
 function launch(raw) {
   state.badLie = false;
+  if (!recorder.idOf(raw)) recorder.capture(raw, { live: false });   // a simulated swing: kept only with ?recsim=1
+  { const rec = recorder.get(recorder.idOf(raw)); playLog.shot(!!(rec && rec.live)); }
   const shot = lieShot(raw);
   if (state.badLie) toast('Bad lie', 'It sat down in the scrub.', 1800);
   const fr = shotFrame(state.ball, state.yaw, true);
@@ -2205,6 +2223,13 @@ function recordCourseShot(f, r, end, restLie) {
   const land = f.W[r.landIdx].w, c = { course: COURSE.id, hole: state.holeIdx + 1, par: HOLE.par, stroke: state.strokes,
     fromLie: f.fromLie, fromPin: yd(Math.hypot(pin.x - f.from.x, pin.z - f.from.z)), restLie: r.outcome === 'void' ? 'void' : restLie,
     toPin: yd(Math.hypot(pin.x - end.x, pin.z - end.z)), carry: Math.round(r.carry * 10) / 10, swing: Math.round((f.k || 1) * 100) };
+  // play data: where it came to rest in the hole's own plan (its frame, metres), on what, the clubs, any hazard
+  const surf = r.outcome === 'void' ? 'void' : r.outcome === 'holed' ? 'holed' : surfaceAt(end.x, end.z);
+  c.rest = [Math.round(end.x * 10) / 10, Math.round(end.z * 10) / 10]; c.surface = surf;
+  c.clubSuggested = CLUBS[state.sugg ?? state.club] ? CLUBS[state.sugg ?? state.club].id : null;
+  const hz = hazardOf({ surface: surf, treeHits: r.treeHits || 0, rockHits: r.rockHits || 0, name: surf === 'void' ? 'Void' : surf === 'holed' ? null : lieLabel(surf, end.x, end.z) });
+  if (hz) c.hazard = hz;
+  c.tee = cond.tee;
   if (f.aim) { // + = long / right of where you aimed
     const ax = f.aim.x - f.from.x, az = f.aim.z - f.from.z, L = Math.hypot(ax, az) || 1, ux = ax / L, uz = az / L;
     const dx = land.x - f.aim.x, dz = land.z - f.aim.z;
@@ -2270,7 +2295,7 @@ function puttRead(from, to) {
 function startPutting() {
   state.phase = 'putt'; placeBall(); saveRound();
   const ft = state.ball.distanceTo(HOLE.pinPos) / 0.3048;
-  if ($('gimme').checked && ft <= 3) { state.strokes++; toast('Gimme', 'Picked up and counted.'); holeOut(); return; }
+  if ($('gimme').checked && ft <= 3) { state.strokes++; playLog.gimme(); toast('Gimme', 'Picked up and counted.'); holeOut(); return; }
   $('puttDist').innerHTML = (ft < 10 ? ft.toFixed(1) : Math.round(ft)) + '<small>ft</small>';
   state.read = puttRead(state.ball, HOLE.pinPos);
   $('puttOdds').textContent = `${state.read.words.join(', ')[0].toUpperCase()}${state.read.words.join(', ').slice(1)} · tour make rate ${Math.round(makeProb(ft) * state.read.k * 100)}%`;
@@ -2292,7 +2317,7 @@ function putt() {
     if (long < 0) end = to.clone().addScaledVector(dir, -leftover * 0.9).addScaledVector(side, gauss() * leftover * 0.5);
     end.y = groundAt(end.x, end.z) ?? to.y;
   }
-  state.strokes++;
+  state.strokes++; playLog.putt();
   state.puttAnim = { from, end, made, t: 0, dur: Math.min(4, 1.1 + Math.sqrt(dist) * 0.55) };
   state.phase = 'rolling'; setPhaseUI();
   tick(520, 0.06, 0.35);
@@ -2302,7 +2327,8 @@ function putt() {
 function holeOut() {
   state.phase = 'holed'; ball.visible = false;
   state.scores[state.holeIdx] = state.strokes;
-  if (nextOpen(state.scores, state.holeIdx, HOLES.length) < 0) clearRound(); else saveRound(true);
+  { const hr = playLog.holeOut({ hole: state.holeIdx + 1, par: HOLE.par, score: state.strokes, tee: cond.tee, cond: playCond(), rolls: state.rolls || null, tune: courseTune(COURSE.id) }); if (hr) recorder.round(hr); }
+  if (nextOpen(state.scores, state.holeIdx, HOLES.length) < 0) { clearRound(); logRound(true); } else saveRound(true);
   const diff = state.strokes - HOLE.par;
   const word = state.strokes === 1 ? 'Hole in one' : ({ '-3': 'Albatross', '-2': 'Eagle', '-1': 'Birdie', '0': 'Par', '1': 'Bogey', '2': 'Double bogey' }[diff] || `+${diff}`);
   toast(word, `${state.strokes} strokes on ${HOLE.name}`, 2800);
@@ -2347,7 +2373,7 @@ $('scTable').onclick = e => {
   const tr = e.target.closest('tr[data-h]'); if (!tr || ballMoving() || state.phase === 'setup') return;
   const i = +tr.dataset.h; cardState.pick = cardState.pick === i ? null : i; drawCard();
 };
-function playHole(i) { $('card').hidden = true; startHole(i); saveRound(); }
+function playHole(i) { if (state.phase !== 'holed' && state.strokes > 0) playLog.skip(state.holeIdx + 1, state.strokes); $('card').hidden = true; startHole(i); saveRound(); }
 $('cardNext').onclick = () => {
   if (cardState.pick != null) { playHole(cardState.pick); return; }
   const nx = nextOpen(state.scores, state.holeIdx, HOLES.length);
@@ -2373,7 +2399,7 @@ function startHole(i) {
   showReadout({ landed: false, carry: 0, total: 0, outcome: 'void', offline: 0, apexFt: 0 }, { Speed: 0, VLA: 0, TotalSpin: 0, SpinAxis: 0 }, '—');
   ['vCarry', 'vTotal', 'vOff', 'vApex', 'vSpd', 'vVla', 'vSpin', 'vAxis'].forEach(id => $(id).innerHTML = '—');
 }
-function endIntro() { if (state.phase !== 'intro') return; state.phase = 'address'; camState.cut = true; nextLie(); }
+function endIntro() { if (state.phase !== 'intro') return; state.phase = 'address'; camState.cut = true; playLog.holeStart(state.holeIdx); nextLie(); }
 $('skip').onclick = endIntro;
 
 /* ===================== cameras ===================== */
@@ -2673,6 +2699,7 @@ function savedRound() { try { return readRound(localStorage.getItem(ROUND_KEY), 
 function resumeRound(r) {
   Object.assign(cond, r.cond); cond.teeChosen = true;
   try { localStorage.setItem(TEE_KEY, cond.tee); } catch (e) { /* storage off */ }
+  playLog.resume();
   $('setup').hidden = true; windRoll = r.windRoll; state.scores = r.scores.slice(); state.pinPick = r.pinPick.slice(); state.once = new Set(r.once || []);
   setRolls(checkPicks(COURSE.rolls, r.rolls) || rollPicks(COURSE.rolls));
   startHole(r.holed ? nextOpen(r.scores, r.holeIdx, HOLES.length) : r.holeIdx); initAudio();
@@ -2737,7 +2764,7 @@ function openSetup() {
 $('suSig').onclick = () => { Object.assign(cond, COURSE.signature); openSetup(); };
 $('suGo').onclick = () => {
   try { localStorage.setItem(TEE_KEY, cond.tee); } catch (e) { /* storage off */ }
-  $('setup').hidden = true; windRoll = rollWind(cond); state.scores = []; state.once = new Set();
+  $('setup').hidden = true; windRoll = rollWind(cond); state.scores = []; state.once = new Set(); playLog.start();
   state.pinPick = HOLES.map(h => (h.green && h.green.pins && !window.__noVar ? Math.floor(Math.random() * h.green.pins.length) : 0));
   startHole(0); initAudio();
 };
