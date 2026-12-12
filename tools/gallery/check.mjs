@@ -1,7 +1,7 @@
 // The Shooting Gallery's headless check (claude/brief-shooting-gallery.md, "Process" 1 and "Checks"): the tee view at
 // phone sizes and desktop (with the UI, and clean), over the shoulder, from above, an Ideal shot into a target, a
 // same-room claim, and the draw cost. No server needed (served straight from the repo, like tools/review/page.mjs).
-//   node tools/gallery/check.mjs [--only=tee,ui,shoulder,above,shot,room] [--sizes=844x390,667x375,1280x720]
+//   node tools/gallery/check.mjs [--scene=backwoods|oldwest] [--only=start,tee,ui,shoulder,above,shot,room] [--sizes=844x390,667x375,1280x720]
 // Writes tools/gallery/out/<view>[-<w>x<h>].png.
 import { createRequire } from 'module';
 import fs from 'fs';
@@ -9,7 +9,9 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), OUT = path.join(REPO, 'tools/gallery/out');
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const SCENE = (process.argv.slice(2).find(a => a.startsWith('--scene=')) || '=backwoods').split('=')[1];   // backwoods | oldwest
+const OUT = path.join(REPO, 'tools/gallery/out', SCENE === 'backwoods' ? '' : SCENE);
 fs.mkdirSync(OUT, { recursive: true });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
 const args = process.argv.slice(2), flag = k => (args.find(a => a.startsWith(`--${k}=`)) || '').split('=')[1];
@@ -33,8 +35,9 @@ async function open(w, h, players = 1) {
     const raf = window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame = cb => raf(t => { if (window.__freeze) window.requestAnimationFrame(cb); else cb(t); });
   });
-  await pg.goto('http://vibegolf.local/shooting-gallery.html?test=1'); await pg.waitForTimeout(2500);
+  await pg.goto(`http://vibegolf.local/shooting-gallery.html?test=1&scene=${SCENE}`); await pg.waitForTimeout(2500);
   if (players > 1) for (let k = 1; k < players; k++) await pg.evaluate(() => [...document.querySelectorAll('button')].find(x => /add player|\+ player|add/i.test(x.textContent))?.click());
+  if (only.includes('start') && players === 1) await pg.screenshot({ path: path.join(OUT, `start-${w}x${h}.png`) });   // the start screen, with the scene choice
   await pg.evaluate(() => document.querySelector('[data-go]')?.click()); await pg.waitForTimeout(1200);
   await pg.evaluate(() => { window.__freeze = true; __advance(1.0); });
   return pg;

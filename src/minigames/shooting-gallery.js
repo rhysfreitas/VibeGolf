@@ -1,8 +1,9 @@
 // Shooting Gallery: a booth round the tee and a scene full of targets with glowing dots (claude/brief-shooting-gallery.md).
-// The Backwoods camp is the first scene. Solo: 20 swings, every target pays once and a dot doubles it. Two to four
+// It has scenes to choose from on the start screen (the Backwoods camp, the Old West town; ?scene=<id> picks one,
+// and the pick is remembered): a scene's data is gallery/<id>.js and its drawing scenes/<its file>. Solo: 20 swings, every target pays once and a dot doubles it. Two to four
 // players in the same room take turns from the one mat, 8 swings each, and race for targets: a hit claims one, the
 // other player's hit steals it, and a hit on the dot takes it and locks it for good. The online race comes later.
-// Rules: gallery-logic.js. Scene data: gallery/backwoods.js. Drawing: scenes/backwoods-camp.js. HUD, turns: the kit.
+// Rules: gallery-logic.js. Shared drawing: scenes/gallery-scene.js. HUD, turns: the kit.
 
 import { simulate } from '../physics.js';
 import { createKit } from './kit.js';
@@ -10,15 +11,23 @@ import { createShotView } from '../world/shot-view.js';
 import { CLUBS } from './shape-it-logic.js';
 import { toolBall } from './aim.js';
 import * as GL from './gallery-logic.js';
-import * as SC from './gallery/backwoods.js';
 import * as PD from './play-data.js';
 
 const { DIFFICULTIES, CHALLENGES, SOLO_SHOTS, ROOM_SHOTS, TUNE_V, YD } = GL;
 if (document.fonts) await Promise.race([document.fonts.load('40px "Rye"'), new Promise(r => setTimeout(r, 1500))]).catch(() => {});
-const { createBackwoodsCamp } = await import('./scenes/backwoods-camp.js');
 
+// the scenes: the kit's start screen shows the choice; changing it reloads the page into that scene
+const SCENES = [
+  { id: 'backwoods', label: 'Backwoods camp', data: './gallery/backwoods.js', draw: './scenes/backwoods-camp.js', make: 'createBackwoodsCamp' },
+  { id: 'oldwest', label: 'Old West town', data: './gallery/oldwest.js', draw: './scenes/oldwest-town.js', make: 'createOldWestTown' },
+];
+const SCENE_KEY = 'vibegolf.mg.shooting-gallery.opt.scene';
+const stored = (() => { try { return JSON.parse(localStorage.getItem(SCENE_KEY)); } catch (e) { return null; } })();
+const sceneDef = SCENES.find(q => q.id === new URLSearchParams(location.search).get('scene')) || SCENES.find(q => q.id === stored) || SCENES[0];
+try { localStorage.setItem(SCENE_KEY, JSON.stringify(sceneDef.id)); } catch (e) { /* private mode */ }
+const SC = await import(sceneDef.data);
 const stage = document.getElementById('stage');
-const world = createBackwoodsCamp(stage, SC);
+const world = (await import(sceneDef.draw))[sceneDef.make](stage, SC);
 const { renderer, scene, camera } = world;
 const physGround = GL.groundFor(SC);
 const sv = createShotView(world, { tracerColor: '#fff1c8', stance: { back: 4.5, up: 1.6, ballAt: 0.95, fov: 46 } });
@@ -27,11 +36,12 @@ const PLAYER_COL = ['#e0503a', '#3a86e0', '#e0b83a', '#3ac07a'];
 const kit = createKit({
   id: 'shooting-gallery', title: 'Shooting Gallery', accent: '#7dff8a', mode: 'manual', idealShot: true, clubs: CLUBS, multiplier: false,
   tune: TUNE_V, logic: new URL('./gallery-logic.js', import.meta.url),
-  blurb: 'A backwoods camp full of targets. Hit anything in the air to set off its gag; hit the glowing dot for the big points.',
+  blurb: SC.BLURB || 'A backwoods camp full of targets. Hit anything in the air to set off its gag; hit the glowing dot for the big points.',
+  options: [{ id: 'scene', label: 'Scene', def: sceneDef.id, choices: SCENES.map(q => ({ id: q.id, label: q.label })) }],
   rules: [
     `Solo: <b>${SOLO_SHOTS}</b> swings. Every target pays once; a hit on its glowing dot pays <b>double</b>.`,
     `Two to four players take turns, <b>${ROOM_SHOTS}</b> swings each: a hit claims a target, a rival's hit steals it, and a hit on the dot <b>locks</b> it for good. You score the targets you hold at the end.`,
-    'Tap a target to aim at it. Far and high targets pay more. Rock and the cabin stop the ball.',
+    `Tap a target to aim at it. Far and high targets pay more. ${SC.STOPS || 'Rock and the cabin stop the ball.'}`,
     'Some targets set off a surprise, and one has no dot at all.',
   ],
   difficulties: DIFFICULTIES, challenges: CHALLENGES,
@@ -39,7 +49,7 @@ const kit = createKit({
 });
 
 /* ===================== state ===================== */
-const G = { mode: 'solo', lay: null, aimI: 0, paid: [], race: null, hits: [], sets: [], found: [], shot: null, sol: null, solKey: '', players: [] };
+const G = { mode: 'solo', swings: 0, lay: null, aimI: 0, paid: [], race: null, hits: [], sets: [], found: [], shot: null, sol: null, solKey: '', players: [] };
 let clock = 0;
 const fsim = b => simulate(b, { groundAt: physGround, flightOnly: true });
 const heldBy = p => (G.race ? G.race.owner.filter(o => o === p).length : 0);
@@ -48,7 +58,7 @@ const shotsFor = () => (G.mode === 'solo' ? SOLO_SHOTS : ROOM_SHOTS);
 
 function solveNow(s = null) { // s: the simulated-shot tool's settings
   const t = T(), o = { toolBall, ...(s ? { club: s.clubAuto ? null : s.club, traj: s.traj, axis: s.axis } : {}) };
-  const key = `${G.lay.s}|${t.i}|${o.club ?? 'a'}|${o.traj || ''}|${o.axis || 0}`;
+  const key = `${G.lay.s}|${G.lay.step}|${t.i}|${o.club ?? 'a'}|${o.traj || ''}|${o.axis || 0}`;
   if (key !== G.solKey) { G.sol = GL.solveClear(fsim, CLUBS, t, G.lay, SC, o); G.solKey = key; }
   return G.sol;
 }
@@ -116,6 +126,7 @@ function launch(ball, src) {
   const { hit, near } = GL.findHit(r.pts, G.lay, SC);
   const shown = hit ? { ...r, pts: GL.dropAfter(r.pts, hit, SC) } : r;
   G.shot = { r, hit, near, ball, src, fired: false, pts: 0, aim: T(), claim: null };
+  G.swings++;                                   // a scene's moving targets (the ore carts) roll on for the next swing
   const fl = sv.fly(shown);
   fl.onDone = () => setTimeout(finishShot, hit && hit.kind === 'target' ? 1100 : 600);
   kit.sfx.tone(180, { len: 0.06, vol: 0.2, type: 'triangle' }); kit.sfx.noise(0.06, 3200, 0.4);
@@ -170,7 +181,7 @@ function finishShot() {
 
 /* ===================== turns ===================== */
 kit.on('start', ({ players }) => {
-  G.players = players; G.mode = players.length > 1 ? 'room' : 'solo';
+  G.players = players; G.mode = players.length > 1 ? 'room' : 'solo'; G.swings = 0;
   G.paid = players.map(() => []); G.hits = players.map(() => new Set()); G.sets = players.map(() => new Set()); G.found = players.map(() => new Set());
   G.race = G.mode === 'room' ? GL.createRace(SC.TARGETS.length) : null;
   SC.TARGETS.forEach(t => world.setOwner(t.i, null));
@@ -185,7 +196,7 @@ kit.on('advance', ({ index }) => {
 });
 function turn(i) {
   const p = G.players[i];
-  G.lay = GL.layout(SC, p.difficulty); G.solKey = ''; world.setLayout(G.lay); world.setLive(SC.BOOTH.you);
+  G.lay = GL.layout(SC, p.difficulty, G.swings); G.solKey = ''; world.setLayout(G.lay); world.setLive(SC.BOOTH.you);
   kit.turnTo(i, { sub: G.mode === 'room' ? `swing ${p.shots + 1} of ${ROOM_SHOTS} · ${p.difficulty.label}` : null });
   kit.setShotLabel(`Swing ${p.shots + 1} of ${shotsFor()}`);
   sv.address(false);
@@ -217,3 +228,10 @@ sv.address(false);
 G.lay = GL.layout(SC, DIFFICULTIES[1]); world.setLayout(G.lay); world.setLive(SC.BOOTH.you);
 kit.showStart();
 requestAnimationFrame(t => { last = t; frame(t); });
+
+// a tap on another scene on the start screen: remember it and reload into it
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-opt="scene"]'); if (!b || b.dataset.val === sceneDef.id) return;
+  try { localStorage.setItem(SCENE_KEY, JSON.stringify(b.dataset.val)); } catch (err) { /* private mode */ }
+  const u = new URL(location.href); u.searchParams.set('scene', b.dataset.val); location.replace(u);
+}, true);

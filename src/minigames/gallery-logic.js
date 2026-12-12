@@ -5,12 +5,13 @@
 // players in turns) and later the online race: any hit claims a target, another player's hit steals it, and a hit on
 // the dot takes it and locks it for good. Difficulty sets target size, never the speed of anything.
 //
-// The scene is data (gallery/backwoods.js): its TARGETS, SLABS (rock drums), BOXES (built solids), BOOTH and GY (the
+// The scene is data (gallery/backwoods.js, gallery/oldwest.js): its TARGETS, SLABS (rock drums), BOXES (built solids),
+// optional BEAMS (decks in the air) and place() (targets that move between swings), BOOTH and GY (the
 // ground under the booth). Frame: the ball at the origin on the booth's deck, x right, y up, z = -d downrange, metres.
 
 // The tuning version (play data, claude/brief-play-data.md): bump it whenever a tuning number in this game changes,
 // so a review never mixes results from before and after.
-export const TUNE_V = 1;
+export const TUNE_V = 2;   // 2: six more rocks in the camp, and the Old West scene (12 December 2026)
 export const YD = 0.9144;
 export const BULL = 0.35;           // the dot: a circle 35% of the plate's mean size across (Proposed, brief)
 export const BALL = 0.0214;
@@ -34,11 +35,15 @@ export const CHALLENGES = [
 /* ---------- the plates ---------- */
 // The targets at a difficulty: sizes scaled, each with its frame. n points from the plate toward the tee
 // (horizontally), r along the plate to the right as seen from the tee.
-export function layout(scene, diff = DIFFICULTIES[1]) {
+// A scene may move some targets between swings (the Old West's ore carts): scene.place(t, step) gives { x, y (the
+// plate's foot), d } for the step-th swing of the game, and `step` is kept on the layout.
+export function layout(scene, diff = DIFFICULTIES[1], step = 0) {
   const s = diff.s;
   return {
-    s,
-    targets: scene.TARGETS.map(t => {
+    s, step,
+    targets: scene.TARGETS.map(t0 => {
+      const at = scene.place && t0.moving ? scene.place(t0, step) : null;
+      const t = at ? { ...t0, x: at.x, d: at.d, y: at.y + t0.h / 2 } : t0;
       const z = -t.d, L = Math.hypot(t.x, z) || 1, n = [-t.x / L, 0, -z / L], r = [-n[2], 0, n[0]];
       // a bigger or smaller cut-out stands on the same spot: sizes grow from the plate's foot, not its middle
       const w = t.w * s, h = t.h * s, y = t.y - t.h / 2 + h / 2;
@@ -49,8 +54,13 @@ export function layout(scene, diff = DIFFICULTIES[1]) {
 
 /* ---------- solids ---------- */
 // a rock slab's outline: an ellipse whose radius wobbles round it, the same for the ball and the mesh
+// (a slab with p > 2 is a superellipse, squarer the higher p: a cliff's blocky ledge; its wobble is smaller)
 export function slabR(s, a) {
   const k = s.i * 1.37;
+  if (s.p > 2) {
+    const sq = Math.pow(Math.pow(Math.abs(Math.cos(a)), s.p) + Math.pow(Math.abs(Math.sin(a)), s.p), -1 / s.p);
+    return sq * (1 + 0.04 * Math.sin(3 * a + k) + 0.03 * Math.sin(5 * a + 2.1 * k) + 0.02 * Math.sin(9 * a + 0.7 * k));
+  }
   return 1 + 0.08 * Math.sin(3 * a + k) + 0.05 * Math.sin(5 * a + 2.1 * k) + 0.035 * Math.sin(9 * a + 0.7 * k);
 }
 export function inSlabXZ(s, x, d) {
@@ -68,6 +78,13 @@ export function solidAt(scene, x, y, z) {
   if (y <= scene.GY) return 'ground';
   for (const s of scene.SLABS) if (y >= s.y0 && y <= s.y1 && inSlabXZ(s, x, d)) return 'rock';
   for (const b of scene.BOXES) if (y >= b.y0 && y <= b.y1 && inBoxXZ(b, x, d)) return b.id;
+  // a deck between two points (the Old West's trestle): { id, a: [x, y, d], b: [x, y, d], hw (half width), th (thickness) }
+  for (const m of scene.BEAMS || []) {
+    const ex = m.b[0] - m.a[0], ed = m.b[2] - m.a[2], L2 = ex * ex + ed * ed, f = ((x - m.a[0]) * ex + (d - m.a[2]) * ed) / L2;
+    if (f < 0 || f > 1) continue;
+    const top = m.a[1] + (m.b[1] - m.a[1]) * f;
+    if (y <= top && y >= top - m.th && Math.abs((x - m.a[0]) * ed - (d - m.a[2]) * ex) / Math.sqrt(L2) <= m.hw) return m.id;
+  }
   if (B && x >= B.x0 && x <= B.x1) {
     if (y < -0.05 && onDeck(B, x, d)) return 'deck';
     if (y >= B.beam.y0 && y <= B.beam.y1 && d <= B.front && d >= B.front - 0.35) return 'beam';

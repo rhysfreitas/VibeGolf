@@ -150,3 +150,63 @@ test('the race: claim, steal, lock', () => {
   assert.ok(G.raceOver(st));                                                   // all locked: the race is over
   assert.equal(G.raceScore(st, 1, T), 300);
 });
+
+/* ---------- the second scene: the Old West town (src/minigames/gallery/oldwest.js) ---------- */
+const W = await import('../src/minigames/gallery/oldwest.js');
+const wsim = b => simulate(b, { groundAt: G.groundFor(W), flightOnly: true });
+
+test('the Old West: 50 targets on seven set pieces, four surprises, one hidden, four ore carts', () => {
+  assert.equal(W.TARGETS.length, 50);
+  assert.deepEqual([...new Set(W.TARGETS.map(t => t.set))].sort(), Object.keys(W.SETS).sort());
+  assert.equal(Object.keys(W.SETS).length, 7);           // the "every set piece" challenge's goal
+  assert.equal(W.TARGETS.filter(t => t.surprise).length, 4);
+  assert.deepEqual(W.TARGETS.filter(t => t.hidden).map(t => t.name), ['The shy one']);
+  assert.equal(W.TARGETS.filter(t => t.moving).length, 4);
+  for (const name of Object.keys(W.SURPRISES)) assert.ok(W.TARGETS.find(t => t.name === name && t.surprise), name);
+  // the left is high and close, the right is open: the mine's targets are nearer and higher than the open range's
+  const mine = W.TARGETS.filter(t => t.set === 'mine'), range = W.TARGETS.filter(t => t.set === 'range');
+  assert.ok(mine.every(t => t.x < -10 && t.d < 80) && Math.max(...mine.map(t => t.y)) > 22);
+  assert.ok(range.every(t => t.x > 60 && t.d > 135));
+});
+
+test('the Old West: a cliff ledge is square-cornered rock, and the trestle’s deck stops a ball', () => {
+  const ledge = W.SLABS.find(s => s.p === 4 && s.y1 === 6.9);
+  assert.equal(G.solidAt(W, ledge.x + ledge.rx * 0.74, 3, -(ledge.d + ledge.rz * 0.74)), 'rock');     // inside the corner an ellipse would miss
+  assert.equal(G.solidAt(W, ledge.x + ledge.rx * 1.2, 3, -ledge.d), null);
+  const A = W.TRESTLE.a, B = W.TRESTLE.b, mid = [0, 1, 2].map(k => (A[k] + B[k]) / 2);
+  assert.equal(G.solidAt(W, mid[0], mid[1] - 0.4, -mid[2]), 'trestle');
+  assert.equal(G.solidAt(W, mid[0], mid[1] + 1, -mid[2]), null);
+  assert.equal(G.solidAt(W, mid[0], mid[1] - 3, -mid[2]), null);                                       // a ball flies under it
+});
+
+test('the Old West: the ore carts roll on a little every swing, stay on the trestle and never bunch up', () => {
+  const carts = W.TARGETS.filter(t => t.moving);
+  for (let step = 0; step < 40; step++) {
+    const f = carts.map((t, k) => W.cartT(k, step)).sort((a, b) => a - b);
+    assert.ok(f[0] >= 0.1 - 1e-9 && f[3] <= 0.84 + 1e-9);
+    for (let k = 1; k < 4; k++) assert.ok(f[k] - f[k - 1] > 0.18, `step ${step}`);
+    const lay = G.layout(W, AM, step);
+    for (const t of carts) { const p = W.place(t, step), q = lay.targets[t.i]; assert.ok(Math.abs(q.x - p.x) < 1e-9 && Math.abs(q.y - q.h / 2 - p.y) < 1e-9); }
+  }
+  assert.notEqual(G.layout(W, AM, 0).targets[carts[0].i].x, G.layout(W, AM, 1).targets[carts[0].i].x);
+});
+
+test('the Old West: no target hides another dot from the tee, and none sits inside a solid, at any size or cart step', () => {
+  for (const diff of G.DIFFICULTIES) for (let step = 0; step < 14; step++) {
+    const lay = G.layout(W, diff, step);
+    for (const t of lay.targets) {
+      assert.equal(G.plateBuried(W, lay, t.i), null, `${t.name} ${diff.id} step ${step}`);
+      if (!t.hidden) assert.equal(G.sightBlocker(W, lay, t.i), null, `${t.name} ${diff.id} step ${step}`);
+    }
+  }
+});
+
+test('the Old West: the Ideal swing hits every target, at Amateur and Tour', () => {
+  for (const id of ['amateur', 'tour']) {
+    const lay = G.layout(W, G.DIFFICULTIES.find(d => d.id === id), 3);
+    for (const t of lay.targets) {
+      const sol = G.solveClear(wsim, CLUBS, t, lay, W, { toolBall }), h = G.findHit(wsim(sol.ball).pts, lay, W).hit;
+      assert.ok(h && h.kind === 'target' && h.i === t.i, `${t.name} at ${id}: ${h ? h.what || lay.targets[h.i].name : 'nothing'}`);
+    }
+  }
+});
