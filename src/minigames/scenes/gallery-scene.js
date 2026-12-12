@@ -67,6 +67,51 @@ export function createGalleryScene(container, SC, opts) {
   // one overhangs it. No stone reaches out past the outline the ball hits (gallery-logic.js slabR); the top stone of a
   // slab is nearly the full outline, so a target on a ledge stands on rock you can see.
   {
+    // each stone is a closed, rounded lump: an underside, a foot tucked in, a belly at the full size, a shoulder and a
+    // top edge pulled in, a top; smooth normals round it, so it reads as a worn boulder and nothing shows through
+    // from below where a stone overhangs the one under it (Rhys, 12 December 2026: open edges, too blocky)
+    const pos = [], cl = [], idx = [];
+    const ROCK = opts.rock.map(c => new THREE.Color(c));
+    const c0 = new THREE.Color(), c1 = new THREE.Color(), cf = new THREE.Color(), TOP = opts.rockTop != null ? new THREE.Color(opts.rockTop).convertSRGBToLinear() : null;
+    const vtx = (x, y, z, c) => { pos.push(x, y, z); cl.push(c.r, c.g, c.b); return pos.length / 3 - 1; };
+    for (const s of SC.SLABS) {
+      const N = s.p > 2 ? 32 : 22;
+      const y0 = s.y0 <= GY ? GY - 1 : s.y0, n = Math.max(1, Math.round((s.y1 - y0) / 2.6)), h = (s.y1 - y0) / n, ph = R() * 6.283;
+      for (let i = 0; i < n; i++) {
+        const top = i === n - 1, k = top ? 0.99 : 0.9 + 0.09 * R(), turn = ph + i * 0.7, ox = top ? 0 : (R() - 0.5) * s.rx * 0.03, od = top ? 0 : (R() - 0.5) * s.rz * 0.03;
+        const ya = y0 + h * i, yb = ya + h, cx = s.x + ox, cz = -(s.d + od);
+        c0.copy(ROCK[(i + s.tone + (R() < 0.5 ? 1 : 0)) % ROCK.length]).multiplyScalar(0.92 + R() * 0.16).convertSRGBToLinear();
+        c1.copy(c0).multiplyScalar(1.06); cf.copy(c0).multiplyScalar(0.62);                 // a stone's foot sits in the shadow of the joint
+        if (TOP && (top || R() < 0.5)) c1.lerp(TOP, top ? 0.75 : 0.45);
+        // a slow wobble round the stone (three lobes of its own) instead of a jitter a corner
+        const w1 = R() * 6.28, w2 = R() * 6.28, amp = s.p > 2 ? 0.012 : 0.022, wob = a => 1 - amp * (2 + Math.sin(a * 3 + w1) + Math.sin(a * 5 + w2)) / 2;
+        // rings: [height up the stone, size, colour]
+        const RINGS = [[0, 0.9, cf], [0.1, 0.975, cf], [0.38, 1, c0], [0.8, 0.985, c0], [0.95, 0.955, c1], [1, top ? 0.93 : 0.9, c1]];
+        const base = pos.length / 3;
+        for (const [t, q, c] of RINGS) for (let j = 0; j < N; j++) {
+          const a = turn + j / N * 6.2832, f = slabR(s, a) * k * wob(a) * q;
+          vtx(cx + Math.cos(a) * s.rx * f, ya + h * t, cz - Math.sin(a) * s.rz * f, c);
+        }
+        for (let r = 0; r < RINGS.length - 1; r++) for (let j = 0; j < N; j++) {
+          const j2 = (j + 1) % N, A = base + r * N + j, B = base + r * N + j2, C = base + (r + 1) * N + j, D = base + (r + 1) * N + j2;
+          idx.push(A, B, C, C, B, D);
+        }
+        const lastR = base + (RINGS.length - 1) * N, mt = vtx(cx, yb, cz, c1), mb = vtx(cx, ya, cz, cf);
+        for (let j = 0; j < N; j++) { const j2 = (j + 1) % N; idx.push(mt, lastR + j, lastR + j2, mb, base + j2, base + j); }
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, std(0xffffff, { vertexColors: true, roughness: 1 })); m.receiveShadow = true; scene.add(m);
+  }
+
+
+  /* ---------------- rock: every slab as stacked ledge stone, faceted, one merged mesh ---------------- */
+  // The grey-box's look (book 2, the one Rhys approved): each slab is a pile of flat stones about 2.5 m thick, every
+  // stone a 13-sided block with its own turn, size and tone, a little narrower at its top than at its foot so the next
+  // one overhangs it. No stone reaches out past the outline the ball hits (gallery-logic.js slabR); the top stone of a
+  // slab is nearly the full outline, so a target on a ledge stands on rock you can see.
+  {
     const pos = [], cl = [];
     const ROCK = opts.rock.map(c => new THREE.Color(c));
     const c0 = new THREE.Color(), c1 = new THREE.Color();
