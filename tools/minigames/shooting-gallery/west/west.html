@@ -1,0 +1,113 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#fff;overflow:hidden}</style></head><body>
+<script src="../../../../vendor/three-r147/three.min.js"></script>
+<script src="west-data.js"></script>
+<script>
+// Old West town grey-box. Views: ?view=tee (num=1 for numbers, fov, pitch, yaw), over, aerial.
+const Q=new URLSearchParams(location.search), VIEW=Q.get('view')||'tee', NUM=Q.get('num')==='1';
+const W=innerWidth,H=innerHeight;
+const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setSize(W,H);R.setPixelRatio(1);R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.outputEncoding=THREE.sRGBEncoding;document.body.appendChild(R.domElement);
+const S=new THREE.Scene();S.background=new THREE.Color(0xf3e9da);S.fog=new THREE.Fog(0xeedfc8,150,640);
+let sd=23;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
+const L=(c,o={})=>new THREE.MeshLambertMaterial({color:c,flatShading:true,...o});
+function add(g,m,x,y,z,ry=0,cast=true){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.rotation.y=ry;o.castShadow=cast;o.receiveShadow=true;S.add(o);return o;}
+const box=(w,h,d,c,x,y,z,ry=0)=>add(new THREE.BoxGeometry(w,h,d),typeof c==='number'?L(c):c,x,y,z,ry);
+function beam(a,b,r,c){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),m=A.clone().add(B).multiplyScalar(0.5);const o=add(new THREE.CylinderGeometry(r,r,A.distanceTo(B),6),L(c),m.x,m.y,m.z);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),B.clone().sub(A).normalize());return o;}
+const ROCK=[0xc07a55,0xae6844,0xcc8a62,0xa25e3e,0xbd734c];
+function slab(cx,d,rx,rz,y0,y1,tone=0){const n=Math.max(1,Math.round((y1-y0)/2.8));const ph=rnd()*6;
+  for(let i=0;i<n;i++){const g=new THREE.CylinderGeometry(1,1.08,1,13,1);const p=g.attributes.position;const k=1+0.1*(rnd()-0.5),ph2=ph+i*0.7;
+    for(let j=0;j<p.count;j++){const x=p.getX(j),z=p.getZ(j),a=Math.atan2(z,x),r=Math.hypot(x,z);if(r<0.01)continue;const f=k*(1+0.14*Math.sin(a*3+ph2)+0.08*Math.sin(a*7+ph2*2.3)+0.05*Math.sin(a*13+ph2));p.setX(j,x*f);p.setZ(j,z*f);}
+    g.computeVertexNormals();const h=(y1-y0)/n;const c=new THREE.Color(ROCK[(i+tone+Math.floor(rnd()*2))%ROCK.length]);c.multiplyScalar(0.92+rnd()*0.16);
+    const m=add(g,L(c.getHex()),cx+(rnd()-0.5)*rx*0.06,y0+h*(i+0.5),-d+(rnd()-0.5)*rz*0.06);m.scale.set(rx,h,rz);} }
+function cactus(x,y,d,h=6){const c=0x6f8f5a;add(new THREE.CylinderGeometry(h*0.07,h*0.08,h,7),L(c),x,y+h/2,-d);
+  for(const s of [-1,1]){if(rnd()<0.25)continue;const ay=y+h*(0.35+rnd()*0.2),al=h*(0.25+rnd()*0.15);add(new THREE.CylinderGeometry(h*0.05,h*0.05,h*0.18,6),L(c),x+s*h*0.14,ay,-d).rotation.z=Math.PI/2;add(new THREE.CylinderGeometry(h*0.05,h*0.05,al,6),L(c),x+s*h*0.22,ay+al/2,-d);}}
+const GY=-6, WOOD=0x9a7450, DARK=0x5e4734, PLANK=0xb08a62;
+const gg=new THREE.PlaneGeometry(1600,1600,1,1);gg.rotateX(-Math.PI/2);add(gg,new THREE.MeshLambertMaterial({color:0xd8bf92}),0,GY,-300,0,false);
+// the street: dusty ground that climbs in steps up the gulch and bends left then right
+slab(8,222,100,27,GY,16.5,1); slab(0,160,36,21,GY,11.2,2); slab(6,101,15,12.5,GY,1.7,0); slab(3,77,19,13.5,GY,-3.9,3);
+const dust=new THREE.MeshLambertMaterial({color:0xe9d6b0});
+function road(pts){for(let i=0;i<pts.length-1;i++){const [x0,y0,d0]=pts[i],[x1,y1,d1]=pts[i+1],n=Math.ceil(Math.hypot(x1-x0,d1-d0)/3);for(let k=0;k<=n;k++){const t=k/n;const g=new THREE.CircleGeometry(4.2,12);g.rotateX(-Math.PI/2);add(g,dust,x0+(x1-x0)*t,y0+(y1-y0)*t+0.06,-(d0+(d1-d0)*t),0,false);}}}
+road([[0,GY,12],[2,GY,34],[6,GY,52],[10,GY,60]]); road([[9,-3.9,67],[2,-3.9,76],[-4,-3.9,84],[-1,-3.9,88]]); road([[2,1.7,91],[9,1.7,99],[13,1.7,106],[8,1.7,111]]); road([[2,11.2,142],[-6,11.2,152],[2,11.2,164],[14,11.2,174],[24,11.2,178]]); road([[26,16.5,197],[29,16.5,203]]);
+for(const [x,d,w,y0,y1] of [[9.5,63.5,9,GY,-3.9],[0.5,89.5,9,-3.9,1.7],[4,140,10,1.7,11.2]]){const m=box(w,0.5,Math.hypot(y1-y0,7)+1,0xdcc59c,x,(y0+y1)/2,-d);m.rotation.x=Math.atan2(y1-y0,7);}
+// A: the water tower on a rock base, near left
+slab(-31,61,12,10,GY,-4.2,0); slab(-49,50,10,9,GY,3,2); slab(-56,62,10,10,GY,10,3);
+{const tx=-29.8,tz=-62;for(const [sx,sz] of [[1,1],[-1,1],[1,-1],[-1,-1]]) beam([tx+sx*4.2,-4.2,tz+sz*4.2],[tx+sx*3,7.4,tz+sz*3],0.3,DARK);
+ for(const y of [0.5,4.4]) for(const [a,b] of [[[1,1],[-1,1]],[[1,-1],[-1,-1]],[[1,1],[1,-1]],[[-1,1],[-1,-1]]]){const k=4.2-(y+4.2)/11.6*1.2;beam([tx+a[0]*k,y,tz+a[1]*k],[tx+b[0]*k,y+2.6,tz+b[1]*k],0.16,DARK);}
+ box(7.4,0.5,7.4,WOOD,tx,7.65,tz); add(new THREE.CylinderGeometry(4.1,3.8,6.6,14),L(0xa9825c),tx,11.2,tz); add(new THREE.ConeGeometry(4.6,3.2,14),L(0x7a5d48),tx,16.1,tz);
+ beam([tx-5.4,7.9,tz+1],[tx-5.4,23.4,tz+1],0.14,DARK); beam([tx+3.6,9.2,tz+3.4],[tx+7.5,8.2,tz+5],0.2,DARK);}
+box(5,1.2,1.6,WOOD,-19.6,-5.4,-54.5,0.2);
+// B: the saloon on its rock bench, mid left, its near end to the left
+slab(-22,124,19,12,GY,2.9,1);
+{const yaw=-Math.atan2(6.5,18), g=new THREE.Group();g.position.set(-22,2.9,-121);g.rotation.y=yaw;S.add(g);
+ const cb=(w,h,d,c,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),L(c));o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;g.add(o);return o;};
+ cb(27,13.5,9,0xb48a62,0,6.75,0); cb(28.4,18.6,0.7,0xc39a70,0,9.3,4.7); cb(29,0.5,5,PLANK,0,0.25,7); cb(28.4,0.45,4.2,PLANK,0,7.6,6.9);
+ for(const x of [-13.4,-6.7,0,6.7,13.4]) cb(0.45,7.4,0.45,DARK,x,3.9,8.7); cb(28.4,0.3,0.3,DARK,0,8.9,8.9);}
+// D: the jail and bank mesa, mid right
+slab(37,119,15.5,11,GY,3.5,2); slab(38,126,12.5,8.5,3.5,11,0); slab(41,129,9,6.5,11,20.6,3); slab(60,96,9,9,GY,5,1); box(4.5,4,3,0x1d1b1a,45.6,-4,-108.6);
+box(13,6.4,5,0xb9a184,34.5,6.7,-117.5,0.1); box(13.6,0.5,5.8,0x6f5a4a,34.5,10.1,-117.5,0.1); box(7,8.6,4.5,0xc9b08c,31.5,15.3,-123,0.1);
+// E: the mine headframe on its butte, near right, and the trestle abutments
+slab(47,72,14,12,GY,6,1); slab(49,78,11,9,6,19.4,3); slab(-42,88,11,9,GY,9,2); slab(-43,90,8.5,7,9,19.4,0);
+{const tx=33,tz=-59;const leg=(sx,sz)=>beam([tx+sx*5,GY,tz+sz*5],[tx+sx*1.5,21.5,tz+sz*1.5],0.3,0x7a5f45);leg(1,1);leg(-1,1);leg(1,-1);leg(-1,-1);
+ for(const [y,hw] of [[1.8,4.3],[7.6,3.5],[13.3,2.7],[19,1.9]]) box(hw*2+0.6,0.4,hw*2+0.6,0x8b6e50,tx,y,tz);
+ box(11,0.35,0.35,0x7a5f45,tx+3.5,8.6,tz-2);
+ const wh=add(new THREE.TorusGeometry(2.9,0.32,8,22),L(0x4a4541),tx-0.5,23.2,tz+2.2);wh.lookAt(0,10,0);for(let i=0;i<4;i++){const s=new THREE.Mesh(new THREE.BoxGeometry(5.8,0.2,0.2),L(0x4a4541));s.rotation.z=i*Math.PI/4;wh.add(s);}
+ beam([tx-0.5,23.2,tz+2.2],[tx+13,-2,tz-10],0.08,0x333333); box(5.5,5,4,0x1d1b1a,38.5,-3.5,-66.5,0.3); box(2.6,1.8,2,0x6b5440,28.7,-5.1,-55.5,0.3);}
+// the trestle across the gulch at 80 m, with three ore carts
+{const zt=-80,y=19.5,x0=-36,x1=41;box(x1-x0,0.9,3.4,WOOD,(x0+x1)/2,y-0.45,zt);box(x1-x0,0.18,0.18,0x3a3a3a,(x0+x1)/2,y+0.1,zt+0.9);box(x1-x0,0.18,0.18,0x3a3a3a,(x0+x1)/2,y+0.1,zt-0.9);
+ for(let x=x0+9;x<x1-5;x+=13){const gy=(Math.hypot((x-3)/19,(80-77)/13.5)<1)?-3.9:GY;const sp=2+(y-gy)*0.13;beam([x,y-0.9,zt+1.3],[x,gy,zt+sp],0.26,DARK);beam([x,y-0.9,zt-1.3],[x,gy,zt-sp],0.26,DARK);
+   for(const f of [0.3,0.62]){const yy=y-0.9-(y-0.9-gy)*f,s2=1.3+(sp-1.3)*f;box(0.22,0.22,s2*2,DARK,x,yy,zt);}}
+ for(const t of CAMP.targets.filter(t=>t.moving)){box(4.4,1.9,2.4,0x6e6258,t.x,y+1.15,zt);box(4.8,0.3,2.8,0x4a4541,t.x,y+0.25,zt);}}
+// foreground: plunger, stagecoach, corral fence, low rocks
+box(1.6,1.2,1.2,0x8a3a2e,12.8,-5.4,-39.5,0.3); box(0.2,1.4,0.2,0x333333,12.8,-4.3,-39.5); box(1.3,0.2,0.2,0x333333,12.8,-3.6,-39.5);
+{const g=new THREE.Group();g.position.set(4.1,GY,-51.5);g.rotation.y=0.5;S.add(g);const p=(w,h,d,c,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),L(c));o.position.set(x,y,z);o.castShadow=true;g.add(o);};p(4.2,2,2.2,0x8a3a2e,0,2.2,0);p(4.6,0.3,2.5,DARK,0,3.35,0);for(const sx of [-1.5,1.5])for(const sz of [-1.25,1.25]){const w=new THREE.Mesh(new THREE.TorusGeometry(0.75,0.12,6,14),L(0x3a3a3a));w.position.set(sx,0.87,sz);g.add(w);}}
+for(let i=0;i<9;i++){box(0.25,1.5,0.25,DARK,-15+i*2.6,-5.25,-41-i*0.5);} box(21,0.16,0.16,DARK,-4.6,-4.9,-43,-0.19); box(21,0.16,0.16,DARK,-4.6,-5.5,-43,-0.19);
+slab(-17,25,5,4,GY,-3.6,1); slab(-27,34,6,5,GY,-2,2); slab(20,24,4.5,3.5,GY,-4,0); slab(25,31,3,3,GY,-2.6,3);
+// street props
+box(4.4,2.2,4.4,0xbfae96,-1.7,-2.8,-84); beam([-3.6,-1.7,-84],[-3.6,1.4,-84],0.16,DARK); beam([0.2,-1.7,-84],[0.2,1.4,-84],0.16,DARK); box(4.4,0.3,0.6,DARK,-1.7,1.5,-84);
+box(6,1.6,2.8,WOOD,6.1,-2.6,-73.5,0.4); add(new THREE.SphereGeometry(2.4,8,6),L(0xd8c070),6.1,-1.4,-73.5).scale.set(1.2,0.7,0.7);
+box(0.3,9,0.3,DARK,0.5,6.2,-107.5); box(0.3,9,0.3,DARK,14,6.2,-107.5);
+// the far bench and the church on the hill
+box(0.6,9,0.6,DARK,-9.5,15.7,-151.5); box(0.6,9,0.6,DARK,1,15.7,-151.5); box(11.6,0.7,0.7,DARK,-4.3,20.4,-151.5);
+{const g=new THREE.Group();g.position.set(10.6,11.2,-168);g.rotation.y=0.5;S.add(g);const o=new THREE.Mesh(new THREE.CylinderGeometry(4.2,4.2,11,12,1,false,0,Math.PI),L(0xf0e8d8));o.rotation.z=Math.PI/2;o.rotation.y=Math.PI/2;o.position.y=4.2;g.add(o);const b=new THREE.Mesh(new THREE.BoxGeometry(11,2.2,6),L(WOOD));b.position.y=2.6;g.add(b);}
+box(12,8,16,0xf0e8d8,31.5,20.5,-203); add(new THREE.CylinderGeometry(0.01,8.6,5,4,1),L(0x6f5a4a),31.5,27,-203,Math.PI/4).scale.set(1,1,1.35); box(5,14,5,0xf0e8d8,29.2,23.5,-193.5); add(new THREE.ConeGeometry(4.2,7,4),L(0x6f5a4a),29.2,34,-193.5,Math.PI/4);
+// canyon walls and far buttes: what wraps the view
+slab(-80,108,20,34,GY,14,1); slab(-86,114,15,26,14,27,2); slab(-90,118,10,17,27,38,0);
+slab(-76,180,26,30,GY,12,3); slab(-80,186,18,20,12,26,1); slab(-82,190,10,11,26,37,2);
+slab(86,98,18,30,GY,12,0); slab(92,103,13,21,12,24,3); slab(96,106,8,12,24,33,1);
+slab(84,172,26,32,GY,13,2); slab(90,178,17,20,13,29,0); slab(-72,40,12,16,GY,6,3); slab(74,42,11,15,GY,5,2);
+const far=new THREE.MeshLambertMaterial({color:0xd3a98c,flatShading:true});
+for(let i=0;i<13;i++){const a=-1.2+2.4*i/12,r=520+rnd()*160,w=60+rnd()*90,h=50+rnd()*90;const m=add(new THREE.CylinderGeometry(w*0.8,w,h,9),far,Math.sin(a)*r,GY+h/2,-Math.cos(a)*r-40,rnd()*3,false);}
+// targets: translucent plates facing the tee, a solid glowing dot
+const T=CAMP.targets, cam0=new THREE.Vector3(0,1.6,4.5);
+function plateTex(t){const c=document.createElement('canvas');c.width=256;c.height=200;const g=c.getContext('2d');const hid=t.sur==='Hidden target';
+  g.fillStyle=hid?'rgba(40,36,32,0.55)':t.moving?'rgba(255,236,170,0.5)':'rgba(255,250,236,0.36)';g.strokeStyle='rgba(30,26,24,0.85)';g.lineWidth=7;g.beginPath();g.roundRect(6,6,244,188,40);g.fill();g.stroke();
+  if(hid){g.fillStyle='#f2c230';g.beginPath();g.arc(100,96,13,0,7);g.arc(156,96,13,0,7);g.fill();}
+  else{g.strokeStyle='rgba(214,40,31,0.9)';g.lineWidth=5;g.beginPath();g.arc(128,100,48,0,7);g.stroke();g.fillStyle='rgba(255,90,70,0.35)';g.beginPath();g.arc(128,100,34,0,7);g.fill();g.fillStyle='#e0261c';g.beginPath();g.arc(128,100,22,0,7);g.fill();}
+  if(t.sur&&!hid){g.fillStyle='#d6281f';g.font='bold 54px sans-serif';g.fillText('★',192,62);}
+  if(t.moving){g.fillStyle='#222';g.font='bold 40px sans-serif';g.fillText('→',200,180);}
+  if(NUM){g.fillStyle='#fff';g.strokeStyle='#111';g.lineWidth=8;g.font='bold 64px sans-serif';g.strokeText(String(t.n),18,66);g.fillText(String(t.n),18,66);}
+  const x=new THREE.CanvasTexture(c);x.encoding=THREE.sRGBEncoding;x.anisotropy=8;return x;}
+for(const t of T){const m=new THREE.Mesh(new THREE.PlaneGeometry(t.w,t.h),new THREE.MeshBasicMaterial({map:plateTex(t),transparent:true,fog:false,depthWrite:false}));m.position.set(t.x,t.y,-t.d);m.lookAt(cam0);S.add(m);}
+// cacti: only where they don't stand in front of a target
+const rects=T.map(t=>{const Z=t.d+4.5;return{u:t.x/Z,v:(t.y-1.6)/Z,w:t.w/Z,h:t.h/Z,d:t.d};});
+function tryCactus(x,y,d,h){const Z=d+4.5,u=x/Z,v0=(y-1.6)/Z,v1=(y+h-1.6)/Z,hw=h*0.3/Z;for(const r of rects){if(d<r.d+3&&Math.abs(u-r.u)<hw+r.w/2+0.01&&v1>r.v-r.h/2-0.01&&v0<r.v+r.h/2+0.01)return;}cactus(x,y,d,h);}
+for(let i=0;i<110;i++){const d=22+rnd()*230,x=(rnd()-0.5)*(120+d*0.9);let y=GY;if(Math.abs(x-8)<95&&d>197)y=16.5;else if(Math.hypot(x/36,(d-160)/21)<0.95||Math.hypot((x-6)/15,(d-101)/12.5)<1||Math.hypot((x-3)/19,(d-77)/13.5)<1)continue;if(Math.abs(x)<16&&d<70)continue;tryCactus(x,y,d,4+rnd()*5);}
+// the booth: four bays 3 m apart (you are in the second), posts, beam, tin roof, lanterns, rails with gaps in front of every mat
+const BAYS=[-3.5,0,3.5,7], BX=1.75, HW=8.6;
+box(HW*2+1,6,13,0xa58a6c,BX,-3.02,3.6); for(let i=0;i<19;i++) box(0.96,0.08,13,i%2?0xb08a62:0xa27c58,BX-9.5+i+0.5,0.02,3.6);
+for(const sx of [-1,1]){const px=BX+sx*HW;box(0.5,4.8,0.5,DARK,px,2.4,-2.3);box(0.5,5.8,0.5,DARK,px,2.9,6.5);box(0.34,0.34,9.2,DARK,px,5.0,2.1);box(1.2,0.8,2,WOOD,px-sx*0.9,0.4,-1,sx*0.2);
+  add(new THREE.SphereGeometry(0.2,10,8),new THREE.MeshBasicMaterial({color:0xffd27a}),px-sx*1.1,3.55,-2.3,0,false);box(0.04,0.5,0.04,0x222222,px-sx*1.1,4.05,-2.3);}
+box(HW*2+0.8,0.42,0.42,DARK,BX,4.75,-2.3);
+{const rf=new THREE.Mesh(new THREE.BoxGeometry(HW*2+2.2,0.14,11.5),L(0x8d6a52));rf.position.set(BX,5.75,1.6);rf.rotation.x=0.085;rf.castShadow=true;S.add(rf);}
+for(const bx of BAYS){box(1.5,0.03,1.0,0x3f7a45,bx,0.07,0.1);add(new THREE.SphereGeometry(0.0214*3,12,10),new THREE.MeshLambertMaterial({color:0xffffff}),bx,0.12,0,0,false);}
+for(const rx of [-1.75,1.75,5.25,-5.4,8.9]){box(1.1,0.12,0.12,DARK,rx,0.88,-2.5);box(0.14,0.9,0.14,DARK,rx,0.45,-2.5);}
+for(const hx of [-5.2,5.2]){box(0.36,1.7,0.36,DARK,hx,3.9,-2.3);add(new THREE.SphereGeometry(0.2,10,8),new THREE.MeshBasicMaterial({color:0xffd27a}),hx,2.75,-2.3,0,false);box(0.04,0.4,0.04,0x222222,hx,3.0,-2.3);}
+// the other three golfers, as plain figures at their mats
+for(const [bx,c] of [[-3.5,0x4d7fb8],[3.5,0xc9a13a],[7,0x9a5fb0]]){const gm=new THREE.MeshLambertMaterial({color:c,transparent:true,opacity:VIEW==='tee'?0.42:1});add(new THREE.CylinderGeometry(0.26,0.3,1.25,8),gm,bx-0.75,0.72,0.35,0,VIEW!=='tee');add(new THREE.SphereGeometry(0.17,10,8),gm,bx-0.75,1.55,0.35,0,VIEW!=='tee');}
+S.add(new THREE.HemisphereLight(0xf6ead8,0xb08a62,0.74));const sun=new THREE.DirectionalLight(0xfff0d0,1.05);sun.position.set(-70,130,70);sun.target.position.set(0,0,-110);S.add(sun,sun.target);
+sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);Object.assign(sun.shadow.camera,{left:-130,right:130,top:130,bottom:-130,near:10,far:480});sun.shadow.bias=-0.0006;
+let cam;
+if(VIEW==='aerial'){cam=new THREE.PerspectiveCamera(38,W/H,1,3000);cam.position.set(105,78,70);cam.lookAt(-4,4,-98);S.fog.near=260;S.fog.far=1100;}
+else if(VIEW==='over'){cam=new THREE.PerspectiveCamera(46,W/H,1,3000);cam.position.set(-34,34,52);cam.lookAt(6,2,-95);S.fog.near=220;S.fog.far=900;}
+else{cam=new THREE.PerspectiveCamera(+(Q.get('fov')||46),W/H,0.3,3000);cam.position.copy(cam0);const yw=+(Q.get('yaw')||0)*Math.PI/180;cam.lookAt(Math.sin(yw)*100,1.6+100*(+(Q.get('pitch')||0.07)),4.5-Math.cos(yw)*100);}
+R.render(S,cam);window.__done=true;
+</script></body></html>
