@@ -264,6 +264,8 @@ export function createGalleryScene(container, SC, opts) {
   const aimMark = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.2, 4), glow(0xffe27a)); aimMark.rotation.x = Math.PI; aimMark.visible = false; scene.add(aimMark);
   let aimI = -1, lay = null;
 
+  // inside a building's footprint grown by pad (gallery-logic.js inBoxXZ's frame)
+  const nearBox = (b, x, d, pad) => { const c = Math.cos(b.rot || 0), sn = Math.sin(b.rot || 0), dx = x - b.x, dd = d - b.d, u = dx * c + dd * sn, v = -dx * sn + dd * c; return Math.abs(u) <= b.hw + pad && Math.abs(v) <= b.hd + pad; };
   function setLayout(L) {
     lay = L; if (own.setLayout) own.setLayout(L);
     L.targets.forEach((t, k) => {
@@ -271,7 +273,15 @@ export function createGalleryScene(container, SC, opts) {
       P.g.position.set(t.x, 0, t.z);
       P.face.position.y = t.y; P.plate.scale.set(t.w, t.h, 1);
       if (P.dot) P.dot.scale.setScalar(t.bullR * 0.3);
-      if (P.prop) P.prop.group.scale.set(t.w * 0.94, t.h * 0.94, Math.min(t.w, t.h) * 0.85);
+      if (P.prop) {
+        // a prop stands in front of its plate's plane, and clear of any building behind it: a window or a door on an
+        // angled wall would otherwise sink into the wall (Rhys, 12 December 2026). It comes toward the tee along its
+        // own sight line, so it stays where the target is seen.
+        const dz = Math.min(t.w, t.h) * 0.85, len = Math.hypot(t.x, t.z) || 1, ux = -t.x / len, ud = t.z / len;   // (x, d) toward the tee; t.z = -d
+        const hit = k => { for (const sd of [-0.5, 0, 0.5]) { const x = t.x + ux * k + (-ud) * sd * t.w, d = -t.z + ud * k + ux * sd * t.w; for (const b of SC.BOXES || []) if (t.y + t.h * 0.3 >= b.y0 - 0.5 && t.y - t.h * 0.3 <= b.y1 + 0.5 && nearBox(b, x, d, 0.9)) return true; } return false; };
+        let k = 0; while (k < 8 && hit(k)) k += 0.25;
+        P.prop.group.scale.set(t.w * 0.94, t.h * 0.94, dz); P.prop.group.position.z = k + dz * 0.5;
+      }
       if (P.eyes) P.eyes.scale.setScalar(Math.min(t.w, t.h));
       P.mark.position.y = t.y + t.h / 2 + 1.6; P.mark.scale.setScalar(Math.max(2.2, Math.hypot(t.x, t.z) / 40));
     });
