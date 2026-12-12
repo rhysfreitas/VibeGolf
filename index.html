@@ -86,7 +86,12 @@ footer kbd { font-family: inherit; border: 1px solid var(--line); border-radius:
 #topbar { display: flex; align-items: center; gap: 6px; }
 #topbar .set-btn { margin-left: 6px; font: 600 12px/1 var(--f-data); letter-spacing: .1em; text-transform: uppercase; color: var(--mist); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 7px 12px; cursor: pointer; }
 #topbar .set-btn:hover, #topbar .set-btn[aria-expanded="true"] { color: var(--bone); border-color: rgba(245,197,66,.5); }
-#settings { position: fixed; z-index: 30; top: calc(env(safe-area-inset-top, 0px) + 60px); right: max(12px, env(safe-area-inset-right, 0px)); width: min(340px, calc(100vw - 24px)); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+#settings { position: fixed; z-index: 30; top: calc(env(safe-area-inset-top, 0px) + 60px); right: max(12px, env(safe-area-inset-right, 0px)); width: min(340px, calc(100vw - 24px)); max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 72px); overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.set-acct { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding-top: 10px; border-top: 1px solid rgba(242,239,230,.14); }
+.set-acct[hidden] { display: none; }
+.set-acct span { min-width: 0; font-size: 12.5px; color: var(--mist); line-height: 1.35; overflow-wrap: anywhere; }
+.set-acct b { color: var(--bone); font-weight: 600; }
+.set-acct button { flex: none; padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(242,239,230,.35); background: rgba(242,239,230,.08); color: var(--bone); font: 600 13px/1 var(--f-data); letter-spacing: .04em; cursor: pointer; }
 #settings[hidden] { display: none; }
 #settings h2 { margin: 0; display: flex; justify-content: space-between; align-items: center; font: 700 13px/1 var(--f-data); letter-spacing: .14em; text-transform: uppercase; }
 #settings .x { background: none; border: 0; color: var(--mist); font-size: 22px; cursor: pointer; line-height: 1; }
@@ -110,6 +115,7 @@ footer kbd { font-family: inherit; border: 1px solid var(--line); border-radius:
   <label class="sw-row" id="rowLefty"><span><b>Left-handed</b><small>The shot pictures show your club from your side and name your draws and fades.</small></span><input type="checkbox" id="setLefty"></label>
   <label class="sw-row"><span><b>Share play data</b><small>Your shots, game results and round scores, used to tune the games and courses. They go up to your account, never with your name.</small></span><input type="checkbox" id="setShare"></label>
   <label class="sw-row" id="rowDetail"><span><b>Detailed shot pictures</b><small>Adds the club from above (path, face, start), attack, smash, spin axis, landing angle and this club's last shots. Also on each play screen's Settings.</small></span><input type="checkbox" id="setDetail"></label>
+  <div class="set-acct" id="setAcct" hidden><span>Signed in as <b id="setEmail"></b></span><button type="button" id="setOut">Sign out</button></div>
 </aside>
 <main>
   <header>
@@ -194,6 +200,16 @@ footer kbd { font-family: inherit; border: 1px solid var(--line); border-radius:
   import { newPlayer } from './src/players-ui.js';
   const html = document.documentElement;
   mountSyncPill(document.getElementById('topbar'));
+  // Settings: who is signed in, and Sign out (also on My game › Profile)
+  // signed out (test mode skips the gate) it offers Sign in, so another account can be signed in with test mode on
+  const acctRow = () => { const on = account.signedIn, el = document.getElementById('setAcct'); el.hidden = false;
+    el.querySelector('span').innerHTML = on ? 'Signed in as <b id="setEmail"></b>' : 'Not signed in';
+    if (on) document.getElementById('setEmail').textContent = account.email || '';
+    document.getElementById('setOut').textContent = on ? 'Sign out' : 'Sign in'; };
+  acctRow(); document.getElementById('setBtn').addEventListener('click', acctRow);
+  document.getElementById('setOut').onclick = () => {
+    if (account.signedIn) import('./src/mygame/account-ui.js').then(m => m.askSignOut());
+    else { document.getElementById('settings').hidden = true; ask(); } };
   const next = () => { let n = null; try { n = sessionStorage.getItem('vibegolf.signin.next'); sessionStorage.removeItem('vibegolf.signin.next'); } catch (e) { n = null; } return n && /^[\w-]+\.html/.test(n) && !/^index\.html/.test(n) ? n : null; };
   function ask() {
     html.classList.add('signin');

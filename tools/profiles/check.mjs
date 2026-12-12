@@ -101,6 +101,18 @@ const overflow = pg => pg.evaluate(() => {
 const shot = async (pg, name, size) => { const f = path.join(OUT, `${name}-${size.join('x')}.png`); await pg.screenshot({ path: f }); const o = await overflow(pg); console.log(`${name} ${size.join('x')}: ${o.bad.length ? 'OVERFLOW ' + o.bad.join(', ') : 'fits'}${o.scrolls ? ' (scrolls)' : ''}`); return f; };
 
 for (const size of SIZES) {
+  if (ONLY.includes('settings')) { // the home Settings sheet signed in: the account row and Sign out's confirm
+    const { pg, errs } = await open('index.html', size, { signedIn: true }); await pg.click('#setBtn'); await pg.waitForTimeout(200);
+    const r = await pg.evaluate(() => { const a = document.getElementById('settings').getBoundingClientRect(), o = document.getElementById('setOut').getBoundingClientRect(); return { sheetBottom: Math.round(a.bottom), outBottom: Math.round(o.bottom), H: innerHeight, row: !document.getElementById('setAcct').hidden }; });
+    console.log('  settings:', JSON.stringify(r)); await shot(pg, 'settings', size);
+    await pg.click('#setOut'); await pg.waitForTimeout(400); await shot(pg, 'settings-signout', size);
+    if (errs.length) console.log('  errors:', errs.join(' | ')); await pg.close();
+    // signed out with the gate stood aside (test mode, a tool): the row offers Sign in, which opens the sign-in
+    const o = await open('index.html', size); await o.pg.click('#setBtn'); await o.pg.waitForTimeout(200);
+    console.log('  signed out row:', await o.pg.evaluate(() => document.getElementById('setAcct').innerText.replace(/\s+/g, ' ')));
+    await o.pg.click('#setOut'); await o.pg.waitForTimeout(400);
+    console.log('  sign-in open:', await o.pg.evaluate(() => document.documentElement.classList.contains('signin') && !!document.querySelector('.ac-screen, .si-screen, [class*=signin]')));
+    await shot(o.pg, 'settings-signin', size); await o.pg.close(); }
   if (ONLY.includes('home')) { const { pg, errs } = await open('index.html', size); await shot(pg, 'home', size); await pg.click('.pl-chip'); await pg.waitForTimeout(200); await shot(pg, 'home-hitting', size); if (errs.length) console.log('  errors:', errs.join(' | ')); await pg.close(); }
   if (ONLY.includes('mygame')) {
     const { pg, errs } = await open('my-game.html#profile', size); await shot(pg, 'mygame-profile', size);

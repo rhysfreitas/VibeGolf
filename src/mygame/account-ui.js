@@ -15,6 +15,13 @@ const ago = t => { const s = (Date.now() - t) / 1000; return s < 90 ? 'a minute 
 const count = (n, w) => `${n.toLocaleString()} ${w}${n === 1 ? '' : 's'}`;
 const roundsOf = id => recorder.rounds.filter(r => r.player === id && r.kind === 'round').length;
 
+// Sign out, with its confirm: My game › Profile and the home screen's Settings (Rhys, 11 December 2026: he couldn't find it)
+export function askSignOut() {
+  ensureStyles();
+  confirmScreen({ title: 'Sign out?', text: 'Nothing is playable on this device until someone signs in again. Shots not sent yet stay here and go up at the next sign-in to this account.', go: 'Sign out',
+    act: async () => { await sync.signOut(); location.href = 'index.html'; } });
+}
+
 // the account line at the foot of the players list
 export function accountLine() {
   if (!account.signedIn) return '<div class="ac-acct"><span class="ac-who">Not signed in: a tool or test mode is running.</span></div>';
@@ -58,8 +65,7 @@ export function holderBit(E) {
 export function handleAccountClick(e, { render, setView }) {
   const b = e.target.closest('[data-ac]'); if (!b) return false;
   const a = b.dataset.ac;
-  if (a === 'signout') confirmScreen({ title: 'Sign out?', text: 'Nothing is playable on this device until someone signs in again. Shots not sent yet stay here and go up at the next sign-in to this account.', go: 'Sign out',
-    act: async () => { await sync.signOut(); location.href = 'index.html'; } });
+  if (a === 'signout') askSignOut();
   else if (a === 'delete') confirmScreen({ title: 'Delete my data?', danger: true, go: 'Delete everything',
     text: `Everything on ${account.email}'s account goes: its players, every shot, putt and round on the server, and the sign-in itself. This device's own copy goes too. It can't be undone.`,
     act: async () => {
