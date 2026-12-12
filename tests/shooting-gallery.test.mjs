@@ -210,3 +210,16 @@ test('the Old West: the Ideal swing hits every target, at Amateur and Tour', () 
     }
   }
 });
+
+test('art pass 1: every target in both scenes has a prop (the shy ones apart)', async () => {
+  // gallery-props.js is drawing code, but its table of props is plain data: read the names without loading THREE
+  const src = (await import('node:fs')).readFileSync(new URL('../src/minigames/scenes/gallery-props.js', import.meta.url), 'utf8');
+  for (const id of ['backwoods', 'oldwest']) {
+    const SC = await import(`../src/minigames/gallery/${id}.js`);
+    for (const t of SC.TARGETS) {
+      if (t.hidden) continue;
+      const base = t.name.replace(/ \d+$/, '');
+      assert.ok(src.includes(`'${t.name}'`) || src.includes(`"${t.name}"`) || src.includes(`'${base}`) || src.includes(`"${base}`), `${id}: no prop for ${t.name}`);
+    }
+  }
+});

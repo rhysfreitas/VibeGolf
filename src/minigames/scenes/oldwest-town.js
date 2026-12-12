@@ -15,19 +15,19 @@ export function createOldWestTown(container, SC) {
   return createGalleryScene(container, SC, {
     sky: {
       // the grey-box's light: late morning in the desert, the sun high behind you and a little right
-      turbidity: 4, rayleigh: 1.0, mie: 0.005, mieG: 0.8, elev: 46, az: 15,
-      sunColor: 0xfff0d0, sunInt: 2.5, exposure: 0.92, hemiSky: 0xf6ead8, hemiGround: 0xc8a67c, hemiInt: 1.0,
+      turbidity: 4, rayleigh: 1.0, mie: 0.005, mieG: 0.8, elev: 62, az: 12,
+      sunColor: 0xfff4dc, sunInt: 2.35, exposure: 0.8, hemiSky: 0xf6ead8, hemiGround: 0xc8a67c, hemiInt: 1.0,
       fogColor: 0xeedfc8, fogNear: 150, fogFar: 720, shadowBox: 150,
     },
     ground: { lo: [0.85, 0.75, 0.57], hi: [0.8, 0.66, 0.5] },
-    rock: [0xe0b090, 0xd29f80, 0xe8bc9c, 0xc8967a, 0xdcaa8a],
+    rock: [0xe0b090, 0xd29f80, 0xe8bc9c, 0xc8967a, 0xdcaa8a], rockTop: 0xe8cfa8,
     wood: 0xa8805a, dark: 0x6b523c, tin: 0x8d6a52,
     sign: 'OLD WEST SHOOTING GALLERY',
     scenery,
   });
 }
 
-function scenery({ scene, SC, GY, R, std, glow, shadowed, far, hides }) {
+function scenery({ scene, SC, GY, R, std, glow, shadowed, far, hides, smoke, flock, critter, ticks }) {
   const WOOD = 0xb89068, DARK = 0x86684c, PLANK = 0xc49c72, IRON = 0x5a544f;
   /* ---------------- a merger: every still thing goes into one flat-shaded, vertex-coloured mesh ---------------- */
   const pos = [], cl = [], col = new THREE.Color(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1);
@@ -54,7 +54,6 @@ function scenery({ scene, SC, GY, R, std, glow, shadowed, far, hides }) {
   }
 
   /* ---------------- the mine, built up the cliff's ledges ---------------- */
-  box(6, 3.2, 3, WOOD, -28.3, -2.4, -53.5);                                       // the ore bin at the foot
   for (const b of SC.BOXES.filter(b => b.id === 'assay shack')) { box(b.hw * 2, b.y1 - b.y0 - 0.45, b.hd * 2, 0xa9825c, b.x, (b.y0 + b.y1 - 0.45) / 2, -b.d); box(b.hw * 2 + 1, 0.5, b.hd * 2 + 1, 0x6f5a4a, b.x, b.y1 - 0.2, -b.d); }
   rod([-22.6, 13.2, -67], [-25.5, -2.2, -54.5], 0.9, 0x8b6e50);                   // the ore chute, down to the bin
   for (const [x, y0, y1, d] of [[-31, 1, 6.9, 60.6], [-45, 6.9, 13.6, 66.6], [-29, 13.6, 21.5, 72.5]]) { // ladders, ledge to ledge
@@ -81,15 +80,6 @@ function scenery({ scene, SC, GY, R, std, glow, shadowed, far, hides }) {
       for (const f of [0.3, 0.62]) { const a1 = p.clone().addScaledVector(side, -(1.2 + (sp - 1.2) * f)), b1 = p.clone().addScaledVector(side, 1.2 + (sp - 1.2) * f); a1.y = b1.y = p.y - 0.9 - (p.y - 0.9 - gy) * f; rod([a1.x, a1.y, a1.z], [b1.x, b1.y, b1.z], 0.12, DARK); }
     }
   }
-  // the ore carts: one under each moving plate, set down where the layout says (they roll on between swings)
-  const carts = SC.TARGETS.filter(t => t.moving).map(t => {
-    const g = new THREE.Group(); g.quaternion.copy(along);
-    const tub = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.9, 2.4), std(0x6e6258, { flatShading: true })); tub.position.y = 1.15; g.add(tub);
-    const bed = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.3, 2.8), std(IRON)); bed.position.y = 0.25; g.add(bed);
-    const ore = new THREE.Mesh(new THREE.SphereGeometry(1.5, 7, 5), std(0xd8b05a, { flatShading: true })); ore.scale.set(1.25, 0.45, 0.7); ore.position.y = 2.1; g.add(ore);
-    scene.add(shadowed(g)); return { i: t.i, g };
-  });
-
   /* ---------------- the saloon on its bench, the street under the trestle ---------------- */
   {
     const b = SC.BOXES.find(q => q.id === 'saloon'), G0 = at(b.x, b.y0, -b.d, b.rot);
@@ -97,25 +87,15 @@ function scenery({ scene, SC, GY, R, std, glow, shadowed, far, hides }) {
     for (const x of [-13.8, -6.9, 0, 6.9, 13.8]) box(0.45, 7.4, 0.45, DARK, x, 3.9, 8.7, 0, G0);
     box(29.4, 0.3, 0.3, DARK, 0, 8.9, 8.9, 0, G0);
   }
-  { const w = SC.TARGETS.find(t => t.name === 'Town well'), x = w ? w.x : -6.9, z = -84; // the well, behind its plate
-    box(4.4, 2.2, 4.4, 0xbfae96, x, -2.8, z); rod([x - 1.9, -1.7, z], [x - 1.9, 1.4, z], 0.16, DARK); rod([x + 1.9, -1.7, z], [x + 1.9, 1.4, z], 0.16, DARK); box(4.4, 0.3, 0.6, DARK, x, 1.5, z); }
-  box(6, 1.6, 2.8, WOOD, 2.3, -2.6, -73.5, 0.4); put(new THREE.SphereGeometry(2.4, 8, 6), 0xd8c070, at(2.3, -1.4, -73.5, 0, 0, 0, new THREE.Vector3(1.2, 0.7, 0.7)));   // the hay wagon
-
   /* ---------------- the jail and bank on the mesa where the trestle lands ---------------- */
   for (const b of SC.BOXES.filter(q => q.id === 'jail')) { box(b.hw * 2, 6.4, b.hd * 2, 0xb9a184, b.x, b.y0 + 3.2, -b.d, b.rot); box(b.hw * 2 + 0.6, 0.5, b.hd * 2 + 0.8, 0x6f5a4a, b.x, b.y0 + 6.6, -b.d, b.rot); }
   { const shy = SC.TARGETS.find(t => t.hidden); if (shy) { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({ color: 0x1d1b1a })); m.scale.set(3.2, 2.6, 1); m.position.set(shy.x, shy.y - 0.5, -(shy.d + 1.0)); m.rotation.y = Math.atan2(-shy.x, shy.d); scene.add(m); } }
 
-  /* ---------------- the foreground: the plunger, the stagecoach, the corral's fence ---------------- */
-  box(1.6, 1.2, 1.2, 0x8a3a2e, 8.5, -5.4, -39.5, 0.3); box(0.2, 1.4, 0.2, 0x333333, 8.5, -4.3, -39.5); box(1.3, 0.2, 0.2, 0x333333, 8.5, -3.6, -39.5);
-  { const G0 = at(1.6, GY, -51.5, 0.5); box(4.2, 2, 2.2, 0x8a3a2e, 0, 2.2, 0, 0, G0); box(4.6, 0.3, 2.5, DARK, 0, 3.35, 0, 0, G0);
-    for (const sx of [-1.5, 1.5]) for (const sz of [-1.25, 1.25]) put(new THREE.TorusGeometry(0.75, 0.12, 6, 14), 0x3a3a3a, G0.clone().multiply(at(sx, 0.87, sz))); }
+  /* ---------------- the foreground: the corral's fence (the plunger and stagecoach are their targets' props) ---------------- */
   for (let i = 0; i < 8; i++) box(0.25, 1.5, 0.25, DARK, -13 + i * 2.4, -5.25, -42 - i * 0.4);
   box(18, 0.16, 0.16, DARK, -4.6, -4.9, -43.4, -0.16); box(18, 0.16, 0.16, DARK, -4.6, -5.5, -43.4, -0.16);
 
   /* ---------------- the open right: the ranch gate, a covered wagon, the water tower way back, the church ---------------- */
-  box(0.6, 9.6, 0.6, DARK, 63.2, 3.1, -141.5); box(0.6, 9.6, 0.6, DARK, 74.6, 3.1, -141.5); box(12.6, 0.7, 0.7, DARK, 68.9, 8, -141.5);
-  { const G0 = at(92.7, -1.7, -152, 0.9); box(11, 2.2, 6, WOOD, 0, 2.6, 0, 0, G0);
-    put(new THREE.CylinderGeometry(4.2, 4.2, 11, 12, 1, false, 0, Math.PI), 0xf0e8d8, G0.clone().multiply(at(0, 4.2, 0, 0, Math.PI / 2))); }
   for (const b of SC.BOXES.filter(q => q.id === 'water tower')) {
     const tx = b.x, tz = -b.d, base = levelAt(tx, b.d - 9) ;
     for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) rod([tx + sx * 5.6, base, tz + sz * 5.6], [tx + sx * 4, b.y0, tz + sz * 4], 0.36, DARK);
@@ -163,8 +143,23 @@ function scenery({ scene, SC, GY, R, std, glow, shadowed, far, hides }) {
   }
   void glow; void far;
 
+  /* ---------------- life at high noon: stove smoke, dust, tumbleweeds, vultures, horses in the corral ---------------- */
+  const T = n => SC.TARGETS.find(t => t.name === n);
+  const pipe = T('Stovepipe'), sal = SC.BOXES.find(q => q.id === 'saloon');
+  if (pipe) smoke(pipe.x, pipe.y + 2, -pipe.d, { n: 10, rise: 14, size: 6, op: 0.3, color: 0xe6ddd0, drift: [2, 0] });
+  if (sal) smoke(sal.x + 9, sal.y1 + 1, -sal.d, { n: 10, rise: 16, size: 7, op: 0.28, color: 0xe6ddd0, drift: [2, 0] });
+  for (const [x, d] of [[58, 96], [30, 60], [84, 132]]) smoke(x, GY + 0.5, -d, { n: 9, rise: 7, size: 9, op: 0.16, color: 0xe9d6b0, drift: [5, -1], life: 9 });   // dust lifting off the range
+  { // tumbleweeds bowling across the open side, slowly
+    const g = new THREE.IcosahedronGeometry(1, 1), m = std(0xb89a6a, { flatShading: true, wireframe: false });
+    for (const [d, sp, r, ph] of [[66, 2.2, 1.3, 0], [112, 1.7, 1.6, 40], [150, 1.4, 1.9, 90]]) {
+      const b = new THREE.Mesh(g, m); b.scale.setScalar(r); b.castShadow = true; scene.add(b);
+      ticks.push((clock) => { const x = 14 + ((clock * sp + ph) % 130); b.position.set(x, (x > 55 && d > 120 ? -1.7 : GY) + r + Math.abs(Math.sin(clock * 2 + ph)) * 0.8, -d - x * 0.1); b.rotation.z = -clock * sp / r; });
+    }
+  }
+  flock(-44, 62, -96, 34, 3, 0x2a2420, 0.09, 3.4);
+  critter('Pack mule', -9.5, GY, 46, 2.6); critter('Longhorn steer', 1.5, GY, 47, 2.6, true);
+
   return {
-    setLayout(L) { for (const c of carts) { const t = L.targets[c.i]; c.g.position.set(t.x, t.y - t.h / 2 - 0.35, t.z); } },
     animate(clock, dt) { wheel.rotateZ(dt * 0.35); },
   };
 }

@@ -10,25 +10,27 @@ import { floorBelow } from '../gallery-logic.js';
 export function createBackwoodsCamp(container, SC) {
   return createGalleryScene(container, SC, {
     sky: {
-      // the grey-box's light: a bright day, the sun high behind you and a little left, so every face toward the tee is lit
-      turbidity: 3, rayleigh: 1.1, mie: 0.004, mieG: 0.8, elev: 44, az: 345,
-      sunColor: 0xffecd0, sunInt: 2.4, exposure: 0.95, hemiSky: 0xdfe9f5, hemiGround: 0xa89a80, hemiInt: 1.0,
-      fogColor: 0xdde7ef, fogNear: 140, fogFar: 700, shadowBox: 150,
+      // art pass 1 (Rhys: the camp at dusk): the last light, low and warm from behind your left shoulder, a violet
+      // haze up the valley, so the lanterns, the campfire, the lit windows and the targets' dots glow
+      turbidity: 6, rayleigh: 2.2, mie: 0.006, mieG: 0.82, elev: 6, az: 334,
+      sunColor: 0xff9a58, sunInt: 1.9, exposure: 0.74, hemiSky: 0x6470b0, hemiGround: 0x4a3c40, hemiInt: 0.8,
+      fogColor: 0x8a7fae, fogNear: 110, fogFar: 640, shadowBox: 150,
     },
-    ground: { lo: [0.5, 0.62, 0.38], hi: [0.6, 0.65, 0.5] },
-    rock: [0xc9b496, 0xb9a58c, 0xd4bfa0, 0xad9b85, 0xc2ad90],
+    night: true,
+    ground: { lo: [0.42, 0.52, 0.34], hi: [0.44, 0.48, 0.44] },
+    rock: [0xc9b496, 0xb9a58c, 0xd4bfa0, 0xad9b85, 0xc2ad90], rockTop: 0x6f8a52,
     sign: 'BACKWOODS SHOOTING GALLERY',
     scenery,
   });
 }
 
-function scenery({ scene, SC, GY, R, std, glow, shadowed, prop, beam, wood, darkWood, far, hides }) {
+function scenery({ scene, SC, GY, R, std, glow, shadowed, prop, beam, wood, darkWood, far, hides, halo, smoke, waterMat, flock, critter, ticks, softTex }) {
   const pale = std(0xd8d2c4);
   /* ---------------- water: the creek stepping down toward you, pool to pool, with falls between ---------------- */
   {
-    const wm = std(0x6fa9cf, { roughness: 0.35, envMapIntensity: 0.6 });
+    const wm = waterMat(0x6f9fc4, { speed: 0.035, rep: 4 });
     const pool = (x, d, rx, rz, y) => { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 28), wm); m.rotation.x = -Math.PI / 2; m.scale.set(rx, rz, 1); m.position.set(x, y, -d); m.receiveShadow = true; scene.add(m); };
-    const fm = new THREE.MeshLambertMaterial({ color: 0xbfe0f2, side: THREE.DoubleSide });
+    const fm = waterMat(0xd4e8f4, { fall: true, speed: 0.09, rep: 2 });
     const fall = (x, d, w, y0, y1) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, y1 - y0), fm); m.position.set(x, (y0 + y1) / 2, -d); scene.add(m); };
     pool(2, 160, 13, 9, 11.3); fall(1, 139.2, 5, 1.8, 11.2); pool(4, 99, 5, 7, 1.78); fall(4, 88.4, 4, -3.8, 1.7); pool(4, 76, 3.5, 9, -3.82); fall(4.5, 63.3, 3.5, -5.9, -3.9);
     pool(3, 50, 15, 7.5, GY + 0.08); pool(-19, 50, 6.5, 5, GY + 0.1); fall(-24.2, 63.5, 2.4, GY, 6.0);
@@ -69,22 +71,15 @@ function scenery({ scene, SC, GY, R, std, glow, shadowed, prop, beam, wood, dark
     prop(8.5, 0.5, 8.5, wood, x, 25.6, z);
     const cap = new THREE.Mesh(new THREE.ConeGeometry(6.2, 3, 4), std(0x6f5a4a, { flatShading: true })); cap.position.set(x, 31, z); cap.rotation.y = Math.PI / 4; scene.add(shadowed(cap));
   }
-  { // the camp: the old pickup, the mailbox's post, the tent, the campfire, the clothesline
-    const g = new THREE.Group(); g.position.set(12.8, GY, -39.5); g.rotation.y = 0.6;
-    for (const [w, h, d, c, x, y] of [[5.4, 1.1, 2.2, 0x7d4a3a, 0, 1.1], [2, 1.1, 2.1, 0x7d4a3a, -0.4, 2.1], [0.9, 0.9, 2.3, 0x2a2a2a, -1.8, 0.5], [0.9, 0.9, 2.3, 0x2a2a2a, 1.8, 0.5]]) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), std(c)); o.position.set(x, y, 0); g.add(o); }
-    scene.add(shadowed(g));
-    prop(0.25, 1.6, 0.25, darkWood, -7.5, -5.2, -33);
-    const tent = new THREE.Mesh(new THREE.ConeGeometry(5, 5.2, 4), std(0xc9b58a, { flatShading: true })); tent.position.set(-1.7, -1.3, -84.5); tent.rotation.y = 0.6; scene.add(shadowed(tent));
-    const fire = new THREE.Mesh(new THREE.ConeGeometry(1.3, 2.6, 7), glow(0xffa23a)); fire.position.set(6.1, -2.7, -73.5); scene.add(fire);
-    prop(0.3, 9, 0.3, darkWood, 0.5, 6.2, -107.5); prop(0.3, 9, 0.3, darkWood, 14, 6.2, -107.5); prop(13.5, 0.1, 0.1, 0x333333, 7.25, 10.4, -107.5);
-  }
+  // (the pickup, mailbox, tent and campfire are their targets' props now: gallery-props.js) the clothesline's poles
+  prop(0.3, 9, 0.3, darkWood, 0.5, 6.2, -107.5); prop(0.3, 9, 0.3, darkWood, 14, 6.2, -107.5);
   // the cave at the mesa's foot (the shy one lives in it): a dark mouth behind its eyes
   { const shy = SC.TARGETS.find(t => t.hidden); if (shy) { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({ color: 0x1d1b1a })); m.scale.set(3.4, 2.8, 1); m.position.set(shy.x, shy.y - 0.6, -(shy.d + 1.2)); m.rotation.y = Math.atan2(-shy.x, shy.d); scene.add(m); } }
 
   /* ---------------- far mountains: pale, layered, behind everything (the wrap) ---------------- */
   {
     const cone = new THREE.ConeGeometry(1, 1, 6); cone.translate(0, 0.5, 0);
-    for (const [n, r0, r1, c, h0] of [[16, 520, 660, 0x7f90a1, 62], [14, 820, 1000, 0xa3b1bf, 105]]) {
+    for (const [n, r0, r1, c, h0] of [[16, 520, 660, 0x6a6a92, 62], [14, 820, 1000, 0x9088ac, 105]]) {
       const im = new THREE.InstancedMesh(cone, new THREE.MeshLambertMaterial({ color: c, flatShading: true, fog: false }), n), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
       for (let i = 0; i < n; i++) {
         const a = -1.35 + 2.7 * (i + R() * 0.5) / (n - 1), r = r0 + R() * (r1 - r0), w = (110 + R() * 90) * r / 590;
@@ -112,6 +107,55 @@ function scenery({ scene, SC, GY, R, std, glow, shadowed, prop, beam, wood, dark
     part(trunk, lm(0x6b5440), ([x, y, d, h], M) => M.makeScale(h * 0.05, h * 0.3, h * 0.05).setPosition(x, y + h * 0.15, -d));
     for (const [r, hh, at, c] of [[0.24, 0.5, 0.45, 0x4f7a52], [0.18, 0.42, 0.7, 0x55825a], [0.11, 0.32, 0.9, 0x5b8a60]]) part(cone, lm(c), ([x, y, d, h], M) => M.makeScale(h * r, h * hh, h * r).setPosition(x, y + h * at, -d));
   }
+
+
+  /* ---------------- the cabin as a log cabin: rows of logs on the faces you see ---------------- */
+  for (const b of SC.BOXES) {
+    const rows = Math.round((b.y1 - b.y0) / 1.3), im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.68, 0.68, 1, 7), std(0x9a7450, { flatShading: true }), rows * 2), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    const c = Math.cos(b.rot), sn = Math.sin(b.rot);
+    for (let i = 0; i < rows; i++) {
+      const y = b.y0 + 0.65 + i * 1.3;
+      // the long front (toward the tee) and the near end
+      q.setFromEuler(e.set(0, b.rot, Math.PI / 2)); M.compose(new THREE.Vector3(b.x + sn * (b.hd + 0.1), y, -b.d + c * (b.hd + 0.1)), q, new THREE.Vector3(1, b.hw * 2 + 0.8, 1)); im.setMatrixAt(i * 2, M);
+      q.setFromEuler(e.set(Math.PI / 2, b.rot, 0)); M.compose(new THREE.Vector3(b.x - c * (b.hw + 0.1), y, -b.d + sn * (b.hw + 0.1)), q, new THREE.Vector3(1, b.hd * 2 + 0.8, 1)); im.setMatrixAt(i * 2 + 1, M);
+    }
+    im.castShadow = true; im.receiveShadow = true; scene.add(im);
+  }
+
+  /* ---------------- dusk: fire light, glows, smoke, fireflies, first stars ---------------- */
+  const T = n => SC.TARGETS.find(t => t.name === n);
+  const fire = T('Campfire'), chim = T('Chimney'), smk = T('Smokehouse');
+  let fireLight = null;
+  if (fire) {
+    fireLight = new THREE.PointLight(0xff9a4a, 2.2, 80, 1.6); fireLight.position.set(fire.x, fire.y + 2, -fire.d + 3); scene.add(fireLight);
+    const h = halo(fire.x, fire.y + 0.5, -fire.d + 2, 16, 0xff9a4a, 0.5); ticks.push((clock) => { const f = 0.85 + 0.15 * Math.sin(clock * 9) * Math.sin(clock * 5.3); fireLight.intensity = 2.2 * f; h.material.opacity = 0.5 * f; });
+    smoke(fire.x, fire.y + 2.5, -fire.d, { n: 12, rise: 16, size: 7, op: 0.32, color: 0xcfc8d8 });
+  }
+  if (chim) smoke(chim.x, chim.y + 3, -chim.d - 1, { n: 12, rise: 20, size: 9, op: 0.36, color: 0xd6d0e0, drift: [1.6, 0] });
+  if (smk) smoke(smk.x + 2, smk.y + 5, -smk.d - 2, { n: 8, rise: 12, size: 6, op: 0.28, color: 0xcfc8d8 });
+  for (const n of ['Lantern', 'Left window', 'Right window', 'Screen door', 'Treehouse']) { const t = T(n); if (t) halo(t.x, t.y, -t.d + 1.5, Math.max(t.w, t.h) * 1.5, 0xffc070, 0.32); }
+  { // fireflies over the creek and the camp
+    const n = 70, pos = new Float32Array(n * 3), base = [], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    for (let i = 0; i < n; i++) base.push([(R() - 0.5) * 70, GY + 1 + R() * 7, -(14 + R() * 90), R() * 6.28]);
+    const P = new THREE.Points(g, new THREE.PointsMaterial({ map: softTex, color: 0xe8ff8a, size: 1.1, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); P.frustumCulled = false; scene.add(P);
+    ticks.push((clock) => { for (let i = 0; i < n; i++) { const b = base[i]; pos[i * 3] = b[0] + Math.sin(clock * 0.4 + b[3]) * 2.5; pos[i * 3 + 1] = b[1] + Math.sin(clock * 0.7 + b[3] * 2) * 1.2 + (Math.sin(clock * 1.3 + b[3] * 5) > 0.2 ? 0 : -500); pos[i * 3 + 2] = b[2] + Math.cos(clock * 0.3 + b[3]) * 2.5; } g.attributes.position.needsUpdate = true; });
+  }
+  { // the dusk sky: a dome inside the stage's sky, peach at the horizon through rose and violet to deep blue overhead
+    const g = new THREE.SphereGeometry(4200, 24, 14), P = g.attributes.position, col = new Float32Array(P.count * 3), c = new THREE.Color();
+    const stops = [[-0.2, 0xf2a878], [0.0, 0xf6b488], [0.07, 0xe89aa0], [0.18, 0xa884c0], [0.4, 0x5a62a8], [1, 0x283468]].map(([h, k]) => [h, new THREE.Color(k).convertSRGBToLinear()]);
+    for (let i = 0; i < P.count; i++) { const h = P.getY(i) / 4200; let k = 0; while (k < stops.length - 2 && h > stops[k + 1][0]) k++; c.copy(stops[k][1]).lerp(stops[k + 1][1], Math.min(1, Math.max(0, (h - stops[k][0]) / (stops[k + 1][0] - stops[k][0])))); col.set([c.r, c.g, c.b], i * 3); }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const dome = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false })); dome.renderOrder = 1; dome.frustumCulled = false; scene.add(dome);
+  }
+  { // the first stars, high up
+    const n = 160, pos = new Float32Array(n * 3), g = new THREE.BufferGeometry();
+    for (let i = 0; i < n; i++) { const a = (R() - 0.5) * 3.6, el = 0.42 + R() * 1.0, r = 3800; pos.set([Math.sin(a) * Math.cos(el) * r, Math.sin(el) * r, -Math.cos(a) * Math.cos(el) * r], i * 3); }
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const P = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xfff4e0, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0.75, fog: false, depthWrite: false })); P.frustumCulled = false; scene.add(P);
+  }
+  /* ---------------- life: geese heading home, deer at the water (scenery: no target on them) ---------------- */
+  flock(10, 44, -150, 60, 5, 0x2a2630, 0.07, 3.2);
+  critter('Buck', 24, GY, 44, 3.2); critter('Mountain goat', -30, 23.6, 78, 2.4, true);
 
   return { animate(clock, dt) { if (windHub) windHub.rotateZ(dt * 0.5); } };
 }

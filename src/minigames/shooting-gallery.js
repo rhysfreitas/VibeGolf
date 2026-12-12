@@ -11,6 +11,7 @@ import { createShotView } from '../world/shot-view.js';
 import { CLUBS } from './shape-it-logic.js';
 import { toolBall } from './aim.js';
 import * as GL from './gallery-logic.js';
+import { createGalleryAudio } from './gallery-audio.js';
 import * as PD from './play-data.js';
 
 const { DIFFICULTIES, CHALLENGES, SOLO_SHOTS, ROOM_SHOTS, TUNE_V, YD } = GL;
@@ -47,6 +48,7 @@ const kit = createKit({
   difficulties: DIFFICULTIES, challenges: CHALLENGES,
   summary: p => (G.mode === 'room' ? `${heldBy(p.idx)} targets held` : `${(G.hits[p.idx] || new Set()).size} targets hit`),
 });
+const audio = createGalleryAudio(() => kit.sfx.on, SC.ID);   // the scene's own sounds
 
 /* ===================== state ===================== */
 const G = { mode: 'solo', swings: 0, lay: null, aimI: 0, paid: [], race: null, hits: [], sets: [], found: [], shot: null, sol: null, solKey: '', players: [] };
@@ -139,7 +141,7 @@ function fireHit() {
     return;
   }
   const t = G.lay.targets[h.i];
-  world.hitTarget(h.i, { bull: h.bull });
+  world.hitTarget(h.i, { bull: h.bull }); audio.gag(t.gag);
   (G.hits[pi] = G.hits[pi] || new Set()).add(t.i); kit.statMax('targets', G.hits[pi].size);
   (G.sets[pi] = G.sets[pi] || new Set()).add(t.set); kit.statMax('sets', G.sets[pi].size);
   if (t.surprise || t.hidden) { (G.found[pi] = G.found[pi] || new Set()).add(t.i); kit.statMax('surprises', G.found[pi].size); }

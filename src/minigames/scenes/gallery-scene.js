@@ -11,6 +11,7 @@
 
 import { createStage, rng } from '../../world/stage.js';
 import { slabR, floorBelow, groundFor } from '../gallery-logic.js';
+import { propFor, buildProp } from './gallery-props.js';
 
 export function canvasTex(w, h, draw) {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h);
@@ -69,7 +70,8 @@ export function createGalleryScene(container, SC, opts) {
     const pos = [], cl = [];
     const ROCK = opts.rock.map(c => new THREE.Color(c));
     const c0 = new THREE.Color(), c1 = new THREE.Color();
-    const tri = (a, b, c, k) => { pos.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) cl.push(k.r, k.g, k.b); };
+    const tri = (a, b, c, k, kb = k, kc = k) => { pos.push(...a, ...b, ...c); cl.push(k.r, k.g, k.b, kb.r, kb.g, kb.b, kc.r, kc.g, kc.b); };
+    const cf = new THREE.Color(), TOP = opts.rockTop != null ? new THREE.Color(opts.rockTop).convertSRGBToLinear() : null;
     for (const s of SC.SLABS) {
       const N = s.p > 2 ? 24 : 13;
       const y0 = s.y0 <= GY ? GY - 1 : s.y0, n = Math.max(1, Math.round((s.y1 - y0) / 2.6)), h = (s.y1 - y0) / n, ph = R() * 6.283;
@@ -81,11 +83,12 @@ export function createGalleryScene(container, SC, opts) {
           lo.push([s.x + ox + x * f, ya, -(s.d + od + d * f)]); hi.push([s.x + ox + x * f * 0.93, yb, -(s.d + od + d * f * 0.93)]);
         }
         c0.copy(ROCK[(i + s.tone + (R() < 0.5 ? 1 : 0)) % ROCK.length]).multiplyScalar(0.92 + R() * 0.16).convertSRGBToLinear();
-        c1.copy(c0).multiplyScalar(1.06);
+        c1.copy(c0).multiplyScalar(1.06); cf.copy(c0).multiplyScalar(0.62);                 // a stone's foot sits in the shadow of the joint
+        if (TOP && (top || R() < 0.5)) c1.lerp(TOP, top ? 0.75 : 0.45);
         const mid = [s.x + ox, yb, -(s.d + od)];
         for (let j = 0; j < N; j++) {
           const j2 = (j + 1) % N;
-          tri(lo[j], lo[j2], hi[j], c0); tri(hi[j], lo[j2], hi[j2], c0);   // the stone's face
+          tri(lo[j], lo[j2], hi[j], cf, cf, c0); tri(hi[j], lo[j2], hi[j2], c0, cf, c0);   // the stone's face
           tri(mid, hi[j], hi[j2], c1);                                    // its top
         }
       }
@@ -97,7 +100,39 @@ export function createGalleryScene(container, SC, opts) {
 
 
   /* ---------------- the scene's own scenery ---------------- */
-  const own = opts.scenery({ THREE, scene, st, SC, GY, R, std, glow, shadowed, prop, beam, wood, darkWood, tin, canvasTex, far, groundAt, hides }) || {};
+  // shared bits of life for a scene's scenery: glows, smoke, water that moves, birds, a critter that isn't a target
+  const ticks = [];
+  const softTex = canvasTex(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,0.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
+  const halo = (x, y, z, size, color = 0xffc070, op = 0.8) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, color, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false })); sp.position.set(x, y, z); sp.scale.setScalar(size); scene.add(sp); return sp; };
+  // puffs that rise and drift from a point, over and over
+  const smoke = (x, y, z, { n = 14, rise = 9, drift = [1.2, 0], size = 5, color = 0xd8d2c8, op = 0.5, life = 6 } = {}) => {
+    const pos = new Float32Array(n * 3), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const P = new THREE.Points(g, new THREE.PointsMaterial({ map: softTex, color, size, transparent: true, opacity: op, depthWrite: false, sizeAttenuation: true })); P.frustumCulled = false; scene.add(P);
+    const ph = Array.from({ length: n }, (_, i) => i / n + R() * 0.05);
+    ticks.push((clock) => { for (let i = 0; i < n; i++) { const u = (clock / life + ph[i]) % 1; pos[i * 3] = x + drift[0] * u * rise * 0.4 + Math.sin(i * 7 + u * 5) * u * 1.2; pos[i * 3 + 1] = y + u * rise; pos[i * 3 + 2] = z + drift[1] * u * rise * 0.4 + Math.cos(i * 5 + u * 4) * u * 1.0; } g.attributes.position.needsUpdate = true; });
+    return P;
+  };
+  // water whose surface slides: a material to put on pools, ribbons and falls ({ fall: true } runs it downward)
+  const rippleTex = canvasTex(128, 128, (c, w, h) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); for (let i = 0; i < 70; i++) { c.strokeStyle = `rgba(${R() < 0.5 ? '255,255,255' : '90,130,170'},${0.2 + R() * 0.3})`; c.lineWidth = 1 + R() * 2; const y = R() * h, x = R() * w, l = 10 + R() * 30; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + l / 2, y + (R() - 0.5) * 6, x + l, y); c.stroke(); } });
+  const waterMat = (color, { fall = false, speed = 0.05, rep = 3 } = {}) => {
+    const tx = rippleTex.clone(); tx.needsUpdate = true; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(rep, rep); if (fall) tx.rotation = Math.PI / 2;
+    const m = fall ? new THREE.MeshLambertMaterial({ color, map: tx, side: THREE.DoubleSide, transparent: true, opacity: 0.92 }) : std(color, { map: tx, roughness: 0.3, envMapIntensity: 0.7 });
+    ticks.push((clock) => { tx.offset.set(fall ? clock * speed * 6 : clock * speed, fall ? 0 : clock * speed * 0.4); });
+    return m;
+  };
+  // a few birds wheeling round a point
+  const flock = (cx, cy, cz, r, n = 3, color = 0x2a2622, speed = 0.12, span = 2.6) => {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.3, -1, 0, -0.2, 0, 0, -0.1, 0, 0, 0.3, 0, 0, -0.1, 1, 0, -0.2], 3));
+    const m = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, fog: true });
+    for (let i = 0; i < n; i++) {
+      const b = new THREE.Mesh(g.clone(), m), ph = R() * 6.28, rr = r * (0.6 + R() * 0.5), hh = cy + (R() - 0.5) * r * 0.3, sp = speed * (0.8 + R() * 0.5) * (i % 2 ? 1 : -1); b.scale.setScalar(span); scene.add(b);
+      const P = b.geometry.attributes.position;
+      ticks.push((clock) => { const a = ph + clock * sp; b.position.set(cx + Math.cos(a) * rr, hh + Math.sin(clock * 0.3 + ph) * 2, cz + Math.sin(a) * rr * 0.7); b.rotation.y = -a + (sp > 0 ? 0 : Math.PI); const f = Math.sin(clock * 5 + ph) * 0.5; P.setY(1, f); P.setY(5, f); P.needsUpdate = true; });
+    }
+  };
+  // a target's prop used as plain scenery (no target painted in front of it): size in metres, facing the tee
+  const critter = (name, x, y, d, size, flip = false) => { const def = propFor(name); if (!def) return null; const pr = buildProp(def); pr.group.scale.set(flip ? -size : size, size, size); pr.group.position.set(x, y + size / 2, -d); pr.group.rotation.y = Math.atan2(-x, d); scene.add(pr.group); return pr; };
+  const own = opts.scenery({ THREE, scene, st, SC, GY, R, std, glow, shadowed, prop, beam, wood, darkWood, tin, canvasTex, far, groundAt, hides, halo, smoke, waterMat, flock, critter, ticks, softTex }) || {};
 
   /* ---------------- the booth: a timber frame round you (posts, beam, braces, lanterns, counters, plank deck) ---------------- */
   const B = SC.BOOTH, lanterns = [], mats = [];
@@ -122,6 +157,7 @@ export function createGalleryScene(container, SC, opts) {
       if (!real) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.46, B.beam.y0 - 2.5, 0.46), darkWood); p.position.set(px, (B.beam.y0 + 2.5) / 2, zf); g.add(p); }
       const kn = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.26, 0.26), darkWood); kn.position.set(px - sx * 0.55, B.beam.y0 - 0.5, zf); kn.rotation.z = sx * 0.8; g.add(kn);
       const l = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), glow(0xffd27a)); l.position.set(px - sx * 1.0, B.beam.y0 - 0.95, zf); g.add(l); lanterns.push(l);
+      if (opts.night) ticks.push(((hl) => (clock) => { hl.material.opacity = 0.55 + 0.1 * Math.sin(clock * 6 + sx); })(halo(px - sx * 1.0, B.beam.y0 - 0.95, zf + 0.05, 2.6, 0xffb860, 0.6)));
       const h = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.55, 0.04), std(0x222222)); h.position.set(px - sx * 1.0, B.beam.y0 - 0.5, zf); g.add(h);
     }
     // the back wall, side counters and rails
@@ -138,19 +174,23 @@ export function createGalleryScene(container, SC, opts) {
   }
 
 
-  /* ---------------- the targets: see-through plates facing the tee, each with its glowing dot ---------------- */
-  // As in the grey-box: a plate is a faint pane with a dark outline, so the camp shows through the crowd of them; the
-  // dot is the bright thing. (The art pass turns each into its prop or critter; the plate stays the hit shape.)
+  /* ---------------- the targets: a chunky prop or critter, and the target painted on the air in front of it ---------------- */
+  // Art pass 1 (Rhys: chunky 3D objects, "but we should make it clear that there is a target associated with it",
+  // and big enough to hit): each target is its prop (gallery-props.js) standing in its plate, and in front of it the
+  // target itself: a white outline round everything that counts as a hit, and a red and white bullseye round the
+  // glowing dot, which is the middle that pays double. The outline and rings don't hide the prop behind them.
   const plates = [], dotMat = () => new THREE.MeshBasicMaterial({ color: 0x2fe04a, toneMapped: false, transparent: true, opacity: 0.95, fog: false, depthWrite: false });
   const plateTex = star => canvasTex(256, 200, (g) => {
-    g.fillStyle = 'rgba(255,250,236,0.30)'; g.strokeStyle = 'rgba(30,26,24,0.85)'; g.lineWidth = 7;
-    g.beginPath(); g.moveTo(46, 6); g.arcTo(250, 6, 250, 194, 40); g.arcTo(250, 194, 6, 194, 40); g.arcTo(6, 194, 6, 6, 40); g.arcTo(6, 6, 250, 6, 40); g.closePath(); g.fill(); g.stroke();
-    g.strokeStyle = 'rgba(20,70,28,0.9)'; g.lineWidth = 6; g.beginPath(); g.arc(128, 100, 43, 0, 7); g.stroke();
-    g.strokeStyle = 'rgba(20,70,28,0.45)'; g.lineWidth = 4; g.beginPath(); g.arc(128, 100, 60, 0, 7); g.stroke();
-    if (star) { g.fillStyle = '#d6281f'; g.font = 'bold 54px sans-serif'; g.fillText('★', 192, 62); }
+    const box = () => { g.beginPath(); g.moveTo(40, 8); g.arcTo(248, 8, 248, 192, 30); g.arcTo(248, 192, 8, 192, 30); g.arcTo(8, 192, 8, 8, 30); g.arcTo(8, 8, 248, 8, 30); g.closePath(); };
+    g.fillStyle = 'rgba(255,255,255,0.07)'; box(); g.fill();
+    g.strokeStyle = 'rgba(20,16,14,0.45)'; g.lineWidth = 8; box(); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 4; box(); g.stroke();
+    g.setLineDash([14, 14]); g.strokeStyle = 'rgba(214,40,31,0.95)'; g.lineWidth = 4; box(); g.stroke(); g.setLineDash([]);
+    for (const [r, c, lw] of [[41, 'rgba(20,16,14,0.4)', 8], [41, 'rgba(214,40,31,0.9)', 5], [34, 'rgba(255,255,255,0.9)', 4]]) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.arc(128, 100, r, 0, 7); g.stroke(); }
+    if (star) { g.fillStyle = '#ffd54a'; g.strokeStyle = '#111'; g.lineWidth = 5; g.font = 'bold 50px sans-serif'; g.strokeText('★', 196, 60); g.fillText('★', 196, 60); }
   });
   const paneMat = star => new THREE.MeshBasicMaterial({ map: plateTex(star), transparent: true, fog: false, depthWrite: false, toneMapped: false });
-  const pane = paneMat(false), paneStar = paneMat(true), paneShy = new THREE.MeshBasicMaterial({ color: 0x282420, transparent: true, opacity: 0.35, fog: false, depthWrite: false });
+  const pane = paneMat(false), paneStar = paneMat(true), paneShy = new THREE.MeshBasicMaterial({ color: 0x282420, transparent: true, opacity: 0.0, fog: false, depthWrite: false });
   for (const t of SC.TARGETS) {
     const g = new THREE.Group(), face = new THREE.Group(); g.add(face);
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), t.hidden ? paneShy : t.surprise ? paneStar : pane);   // the pane is what a tap picks
@@ -160,10 +200,19 @@ export function createGalleryScene(container, SC, opts) {
     else { // the shy one: no dot, just two eyes in the dark
       eyes = new THREE.Group(); for (const x of [-0.17, 0.17]) { const e = new THREE.Mesh(new THREE.CircleGeometry(0.08, 16), glow(0xf2c230)); e.position.set(x, 0.0, 0.2); eyes.add(e); } face.add(eyes);
     }
+    const def = t.hidden ? null : propFor(t.name), prop = def ? buildProp(def) : null;      // the prop stands just behind the target
+    if (prop) face.add(prop.group);
     const mark = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, toneMapped: false })); mark.visible = false; g.add(mark);
     g.rotation.y = Math.atan2(-t.x, t.d);   // face the tee
     scene.add(g);
-    plates.push({ t, g, face, plate, dot, eyes, mark, anim: null, owner: null });
+    plates.push({ t, g, face, plate, dot, eyes, mark, prop, anim: null, owner: null, fx: fxOf(t.says) });
+  }
+
+  // what flies off a target when it's hit, from what its gag says
+  function fxOf(says = '') {
+    const w = says.toLowerCase();
+    return /splash|water|creek|suds|flood|leak|spring|pond|overflow/.test(w) ? 0x9fd4ff : /smoke|steam|soot|puff|dust|flour/.test(w) ? 0xd8d2c8 : /spark|fire|flare|flame|fuse|blow|bang/.test(w) ? 0xffa23a
+      : /feather|crow|flap|wing|hoot|squawk|hawk|vulture|rooster|owl|eagle/.test(w) ? 0xf2efe6 : /coin|gold|nugget|ore|star|safe/.test(w) ? 0xffd54a : /leaf|leaves|acorn|pinecone|hay|straw/.test(w) ? 0xc9b060 : 0xffe0a0;
   }
 
   // the aim marker: a chevron bobbing over the target you're aiming at
@@ -176,7 +225,8 @@ export function createGalleryScene(container, SC, opts) {
       const P = plates[k];
       P.g.position.set(t.x, 0, t.z);
       P.face.position.y = t.y; P.plate.scale.set(t.w, t.h, 1);
-      if (P.dot) P.dot.scale.setScalar(t.bullR);
+      if (P.dot) P.dot.scale.setScalar(t.bullR * 0.3);
+      if (P.prop) P.prop.group.scale.set(t.w * 0.94, t.h * 0.94, Math.min(t.w, t.h) * 0.85);
       if (P.eyes) P.eyes.scale.setScalar(Math.min(t.w, t.h));
       P.mark.position.y = t.y + t.h / 2 + 1.6; P.mark.scale.setScalar(Math.max(2.2, Math.hypot(t.x, t.z) / 40));
     });
@@ -187,9 +237,9 @@ export function createGalleryScene(container, SC, opts) {
   function hitTarget(i, { bull = false } = {}) {
     const P = plates[i]; if (!P) return;
     P.anim = { kind: P.t.gag, t: 0, len: GAG_LEN[P.t.gag] || 1.4, bull };
-    burst([P.t.x, P.face.position.y, -P.t.d + 0.4], bull ? 0x7dff8a : 0xffe0a0, bull ? 90 : 50);
+    burst([P.t.x, P.face.position.y, -P.t.d + 0.4], bull ? 0x7dff8a : P.fx, bull ? 110 : 70);
   }
-  function wake(i, delay = 0) { const P = plates[i]; if (P && !P.anim) P.anim = { kind: 'pop', t: -delay, len: 1.2 }; }
+  function wake(i, delay = 0) { const P = plates[i]; if (P && !P.anim) P.anim = { kind: 'pop', t: -delay, len: 1.2, whole: true }; }
   let flash = 0;
   function surprise(name) {
     const s = SC.SURPRISES[name]; if (!s) return;
@@ -246,22 +296,32 @@ export function createGalleryScene(container, SC, opts) {
       flash = Math.max(0, flash - dt);
       lanterns.forEach((l, k) => l.material.color.setRGB(1, 0.82, 0.48).multiplyScalar(flash > 0 ? (Math.floor(clock * 8 + k) % 2 ? 2 : 0.6) : 1 + 0.08 * Math.sin(clock * 7 + k * 2)));
       if (own.animate) own.animate(clock, dt);
+      for (const f of ticks) f(clock, dt);
       for (const P of plates) {
         // the dot breathes, so it reads as lit from far off
         if (P.dot) P.dot.material.opacity = 0.8 + 0.2 * Math.sin(clock * 2.4 + P.t.i);
-        const A = P.anim, f = P.face;
-        f.position.x = 0; f.rotation.set(0, 0, 0);
+        const A = P.anim, f = P.face, pg = P.prop ? P.prop.group : f, mv = P.prop ? P.prop.movers : [];
+        f.position.x = 0; f.rotation.set(0, 0, 0); pg.position.set(0, 0, 0); pg.rotation.set(0, 0, 0);
+        for (const m of mv) { m.g.rotation.set(0, 0, 0); m.g.position.set(m.home[0], m.home[1], m.home[2]); }
         if (P.dot) P.dot.position.set(0, 0, 0.2);
         if (!A) continue;
         A.t += dt; if (A.t < 0) continue;
-        const u = Math.min(1, A.t / A.len), e = Math.sin(u * Math.PI), h = lay ? lay.targets[P.t.i].h : P.t.h, w = lay ? lay.targets[P.t.i].w : P.t.w;
-        if (A.kind === 'pop') f.position.y = (lay ? lay.targets[P.t.i].y : P.t.y) + e * h * 0.5;
-        else if (A.kind === 'spin') f.rotation.y = u * Math.PI * 2;
-        else if (A.kind === 'flip') f.rotation.x = -Math.min(1, Math.sin(u * Math.PI) * 1.6) * Math.PI / 2;
-        else if (A.kind === 'swing') f.rotation.y = Math.sin(u * Math.PI * 3) * (1 - u) * 1.1;
-        else if (A.kind === 'rock') f.rotation.z = Math.sin(u * Math.PI * 4) * (1 - u) * 0.35;
-        else f.position.x = Math.sin(A.t * 55) * (1 - u) * w * 0.04;
-        if (u >= 1) { P.anim = null; f.position.y = lay ? lay.targets[P.t.i].y : P.t.y; }
+        const T0 = lay ? lay.targets[P.t.i] : P.t, u = Math.min(1, A.t / A.len), e = Math.sin(u * Math.PI), h = T0.h, w = T0.w;
+        const open = Math.min(1, e * 1.5), wob = Math.sin(u * Math.PI * 5) * (1 - u);
+        if (mv.length && !A.whole) {
+          // the prop's own moving part plays the gag: a lid or door opens and shuts, a wheel spins, a critter pops up
+          for (const m of mv) {
+            if (m.ax === 'up') m.g.position.y = m.home[1] + (A.kind === 'shake' || A.kind === 'rock' ? Math.abs(wob) * m.k * 0.5 : open * m.k);
+            else m.g.rotation[m.ax] = A.kind === 'spin' ? u * Math.PI * 4 * Math.sign(m.k) : A.kind === 'swing' || A.kind === 'rock' || A.kind === 'shake' ? wob * m.k * (A.kind === 'swing' ? 0.9 : 0.6) : open * m.k;
+          }
+          pg.position.x = Math.sin(A.t * 50) * (1 - u) * w * 0.012;      // and the whole thing shivers from the hit
+        } else if (A.kind === 'pop') pg.position.y = e * h * 0.4;
+        else if (A.kind === 'spin') pg.rotation.y = u * Math.PI * 2;
+        else if (A.kind === 'flip') pg.rotation.x = -Math.min(1, e * 1.6) * 0.9;
+        else if (A.kind === 'swing') pg.rotation.z = Math.sin(u * Math.PI * 3) * (1 - u) * 0.5;
+        else if (A.kind === 'rock') pg.rotation.z = Math.sin(u * Math.PI * 4) * (1 - u) * 0.3;
+        else pg.position.x = Math.sin(A.t * 55) * (1 - u) * w * 0.04;
+        if (u >= 1) P.anim = null;
       }
       if (aimI >= 0 && lay) { const t = lay.targets[aimI], k = Math.max(1, Math.hypot(t.x, t.z) / 45); aimMark.scale.setScalar(k); aimMark.position.set(t.x, t.y + t.h / 2 + 1.2 * k + Math.sin(clock * 4) * 0.3 * k, t.z); aimMark.rotation.y = clock * 1.5; }
       for (let k = bursts.length - 1; k >= 0; k--) {
