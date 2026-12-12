@@ -177,6 +177,20 @@ const RECIPES = {
       canL: { pos: [A.x - 12, 3, A.z + 20], look: [A.x + 2, 5.5, A.z - 1], fov: 52 },
     }),
   },
+  // Shooting Gallery: a pitching wedge into the raccoon on the bluff's fourth ledge, the plate popping in a shower of
+  // sparks, from beside the bluff with the cabin's plates beyond (or from inside the booth past its post and beam)
+  'shooting-gallery': {
+    fire: pg => pg.evaluate(() => {
+      __sg.pickTarget(__sg.G.lay.targets.findIndex(t => t.name === 'Raccoon')); __advance(0.1);
+      document.querySelector('.st-ideal')?.click(); const t = __sg.T(), h = __sg.G.shot.hit;
+      return { x: t.x, y: t.y, z: t.z, t: h ? h.t : 3 };
+    }),
+    times: A => [A.t + 0.25, A.t - 0.12],
+    poses: A => ({
+      ledge: { pos: [A.x + 14, A.y + 2, A.z + 26], look: [A.x, A.y, A.z], fov: 50 },
+      booth: { pos: [-1.6, 2.4, 2.6], look: [A.x * 0.55, A.y * 0.55, A.z * 0.8], fov: 56 },
+    }),
+  },
   // Wedge Ladder: the lob wedge coming down into a zone on the runway at sunrise
   'wedge-ladder': {
     times: [3.77, 3.45],

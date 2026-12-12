@@ -16,6 +16,9 @@ import * as BL from '../src/minigames/bowling-logic.js';
 import * as WL from '../src/minigames/wedge-logic.js';
 import * as H from '../src/minigames/horse-logic.js';
 import * as CB from '../src/minigames/carnival-logic.js';
+import * as GL from '../src/minigames/gallery-logic.js';
+import * as GS from '../src/minigames/gallery/backwoods.js';
+import { toolBall } from '../src/minigames/aim.js';
 import * as IH from '../src/minigames/island-logic.js';
 import { TARGETS, MIN_FAIR } from '../src/minigames/targets.js';
 import { createPlayLog, hazardOf } from '../src/course/play-log.js';
@@ -214,6 +217,16 @@ test('Wedge Ladder, Golf HORSE, Carnival Booth, Island Hopper, the zombie games:
   const c2 = PD.carnival({ row: 'bell', rowYd: CB.ROWS.bell.yd, aim, hit: fh2.hit, near: fh2.near, pts: r2.pts });
   checkRecord('carnival-booth', c2); assert.ok(!c2.outcome.onTarget);
 
+  { // the Shooting Gallery: the Ideal swing at the windmill wheel, then the same swing far too soft
+    const lay = GL.layout(GS, GL.DIFFICULTIES[1]), t = lay.targets.find(q => q.name === 'Windmill wheel'), gsim = b => simulate(b, { groundAt: GL.groundFor(GS), flightOnly: true });
+    const sol = GL.solveClear(gsim, SI.CLUBS, t, lay, GS, { toolBall }), r = gsim(sol.ball), fh = GL.findHit(r.pts, lay, GS), names = lay.targets.map(q => q.name);
+    const g = PD.gallery({ target: t, hit: fh.hit, near: fh.near, pts: r.pts, scene: 'backwoods', mode: 'solo', names });
+    checkRecord('shooting-gallery', g); assert.equal(g.outcome.onTarget, true); assert.equal(g.outcome.what, 'Windmill wheel');
+    const r2 = gsim({ ...sol.ball, Speed: sol.ball.Speed * 0.6 }), fh2 = GL.findHit(r2.pts, lay, GS);
+    const g2 = PD.gallery({ target: t, hit: fh2.hit, near: fh2.near, pts: r2.pts, scene: 'backwoods', mode: 'room', claim: null, names });
+    checkRecord('shooting-gallery', g2); assert.ok(!g2.outcome.onTarget); assert.ok(g2.outcome.reason);
+  }
+
   const idf = IH.DIFFICULTIES[1], from = IH.startIsland(idf), opts = IH.makeOptions(from, 0, idf, () => 0.5), target = opts[0];
   const fromPt = { x: from.x, y: from.y, z: from.z }, fake = [{ t: 0, phase: 'flight', p: [0, 0, 0] }, { t: 1, phase: 'flight', p: [target.x - from.x, target.y - from.y, target.z - from.z] }];
   const res = IH.resolveHop(fake, 'rest', fromPt, from, opts), isl = PD.island({ target, from: fromPt, res, land: { x: target.x, z: target.z }, padRm: IH.padRadius(target), options: opts.length });
@@ -228,7 +241,7 @@ test('Wedge Ladder, Golf HORSE, Carnival Booth, Island Hopper, the zombie games:
 });
 
 test('every game\'s logic file has a tuning version', async () => {
-  for (const f of ['shape-it-logic', 'bowling-logic', 'wedge-logic', 'horse-logic', 'carnival-logic', 'island-logic', 'zombie-logic']) assert.ok(Number.isInteger((await import(`../src/minigames/${f}.js`)).TUNE_V), f);
+  for (const f of ['shape-it-logic', 'bowling-logic', 'wedge-logic', 'horse-logic', 'carnival-logic', 'gallery-logic', 'island-logic', 'zombie-logic']) assert.ok(Number.isInteger((await import(`../src/minigames/${f}.js`)).TUNE_V), f);
   assert.ok(Number.isInteger((await import('../src/zombies/zombies-logic.js')).TUNE_V));
 });
 

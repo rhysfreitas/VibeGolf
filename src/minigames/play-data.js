@@ -14,6 +14,7 @@ export const REASONS = {
   'wedge-ladder': ['short', 'long', 'left', 'right'],
   horse: ['short', 'long', 'left', 'right', 'shape', 'height'],
   'carnival-booth': ['short', 'left', 'right', 'high', 'low', 'wall'],
+  'shooting-gallery': ['short', 'left', 'right', 'high', 'low', 'rock', 'other-target'],
   'island-hopper': ['short', 'long', 'left', 'right', 'rolled-off', 'stayed', 'other-island'],
   'zombie-siege': ['short', 'long', 'left', 'right', 'no-target'],
   zombies: ['short', 'long', 'left', 'right', 'no-target'],
@@ -129,6 +130,33 @@ export function carnival({ row, rowYd, aim, hit, near, pts }) {
     ask: { target: row, yd: rowYd, aim: aim ? { right: yd(aim.x), heightFt: r1(aim.y / FT) } : null },
     outcome: { hit: !!fell, what: fell, onTarget: !!hit && hit.kind === row, perfect: !!(hit && hit.perfect), atShelf: off,
       near: near && near.kind ? { target: near.kind, yd: r1(near.yd) } : null, reason },
+  };
+}
+
+// ---------- Shooting Gallery ----------
+// target: the plate aimed at (gallery-logic.js layout(), with its frame n, r); hit: findHit's hit or null; near;
+// pts: the flight; scene: the scene's id; mode: 'solo' | 'room'; claim: raceHit's result in a race (or null)
+export function gallery({ target, hit, near, pts, scene, mode, claim = null, names = [] }) {
+  // where the flight crossed the aimed plate's plane, front to back, while in the air
+  let c = null;
+  if (target) for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i]; if (a.phase && a.phase !== 'flight') break;
+    const sa = (a.p[0] - target.x) * target.n[0] + (a.p[2] - target.z) * target.n[2], sb = (b.p[0] - target.x) * target.n[0] + (b.p[2] - target.z) * target.n[2];
+    if (sa > 0 && sb <= 0) { const f = sa / (sa - sb), q = j => a.p[j] + (b.p[j] - a.p[j]) * f; c = { right: (q(0) - target.x) * target.r[0] + (q(2) - target.z) * target.r[2], high: q(1) - target.y }; break; }
+  }
+  const tgt = hit && hit.kind === 'target', onTarget = !!(tgt && target && hit.i === target.i);
+  let reason = null;
+  if (!onTarget) {
+    if (tgt) reason = 'other-target';
+    else if (hit && hit.kind === 'solid' && hit.what !== 'ground') reason = 'rock';
+    else if (!c) reason = 'short';
+    else reason = Math.abs(c.right) >= Math.abs(c.high) ? (c.right > 0 ? 'right' : 'left') : c.high > 0 ? 'high' : 'low';
+  }
+  return {
+    ask: { scene, mode, target: target ? target.name : null, set: target ? target.set : null, yd: target ? r1(Math.hypot(target.x, target.z) / YD) : null,
+      heightFt: target ? r1(target.y / FT) : null, sizeYd: target ? { w: yd(target.w), h: yd(target.h) } : null },
+    outcome: { hit: !!tgt, onTarget, what: tgt ? (names[hit.i] || hit.i) : null, bull: !!(tgt && hit.bull), stoppedBy: hit && hit.kind === 'solid' ? hit.what : null,
+      atPlate: c ? { right: yd(c.right), high: yd(c.high) } : null, near: near ? { target: names[near.i] || near.i, yd: r1(near.yd) } : null, claim, reason },
   };
 }
 

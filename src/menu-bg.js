@@ -14,7 +14,7 @@ export const COURSES = ['aerie', 'redmesa', 'hollowmere', 'reclaim', 'rimeholm',
   'buriedkingdom', 'wreckersreach', 'eldergrove', 'cloudrest', 'emeraldbay'];
 export const PRACTICE = ['practice', 'practice-air-west', 'practice-air-east', 'practice-range', 'practice-drills',
   'practice-putting-course', 'practice-short-game', 'practice-swing-lab'];
-export const GAMES = ['zombies', 'shape-it', 'zombie-siege', 'island-hopper', 'horse', 'carnival-booth', 'wedge-ladder', 'golf-bowling'];
+export const GAMES = ['zombies', 'shape-it', 'zombie-siege', 'island-hopper', 'horse', 'shooting-gallery', 'carnival-booth', 'wedge-ladder', 'golf-bowling'];
 const bg = n => `assets/bg/${n}.jpg`;
 const ALL = [...PRACTICE.map(bg), ...COURSES.map(c => bg('course-' + c)), ...GAMES.map(g => bg('game-' + g))];
 export const SETS = {

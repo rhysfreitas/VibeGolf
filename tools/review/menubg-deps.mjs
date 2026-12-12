@@ -5,7 +5,7 @@
 //
 // A picture's stamp hashes the files that draw it and the view it's taken from:
 //   course-<id>   the course's module (as main.js loads it), its world drawer(s) by theme, and its tile pick (thumbs.mjs)
-//   game-<id>     the game's module (as <id>.html loads it) and the scene it imports
+//   game-<id>     the game's module (as <id>.html loads it), the scene it imports and any scene data (gallery/*.js)
 //   practice-*    practice-ground.js and the modules it imports (bar stage.js), and the shot's pose in range.mjs
 //   my-game       the same, with its pose
 // main.js and the shared stage.js are left out: they change for everything, nearly every day. An art change made only
@@ -74,7 +74,9 @@ export function deps(name) {
     if (own) return { files: fs.readdirSync(path.join(REPO, own[1])).filter(f => f.endsWith('.js')).sort().map(f => own[1] + '/' + f), view: 'wide' };
     const mod = read(html).match(/src="(src\/minigames\/[\w-]+\.js)"/)[1];
     const scene = (read(mod).match(/scenes\/([\w-]+\.js)/) || [])[1];
-    return { files: [mod, ...(scene ? ['src/minigames/scenes/' + scene] : [])], view: 'wide' };
+    // a game whose scenes are data (the Shooting Gallery: src/minigames/gallery/<scene>.js) is drawn from that data too
+    const data = [...read(mod).matchAll(/from '\.\/(gallery\/[\w-]+\.js)'/g)].map(x => 'src/minigames/' + x[1]);
+    return { files: [mod, ...(scene ? ['src/minigames/scenes/' + scene] : []), ...data], view: 'wide' };
   }
   const shot = name === 'my-game' ? MYGAME_SHOT : (PRACTICE_SHOTS[name] || [])[0];
   if (!shot) return null;

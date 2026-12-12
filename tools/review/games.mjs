@@ -2,7 +2,7 @@
 // a wide view (the camera pulled back and up from where it stands), the ball in flight after an Ideal shot,
 // and the payoff a few seconds later. No server needed (served straight from the repo, like page.mjs).
 //   node tools/review/games.mjs [game ...] [--only=play,clean,wide,flight,land] [--tag=after] [--w=844 --h=390] [--noaim] (only the 3D view, no aim line: menu backgrounds)
-// Games: shape-it zombie-siege island-hopper horse carnival-booth wedge-ladder golf-bowling (default: all).
+// Games: zombies shape-it zombie-siege island-hopper horse shooting-gallery carnival-booth wedge-ladder golf-bowling (default: all).
 // Writes tools/review/out/game_<game>_<view>[_tag].png; sheet.py --files makes a contact sheet of them.
 import { createRequire } from 'module';
 import fs from 'fs';
@@ -10,7 +10,7 @@ import path from 'path';
 import { REPO, OUT } from './page.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-export const GAMES = ['zombies', 'shape-it', 'zombie-siege', 'island-hopper', 'horse', 'carnival-booth', 'wedge-ladder', 'golf-bowling'];
+export const GAMES = ['zombies', 'shape-it', 'zombie-siege', 'island-hopper', 'horse', 'shooting-gallery', 'carnival-booth', 'wedge-ladder', 'golf-bowling'];
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const CLEAN = '.mg-tl,.mg-tr,.mg-play,.mg-result,.mg-splash,.mg-board,.st,#rotate,.mg-rotate{visibility:hidden!important}';

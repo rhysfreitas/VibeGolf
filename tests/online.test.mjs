@@ -30,9 +30,9 @@ test('catalog: every mini game on the menu, with its kit id and difficulties', a
   const pages = [...read('games.html').matchAll(/href="([a-z-]+\.html)"/g)].map(m => m[1]);
   assert.deepEqual(GAMES.map(g => g.page).sort(), [...new Set(pages)].sort());
   const logic = { 'golf-bowling': 'minigames/bowling-logic.js', horse: 'minigames/horse-logic.js', 'shape-it': 'minigames/shape-it-logic.js', 'island-hopper': 'minigames/island-logic.js',
-    'wedge-ladder': 'minigames/wedge-logic.js', 'carnival-booth': 'minigames/carnival-logic.js', 'zombie-siege': 'minigames/zombie-logic.js', zombies: 'zombies/zombies-logic.js' };
+    'wedge-ladder': 'minigames/wedge-logic.js', 'carnival-booth': 'minigames/carnival-logic.js', 'shooting-gallery': 'minigames/gallery-logic.js', 'zombie-siege': 'minigames/zombie-logic.js', zombies: 'zombies/zombies-logic.js' };
   const kits = { 'golf-bowling': 'minigames/golf-bowling.js', horse: 'minigames/horse.js', 'shape-it': 'minigames/shape-it.js', 'island-hopper': 'minigames/island-hopper.js',
-    'wedge-ladder': 'minigames/wedge-ladder.js', 'carnival-booth': 'minigames/carnival.js', 'zombie-siege': 'minigames/zombie-siege.js', zombies: 'zombies/main.js' };
+    'wedge-ladder': 'minigames/wedge-ladder.js', 'carnival-booth': 'minigames/carnival.js', 'shooting-gallery': 'minigames/shooting-gallery.js', 'zombie-siege': 'minigames/zombie-siege.js', zombies: 'zombies/main.js' };
   for (const g of GAMES) {
     assert.match(read(`src/${kits[g.id]}`), new RegExp(`id: '${g.id}', title: '${g.title}'`), g.id);
     const { DIFFICULTIES } = await import(`../src/${logic[g.id]}`);

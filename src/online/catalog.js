@@ -23,7 +23,7 @@ const ZOMB = [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard'], ['nightm
 export const GAMES = [
   ['zombies', 'Golf Zombies', 'zombies.html', ZOMB], ['shape-it', 'Shape It', 'shape-it.html', STD], ['golf-bowling', 'Golf Bowling', 'golf-bowling.html', STD],
   ['horse', 'Golf HORSE', 'horse.html', STD], ['island-hopper', 'Island Hopper', 'island-hopper.html', STD], ['wedge-ladder', 'Wedge Ladder', 'wedge-ladder.html', STD],
-  ['carnival-booth', 'Carnival Booth', 'carnival-booth.html', STD], ['zombie-siege', 'Zombie Siege', 'zombie-siege.html', ZOMB],
+  ['shooting-gallery', 'Shooting Gallery', 'shooting-gallery.html', STD], ['carnival-booth', 'Carnival Booth', 'carnival-booth.html', STD], ['zombie-siege', 'Zombie Siege', 'zombie-siege.html', ZOMB],
 ].map(([id, title, page, diffs]) => ({ id, title, page, difficulties: diffs.map(([id, label]) => ({ id, label })) }));
 
 export const courseById = id => COURSES.find(c => c.id === id) || null;

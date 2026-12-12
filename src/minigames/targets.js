@@ -16,10 +16,10 @@ export const TARGETS = {
     from: 'The simulated amateur at the suggested club, hitting a draw' },
   'wedge-ladder': { metric: 'round-top', label: 'Reaches the top rung', levels: { amateur: 1 / 3 },
     from: 'Tuned so Amateur reaches the top about a third of the time; Beginner generous' },
-  horse: null, 'carnival-booth': null, 'island-hopper': null, 'zombie-siege': null, zombies: null,
+  horse: null, 'carnival-booth': null, 'shooting-gallery': null, 'island-hopper': null, 'zombie-siege': null, zombies: null,
 };
 export const GAME_NAMES = { 'shape-it': 'Shape It', 'golf-bowling': 'Golf Bowling', 'wedge-ladder': 'Wedge Ladder', horse: 'Golf HORSE',
-  'carnival-booth': 'Carnival Booth', 'island-hopper': 'Island Hopper', 'zombie-siege': 'Zombie Siege', zombies: 'Golf Zombies' };
+  'carnival-booth': 'Carnival Booth', 'shooting-gallery': 'Shooting Gallery', 'island-hopper': 'Island Hopper', 'zombie-siege': 'Zombie Siege', zombies: 'Golf Zombies' };
 export const MIN_FAIR = 30;   // under this many fair swings a game and level shows "not enough data yet"
 
 // the table for docs/MINIGAMES.md

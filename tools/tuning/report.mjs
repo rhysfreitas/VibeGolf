@@ -71,6 +71,7 @@ function gameDetail(game, S) {
   if (game === 'wedge-ladder') return { carryErrorMean: r2(mean(S.map(s => o(s).long))), carryErrorSd: r2(sd(S.map(s => o(s).long))), byRung: Object.fromEntries([...group(S, s => a(s).yd)].map(([k, v]) => [k, { n: v.length, hit: r2(share(v, s => o(s).hit)), longMean: r2(mean(v.map(s => o(s).long))) }])) };
   if (game === 'horse') return { byRing: Object.fromEntries([...group(S, s => a(s).yd)].map(([k, v]) => [k, { n: v.length, made: r2(share(v, s => o(s).hit)), inRing: r2(share(v, s => o(s).inRing)) }])), shapeOk: r2(share(S.filter(s => a(s).shape !== 'any'), s => o(s).shapeOk)), heightOk: r2(share(S.filter(s => a(s).height !== 'any'), s => o(s).heightOk)) };
   if (game === 'carnival-booth') return { byTarget: Object.fromEntries([...group(S, s => a(s).target)].map(([k, v]) => [k, { n: v.length, onTarget: r2(share(v, s => o(s).onTarget)), any: r2(share(v, s => o(s).hit)) }])) };
+  if (game === 'shooting-gallery') return { bySet: Object.fromEntries([...group(S, s => a(s).set)].map(([k, v]) => [k, { n: v.length, onTarget: r2(share(v, s => o(s).onTarget)), any: r2(share(v, s => o(s).hit)), dot: r2(share(v, s => o(s).bull)), rock: r2(share(v, s => o(s).reason === 'rock')) }])), reasons: count(S, s => o(s).reason) };
   if (game === 'island-hopper') return { byBand: Object.fromEntries([...group(S, s => a(s).band)].map(([k, v]) => [k, { n: v.length, onTarget: r2(share(v, s => o(s).onTarget)), pad: r2(share(v, s => o(s).pad)), rolledOff: r2(share(v, s => o(s).result === 'rolled-off')) }])) };
   return { killsMean: r2(mean(S.map(s => o(s).kills))), missYdMean: r2(mean(S.filter(s => !o(s).hit).map(s => o(s).missYd))), threatYdMean: r2(mean(S.map(s => a(s).threatYd))), secondsBetween: r2(mean(S.map(s => a(s).sinceLast))) };
 }
@@ -129,7 +130,7 @@ export function coursesReport({ shots, rounds }) {
 
 // ---------- builds → commits ----------
 const GAME_PAGES = { 'shape-it': ['shape-it.html', 'src/minigames/shape-it-logic.js'], 'golf-bowling': ['golf-bowling.html', 'src/minigames/bowling-logic.js'], 'wedge-ladder': ['wedge-ladder.html', 'src/minigames/wedge-logic.js'],
-  horse: ['horse.html', 'src/minigames/horse-logic.js'], 'carnival-booth': ['carnival-booth.html', 'src/minigames/carnival-logic.js'], 'island-hopper': ['island-hopper.html', 'src/minigames/island-logic.js'],
+  horse: ['horse.html', 'src/minigames/horse-logic.js'], 'carnival-booth': ['carnival-booth.html', 'src/minigames/carnival-logic.js'], 'shooting-gallery': ['shooting-gallery.html', 'src/minigames/gallery-logic.js'], 'island-hopper': ['island-hopper.html', 'src/minigames/island-logic.js'],
   'zombie-siege': ['zombie-siege.html', 'src/minigames/zombie-logic.js'], zombies: ['zombies.html', 'src/zombies/zombies-logic.js'] };
 const git = (...a) => { try { return execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', maxBuffer: 256 << 20, stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { return null; } };
 // the files a page hashes for its build fingerprint (src/recorder.js addBuildFiles), at a commit

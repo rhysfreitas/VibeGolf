@@ -1,0 +1,152 @@
+// The Shooting Gallery's rules (src/minigames/gallery-logic.js) and its first scene, the Backwoods camp
+// (src/minigames/gallery/backwoods.js). claude/brief-shooting-gallery.md, "Checks".
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { simulate } from '../src/physics.js';
+import { toolBall } from '../src/minigames/aim.js';
+import { CLUBS } from '../src/minigames/shape-it-logic.js';
+import * as G from '../src/minigames/gallery-logic.js';
+import * as S from '../src/minigames/gallery/backwoods.js';
+
+const AM = G.DIFFICULTIES.find(d => d.id === 'amateur');
+const sim = b => simulate(b, { groundAt: G.groundFor(S), flightOnly: true });
+// a straight line of flight points from a to b (metres), for hand-made shots
+const line = (a, b, n = 200, dt = 0.01) => Array.from({ length: n + 1 }, (_, k) => ({ t: k * dt, phase: 'flight', p: a.map((v, j) => v + (b[j] - v) * k / n) }));
+const thru = (t, du = 0, dv = 0) => { // a line from the tee through a point on target t's plate (du, dv metres from its middle)
+  const q = [t.x + t.r[0] * du, t.y + dv, t.z + t.r[2] * du], L = Math.hypot(...q), far = q.map(v => v / L * (L + 8));
+  return line([0, 0.3, 0], far);
+};
+
+test('the camp: 48 targets on seven set pieces, five surprises and one hidden', () => {
+  assert.equal(S.TARGETS.length, 48);
+  assert.deepEqual([...new Set(S.TARGETS.map(t => t.set))].sort(), Object.keys(S.SETS).sort());
+  assert.equal(S.TARGETS.filter(t => t.surprise).length, 5);
+  assert.deepEqual(S.TARGETS.filter(t => t.hidden).map(t => t.name), ['The shy one']);
+  for (const t of S.TARGETS) assert.ok(t.points > 0 && t.w > 0 && t.h > 0 && t.d > 25 && t.d < 220, t.name);
+  for (const name of Object.keys(S.SURPRISES)) assert.ok(S.TARGETS.find(t => t.name === name && t.surprise), name);
+  // the far end keeps targets out near 200 yd with elevation (Rhys liked them)
+  assert.ok(S.TARGETS.some(t => t.d / G.YD > 200 && t.y > 15));
+});
+
+test('a plate is hit by the flight crossing it; the first plate crossed wins', () => {
+  const lay = G.layout(S, AM), T = lay.targets;
+  const frog = T.find(t => t.name === 'Bullfrog');
+  let r = G.findHit(thru(frog), lay, S);
+  assert.equal(r.hit.kind, 'target'); assert.equal(r.hit.i, frog.i); assert.ok(r.hit.bull);
+  r = G.findHit(thru(frog, frog.w / 2 + 0.4), lay, S);
+  assert.ok(!r.hit || r.hit.i !== frog.i);
+  // two hand-made plates one behind the other: the near one wins
+  const two = { ...S, TARGETS: [{ ...S.TARGETS[0], i: 0, x: 0, y: 2, d: 40 }, { ...S.TARGETS[1], i: 1, x: 0, y: 3, d: 60 }] };
+  const l2 = G.layout(two, AM);
+  r = G.findHit(line([0, 0.5, 0], [0, 4.2, -80]), l2, two);
+  assert.equal(r.hit.i, 0);
+  // and a flight that only meets the far one
+  r = G.findHit(line([0, 5, 0], [0, 3.1, -80]), l2, two);
+  assert.equal(r.hit.i, 1);
+});
+
+test('the dot is the middle of the plate at every difficulty', () => {
+  for (const d of G.DIFFICULTIES) {
+    const lay = G.layout(S, d);
+    for (const name of ['Mailbox', 'Black bear', 'Lookout bell']) {
+      const t = lay.targets.find(q => q.name === name);
+      assert.ok(Math.abs(t.bullR - G.BULL * (t.w + t.h) / 4) < 1e-9);
+      assert.ok(G.findHit(thru(t, 0, t.bullR * 0.8), lay, S).hit.bull, `${d.id} ${name} inside the dot`);
+      const edge = G.findHit(thru(t, 0, Math.min(t.h / 2 - 0.05, t.bullR * 1.3)), lay, S).hit;
+      assert.equal(edge.i, t.i); assert.ok(!edge.bull, `${d.id} ${name} outside the dot`);
+    }
+  }
+  // sizes scale with difficulty, from the plate's foot
+  const a = G.layout(S, AM).targets[8], b = G.layout(S, G.DIFFICULTIES[0]).targets[8];
+  assert.ok(Math.abs(b.w / a.w - 1.3) < 1e-9);
+  assert.ok(Math.abs((b.y - b.h / 2) - (a.y - a.h / 2)) < 1e-9);
+});
+
+test('rock, the cabin and the ground stop the ball and score nothing', () => {
+  const lay = G.layout(S, AM);
+  // a low line into the canyon wall, left
+  let r = G.findHit(line([0, 0.2, 0], [-70, 0, -40]), lay, S);
+  assert.equal(r.hit.kind, 'solid'); assert.equal(r.hit.what, 'rock');
+  // into the top of the cabin's wall, over the dinner triangle
+  r = G.findHit(line([0, 1, 0], [-22, 19.4, -124]), lay, S);
+  assert.equal(r.hit.kind, 'solid'); assert.equal(r.hit.what, 'cabin');
+  // a ball that dives off the front of the deck into the creek; one that never gets up hits the deck
+  r = G.findHit(line([0, 0.4, -2], [0, -6.5, -14]), lay, S);
+  assert.equal(r.hit.what, 'ground');
+  r = G.findHit(line([0, 0, 0], [0, -1, -3]), lay, S);
+  assert.equal(r.hit.what, 'deck');
+  // the ball drops to the floor under where it stopped
+  const into = line([0, 0.2, 0], [-70, 0, -40]), pts = G.dropAfter(into, G.findHit(into, lay, S).hit, S);
+  assert.equal(pts[pts.length - 1].p[1], S.GY);
+});
+
+test('the booth: a high lob clears the front beam, nothing low in front of the ball', () => {
+  const lay = G.layout(S, AM), B = S.BOOTH;
+  for (const vla of [40, 50, 58]) {
+    const r = sim({ Speed: 60, VLA: vla, HLA: 0, TotalSpin: 9000, SpinAxis: 0 });
+    const h = G.findHit(r.pts, lay, S).hit;
+    assert.ok(!h || h.kind === 'target' || !['beam', 'roof'].includes(h.what), `${vla}°`);
+  }
+  for (let x = -1.5; x <= 1.5; x += 0.5) for (let d = 0.2; d <= 3; d += 0.2) for (let y = 0; y < 1.5; y += 0.25) {
+    const w = G.solidAt(S, x, y, -d); assert.ok(!w, `${w} at ${x}, ${y}, ${d}`);
+  }
+  assert.ok(B.x1 - B.x0 >= 13 && B.x1 - B.x0 <= 15, 'about 14 m wide');
+  assert.equal(B.bays.length, 4); assert.equal(B.bays[B.you], 0);
+});
+
+test('no target hides another dot from the tee, and none sits inside rock, at any size', () => {
+  for (const d of G.DIFFICULTIES) {
+    const lay = G.layout(S, d);
+    for (const t of lay.targets) {
+      assert.equal(G.plateBuried(S, lay, t.i), null, `${d.id} ${t.name} buried`);
+      const b = G.sightBlocker(S, lay, t.i);
+      assert.equal(b, null, `${d.id} ${t.name}'s dot hidden by ${b && (b.i != null ? lay.targets[b.i].name : b.what)}`);
+    }
+  }
+});
+
+test('every target is reachable: under a full swing’s height at its distance, and its foot above the ground', () => {
+  const full = CLUBS.map(c => sim(toolBall(c, 1, 0)));
+  const reach = D => Math.max(...full.map(r => { let m = -Infinity; for (const q of r.pts) if (Math.abs(Math.hypot(q.p[0], q.p[2]) - D) < 1.5) m = Math.max(m, q.p[1]); return m; }));
+  for (const d of G.DIFFICULTIES) for (const t of G.layout(S, d).targets) {
+    const D = Math.hypot(t.x, t.z);
+    assert.ok(t.y + t.h / 2 < reach(D) + 2, `${d.id} ${t.name}: top ${(t.y + t.h / 2).toFixed(1)} m, a full swing reaches ${reach(D).toFixed(1)} at ${D.toFixed(0)} m`);
+    assert.ok(G.floorBelow(S, t.x, t.y - t.h / 2, t.z) <= t.y - t.h / 2 + 1e-6, `${d.id} ${t.name} under the ground`);
+  }
+});
+
+test('the Ideal swing hits every target, at every difficulty', () => {
+  for (const d of G.DIFFICULTIES) {
+    const lay = G.layout(S, d);
+    for (const t of lay.targets) {
+      const sol = G.solveClear(sim, CLUBS, t, lay, S, { toolBall });
+      const h = G.findHit(sim(sol.ball).pts, lay, S).hit;
+      assert.ok(h && h.kind === 'target' && h.i === t.i, `${d.id} ${t.name}: ${h ? h.kind === 'target' ? lay.targets[h.i].name : h.what : 'nothing'}`);
+    }
+  }
+});
+
+test('solo: every target pays once, at its best', () => {
+  const t = { i: 3, points: 200 }, paid = [];
+  assert.equal(G.soloAward(paid, t, false), 200);
+  assert.equal(G.soloAward(paid, t, false), 0);
+  assert.equal(G.soloAward(paid, t, true), 200);    // a dot later tops it up to double
+  assert.equal(G.soloAward(paid, t, true), 0);
+});
+
+test('the race: claim, steal, lock', () => {
+  const T = [{ i: 0, points: 100 }, { i: 1, points: 300 }], st = G.createRace(2);
+  assert.deepEqual(G.raceHit(st, 0, 0, false), { result: 'claim', from: -1 });
+  assert.deepEqual(G.raceHit(st, 0, 0, false), { result: 'keep', from: -1 });
+  assert.deepEqual(G.raceHit(st, 0, 1, false), { result: 'steal', from: 0 });
+  assert.equal(G.raceScore(st, 0, T), 0); assert.equal(G.raceScore(st, 1, T), 100);
+  assert.deepEqual(G.raceHit(st, 0, 0, true), { result: 'lock', from: 1 });   // a dot takes it and locks it
+  assert.deepEqual(G.raceHit(st, 0, 1, true), { result: 'locked', from: 0 }); // a locked target never changes hands
+  assert.deepEqual(G.raceHit(st, 0, 1, false), { result: 'locked', from: 0 });
+  assert.equal(G.raceScore(st, 0, T), 100);
+  assert.ok(!G.raceOver(st));
+  G.raceHit(st, 1, 1, false);
+  assert.deepEqual(G.raceHit(st, 1, 1, true), { result: 'lock', from: -1 });  // a dot on your own locks it
+  assert.ok(G.raceOver(st));                                                   // all locked: the race is over
+  assert.equal(G.raceScore(st, 1, T), 300);
+});
