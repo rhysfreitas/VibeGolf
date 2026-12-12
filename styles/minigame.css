@@ -228,3 +228,14 @@ button { font: inherit; color: inherit; }
 #mg .mg-result .pts { font-size: 20px; }
 #mg .mg-result .items { flex-direction: row; flex-wrap: wrap; gap: 0 10px; font-size: 12px; line-height: 1.35; color: rgba(255,255,255,.82); }
 #mg .mg-result .items b { color: #fff; }
+/* the prompt before the shot, kept small too (Rhys, 12 December 2026, a screenshot of the Shooting Gallery's: the
+   same big box): no box, clear lettering with a dark edge, the name a size down so it holds one line; buttons in it
+   (the gallery's ‹ ›, the carnival's rows) get a dark glass of their own. Golf Zombies keeps its stencilled plate. */
+html:not(.zg) .mg-prompt.glass { background: none; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+  padding: 0 2px; margin-bottom: 10px; text-shadow: 0 0 2px rgba(0,0,0,.95), 0 0 4px rgba(0,0,0,.8), 0 1px 3px rgba(0,0,0,.7); }
+html:not(.zg) .mg-prompt .big { font-size: 17px; }
+html:not(.zg) .mg-prompt .sub { font-size: 12px; }
+html:not(.zg) .mg-prompt .kick { color: rgba(255,255,255,.75); }
+html:not(.zg) .mg-prompt button:not(.on) { background: rgba(10,14,18,.55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); text-shadow: none; }
+@media (min-width: 900px) and (min-height: 560px) { html:not(.zg) .mg-prompt .big { font-size: 20px; } }
+@media (max-width: 760px) and (orientation: landscape) { html:not(.zg) .mg-prompt .big { font-size: 15px; } }
