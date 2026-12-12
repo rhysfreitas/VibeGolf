@@ -137,8 +137,14 @@ export function createProfiles({ storage = null, session = null, now = () => Dat
     bag: p.bag || [], share: p.share !== false, created: p.created, updated: p.updated, deleted: false });
   const fromRow = (r, up) => ({ id: r.id, name: cleanName(r.name) || 'Player', level: levelOf(r.level) ? r.level : 'average', lefty: !!r.lefty,
     picsDetail: !!(r.pics_detail ?? r.picsDetail), tees: cleanTees(r.tees === 'suggested' ? 'suggested' : r.tees == null ? 'suggested' : +r.tees),
-    bag: cleanBag(Array.isArray(r.bag) ? r.bag : []), share: r.share !== false,
+    bag: cleanBag(Array.isArray(r.bag) ? r.bag : []), share: r.share !== false, holder: !!r.holder,
     created: typeof r.created === 'number' ? r.created : Date.parse(r.created) || up, updated: up });
+  // the account holder (stage 3): the one player friends see; flagged on the server, else the oldest
+  function holderId() {
+    const ps = H.profiles.slice(); if (!ps.length) return null;
+    const f = ps.find(p => p.holder); if (f) return f.id;
+    return ps.sort((a, b) => (a.created || 0) - (b.created || 0) || (a.id < b.id ? -1 : 1))[0].id;
+  }
   // players that share a name (the Merge note after a first sign-in)
   function sameNames() {
     const by = new Map();
@@ -193,7 +199,7 @@ export function createProfiles({ storage = null, session = null, now = () => Dat
         setTurn: i => { if (!lineup) return null; lineup.turn = ((i % lineup.entries.length) + lineup.entries.length) % lineup.entries.length; emit(); return lineup.entries[lineup.turn]; },
       };
     },
-    get, add, update, remove, setActive, bindAccount, dirtyRows, applyRemote, sameNames, reset,
+    get, add, update, remove, setActive, bindAccount, dirtyRows, applyRemote, sameNames, reset, holderId,
     get account() { return H.account || null; }, setGuest, clearGuest, current, startLineup, endLineup,
     activePlayer: current,
     onChange(f) { listeners.add(f); return () => listeners.delete(f); },

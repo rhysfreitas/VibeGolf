@@ -47,6 +47,13 @@ export function playerActs(E) {
     <div><button type="button" class="pl-btn" data-ac="own" data-p="${esc(E.id)}">Give ${esc(E.name)} their own account…</button><span class="ac-note">${esc(E.name)} takes their shots and stats to their own email. Your scorecards keep ${esc(E.name)}'s scores.</span></div></div>`;
 }
 
+// the account holder (stage 3): the one player friends see on the Online tile
+export function holderBit(E) {
+  if (!account.signedIn || !profiles.account) return '';
+  return profiles.holderId() === E.id ? '<span class="ac-holder" title="Friends see only the account holder">&#9733; Account holder: friends see this player</span>'
+    : `<button type="button" class="ac-link" data-ac="holder" data-p="${esc(E.id)}" title="Friends see only the account holder">Make the account holder</button>`;
+}
+
 // the clicks for all of the above; render() redraws the tab
 export function handleAccountClick(e, { render, setView }) {
   const b = e.target.closest('[data-ac]'); if (!b) return false;
@@ -62,6 +69,7 @@ export function handleAccountClick(e, { render, setView }) {
       location.href = 'index.html';
     } });
   else if (a === 'note') { const k = b.closest('.ac-banner'); try { localStorage.setItem(NOTE_KEY, k.dataset.key); } catch (err) { /* blocked */ } render(); }
+  else if (a === 'holder') { b.disabled = true; b.textContent = 'One moment…'; sync.setHolder(b.dataset.p).then(r => { if (!r.ok) { b.disabled = false; b.textContent = r.why === 'offline' ? 'Needs the internet' : 'Try again'; } else render(); }); }
   else if (a === 'merge') openMerge(b.dataset.p, { done: into => { setView(into); render(); } });
   else if (a === 'own') openOwn(b.dataset.p, { done: () => { setView(null); render(); } });
   return true;

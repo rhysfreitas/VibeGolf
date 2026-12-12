@@ -2148,7 +2148,8 @@ function logRound(finished) {
   // a round of several players: one round record each, stamped with that player (turn set while it's written)
   for (let j = 0; j < n; j++) {
     if (n > 1) setTurn(j);
-    const e = entryNow(), r = playLog.round({ scores: HOLES.map((h, i) => state.cards[j][i] ?? null), pars: HOLES.map(h => h.par), tee: (e && e.tee) || cond.tee, cond: playCond(), rolls: state.rolls || null, tune: courseTune(COURSE.id), at }, finished && j === n - 1);
+    const e = entryNow(), teeId = (e && e.tee) || cond.tee, ts = COURSE.teeSets.find(x => x.id === teeId) || {};
+    const r = playLog.round({ scores: HOLES.map((h, i) => state.cards[j][i] ?? null), pars: HOLES.map(h => h.par), tee: teeId, teeName: ts.name || null, teeColor: ts.color || null, courseName: COURSE.name, cond: playCond(), rolls: state.rolls || null, tune: courseTune(COURSE.id), at }, finished && j === n - 1);
     if (r) { if (n > 1) { r.rid += `.p${j + 1}`; r.players = n; r.seat = j + 1; } recorder.round(r); }
   }
   if (n > 1) setTurn(was);

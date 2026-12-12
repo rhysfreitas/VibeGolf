@@ -45,6 +45,7 @@ export const GAP_MS = 30 * 60 * 1000;
 export const MAX_SHOTS = 2500;                         // oldest sessions go first past this
 export const HARD_MAX = 3500;                          // …but sessions not yet exported or sent stay up to this
 export const ROUND_KINDS = ['round', 'hole'];
+export const PROBLEMS_MAX = 100;
 
 const r1 = v => (v === undefined || v === null || !isFinite(+v) ? null : Math.round(+v * 10) / 10);
 const pick = (o, keys) => { if (!o) return null; const out = {}; for (const k of keys) if (o[k] !== undefined && o[k] !== null) out[k] = typeof o[k] === 'number' ? r1(o[k]) : o[k]; return out; };
@@ -81,7 +82,10 @@ export function createRecorder({ storage = null, now = () => Date.now(), recordS
     data.sessions.push(session);
     return session;
   }
-  const find = id => { for (let i = data.sessions.length - 1; i >= 0; i--) { const S = data.sessions[i], s = S.shots.find(x => x.id === id) || (S.rounds && S.rounds.find(x => x.id === id)); if (s) return s; } return null; };
+  const find = id => {
+    if (typeof id === 'string' && id.startsWith('pb.')) return (data.problems || []).find(x => x.id === id) || null;
+    for (let i = data.sessions.length - 1; i >= 0; i--) { const S = data.sessions[i], s = S.shots.find(x => x.id === id) || (S.rounds && S.rounds.find(x => x.id === id)); if (s) return s; } return null;
+  };
   const touch = rec => { if (sink && rec && !rec.from) sink.send([rec]); };   // a downloaded copy (from: device) isn't ours to send
   // the stamp on every record: who, which code, which device (no names)
   function stampOf() {
@@ -149,6 +153,28 @@ export function createRecorder({ storage = null, now = () => Date.now(), recordS
     return rec.id;
   }
 
+  // A problem for the owner's dashboard (stage 3, src/telemetry/problems.js): an uncaught error, an R10 link failure
+  // or time to connect, a page's load time. No personal content: what, a short message, the page, the stamp's build
+  // and device (no player). Kept apart from the sessions (the last PROBLEMS_MAX) and sent like any record.
+  // Limits so a loop can't flood anything: the same what + message once a page load, 20 a page load, 100 a day.
+  const seenProblems = new Set(); let pageProblems = 0;
+  function problem(p = {}) {
+    const t = now();
+    const key = `${p.what}|${String(p.message || '').slice(0, 120)}`;
+    if (seenProblems.has(key) || pageProblems >= 20) return null;
+    const day = new Date(t).toISOString().slice(0, 10);
+    data.problemDay = data.problemDay && data.problemDay.d === day ? data.problemDay : { d: day, n: 0 };
+    if (data.problemDay.n >= 100) return null;
+    seenProblems.add(key); pageProblems++; data.problemDay.n++;
+    const { player, guest, guestOf, ...st } = stampOf();
+    const rec = { id: `pb.${t.toString(36)}.${++seq}`, t, kind: 'problem', mode: 'problem', live: true, what: String(p.what || 'error').slice(0, 24), ...st };
+    for (const k of ['message', 'page', 'source', 'detail']) if (p[k] != null) rec[k] = String(p[k]).slice(0, 300);
+    for (const k of ['ms', 'line', 'col']) if (Number.isFinite(p[k])) rec[k] = Math.round(p[k]);
+    data.problems = (data.problems || []).concat(rec).slice(-PROBLEMS_MAX);
+    save(); touch(rec);
+    return rec.id;
+  }
+
   // one putt, as it comes to rest (or drops)
   function putt(p = {}) {
     const t = now(), mode = p.mode || 'putt', S = sessionFor(t, mode);
@@ -159,7 +185,8 @@ export function createRecorder({ storage = null, now = () => Date.now(), recordS
   }
 
   return {
-    putt, game, round,
+    putt, game, round, problem,
+    get problems() { return (data.problems || []).slice(); },
     setSink(s) { sink = s; },
     get recordsSim() { return !!recordSim; },
     get sink() { return sink; },
@@ -171,7 +198,20 @@ export function createRecorder({ storage = null, now = () => Date.now(), recordS
     // mode may be a function, read when each shot arrives
     setContext(c) { ctx = { ...ctx, ...c }; },
     // record every live shot from a launch monitor (subscribe before the page's own listener)
-    attach(lm, c) { if (c) this.setContext(c); lm.addEventListener('shot', e => capture(e.detail, { live: true })); return this; },
+    attach(lm, c) {
+      if (c) this.setContext(c);
+      lm.addEventListener('shot', e => capture(e.detail, { live: true }));
+      // the R10 link for the owner's dashboard: time to connect, a connect that gave up, a fault
+      let since = null, timed = false;
+      lm.addEventListener('status', e => {
+        const st = e.detail && e.detail.status, src = lm.source || null;
+        if (st === 'connecting') { if (since == null) since = now(); }
+        else if (st === 'ready' || st === 'bridge') { if (since != null && !timed && st === 'ready') { timed = true; problem({ what: 'r10-connect', ms: now() - since, source: src }); } since = null; }
+        else if (st === 'off' && since != null) { problem({ what: 'r10-failed', message: e.detail.detail || '', ms: now() - since, source: src }); since = null; }
+      });
+      lm.addEventListener('fault', e => problem({ what: 'r10-fault', message: (e.detail && (e.detail.cause || e.detail.message)) || '', source: lm.source || null }));
+      return this;
+    },
     capture,
     result(shot, r) { const rec = recOf(shot); if (!rec) return; rec.result = { ...rec.result, ...r }; save(); touch(rec); },
     course(shot, c) {
@@ -310,8 +350,24 @@ export function backfill(rec, sink, storage, server) {
 }
 if (BW) {
   import('./sync.js');   // the account's players and records (it imports this module, so it loads after)
+  // who's online (stage 3): this page tracks itself for its account's friends; never under the review tools
+  import('./gate-rules.js').then(g => { if (!g.toolRun(window)) import('./online/presence.js').then(m => m.startPresence()); });
   setTimeout(() => backfill(recorder, recorder.sink, ls, SUPABASE.url), 5000);
   addEventListener('online', () => recorder.sink.flush());
   addEventListener('pagehide', () => recorder.sink.flush({ keepalive: true }));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') recorder.sink.flush({ keepalive: true }); });
+  // problems for the owner's dashboard (stage 3): uncaught errors, and how long the page took to load (once a page
+  // a day, or whenever it took over 5 s)
+  const page = () => (location.pathname.split('/').pop() || 'index.html').slice(0, 40);
+  addEventListener('error', e => { if (e && e.message) recorder.problem({ what: 'error', message: e.message, page: page(), source: String(e.filename || '').split('/').pop(), line: e.lineno, col: e.colno }); });
+  addEventListener('unhandledrejection', e => { const r = e && e.reason; recorder.problem({ what: 'rejection', message: r && r.message ? r.message : String(r), page: page() }); });
+  addEventListener('load', () => setTimeout(() => {
+    let ms = null; try { const n = performance.getEntriesByType('navigation')[0]; ms = n ? n.loadEventEnd || n.duration : null; } catch (e) { ms = null; }
+    if (!Number.isFinite(ms) || ms <= 0) return;
+    const k = `vibegolf.loadT.${page()}`, day = new Date().toISOString().slice(0, 10);
+    let last = null; try { last = ls && ls.getItem(k); } catch (e) { last = null; }
+    if (last === day && ms < 5000) return;
+    try { if (ls) ls.setItem(k, day); } catch (e) { /* blocked */ }
+    recorder.problem({ what: 'load', ms, page: page() });
+  }, 0));
 }

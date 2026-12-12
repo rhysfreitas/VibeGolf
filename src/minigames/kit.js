@@ -395,7 +395,7 @@ export function createKit(cfg) {
   function noteShot(shot, club, live) {
     const p = player(); if (!p || p.cpu) return;
     curShot = { shot, club, live };
-    if (R0) { R0.times.push(Date.now()); R0.shots++; if (live) R0.live = true; }
+    if (R0) { R0.times.push(Date.now()); R0.shots++; if (live) R0.live = true; else R0.sim = true; }
   }
   // kit.record(ask, outcome): once the game has judged the shot. ask: what the game asked (target, distances and
   // sizes that applied, `yd` the main distance in yards); outcome: hit or miss, points, the miss in yards (long,
@@ -416,13 +416,14 @@ export function createKit(cfg) {
   function roundRecord(finished, extra = {}) {
     if (!R0 || !R0.shots || (!R0.live && !recorder.recordsSim)) return null;
     const gaps = R0.times.slice(1).map((t, i) => (t - R0.times[i]) / 1000);
-    const seats = S.players.map((q, i) => ({ seat: i + 1, cpu: !!q.cpu, difficulty: q.difficulty.id, score: q.score, shots: q.shots,
+    const seatPlayer = q => { const e = q.pidx != null && profiles.lineup ? profiles.lineup.entries[q.pidx] : null; return e && e.kind === 'profile' ? e.id : null; };
+    const seats = S.players.map((q, i) => ({ seat: i + 1, cpu: !!q.cpu, player: seatPlayer(q), difficulty: q.difficulty.id, score: q.score, shots: q.shots,
       challenges: S.challenges.filter((c, k) => q.done[k]).map(c => c.id || c.key), ...(q.finished ? { runOver: true } : {}) }));
     const people = S.players.filter(q => !q.cpu);
     const r = { kind: 'round', mode: 'game', rid: R0.rid, game: id, difficulty: people.length && people.every(q => q.difficulty.id === people[0].difficulty.id) ? people[0].difficulty.id : 'mixed',
       players: people.length, cpu: S.players.length - people.length, seats, score: people.length === 1 ? people[0].score : null, handicap: null,
       challenges: S.challenges.map(c => c.id || c.key), shots: R0.shots, duration: Math.round((Date.now() - R0.t0) / 1000), gapMedian: median(gaps),
-      finished, live: R0.live, feel: R0.feel || null, tune, ...extra };
+      finished, live: R0.live, sim: !!R0.sim, feel: R0.feel || null, tune, ...extra };   // sim: a simulated swing in it (never counts for boards)
     if (!finished) r.quit = { shot: R0.shots, at: S.shotLabel || null, phase: S.phase };
     recorder.round(r);
     return r;

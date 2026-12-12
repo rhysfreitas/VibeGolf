@@ -45,6 +45,27 @@ function fakeServer(r) {
     if (!rows.find(x => x.id === 'p-sam2')) rows.push({ id: 'p-sam2', name: 'Sam', level: 'short', lefty: true, pics_detail: false, tees: 'suggested', bag: ['DR', '5W', '7i', 'PW'], share: true, created: new Date().toISOString(), updated: new Date().toISOString(), deleted: false });
     return json(200, rows);
   }
+  // the Online tile (stage 3): friends, boards, activity
+  const iso = h => new Date(Date.now() - h * 3600e3).toISOString();
+  const FR = { dave: '11111111-1111-4111-8111-111111111111', jo: '22222222-2222-4222-8222-222222222222', mike: '33333333-3333-4333-8333-333333333333', sam: '44444444-4444-4444-8444-444444444444' };
+  const fn = u.pathname.slice(13);
+  if (fn === 'my_friend_code') return json(200, 'K7M2QX');
+  if (fn === 'my_friends') return json(200, [{ account: FR.sam, name: 'Sam R.', state: 'incoming', since: iso(1) }, { account: FR.dave, name: 'Dave', state: 'friend', since: iso(200) },
+    { account: FR.jo, name: 'Jo', state: 'friend', since: iso(30) }, { account: FR.mike, name: 'Mike', state: 'friend', since: iso(2) }]);
+  if (fn === 'find_friend_code') return json(200, body.p_code === 'DV49KP' ? { status: 'ok', name: 'Dave', code: 'DV49KP' } : { status: 'none' });
+  if (fn === 'request_friend') return json(200, { status: 'sent', name: 'Dave' });
+  if (fn === 'friend_board_course') return json(200, [
+    { account: FR.dave, name: 'Dave', me: false, total: 37, to_par: 1, tee: 'canyon', tee_name: 'Canyon', tee_color: '#b5532f', t: iso(80) },
+    { account: 'u-rhys', name: 'Rhys', me: true, total: 39, to_par: 3, tee: 'mesa', tee_name: 'Mesa', tee_color: '#d9a521', t: iso(30) },
+    { account: FR.mike, name: 'Mike', me: false, total: 42, to_par: 6, tee: 'canyon', tee_name: 'Canyon', tee_color: '#b5532f', t: iso(260) },
+    { account: FR.jo, name: 'Jo', me: false, total: 45, to_par: 9, tee: 'sage', tee_name: 'Sage', tee_color: '#6f9a5a', t: iso(50) }]);
+  if (fn === 'friend_board_game') return json(200, [{ account: FR.jo, name: 'Jo', me: false, score: 212, t: iso(50) }, { account: 'u-rhys', name: 'Rhys', me: true, score: 188, t: iso(5) }, { account: FR.dave, name: 'Dave', me: false, score: 140, t: iso(220) }]);
+  if (fn === 'friend_feed') return json(200, [
+    { account: FR.dave, name: 'Dave', me: false, mode: 'course', course: 'redmesa', total: 37, to_par: 1, tee_name: 'Canyon', tee_color: '#b5532f', best: true, t: iso(2) },
+    { account: FR.jo, name: 'Jo', me: false, mode: 'game', game: 'shape-it', difficulty: 'amateur', score: 212, best: true, t: iso(5) },
+    { account: 'u-rhys', name: 'Rhys', me: true, mode: 'course', course: 'emberfell', total: 41, to_par: 5, tee_name: 'Basalt', tee_color: '#3f6290', best: false, t: iso(26) },
+    { account: FR.mike, name: 'Mike', me: false, mode: 'game', game: 'golf-bowling', difficulty: 'pro', score: 164, best: false, t: iso(28) },
+    { account: FR.dave, name: 'Dave', me: false, mode: 'game', game: 'horse', difficulty: 'amateur', score: 3, best: false, t: iso(70) }]);
   if (u.pathname.startsWith('/rest/v1/rpc/')) return json(200, u.pathname.endsWith('offer_player') ? 'secret' : 1);
   if (u.pathname === '/rest/v1/play_records') return json(200, []);
   return json(404, {});
@@ -72,7 +93,8 @@ const overflow = pg => pg.evaluate(() => {
     const r = el.getBoundingClientRect(); if (!r.width || getComputedStyle(el).visibility === 'hidden') continue;
     if (r.right > W + 1 || r.left < -1) bad.push(`${el.tagName.toLowerCase()}.${el.className}`.slice(0, 50));
   }
-  for (const el of document.querySelectorAll('.ac-screen *, .ac-banner')) { const r = el.getBoundingClientRect(); if (r.width && (r.right > W + 1 || r.left < -1 || r.bottom > H + 1)) bad.push(`${el.tagName.toLowerCase()}.${el.className}`.slice(0, 50)); }
+  for (const el of document.querySelectorAll('.ac-screen *, .ac-banner, .on-panel:not([hidden]) *, .on-head *, .on-sheet *')) {
+    if (el.closest('.on-chips')) continue; const r = el.getBoundingClientRect(); if (r.width && (r.right > W + 1 || r.left < -1 || r.bottom > H + 1)) bad.push(`${el.tagName.toLowerCase()}.${el.className}`.slice(0, 50)); }
   const scr = document.querySelector('.pl-screen'); const sc = scr ? scr.scrollHeight > scr.clientHeight + 1 : document.documentElement.scrollHeight > H + 1;
   return { bad: [...new Set(bad)].slice(0, 6), scrolls: sc };
 });
@@ -153,6 +175,18 @@ for (const size of SIZES) {
     await pg.type('.ac-own .ac-codeIn', '7209'); await shot(pg, 'account-own', size);
     await pg.evaluate(() => document.querySelector('[data-a="close"]').click());
     await pg.evaluate(() => document.querySelector('[data-ac="signout"]').click()); await pg.waitForTimeout(200); await shot(pg, 'account-signout', size);
+    if (errs.length) console.log('  errors:', errs.join(' | ')); await pg.close();
+  }
+  if (ONLY.includes('online')) {
+    const { pg, errs } = await open('online.html', size, { gate: true, signedIn: true }); await pg.waitForTimeout(1500);
+    await pg.evaluate(() => { window.__online.S.online = { '11111111-1111-4111-8111-111111111111': { where: 'Playing Red Mesa' }, '22222222-2222-4222-8222-222222222222': { where: 'On the menu' } }; window.__online.draw(); });
+    await shot(pg, 'online-play', size);
+    await pg.evaluate(() => window.__online.setTab('friends')); await pg.waitForTimeout(700); await shot(pg, 'online-friends', size);
+    await pg.fill('#addCode', 'dv4-9kp'); await pg.click('#addForm button'); await pg.waitForTimeout(500); await shot(pg, 'online-add', size);
+    await pg.evaluate(() => document.querySelector('.on-sheet [data-a="yes"]').click()); await pg.waitForTimeout(400); await shot(pg, 'online-sent', size);
+    await pg.evaluate(() => window.__online.setTab('boards')); await pg.waitForTimeout(700); await shot(pg, 'online-board-course', size);
+    await pg.evaluate(() => document.querySelector('[data-kind="game"]').click()); await pg.waitForTimeout(700); await shot(pg, 'online-board-game', size);
+    await pg.evaluate(() => window.__online.setTab('activity')); await pg.waitForTimeout(700); await shot(pg, 'online-activity', size);
     if (errs.length) console.log('  errors:', errs.join(' | ')); await pg.close();
   }
   if (ONLY.includes('game')) {

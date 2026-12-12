@@ -1,0 +1,273 @@
+// The Online tile (stage 3 part A; the project's claude/brief-profiles-stage3.md, screens as the approved mockups on
+// the design canvas's "Stage 3: online" page): Play (who of my friends is online; playing together comes in part
+// B), Friends (my code and its QR, add by code or scan, requests, the list), Leaderboards (a course or a mini game,
+// me and my friends) and Activity (what we played lately). Every read is a server function that checks the
+// friendship (supabase/migrations/20261212010000_friends.sql); friends only ever see the account holder's name and
+// finished scores. Hooks: window.__online.
+import { account } from '../account.js';
+import { profiles } from '../profiles.js';
+import { avatar, ensureStyles } from '../players-ui.js';
+import { sync } from '../sync.js';
+import { COURSES, GAMES, courseById, gameById } from './catalog.js';
+import { cleanCode, showCode, codeLink, toPar, ago, ranked, feedLine, friendWords } from './view.js';
+import { watchFriends, startPresence } from './presence.js';
+
+ensureStyles();
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const HOSTED = 'https://rhysfreitas.github.io/VibeGolf/';
+const PREF = 'vibegolf.online.v1';
+
+let prefs = {}; try { prefs = JSON.parse(localStorage.getItem(PREF) || '{}') || {}; } catch (e) { prefs = {}; }
+const keep = () => { try { localStorage.setItem(PREF, JSON.stringify(prefs)); } catch (e) { /* blocked */ } };
+const S = {
+  tab: 'play', code: null, friends: [], online: {}, feed: null,
+  board: { kind: prefs.kind || 'course', course: prefs.course || 'redmesa', game: prefs.game || 'shape-it', diff: prefs.diff || {} },
+  rows: null, busy: false,
+};
+let stopWatch = null;
+
+// ---- the server (every call through the account) ----
+const rpc = (name, args = {}) => account.rpc(name, args);
+async function loadFriends() {
+  const r = await rpc('my_friends');
+  if (!r.ok) return note(r.why);
+  S.friends = r.data || [];
+  const ids = S.friends.filter(f => f.state === 'friend').map(f => f.account).sort();
+  const key = ids.join(',');
+  if (key !== S.watching) { if (stopWatch) stopWatch(); S.watching = key; stopWatch = ids.length ? watchFriends(ids, m => { S.online = m; draw(); }) : null; }
+  draw();
+}
+async function loadCode() { const r = await rpc('my_friend_code'); if (r.ok) { S.code = r.data; draw(); } }
+async function loadBoard() {
+  S.rows = null; draw();
+  const b = S.board;
+  const r = b.kind === 'course' ? await rpc('friend_board_course', { p_course: b.course })
+    : await rpc('friend_board_game', { p_game: b.game, p_difficulty: diffOf(b.game) });
+  S.rows = r.ok ? r.data || [] : { why: r.why }; draw();
+}
+async function loadFeed() { S.feed = null; draw(); const r = await rpc('friend_feed', { p_limit: 30 }); S.feed = r.ok ? r.data || [] : { why: r.why }; draw(); }
+const diffOf = g => S.board.diff[g] || (gameById(g) ? gameById(g).difficulties[1].id : 'amateur');
+
+function note(why) {
+  const n = $('note');
+  n.hidden = !why;
+  n.textContent = why === 'offline' ? 'No internet: friends, boards and activity need it. Your games still play offline.'
+    : why === 'code' ? 'Sign in again on the home screen to see friends and boards.'
+    : why === 'signed-out' ? 'Sign in on the home screen to see friends and boards.'
+    : why ? 'The server didn\'t answer. Try again in a minute.' : '';
+}
+let toastT = 0;
+function toast(t) { const el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 3800); }
+
+// ---- drawing ----
+const holder = () => profiles.get(profiles.holderId()) || null;
+const av = (id, name) => avatar({ kind: 'profile', id, name });
+function friendRow(f, extra = '') {
+  const on = S.online[f.account];
+  const sub = f.state === 'incoming' ? 'Wants to be friends' : f.state === 'outgoing' ? 'Request sent: waiting for them' : on ? esc(on.where || 'Online') : 'Offline';
+  return `<div class="on-row" data-acct="${esc(f.account)}">${av(f.account, f.name)}<span class="on-who"><b>${esc(f.name)}</b><small><span class="dot${on ? ' on' : ''}"></span>${sub}</small></span>${extra}</div>`;
+}
+function drawMe() {
+  const h = holder();
+  $('me').innerHTML = h ? `${avatar({ kind: 'profile', ...h })}<span>${esc(h.name)}</span>` : '';
+  $('me').title = 'Friends see the account holder: change it in My game › Profile';
+}
+function drawPlay() {
+  const fr = S.friends.filter(f => f.state === 'friend');
+  const on = fr.filter(f => S.online[f.account]), off = fr.filter(f => !S.online[f.account]);
+  $('play').innerHTML = `<div class="on-split">
+    <section class="glass on-box" aria-label="Friends"><span class="lbl">Friends online now &middot; ${on.length}</span>
+      ${on.map(f => friendRow(f)).join('') || '<p class="on-empty">None of your friends is playing right now.</p>'}
+      ${off.length ? `<span class="lbl" style="padding-top:8px">Offline</span>${off.map(f => friendRow(f)).join('')}` : ''}
+      ${fr.length ? '' : '<p class="on-empty">No friends yet. Swap codes on the Friends tab.</p>'}
+    </section>
+    <section class="glass on-play"><span class="lbl">Play together</span><h2>Start a room</h2>
+      <div class="on-modes"><div class="on-mode"><b>Course round</b><small>Same course, your own sims, strict turns. A friend's shot flies in their colour.</small></div>
+      <div class="on-mode"><b>Mini game</b><small>Golf HORSE or Golf Bowling, taking turns, one result for everyone.</small></div></div>
+      <p class="note on-soon dim">Playing together is coming soon. Meanwhile, friends can see each other here and race on the leaderboards.</p>
+    </section></div>`;
+}
+function drawFriends() {
+  const inc = S.friends.filter(f => f.state === 'incoming'), out = S.friends.filter(f => f.state === 'outgoing'), fr = S.friends.filter(f => f.state === 'friend');
+  $('friends').innerHTML = `<div class="on-split">
+    <section class="glass on-code" aria-label="Your friend code"><span class="lbl">Your friend code</span>
+      <div class="on-codeRow"><canvas id="qr" class="on-qr" width="104" height="104" aria-label="QR code of your friend code"></canvas>
+        <div class="on-codeTxt"><b id="codeTxt">${S.code ? esc(showCode(S.code)) : '&middot;&middot;&middot;'}</b><button type="button" class="btn sm" data-x="share"${S.code ? '' : ' disabled'}>Share code</button></div></div>
+      <span class="lbl" style="margin-top:4px">Add a friend</span>
+      <form class="on-add" id="addForm" novalidate><input id="addCode" class="field" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" placeholder="Their code" aria-label="Their friend code"><button class="btn pri" type="submit">Add</button></form>
+      <button type="button" class="btn" data-x="scan">Scan their code</button>
+    </section>
+    <section class="glass on-box" aria-label="Friends and requests">
+      ${inc.length ? `<span class="lbl req">Requests &middot; ${inc.length}</span>${inc.map(f => friendRow(f, `<button type="button" class="btn sm" data-x="decline">Decline</button><button type="button" class="btn sm pri" data-x="accept">Accept</button>`)).join('')}` : ''}
+      ${out.length ? `<span class="lbl" style="padding-top:${inc.length ? 8 : 2}px">Waiting for them &middot; ${out.length}</span>${out.map(f => friendRow(f, '<button type="button" class="btn sm" data-x="cancel">Cancel</button>')).join('')}` : ''}
+      <span class="lbl" style="padding-top:${inc.length || out.length ? 8 : 2}px">Friends &middot; ${fr.length}</span>
+      ${fr.map(f => friendRow(f, '<button type="button" class="on-chev btn sm" data-x="more" aria-label="More">&rsaquo;</button>')).join('') || '<p class="on-empty">Share your code, or add theirs, to see each other\'s scores.</p>'}
+      <p class="note dim" style="padding:6px 6px 0">Friends see your scores and bests, never your bag or swing numbers. Only you, the account holder, show to them.</p>
+    </section></div>`;
+  drawQR();
+}
+function drawQR() {
+  const c = $('qr'); if (!c || !S.code || typeof qrcode !== 'function') return;
+  const q = qrcode(0, 'M'); q.addData(codeLink(/^https?:/.test(location.href) ? location.href : HOSTED, S.code)); q.make();
+  const n = q.getModuleCount(), side = 104, dpr = Math.min(2, devicePixelRatio || 1), cell = side / (n + 4);
+  c.width = side * dpr; c.height = side * dpr; c.style.width = c.style.height = side + 'px';
+  const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.fillStyle = '#fff'; x.fillRect(0, 0, side, side); x.fillStyle = '#101c22';
+  for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect((k + 2) * cell, (r + 2) * cell, Math.ceil(cell), Math.ceil(cell));
+}
+function drawBoards() {
+  const b = S.board, isC = b.kind === 'course';
+  const chips = isC ? COURSES.map(c => `<button type="button" class="on-chip" data-course="${c.id}" aria-pressed="${c.id === b.course}">${esc(c.name)}</button>`).join('')
+    : GAMES.map(g => `<button type="button" class="on-chip" data-game="${g.id}" aria-pressed="${g.id === b.game}">${esc(g.title)}</button>`).join('');
+  const c = courseById(b.course), g = gameById(b.game), d = diffOf(b.game);
+  let body;
+  if (!S.rows) body = '<p class="on-empty">Loading&hellip;</p>';
+  else if (S.rows.why) body = '<p class="on-empty">The board needs the internet.</p>';
+  else if (!S.rows.length) body = `<p class="on-empty">No finished ${isC ? 'rounds' : 'games'} here yet from you or your friends. ${isC ? 'Play all nine holes with your R10 and the round counts.' : 'Finish a game with your R10 and it counts.'}</p>`;
+  else if (isC) body = `<table class="on-tbl"><tbody>${ranked(S.rows, 'total').map(r => `<tr class="${r.me ? 'me' : ''}"><td class="rk">${r.rank}</td><td class="nm"><span>${av(r.account, r.name)}${esc(r.me ? `${r.name} (you)` : r.name)}</span></td>
+      <td class="big">${esc(toPar(r.to_par))} <small>${esc(r.total)}</small></td><td>${r.tee_name ? `<span class="tee"><i style="background:${esc(r.tee_color || '#a9bcc2')}"></i>${esc(r.tee_name)}</span>` : ''}</td><td class="dt">${esc(ago(r.t))}</td></tr>`).join('')}</tbody></table>`;
+  else body = `<table class="on-tbl"><tbody>${ranked(S.rows, 'score', false).map(r => `<tr class="${r.me ? 'me' : ''}"><td class="rk">${r.rank}</td><td class="nm"><span>${av(r.account, r.name)}${esc(r.me ? `${r.name} (you)` : r.name)}</span></td>
+      <td class="big">${esc(Math.round(Number(r.score)))}</td><td class="dt">${esc(ago(r.t))}</td></tr>`).join('')}</tbody></table>`;
+  $('boards').innerHTML = `<div class="on-pick"><div class="on-seg" role="group" aria-label="Board"><button type="button" data-kind="course" aria-pressed="${isC}">Courses</button><button type="button" data-kind="game" aria-pressed="${!isC}">Mini games</button></div>
+    <div class="on-chips" id="chips">${chips}</div></div>
+    <section class="glass on-board"><div class="on-boardHead"><h2>${esc(isC ? c.name : g.title)}</h2>
+      ${isC ? `<span class="note">Best 9-hole round each &middot; par ${c.par} &middot; you and your friends</span>` : `<div class="on-seg" role="group" aria-label="Difficulty">${g.difficulties.map(x => `<button type="button" data-diff="${x.id}" aria-pressed="${x.id === d}">${esc(x.label)}</button>`).join('')}</div>`}</div>
+      ${body}
+      <p class="note dim" style="margin-top:auto">${isC ? 'One board for every tee; each score shows the tee it was played from, in its colour.' : 'Best score each, per difficulty.'} Finished ${isC ? 'rounds' : 'games'} of real swings only; scores come from each player's own device (it's among friends).</p></section>`;
+  const sel = $('chips').querySelector('[aria-pressed="true"]'); if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+function drawActivity() {
+  let body;
+  if (!S.feed) body = '<p class="on-empty">Loading&hellip;</p>';
+  else if (S.feed.why) body = '<p class="on-empty">Activity needs the internet.</p>';
+  else if (!S.feed.length) body = '<p class="on-empty">Nothing yet. Finished rounds and games played with an R10, yours and your friends\', show here.</p>';
+  else body = S.feed.map((r, i) => { const L = feedLine(r);
+    return `<button type="button" class="on-row" data-feed="${i}">${av(r.account, r.name)}<span class="on-who"><b>${esc(r.me ? 'You' : r.name)}</b><small>Played <b style="font-size:inherit;color:#f2efe6">&nbsp;${esc(L.what)}</b>${L.tee ? `&nbsp;&middot; <span class="tee"><i style="background:${esc(L.tee.color)}"></i>${esc(L.tee.name)}</span>` : ''}${L.diff ? `&nbsp;&middot; ${esc(L.diff)}` : ''}</small></span>
+      ${r.best ? '<span class="on-best">New best</span>' : ''}<span class="big on-score">${esc(L.score)}${L.sub ? ` <small>${esc(L.sub)}</small>` : ''}</span><span class="on-when">${esc(ago(r.t))}</span></button>`; }).join('');
+  $('activity').innerHTML = `<section class="glass on-feed"><span class="lbl" style="padding:0 4px 2px">What you and your friends played lately</span>${body}
+    <p class="note dim" style="padding:4px 6px 0;margin-top:auto">The last 30 finished rounds and games. Tap one to see its board.</p></section>`;
+}
+function draw() {
+  drawMe();
+  for (const t of ['play', 'friends', 'boards', 'activity']) $(t).hidden = t !== S.tab;
+  document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tab === S.tab)));
+  const focus = document.activeElement && document.activeElement.id === 'addCode' ? $('addCode').value : null;
+  if (S.tab === 'play') drawPlay(); else if (S.tab === 'friends') drawFriends(); else if (S.tab === 'boards') drawBoards(); else drawActivity();
+  if (focus != null && $('addCode')) { $('addCode').value = focus; $('addCode').focus(); }
+}
+
+function setTab(t) {
+  S.tab = t; draw();
+  if (t === 'boards') loadBoard(); else if (t === 'activity') loadFeed(); else loadFriends();
+  if (t === 'friends' && !S.code) loadCode();
+}
+
+// ---- adding a friend: confirm, then send ----
+function sheet(html) {
+  const el = document.createElement('div'); el.className = 'on-sheet'; el.innerHTML = `<div class="glass" role="dialog">${html}</div>`;
+  el.addEventListener('click', e => { if (e.target === el) el.remove(); });
+  document.body.appendChild(el); return el;
+}
+async function addByCode(raw) {
+  const code = cleanCode(raw);
+  if (!code) return toast('A friend code is 6 letters and numbers, like K7M·2QX.');
+  const f = await rpc('find_friend_code', { p_code: code });
+  if (!f.ok) return toast(f.why === 'offline' ? 'Adding a friend needs the internet.' : friendWords(null));
+  if (f.data.status !== 'ok') return toast(friendWords(f.data));
+  const el = sheet(`<h3>Send ${esc(f.data.name)} a friend request?</h3>
+    <div class="on-row">${av(code, f.data.name)}<span class="on-who"><b>${esc(f.data.name)}</b><small>Code ${esc(showCode(code))}</small></span></div>
+    <p class="note">They approve it on their Friends tab. Then you see each other online and on the boards.</p>
+    <div class="on-acts"><button type="button" class="btn" data-a="no">Cancel</button><button type="button" class="btn pri" data-a="yes">Send request</button></div>`);
+  el.addEventListener('click', async e => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    if (b.dataset.a === 'no') { el.remove(); return; }
+    b.disabled = true;
+    const r = await rpc('request_friend', { p_code: code });
+    el.remove();
+    toast(r.ok ? friendWords(r.data, f.data.name) : friendWords(null));
+    if ($('addCode')) $('addCode').value = '';
+    loadFriends();
+  });
+}
+async function scan() {
+  const el = sheet(`<h3>Scan their code</h3><div class="on-scan"><video playsinline muted></video><i></i></div>
+    <p class="note">Point the camera at the QR code on their Friends tab.</p><div class="on-acts"><button type="button" class="btn" data-a="no">Cancel</button></div>`);
+  const video = el.querySelector('video');
+  let stream = null, stop = null;
+  const done = () => { if (stop) stop(); if (stream) stream.getTracks().forEach(t => t.stop()); el.remove(); };
+  el.addEventListener('click', e => { if (e.target.closest('[data-a="no"]') || e.target === el) done(); });
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+    video.srcObject = stream; await video.play();
+    stop = await readQR(video, text => { const c = cleanCode(text); if (!c) return false; done(); addByCode(c); return true; });
+  } catch (err) { done(); toast('The camera isn\'t available here. Type their code instead.'); }
+}
+// reads QR codes off a video: the browser's BarcodeDetector where there is one, else the vendored jsQR
+async function readQR(video, onText) {
+  let det = null; try { if (self.BarcodeDetector) det = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { det = null; }
+  if (!det && !self.jsQR) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/jsqr/jsQR.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+  let stopped = false, busy = false;
+  const iv = setInterval(async () => {
+    if (stopped || busy || !video.videoWidth) return;
+    busy = true;
+    try {
+      let text = null;
+      if (det) { const r = await det.detect(video).catch(() => []); text = r[0] ? r[0].rawValue : null; }
+      else { const k = Math.min(1, 720 / Math.max(video.videoWidth, video.videoHeight)), w = Math.round(video.videoWidth * k), h = Math.round(video.videoHeight * k);
+        cv.width = w; cv.height = h; cx.drawImage(video, 0, 0, w, h); const r = self.jsQR(cx.getImageData(0, 0, w, h).data, w, h); text = r ? r.data : null; }
+      if (text && !stopped && onText(text) !== false) { stopped = true; clearInterval(iv); }
+    } finally { busy = false; }
+  }, 150);
+  return () => { stopped = true; clearInterval(iv); };
+}
+function friendMenu(acct) {
+  const f = S.friends.find(x => x.account === acct); if (!f) return;
+  const el = sheet(`<h3>${esc(f.name)}</h3><p class="note">Friends since ${esc(ago(f.since))}.</p>
+    <div class="on-acts"><button type="button" class="btn" data-a="block">Block</button><button type="button" class="btn" data-a="remove">Remove friend</button><button type="button" class="btn pri" data-a="no">Done</button></div>`);
+  el.addEventListener('click', async e => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    if (b.dataset.a !== 'no') { await rpc('remove_friend', { p_other: acct, p_block: b.dataset.a === 'block' }); toast(b.dataset.a === 'block' ? `${f.name} is blocked: they can't find you or ask again.` : `${f.name} is no longer a friend.`); loadFriends(); }
+    el.remove();
+  });
+}
+
+// ---- events ----
+document.querySelector('.on-tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
+$('on').addEventListener('submit', e => { if (e.target.id === 'addForm') { e.preventDefault(); addByCode($('addCode').value); } });
+$('on').addEventListener('click', async e => {
+  const x = e.target.closest('[data-x]'), row = e.target.closest('[data-acct]');
+  if (x) {
+    const a = x.dataset.x, acct = row && row.dataset.acct;
+    if (a === 'share') {
+      const url = codeLink(/^https?:/.test(location.href) ? location.href : HOSTED, S.code), text = `Add me on VibeGolf: my friend code is ${showCode(S.code)}`;
+      try { if (navigator.share) await navigator.share({ title: 'VibeGolf friend code', text, url }); else { await navigator.clipboard.writeText(`${text} ${url}`); toast('Copied your code and its link.'); } } catch (err) { /* cancelled */ }
+    } else if (a === 'scan') scan();
+    else if (a === 'accept' || a === 'decline') { x.disabled = true; await rpc('answer_friend', { p_from: acct, p_accept: a === 'accept' }); loadFriends(); }
+    else if (a === 'cancel') { await rpc('remove_friend', { p_other: acct, p_block: false }); loadFriends(); }
+    else if (a === 'more') friendMenu(acct);
+    return;
+  }
+  const k = e.target.closest('[data-kind]'), cc = e.target.closest('[data-course]'), gg = e.target.closest('[data-game]'), dd = e.target.closest('[data-diff]'), fd = e.target.closest('[data-feed]');
+  if (k) { S.board.kind = k.dataset.kind; prefs.kind = S.board.kind; keep(); loadBoard(); }
+  else if (cc) { S.board.course = cc.dataset.course; prefs.course = S.board.course; keep(); loadBoard(); }
+  else if (gg) { S.board.game = gg.dataset.game; prefs.game = S.board.game; keep(); loadBoard(); }
+  else if (dd) { S.board.diff[S.board.game] = dd.dataset.diff; prefs.diff = S.board.diff; keep(); loadBoard(); }
+  else if (fd && S.feed && S.feed[+fd.dataset.feed]) {
+    const L = feedLine(S.feed[+fd.dataset.feed]).board;
+    S.board.kind = L.kind; if (L.kind === 'course') S.board.course = L.id; else { S.board.game = L.id; if (L.difficulty) S.board.diff[L.id] = L.difficulty; }
+    setTab('boards');
+  }
+});
+profiles.onChange(() => draw());
+addEventListener('online', () => setTab(S.tab));
+
+// a scanned link (online.html#add=K7M2QX) opens on Friends with the code to confirm
+const hashCode = cleanCode(location.hash);
+if (!account.signedIn) note('signed-out');
+startPresence();
+if (hashCode) { history.replaceState(null, '', location.pathname + location.search); setTab('friends'); addByCode(hashCode); }
+else setTab(prefs.tab && ['play', 'friends', 'boards', 'activity'].includes(prefs.tab) ? prefs.tab : 'play');
+document.querySelector('.on-tabs').addEventListener('click', () => { prefs.tab = S.tab; keep(); });
+if (account.signedIn) sync.tick();
+window.__online = { S, setTab, addByCode, loadBoard, loadFeed, loadFriends, draw };

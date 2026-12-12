@@ -180,3 +180,5 @@
 .pl-btn.ac-danger { background: #ff8a7a; border-color: #ff8a7a; color: #2a0a06; }
 /* My game › Profile on a landscape phone: the card's helper lines give way so it fits without scrolling */
 @media (max-height: 430px) { .ac-acts .ac-note { display: none; } .ac-acts { padding-top: 6px; } .ac-banner { padding: 4px 10px; } }
+.ac-holder { font: 500 12px/1.2 "Saira Semi Condensed", sans-serif; letter-spacing: .04em; color: #f5c542; margin-right: auto; }
+.pf-end .ac-link { margin-right: auto; }

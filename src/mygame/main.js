@@ -9,7 +9,7 @@ import { shotsFor, carryOf, bagOf } from '../players.js';
 import { avatar, describe, newPlayer, bagPicker, handName, ensureStyles } from '../players-ui.js';
 import { bagSummary, clubById } from '../world/clubs.js';
 import { BLEND_SHOTS } from '../distances.js';
-import { accountLine, mergeNote, playerActs, handleAccountClick } from './account-ui.js';
+import { accountLine, mergeNote, playerActs, handleAccountClick, holderBit } from './account-ui.js';
 import { sync } from '../sync.js';
 
 const $ = id => document.getElementById(id);
@@ -241,7 +241,7 @@ function renderProfile() {
       <div class="pf-line"><span class="lbl">Tees</span><div class="seg" role="group" aria-label="Preferred tees">${TEE_PINS.map(([v, l]) => `<button type="button" data-x="tees" data-v="${v}" aria-pressed="${sel(v)}">${l}</button>`).join('')}</div><span class="note pf-hint">${E.tees === 'suggested' ? 'Suggested from recent drives, or the level until there are some.' : 'Pinned: the same tee set on every course.'}</span></div>
       <div class="pf-line"><span class="lbl">Bag</span><b class="pf-bag">${bagOf(E).length} clubs · ${esc(bagSummary(bagOf(E)))}</b><button type="button" class="linkish" data-x="bag">Edit bag</button></div>
       ${playerActs(E)}
-      <div class="pf-line pf-end">${confirmRemove ? `<span class="note">Remove ${esc(E.name)}? ${profiles.account ? 'They go from this account on every device; their shots stay in your account\'s data.' : 'Their recorded shots stay on this device.'}</span><button type="button" class="btn danger" data-x="rmyes">Remove</button><button type="button" class="btn" data-x="rmno">Keep</button>` : `<button type="button" class="linkish" data-x="rm">Remove player</button>`}</div>
+      <div class="pf-line pf-end">${confirmRemove ? `<span class="note">Remove ${esc(E.name)}? ${profiles.account ? 'They go from this account on every device; their shots stay in your account\'s data.' : 'Their recorded shots stay on this device.'}</span><button type="button" class="btn danger" data-x="rmyes">Remove</button><button type="button" class="btn" data-x="rmno">Keep</button>` : `${holderBit(E)}<button type="button" class="linkish" data-x="rm">Remove player</button>`}</div>
     </section></div>`;
 }
 $('profile').addEventListener('click', e => {

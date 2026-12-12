@@ -182,6 +182,14 @@ export function createSync({ account, profiles, recorder, storage = null, device
     return { ok: true };
   }
 
+  // the account holder: the one player friends see (stage 3)
+  async function setHolder(player) {
+    await beforeUpload();
+    const r = await account.rpc('set_holder', { p_player: player });
+    if (r.ok) await syncPlayers();
+    return r;
+  }
+
   // Sign out: what's changed goes up first if it can (a few seconds at most); unsent shots stay queued for this
   // account's next sign-in
   async function signOut() {
@@ -201,7 +209,7 @@ export function createSync({ account, profiles, recorder, storage = null, device
   }
 
   return {
-    syncPlayers, pullRecords, history, signedIn, beforeUpload, merge, offer, moveOut, signOut, tick, claim,
+    syncPlayers, pullRecords, history, signedIn, beforeUpload, merge, offer, moveOut, signOut, tick, claim, setHolder,
     get status() { return status; },
     get state() { return st; },
     onStatus(f) { subs.add(f); return () => subs.delete(f); },

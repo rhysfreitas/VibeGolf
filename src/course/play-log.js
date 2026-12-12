@@ -37,7 +37,7 @@ export function createPlayLog({ storage = null, key, courseId, now = () => Date.
       R = r && typeof r.rid === 'string' ? { ...r, closed: false } : fresh(); save();
     },
     holeStart(i) { if (!R) R = fresh(); R.hole = { i, t0: now(), putts: 0, gimme: false, live: false }; save(); },
-    shot(live) { if (!R) return; R.times.push(now()); R.shots++; if (live) { R.live = true; if (R.hole) R.hole.live = true; } save(); },
+    shot(live) { if (!R) return; R.times.push(now()); R.shots++; if (live) { R.live = true; if (R.hole) R.hole.live = true; } else R.sim = true; save(); },
     putt() { if (R && R.hole) { R.hole.putts++; R.putts++; save(); } },
     gimme() { if (R && R.hole) { R.hole.gimme = true; R.putts++; save(); } },
     skip(hole, strokes) { if (R && strokes > 0) { R.skips.push({ hole, strokes }); save(); } },
@@ -50,14 +50,14 @@ export function createPlayLog({ storage = null, key, courseId, now = () => Date.
         tee, cond, rolls, seconds: Math.round((now() - H.t0) / 1000), live: H.live, tune };
     },
     // the round: scores, shots, pace, finished or left and where, holes skipped
-    round({ scores, pars, tee, cond, rolls = null, tune = null, at = null }, finished) {
+    round({ scores, pars, tee, teeName = null, teeColor = null, courseName = null, cond, rolls = null, tune = null, at = null }, finished) {
       if (!R || !keep()) { if (finished) { R = null; save(); } return null; }
       const played = scores.map((s, i) => (s != null ? i : -1)).filter(i => i >= 0);
       const total = played.reduce((a, i) => a + scores[i], 0), par = played.reduce((a, i) => a + pars[i], 0);
       const gaps = R.times.slice(1).map((t, i) => (t - R.times[i]) / 1000);
-      const r = { kind: 'round', mode: 'course', rid: R.rid, course: courseId, tee, cond, rolls, players: 1, scores: scores.map(s => (s == null ? null : s)),
-        holes: played.length, total, toPar: total - par, shots: R.shots, putts: R.putts, duration: Math.round((now() - R.t0) / 1000), gapMedian: median(gaps),
-        finished, skipped: scores.map((s, i) => (s == null ? i + 1 : null)).filter(Boolean), skips: R.skips.slice(), handicap: null, feel: null, live: R.live, tune };
+      const r = { kind: 'round', mode: 'course', rid: R.rid, course: courseId, courseName, tee, teeName, teeColor, cond, rolls, players: 1, scores: scores.map(s => (s == null ? null : s)),
+        holes: played.length, total, par, toPar: total - par, shots: R.shots, putts: R.putts, duration: Math.round((now() - R.t0) / 1000), gapMedian: median(gaps),
+        finished, skipped: scores.map((s, i) => (s == null ? i + 1 : null)).filter(Boolean), skips: R.skips.slice(), handicap: null, feel: null, live: R.live, sim: !!R.sim, tune };
       if (!finished) r.quit = at;
       if (finished) { R = null; save(); }
       return r;
