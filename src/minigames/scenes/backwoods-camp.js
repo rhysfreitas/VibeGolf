@@ -1,17 +1,17 @@
 // The Backwoods camp: the Shooting Gallery's first scene, drawn from its data (src/minigames/gallery/backwoods.js).
-// Blockout (12 December 2026, claude/brief-shooting-gallery.md): a timber-and-tin booth with four bays round the tee,
-// stacked ledge stone as irregular drums (the same outlines the ball hits), the creek stepping down its terraces, the
-// cabin on its shelf, the windmill tower, the far pond, the ridge and its lookout tower, canyon walls either side, and
-// the 48 targets as painted plates on posts, each with its glowing dot. The gags are stubbed: a plate pops, spins,
-// flips, swings, rocks or shakes on the spot and resets. The art pass makes them real props and critters.
+// It is drawn to the grey-box Rhys approved (book 2, tools/minigames/shooting-gallery/book2/scene.html; redrawn from
+// it on 12 December 2026 after the first blockout lost its look): a bright day with pale haze, a timber booth framing
+// the view (posts, beam, knee braces, lanterns, plank deck), stacked ledge stone as faceted stones inside the outlines
+// the ball hits, the creek stepping down pool to pool, the cabin, the windmill tower, the lookout tower, the camp's
+// props, three-tier pines kept out from in front of the targets, two layers of far mountains, and the 48 targets as
+// see-through plates, each with its glowing dot. The gags are stubbed: a plate pops, spins, flips, swings, rocks or
+// shakes on the spot and resets. The art pass makes them real props and critters.
 //
 // API: setLayout(lay) · setAim(i|null) · hitTarget(i, { bull }) · surprise(name) · setOwner(i, mark|null)
 //      setLive(bay) · burst(p, color) · pick(ndcX, ndcY) → target index or -1 · animate(clock, dt)
 
 import { createStage, rng } from '../../world/stage.js';
 import { slabR, floorBelow, groundFor } from '../gallery-logic.js';
-
-const SET_COL = { bluff: '#7a5a3a', windmill: '#8a3a2a', front: '#3a5a7a', creek: '#2f6a6a', cabin: '#6a3a5a', mesa: '#8a6a2a', far: '#3a6a3a' };
 
 function canvasTex(w, h, draw) {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h);
@@ -21,10 +21,10 @@ function canvasTex(w, h, draw) {
 export function createBackwoodsCamp(container, scene0) {
   const SC = scene0, GY = SC.GY;
   const st = createStage(container, {
-    // blockout light: a low warm sun from behind and left of the booth, so the camp is lit and the dots read
-    turbidity: 5, rayleigh: 1.8, mie: 0.006, mieG: 0.84, elev: 11, az: 205,
-    sunColor: 0xffc890, sunInt: 2.5, exposure: 0.6, hemiSky: 0xb8cce8, hemiGround: 0x5a4a36, hemiInt: 0.5,
-    fogColor: 0xd6cdbd, fogNear: 260, fogFar: 1700, shadowBox: 150,
+    // the grey-box's light (book 2): a bright day, the sun high behind you and a little left, so every face toward the tee is lit, pale haze with distance
+    turbidity: 3, rayleigh: 1.1, mie: 0.004, mieG: 0.8, elev: 44, az: 345,
+    sunColor: 0xffecd0, sunInt: 2.4, exposure: 0.95, hemiSky: 0xdfe9f5, hemiGround: 0xa89a80, hemiInt: 1.0,
+    fogColor: 0xdde7ef, fogNear: 140, fogFar: 700, shadowBox: 150,
   });
   const { scene } = st;
   const R = rng(77), col = new THREE.Color();
@@ -44,190 +44,212 @@ export function createBackwoodsCamp(container, scene0) {
     for (let i = 0; i < P.count; i++) {
       const u = P.getX(i), v = P.getZ(i), x = 140 * u + 2200 * Math.sign(u) * Math.abs(u) ** 4, z = -90 + 170 * v + 2200 * Math.sign(v) * Math.abs(v) ** 4;
       P.setXYZ(i, x, far(x, z) - 0.02, z);
-      const h = (far(x, z) - GY) / 70, n = R() * 0.06;
-      col.setRGB(0.36 + h * 0.22 + n, 0.42 + h * 0.06 + n, 0.24 + n).convertSRGBToLinear(); cols.set([col.r, col.g, col.b], i * 3);
+      const h = (far(x, z) - GY) / 70, n = (R() - 0.5) * 0.04;
+      col.setRGB(0.5 + h * 0.1 + n, 0.62 + h * 0.03 + n, 0.38 + h * 0.12 + n).convertSRGBToLinear(); cols.set([col.r, col.g, col.b], i * 3);
     }
     g.setAttribute('color', new THREE.BufferAttribute(cols, 3)); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, std(0xffffff, { vertexColors: true })); m.receiveShadow = true; scene.add(m);
+    const m = new THREE.Mesh(g, std(0xffffff, { vertexColors: true, roughness: 1 })); m.receiveShadow = true; scene.add(m);
   }
 
-  /* ---------------- rock: every slab as an irregular drum of stacked ledge stone, one merged mesh ---------------- */
-  // Each slab's side is built in strata about 2 m thick, each set back a little from the outline the ball hits (never
-  // out past it), with smooth normals round the drum and a tone per bed; the top is a mossy, grassy ledge.
+  /* ---------------- rock: every slab as stacked ledge stone, faceted, one merged mesh ---------------- */
+  // The grey-box's look (book 2, the one Rhys approved): each slab is a pile of flat stones about 2.5 m thick, every
+  // stone a 13-sided block with its own turn, size and tone, a little narrower at its top than at its foot so the next
+  // one overhangs it. No stone reaches out past the outline the ball hits (gallery-logic.js slabR); the top stone of a
+  // slab is nearly the full outline, so a target on a ledge stands on rock you can see.
   {
-    const pos = [], nrm = [], cl = [], idx = [];
-    const TONES = [[0.62, 0.53, 0.42], [0.56, 0.5, 0.43], [0.66, 0.57, 0.45], [0.52, 0.46, 0.39]];
-    const N = 56, lin = c => new THREE.Color().setRGB(...c).convertSRGBToLinear();
-    const hash = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
+    const pos = [], cl = [];
+    const ROCK = [0xc9b496, 0xb9a58c, 0xd4bfa0, 0xad9b85, 0xc2ad90].map(c => new THREE.Color(c));
+    const N = 13, c0 = new THREE.Color(), c1 = new THREE.Color();
+    const tri = (a, b, c, k) => { pos.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) cl.push(k.r, k.g, k.b); };
     for (const s of SC.SLABS) {
-      const t = TONES[s.tone % 4], ring = [], nr = [];
-      for (let k = 0; k < N; k++) {
-        const a = k / N * Math.PI * 2, r = slabR(s, a), x = Math.cos(a) * s.rx * r, z = Math.sin(a) * s.rz * r;
-        ring.push([x, z]);
-        const gx = Math.cos(a) / s.rx, gz = Math.sin(a) / s.rz, L = Math.hypot(gx, gz); nr.push([gx / L, gz / L]);
-      }
-      const y0 = s.y0 <= GY ? GY - 1 : s.y0, rows = Math.max(1, Math.round((s.y1 - y0) / 2.1));
-      for (let j = 0; j < rows; j++) {
-        const ya = y0 + (s.y1 - y0) * j / rows, yb = y0 + (s.y1 - y0) * (j + 1) / rows, inset = 1 - 0.035 * hash(s.i, j) - (j === rows - 1 ? 0 : 0.01);
-        const shade = 0.82 + 0.3 * hash(s.i + 9, j), c0 = lin(t.map(v => v * shade * 0.88)), c1 = lin(t.map(v => v * shade));
-        const v0 = pos.length / 3;
-        for (let k = 0; k <= N; k++) {
-          const [x, z] = ring[k % N], [nx, nz] = nr[k % N];
-          pos.push(s.x + x * inset, ya, -(s.d + z * inset), s.x + x * inset, yb, -(s.d + z * inset));
-          nrm.push(nx, 0, -nz, nx, 0, -nz); cl.push(c0.r, c0.g, c0.b, c1.r, c1.g, c1.b);
-          if (k) { const v = v0 + k * 2; idx.push(v - 2, v - 1, v, v - 1, v + 1, v); }
+      const y0 = s.y0 <= GY ? GY - 1 : s.y0, n = Math.max(1, Math.round((s.y1 - y0) / 2.6)), h = (s.y1 - y0) / n, ph = R() * 6.283;
+      for (let i = 0; i < n; i++) {
+        const top = i === n - 1, k = top ? 0.99 : 0.9 + 0.09 * R(), turn = ph + i * 0.7, ox = top ? 0 : (R() - 0.5) * s.rx * 0.03, od = top ? 0 : (R() - 0.5) * s.rz * 0.03;
+        const ya = y0 + h * i, yb = ya + h, lo = [], hi = [];
+        for (let j = 0; j < N; j++) {
+          const a = turn + j / N * 6.2832, f = slabR(s, a) * k * (1 - 0.035 * R()), x = Math.cos(a) * s.rx, d = Math.sin(a) * s.rz;
+          lo.push([s.x + ox + x * f, ya, -(s.d + od + d * f)]); hi.push([s.x + ox + x * f * 0.93, yb, -(s.d + od + d * f * 0.93)]);
         }
-        // a lip on top of each bed, so the strata read as ledges from below
-        if (j < rows - 1) {
-          const v1 = pos.length / 3, inset2 = 1 - 0.035 * hash(s.i, j + 1) - 0.01;
-          for (let k = 0; k <= N; k++) { const [x, z] = ring[k % N]; pos.push(s.x + x * inset, yb, -(s.d + z * inset), s.x + x * inset2, yb, -(s.d + z * inset2)); nrm.push(0, 1, 0, 0, 1, 0); cl.push(c1.r, c1.g, c1.b, c1.r, c1.g, c1.b); if (k) { const v = v1 + k * 2; idx.push(v - 2, v, v - 1, v - 1, v, v + 1); } }
+        c0.copy(ROCK[(i + s.tone + (R() < 0.5 ? 1 : 0)) % ROCK.length]).multiplyScalar(0.92 + R() * 0.16).convertSRGBToLinear();
+        c1.copy(c0).multiplyScalar(1.06);
+        const mid = [s.x + ox, yb, -(s.d + od)];
+        for (let j = 0; j < N; j++) {
+          const j2 = (j + 1) % N;
+          tri(lo[j], lo[j2], hi[j], c0); tri(hi[j], lo[j2], hi[j2], c0);   // the stone's face
+          tri(mid, hi[j], hi[j2], c1);                                    // its top
         }
       }
-      // the top: a fan from the centre, moss and grass on the ledge
-      const topIn = 1 - 0.035 * hash(s.i, rows - 1), g0 = lin([0.42, 0.46, 0.27]), g1 = lin([0.5, 0.5, 0.33]);
-      const c = pos.length / 3; pos.push(s.x, s.y1, -s.d); nrm.push(0, 1, 0); cl.push(g0.r, g0.g, g0.b);
-      for (let k = 0; k < N; k++) { pos.push(s.x + ring[k][0] * topIn, s.y1, -(s.d + ring[k][1] * topIn)); nrm.push(0, 1, 0); cl.push(g1.r, g1.g, g1.b); }
-      for (let k = 0; k < N; k++) idx.push(c, c + 1 + k, c + 1 + (k + 1) % N);
     }
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); g.setIndex(idx);
-    const m = new THREE.Mesh(g, std(0xffffff, { vertexColors: true, roughness: 0.95, side: THREE.DoubleSide })); shadowed(m); scene.add(m);
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, std(0xffffff, { vertexColors: true, roughness: 1, envMapIntensity: 0.5 })); shadowed(m); scene.add(m);
   }
 
-  /* ---------------- water: the creek stepping down its terraces, the pool, the far pond ---------------- */
+  /* ---------------- water: the creek stepping down toward you, pool to pool, with falls between ---------------- */
   {
-    const wm = std(0x2a4a52, { roughness: 0.4, metalness: 0, envMapIntensity: 0.3 });
-    const rib = (pts, w, y) => { // a ribbon along [x, d] points at height y
-      const pos = [], idx = [];
+    const wm = std(0x6fa9cf, { roughness: 0.35, envMapIntensity: 0.6 });
+    const pool = (x, d, rx, rz, y) => { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 28), wm); m.rotation.x = -Math.PI / 2; m.scale.set(rx, rz, 1); m.position.set(x, y, -d); m.receiveShadow = true; scene.add(m); };
+    const fm = new THREE.MeshLambertMaterial({ color: 0xbfe0f2, side: THREE.DoubleSide });
+    const fall = (x, d, w, y0, y1) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, y1 - y0), fm); m.position.set(x, (y0 + y1) / 2, -d); scene.add(m); };
+    pool(2, 160, 13, 9, 11.3); fall(1, 139.2, 5, 1.8, 11.2); pool(4, 99, 5, 7, 1.78); fall(4, 88.4, 4, -3.8, 1.7); pool(4, 76, 3.5, 9, -3.82); fall(4.5, 63.3, 3.5, -5.9, -3.9);
+    pool(3, 50, 15, 7.5, GY + 0.08); pool(-19, 50, 6.5, 5, GY + 0.1); fall(-24.2, 63.5, 2.4, GY, 6.0);
+    // the creek running on under the booth
+    const rib = (pts, w, y) => {
+      const p = [], idx = [];
       pts.forEach(([x, d], k) => { const [x2, d2] = pts[Math.min(k + 1, pts.length - 1)], [x1, d1] = pts[Math.max(k - 1, 0)], ex = x2 - x1, ed = d2 - d1, L = Math.hypot(ex, ed) || 1, nx = -ed / L * w / 2, nd = ex / L * w / 2;
-        pos.push(x + nx, y, -(d + nd), x - nx, y, -(d - nd)); if (k) { const v = k * 2; idx.push(v - 2, v - 1, v, v - 1, v + 1, v); } });
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((v, k) => (k % 3 === 1 ? 1 : 0)), 3)); g.setIndex(idx);
+        p.push(x + nx, y, -(d + nd), x - nx, y, -(d - nd)); if (k) { const v = k * 2; idx.push(v - 2, v - 1, v, v - 1, v + 1, v); } });
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(idx); g.computeVertexNormals();
       const m = new THREE.Mesh(g, wm); m.receiveShadow = true; scene.add(m);
     };
-    rib([[2, 4], [-1, 18], [1, 34], [-1, 46], [3, 58], [2, 64]], 7, GY + 0.08);          // the creek under the booth
-    rib([[2, 64], [4, 72], [0, 84], [2, 90]], 5, -3.9 + 0.06);                          // the camp's terrace
-    rib([[2, 90], [6, 98], [5, 108], [2, 113]], 4, 1.7 + 0.06);                          // the yard's terrace
-    rib([[2, 141], [-2, 150], [3, 162], [0, 176]], 14, 11.2 + 0.06);                    // the far pond
-    const pool = new THREE.Mesh(new THREE.CircleGeometry(9, 32), std(0x284650, { roughness: 0.9, envMapIntensity: 0.2 })); pool.rotation.x = -Math.PI / 2; pool.position.set(-19, GY + 0.1, -52); scene.add(pool);
-    // falls: down the bluff into the pool, and down each step of the creek
-    const fm = new THREE.MeshStandardMaterial({ color: 0xd8e8ee, roughness: 0.3, transparent: true, opacity: 0.75 });
-    const fall = (x, d, y0, y1, w, rot = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, y1 - y0), fm); m.position.set(x, (y0 + y1) / 2, -d); m.rotation.y = rot; scene.add(m); };
-    fall(-24, 55.5, GY, 0.6, 3, 0.5); fall(2.5, 63.7, GY, -3.9, 4.5); fall(2.2, 89.5, -3.9, 1.7, 3.5); fall(1.5, 139.5, 1.7, 11.2, 5);
+    rib([[1, -8], [2, 4], [-1, 18], [1, 34], [2, 46]], 7, GY + 0.06);
   }
 
-  /* ---------------- the cabin on its shelf, the windmill tower, the lookout tower ---------------- */
-  const wood = std(0x7a5636), darkWood = std(0x4e3826), tin = std(0x8a8f92, { roughness: 0.5, metalness: 0.4 });
+  /* ---------------- the cabin on its shelf, the windmill tower, the lookout tower, the camp's props ---------------- */
+  const wood = std(0x8b6a4a), darkWood = std(0x5e4734), tin = std(0x8d6a52, { roughness: 0.7 }), pale = std(0xd8d2c4);
+  const prop = (w, h, d, m, x, y, z, ry = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof m === 'number' ? std(m) : m); o.position.set(x, y, z); o.rotation.y = ry; scene.add(shadowed(o)); return o; };
   for (const b of SC.BOXES) {
     const g = new THREE.Group(); g.position.set(b.x, 0, -b.d); g.rotation.y = b.rot;
-    const body = new THREE.Mesh(new THREE.BoxGeometry(b.hw * 2, b.y1 - b.y0, b.hd * 2), wood); body.position.y = (b.y0 + b.y1) / 2; g.add(body);
-    for (let y = b.y0 + 0.9; y < b.y1; y += 1.8) { const log = new THREE.Mesh(new THREE.BoxGeometry(b.hw * 2 + 0.6, 0.35, b.hd * 2 + 0.6), darkWood); log.position.y = y; g.add(log); }
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(b.hw * 2 + 2.4, 0.5, b.hd * 2 + 2.4), tin); roof.position.y = b.y1 + 0.25; g.add(roof);
-    const porch = new THREE.Mesh(new THREE.BoxGeometry(b.hw * 2, 0.4, 3.6), darkWood); porch.position.set(0, b.y0 + 0.2, b.hd + 1.8); g.add(porch);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(b.hw * 2, b.y1 - b.y0, b.hd * 2), std(0xa07a55)); body.position.y = (b.y0 + b.y1) / 2; g.add(body);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(b.hw * 2 + 2.4, 0.6, b.hd * 2 + 2.4), std(0x6f5a4a)); roof.position.y = b.y1 + 0.3; g.add(roof);
+    const porch = new THREE.Mesh(new THREE.BoxGeometry(b.hw * 2 + 2, 0.5, 5), wood); porch.position.set(0, b.y0 + 0.25, b.hd + 2.2); g.add(porch);
+    for (const x of [-13, -4.5, 4.5, 13]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, 5, 0.5), darkWood); p.position.set(x * b.hw / 13.5, b.y0 + 2.5, b.hd + 4.2); g.add(p); }
     scene.add(shadowed(g));
   }
   const beam = (a, b, w = 0.5, m = wood) => { // a timber between two points
     const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), L = A.distanceTo(B), o = new THREE.Mesh(new THREE.BoxGeometry(w, L, w), m);
     o.position.copy(A).add(B).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()); o.castShadow = true; scene.add(o); return o;
   };
-  { // the windmill tower: a splayed timber tower behind its targets, decks, a boom, the wheel on top
-    const cx = 33.5, cd = 63.5, top = 22.6;
-    const legs = [[-5, -5], [5, -5], [5, 5], [-5, 5]];
-    legs.forEach(([x, d]) => beam([cx + x, GY, -(cd + d)], [cx + x * 0.25, top, -(cd + d * 0.25)], 0.7));
-    for (const [y, k] of [[1.8, 0.82], [7.5, 0.6], [13.2, 0.42]]) {
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(10 * k + 3, 0.35, 10 * k + 3), darkWood); deck.position.set(cx, y, -cd); scene.add(shadowed(deck));
-    }
-    beam([cx + 2, 6.5, -cd + 1], [cx + 7, 6.5, -cd + 1], 0.4); beam([cx + 6.5, 6.5, -cd + 1], [cx + 5.8, 6.4, -cd + 4], 0.12);
-    beam([cx - 4, 13.4, -cd], [cx + 4, 13.4, -cd], 0.4);
-    const hub = new THREE.Group(); hub.position.set(cx, top + 0.6, -cd + 2.2); scene.add(hub);
-    for (let k = 0; k < 12; k++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(0.5, 4.2, 0.1), tin); bl.position.y = 2.2; const arm = new THREE.Group(); arm.rotation.z = k / 12 * Math.PI * 2; arm.add(bl); hub.add(arm); }
-    var windHub = hub;
-    const vane = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.5, 5), tin); vane.position.set(cx, top + 0.6, -cd - 3); scene.add(vane);
+  let windHub = null;
+  { // the windmill tower: a splayed timber tower behind its targets, four decks, a boom, the wheel on top facing you
+    const cx = 33, cd = 59;
+    for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) beam([cx + sx * 5, GY, -cd + sz * 5], [cx + sx * 1.5, 21.5, -cd + sz * 1.5], 0.6);
+    for (const [y, hw] of [[1.8, 4.3], [7.6, 3.5], [13.3, 2.7], [19, 1.9]]) prop(hw * 2 + 0.6, 0.4, hw * 2 + 0.6, wood, cx, y, -cd);
+    prop(11, 0.35, 0.35, darkWood, cx + 3.5, 8.6, -cd - 2);
+    const hub = new THREE.Group(); hub.position.set(cx - 0.5, 23.2, -cd + 2.2); hub.lookAt(0, 10, 0); scene.add(hub);
+    for (let k = 0; k < 12; k++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(0.9, 4.6, 0.12), pale); bl.position.y = 2.9; bl.castShadow = true; const arm = new THREE.Group(); arm.rotation.z = k / 12 * Math.PI * 2; arm.add(bl); hub.add(arm); }
+    windHub = hub;
+    prop(2.4, 2.2, 2.4, 0x9a8468, 28.7, -5, -55.5, 0.3); prop(2.4, 2, 2.4, 0x9a8468, 37.7, -5.1, -62.5, 0.5);   // the rain barrel's and the well's stands
   }
   { // the lookout tower on the ridge, under the bell
-    const x = 29.2, d = 192, top = 17.4, base = 16.5 - 6;
-    for (const [a, b] of [[-2.5, -2.5], [2.5, -2.5], [2.5, 2.5], [-2.5, 2.5]]) beam([x + a, base, -(d + b)], [x + a * 0.6, top + 9, -(d + b * 0.6)], 0.5);
-    const plat = new THREE.Mesh(new THREE.BoxGeometry(5, 0.4, 5), darkWood); plat.position.set(x, top - 0.3, -d - 1); scene.add(shadowed(plat));
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(4, 2.5, 4), tin); cap.position.set(x, top + 10, -d); cap.rotation.y = Math.PI / 4; scene.add(cap);
+    const x = 29.2, z = -191.5;
+    for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { prop(0.5, 14.4, 0.5, darkWood, x + sx * 3, 18.4, z + sz * 3); prop(0.4, 4, 0.4, darkWood, x + sx * 3.6, 27.6, z + sz * 3.6); }
+    prop(8.5, 0.5, 8.5, wood, x, 25.6, z);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(6.2, 3, 4), std(0x6f5a4a, { flatShading: true })); cap.position.set(x, 31, z); cap.rotation.y = Math.PI / 4; scene.add(shadowed(cap));
+  }
+  { // the camp: the old pickup, the mailbox's post, the tent, the campfire, the clothesline
+    const g = new THREE.Group(); g.position.set(12.8, GY, -39.5); g.rotation.y = 0.6;
+    for (const [w, h, d, c, x, y] of [[5.4, 1.1, 2.2, 0x7d4a3a, 0, 1.1], [2, 1.1, 2.1, 0x7d4a3a, -0.4, 2.1], [0.9, 0.9, 2.3, 0x2a2a2a, -1.8, 0.5], [0.9, 0.9, 2.3, 0x2a2a2a, 1.8, 0.5]]) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), std(c)); o.position.set(x, y, 0); g.add(o); }
+    scene.add(shadowed(g));
+    prop(0.25, 1.6, 0.25, darkWood, -7.5, -5.2, -33);
+    const tent = new THREE.Mesh(new THREE.ConeGeometry(5, 5.2, 4), std(0xc9b58a, { flatShading: true })); tent.position.set(-1.7, -1.3, -84.5); tent.rotation.y = 0.6; scene.add(shadowed(tent));
+    const fire = new THREE.Mesh(new THREE.ConeGeometry(1.3, 2.6, 7), glow(0xffa23a)); fire.position.set(6.1, -2.7, -73.5); scene.add(fire);
+    prop(0.3, 9, 0.3, darkWood, 0.5, 6.2, -107.5); prop(0.3, 9, 0.3, darkWood, 14, 6.2, -107.5); prop(13.5, 0.1, 0.1, 0x333333, 7.25, 10.4, -107.5);
   }
   // the cave at the mesa's foot (the shy one lives in it): a dark mouth behind its eyes
-  { const shy = SC.TARGETS.find(t => t.hidden); if (shy) { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 28), std(0x0a0806, { roughness: 1 })); m.scale.set(6, 4.6, 1); m.position.set(shy.x, shy.y + 0.3, -(shy.d + 1.6)); m.rotation.y = Math.atan2(-shy.x, shy.d); scene.add(m); } }
+  { const shy = SC.TARGETS.find(t => t.hidden); if (shy) { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({ color: 0x1d1b1a })); m.scale.set(3.4, 2.8, 1); m.position.set(shy.x, shy.y - 0.6, -(shy.d + 1.2)); m.rotation.y = Math.atan2(-shy.x, shy.d); scene.add(m); } }
 
-  // pines along the canyon floor and up the far slopes (scenery: kept off the line of play)
+  /* ---------------- far mountains: pale, layered, behind everything (the wrap) ---------------- */
   {
-    const pine = new THREE.ConeGeometry(1, 1, 7); pine.translate(0, 0.5, 0);
-    const trunk = new THREE.CylinderGeometry(0.15, 0.2, 1, 5); trunk.translate(0, 0.5, 0);
-    const spots = [];
-    for (let k = 0; k < 220; k++) {
-      const x = (R() - 0.5) * 320, d = 20 + R() * 300;
-      if (Math.abs(x) < 60 + d * 0.06 && d < 230) continue;                 // keep the valley open
-      const y = Math.max(groundAt(x, -d), far(x, -d)); spots.push([x, y, d, 8 + R() * 14]);
+    const cone = new THREE.ConeGeometry(1, 1, 6); cone.translate(0, 0.5, 0);
+    for (const [n, r0, r1, c, h0] of [[16, 520, 660, 0x7f90a1, 62], [14, 820, 1000, 0xa3b1bf, 105]]) {
+      const im = new THREE.InstancedMesh(cone, new THREE.MeshLambertMaterial({ color: c, flatShading: true, fog: false }), n), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+      for (let i = 0; i < n; i++) {
+        const a = -1.35 + 2.7 * (i + R() * 0.5) / (n - 1), r = r0 + R() * (r1 - r0), w = (110 + R() * 90) * r / 590;
+        q.setFromEuler(e.set(0, R() * 3, 0)); M.compose(new THREE.Vector3(Math.sin(a) * r, GY - 5, -Math.cos(a) * r - 40), q, new THREE.Vector3(w, (h0 + R() * 60) * r / 590, w)); im.setMatrixAt(i, M);
+      }
+      scene.add(im);
     }
-    const crowns = new THREE.InstancedMesh(pine, std(0x2f4a2a), spots.length), trunks = new THREE.InstancedMesh(trunk, darkWood, spots.length), M = new THREE.Matrix4();
-    spots.forEach(([x, y, d, h], k) => { M.makeScale(h * 0.28, h, h * 0.28).setPosition(x, y + h * 0.25, -d); crowns.setMatrixAt(k, M); M.makeScale(1, h * 0.3, 1).setPosition(x, y, -d); trunks.setMatrixAt(k, M); });
-    crowns.castShadow = true; scene.add(crowns, trunks);
   }
 
-  /* ---------------- the booth ---------------- */
+  /* ---------------- pines: three-tier, pale green, never standing in front of a target ---------------- */
+  {
+    const rects = SC.TARGETS.map(t => { const Z = t.d + 4.5; return { u: t.x / Z, v: (t.y - 1.6) / Z, w: t.w * 1.35 / Z, h: t.h * 1.35 / Z, d: t.d }; });
+    const spots = [];
+    const tryPine = (x, y, d, h) => {
+      const Z = d + 4.5, u = x / Z, v0 = (y - 1.6) / Z, v1 = (y + h - 1.6) / Z, hw = h * 0.26 / Z;
+      for (const r of rects) if (d < r.d + 3 && Math.abs(u - r.u) < hw + r.w / 2 + 0.008 && v1 > r.v - r.h / 2 - 0.008 && v0 < r.v + r.h / 2 + 0.008) return;
+      spots.push([x, y, d, h]);
+    };
+    for (let i = 0; i < 300; i++) {
+      const d = 25 + R() * 230, x = (R() - 0.5) * (120 + d * 0.9);
+      if (Math.abs(x) < 14 && d < 70) continue;
+      const y = floorBelow(SC, x, 1e4, -d); if (y > GY + 0.5 && y < 16) continue;      // not on the ledges and terraces (those are placed by hand below)
+      if (Math.hypot(x - 3, (d - 50) / 0.6) < 17) continue;                             // nor in the creek's pool
+      tryPine(x, Math.max(y, GY), d, 7 + R() * 7);
+    }
+    for (let i = 0; i < 90; i++) { const x = (R() - 0.5) * 520, d = 240 + R() * 200; spots.push([x, far(x, -d), d, 9 + R() * 9]); }   // up the far slopes
+    for (const [x, y, d, h] of [[-41, 0.6, 56, 6], [-26, 0.6, 66, 5], [-39, 6.2, 71, 5], [46, 3.5, 121, 7], [28, 3.5, 122, 6], [-34, 2.9, 128, 9], [-8, 2.9, 127, 8], [44, 11, 124, 6], [-12, 11.2, 172, 8], [14, 11.2, 174, 9], [-36, 23.6, 75, 3.5]]) tryPine(x, y, d, h);
+    const M = new THREE.Matrix4(), lm = c => std(c, { flatShading: true, roughness: 1 });
+    const part = (geo, mat, f) => { const im = new THREE.InstancedMesh(geo, mat, spots.length); spots.forEach((s, k) => { f(s, M); im.setMatrixAt(k, M); }); im.castShadow = true; im.receiveShadow = true; scene.add(im); };
+    const cone = new THREE.ConeGeometry(1, 1, 7), trunk = new THREE.CylinderGeometry(0.7, 1, 1, 6);
+    part(trunk, lm(0x6b5440), ([x, y, d, h], M) => M.makeScale(h * 0.05, h * 0.3, h * 0.05).setPosition(x, y + h * 0.15, -d));
+    for (const [r, hh, at, c] of [[0.24, 0.5, 0.45, 0x4f7a52], [0.18, 0.42, 0.7, 0x55825a], [0.11, 0.32, 0.9, 0x5b8a60]]) part(cone, lm(c), ([x, y, d, h], M) => M.makeScale(h * r, h * hh, h * r).setPosition(x, y + h * at, -d));
+  }
+
+  /* ---------------- the booth: a timber frame round you (posts, beam, braces, lanterns, counters, plank deck) ---------------- */
   const B = SC.BOOTH, lanterns = [], mats = [];
   {
-    const g = new THREE.Group(), W = B.x1 - B.x0, cx = (B.x0 + B.x1) / 2, depth = B.back + B.front;
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(W, 0.3, depth), wood); deck.position.set(cx, -0.15, (B.back - B.front) / 2); g.add(deck);
+    const g = new THREE.Group(), W = B.x1 - B.x0, cx = (B.x0 + B.x1) / 2, depth = B.back + B.front, cz = (B.back - B.front) / 2;
+    const planks = canvasTex(512, 64, (c, w, h) => { for (let k = 0; k < 16; k++) { c.fillStyle = k % 2 ? '#a98561' : '#9d7a58'; c.fillRect(k * w / 16, 0, w / 16, h); c.fillStyle = 'rgba(60,40,24,0.35)'; c.fillRect(k * w / 16, 0, 2, h); } });
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(W, 0.3, depth), [wood, wood, new THREE.MeshStandardMaterial({ map: planks, roughness: 0.9 }), wood, wood, wood]); deck.position.set(cx, -0.15, cz); g.add(deck);
     // stilts down to the creek
     for (const x of [B.x0 + 0.3, cx, B.x1 - 0.3]) for (const z of [-B.front + 0.3, B.back - 0.3]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, -GY, 0.5), darkWood); p.position.set(x, GY / 2 - 0.3, z); g.add(p); }
-    // corner posts, the front beam, the tin roof
-    for (const x of [B.x0 + 0.2, B.x1 - 0.2]) for (const z of [-B.front + 0.2, B.back - 0.2]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.4, B.roof.front, 0.4), wood); p.position.set(x, B.roof.front / 2, z); g.add(p); }
-    const fb = new THREE.Mesh(new THREE.BoxGeometry(W, B.beam.y1 - B.beam.y0, 0.35), darkWood); fb.position.set(cx, (B.beam.y0 + B.beam.y1) / 2, -B.front + 0.17); g.add(fb);
+    // corner posts, the front beam, the roof with its battens
+    for (const x of [B.x0 + 0.25, B.x1 - 0.25]) for (const z of [-B.front + 0.25, B.back - 0.25]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, B.roof.front, 0.5), darkWood); p.position.set(x, B.roof.front / 2, z); g.add(p); }
+    const fb = new THREE.Mesh(new THREE.BoxGeometry(W, B.beam.y1 - B.beam.y0, 0.42), darkWood); fb.position.set(cx, (B.beam.y0 + B.beam.y1) / 2, -B.front + 0.21); g.add(fb);
     const sign = canvasTex(1024, 96, (c, w, h) => { c.fillStyle = '#3a2618'; c.fillRect(0, 0, w, h); c.fillStyle = '#f1e2c0'; c.textAlign = 'center'; c.font = '700 62px "Rye", Georgia, serif'; c.fillText('BACKWOODS SHOOTING GALLERY', w / 2, 70); });
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.7, (B.beam.y1 - B.beam.y0) * 0.9), new THREE.MeshStandardMaterial({ map: sign, roughness: 0.8 })); sg.position.set(cx, (B.beam.y0 + B.beam.y1) / 2, -B.front - 0.01); sg.rotation.y = Math.PI; g.add(sg);
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(W + 0.8, 0.12, depth + 0.8), tin); roof.position.set(cx, B.roof.front + 0.3, (B.back - B.front) / 2); roof.rotation.x = -0.06; g.add(roof);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(W + 0.8, 0.14, depth + 0.8), tin); roof.position.set(cx, B.roof.front + 0.36, cz); roof.rotation.x = -0.06; g.add(roof);
+    for (let x = B.x0 + 0.3; x < B.x1; x += 0.52) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, depth + 0.6), std(0x6f5240)); r.position.set(x, B.roof.front + 0.27, cz); r.rotation.x = -0.06; g.add(r); }
+    // the frame you see from your mat: a post either side of the view (the right one hangs from the beam, clear of
+    // the next bays' heads), each with a knee brace and a lantern
+    const you = B.bays[B.you], zf = -B.front + 0.21;
+    for (const sx of [-1, 1]) {
+      const px = you + sx * 5.25, real = px < B.x0 + 0.6 || px > B.x1 - 0.6;
+      if (!real) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.46, B.beam.y0 - 2.5, 0.46), darkWood); p.position.set(px, (B.beam.y0 + 2.5) / 2, zf); g.add(p); }
+      const kn = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.26, 0.26), darkWood); kn.position.set(px - sx * 0.55, B.beam.y0 - 0.5, zf); kn.rotation.z = sx * 0.8; g.add(kn);
+      const l = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), glow(0xffd27a)); l.position.set(px - sx * 1.0, B.beam.y0 - 0.95, zf); g.add(l); lanterns.push(l);
+      const h = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.55, 0.04), std(0x222222)); h.position.set(px - sx * 1.0, B.beam.y0 - 0.5, zf); g.add(h);
+    }
     // the back wall, side counters and rails
     const back = new THREE.Mesh(new THREE.BoxGeometry(W, B.roof.front, 0.2), darkWood); back.position.set(cx, B.roof.front / 2, B.back); g.add(back);
-    for (const [x0, x1] of [[B.x0, B.bays[0] - 1.5], [B.bays[3] + 1.5, B.x1]]) { const c = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, B.counter, depth - 1), wood); c.position.set((x0 + x1) / 2, B.counter / 2, (B.back - B.front) / 2 + 0.5); g.add(c); }
-    for (const x of [B.x0 + 0.1, B.x1 - 0.1]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, depth), wood); r.position.set(x, 1.1, (B.back - B.front) / 2); g.add(r); }
-    // the bays: a mat each, a number on the beam, rifles on a ledge between them (wall pegs, set dressing)
+    for (const [x0, x1] of [[B.x0, B.bays[0] - 1.5], [B.bays[3] + 1.5, B.x1]]) { const c = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, B.counter, depth - 1), wood); c.position.set((x0 + x1) / 2, B.counter / 2, cz + 0.5); g.add(c); }
+    for (const x of [B.x0 + 0.1, B.x1 - 0.1]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, depth), wood); r.position.set(x, 1.1, cz); g.add(r); }
+    // the bays: a mat each, a number on the beam
     B.bays.forEach((x, k) => {
-      const mat = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.03, 1.1), std(0x355a32, { roughness: 1 })); mat.position.set(x, 0.015, 0.35); g.add(mat); mats.push(mat);
+      const mat = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.03, 1.0), std(0x3f7a45, { roughness: 1 })); mat.position.set(x, 0.015, 0.3); g.add(mat); mats.push(mat);
       const num = canvasTex(64, 64, (c) => { c.fillStyle = '#f1e2c0'; c.beginPath(); c.arc(32, 32, 28, 0, 7); c.fill(); c.fillStyle = '#3a2618'; c.textAlign = 'center'; c.font = '700 40px Georgia, serif'; c.fillText(String(k + 1), 32, 46); });
-      const n = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.36), new THREE.MeshBasicMaterial({ map: num, toneMapped: false })); n.position.set(x, (B.beam.y0 + B.beam.y1) / 2, -B.front + 0.355); g.add(n);
+      const n = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.36), new THREE.MeshBasicMaterial({ map: num, toneMapped: false })); n.position.set(x, (B.beam.y0 + B.beam.y1) / 2, -B.front + 0.43); g.add(n);
     });
-    // lanterns hung from the beam between the bays and at the ends
-    for (const x of [B.x0 + 0.7, B.x1 - 0.7]) { // at the ends, clear of the view down the range
-      const l = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.32, 0.22), glow(0xffc070)); l.position.set(x, B.beam.y0 - 0.45, -B.front + 0.4); g.add(l); lanterns.push(l);
-      const h = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.3, 0.03), darkWood); h.position.set(x, B.beam.y0 - 0.15, -B.front + 0.4); g.add(h);
-    }
-    const lamp = new THREE.PointLight(0xffb060, 0.6, 12, 2); lamp.position.set(0, 3.6, 0.5); g.add(lamp);
     scene.add(shadowed(g));
   }
 
-  /* ---------------- the targets: painted plates on posts, each with its glowing dot ---------------- */
-  const plates = [], dotMat = () => new THREE.MeshBasicMaterial({ color: 0x6dff7a, toneMapped: false, transparent: true, opacity: 0.95 });
-  const postMat = std(0x5a4128), plateBack = new THREE.BoxGeometry(1, 1, 0.2).translate(0, 0, -0.1);
+  /* ---------------- the targets: see-through plates facing the tee, each with its glowing dot ---------------- */
+  // As in the grey-box: a plate is a faint pane with a dark outline, so the camp shows through the crowd of them; the
+  // dot is the bright thing. (The art pass turns each into its prop or critter; the plate stays the hit shape.)
+  const plates = [], dotMat = () => new THREE.MeshBasicMaterial({ color: 0x2fe04a, toneMapped: false, transparent: true, opacity: 0.95, fog: false, depthWrite: false });
+  const plateTex = star => canvasTex(256, 200, (g) => {
+    g.fillStyle = 'rgba(255,250,236,0.30)'; g.strokeStyle = 'rgba(30,26,24,0.85)'; g.lineWidth = 7;
+    g.beginPath(); g.moveTo(46, 6); g.arcTo(250, 6, 250, 194, 40); g.arcTo(250, 194, 6, 194, 40); g.arcTo(6, 194, 6, 6, 40); g.arcTo(6, 6, 250, 6, 40); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = 'rgba(20,70,28,0.9)'; g.lineWidth = 6; g.beginPath(); g.arc(128, 100, 43, 0, 7); g.stroke();
+    g.strokeStyle = 'rgba(20,70,28,0.45)'; g.lineWidth = 4; g.beginPath(); g.arc(128, 100, 60, 0, 7); g.stroke();
+    if (star) { g.fillStyle = '#d6281f'; g.font = 'bold 54px sans-serif'; g.fillText('★', 192, 62); }
+  });
+  const paneMat = star => new THREE.MeshBasicMaterial({ map: plateTex(star), transparent: true, fog: false, depthWrite: false, toneMapped: false });
+  const pane = paneMat(false), paneStar = paneMat(true), paneShy = new THREE.MeshBasicMaterial({ color: 0x282420, transparent: true, opacity: 0.35, fog: false, depthWrite: false });
   for (const t of SC.TARGETS) {
     const g = new THREE.Group(), face = new THREE.Group(); g.add(face);
-    let tex = null;
-    if (!t.hidden) tex = canvasTex(256, 192, (c, w, h) => {
-      c.fillStyle = '#efe4c8'; c.fillRect(0, 0, w, h);
-      c.lineWidth = 16; c.strokeStyle = SET_COL[t.set] || '#555'; c.strokeRect(8, 8, w - 16, h - 16);
-      c.fillStyle = '#2a1e14'; c.textAlign = 'center'; c.font = '700 28px "Saira Semi Condensed", "Arial Narrow", sans-serif';
-      const words = t.name.split(' '), lines = []; let ln = '';
-      for (const wd of words) { const tr = ln ? ln + ' ' + wd : wd; if (c.measureText(tr).width > w - 44 && ln) { lines.push(ln); ln = wd; } else ln = tr; }
-      lines.push(ln); lines.forEach((l, k) => c.fillText(l, w / 2, 40 + k * 28));
-      c.font = '600 20px "Saira Semi Condensed", sans-serif'; c.fillStyle = '#6a5a48'; c.fillText(`${t.no} · ${t.points}`, w / 2, h - 24);
-    });
-    // the plate: a painted face (one draw) on a timber backing (one draw); the face is what a tap picks
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), t.hidden ? std(0x080605, { roughness: 1 }) : std(0xffffff, { map: tex, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
-    plate.position.z = 0.1; face.add(plate);   // (no shadow on the face: its own backing would streak it)
-    if (!t.hidden) { const back = new THREE.Mesh(plateBack, postMat); back.castShadow = true; face.add(back); plate.userData.back = back; }
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), t.hidden ? paneShy : t.surprise ? paneStar : pane);   // the pane is what a tap picks
+    plate.position.z = 0.1; plate.renderOrder = 2; face.add(plate);
     let dot = null, eyes = null;
-    if (!t.hidden) { dot = new THREE.Mesh(new THREE.CircleGeometry(1, 32), dotMat()); dot.position.z = 0.2; face.add(dot); }
+    if (!t.hidden) { dot = new THREE.Mesh(new THREE.CircleGeometry(1, 32), dotMat()); dot.position.z = 0.2; dot.renderOrder = 3; face.add(dot); }
     else { // the shy one: no dot, just two eyes in the dark
-      eyes = new THREE.Group(); for (const x of [-0.17, 0.17]) { const e = new THREE.Mesh(new THREE.CircleGeometry(0.08, 16), glow(0xffe27a)); e.position.set(x, 0.12, 0.2); eyes.add(e); } face.add(eyes);
+      eyes = new THREE.Group(); for (const x of [-0.17, 0.17]) { const e = new THREE.Mesh(new THREE.CircleGeometry(0.08, 16), glow(0xf2c230)); e.position.set(x, 0.0, 0.2); eyes.add(e); } face.add(eyes);
     }
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1, 0.35), postMat); post.castShadow = true; g.add(post);
     const mark = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, toneMapped: false })); mark.visible = false; g.add(mark);
     g.rotation.y = Math.atan2(-t.x, t.d);   // face the tee
     scene.add(g);
-    plates.push({ t, g, face, plate, dot, eyes, post, mark, anim: null, owner: null });
+    plates.push({ t, g, face, plate, dot, eyes, mark, anim: null, owner: null });
   }
 
   // the aim marker: a chevron bobbing over the target you're aiming at
@@ -237,12 +259,11 @@ export function createBackwoodsCamp(container, scene0) {
   function setLayout(L) {
     lay = L;
     L.targets.forEach((t, k) => {
-      const P = plates[k], foot = t.y - t.h / 2, fl = floorBelow(SC, t.x, foot + 0.02, t.z);
+      const P = plates[k];
       P.g.position.set(t.x, 0, t.z);
-      P.face.position.y = t.y; P.plate.scale.set(t.w, t.h, 1); if (P.plate.userData.back) P.plate.userData.back.scale.set(t.w, t.h, 1);
+      P.face.position.y = t.y; P.plate.scale.set(t.w, t.h, 1);
       if (P.dot) P.dot.scale.setScalar(t.bullR);
       if (P.eyes) P.eyes.scale.setScalar(Math.min(t.w, t.h));
-      const gap = foot - fl; P.post.visible = gap > 0.15 && !t.hidden; P.post.scale.y = Math.max(0.01, gap + 0.2); P.post.position.y = fl + gap / 2;
       P.mark.position.y = t.y + t.h / 2 + 1.6; P.mark.scale.setScalar(Math.max(2.2, Math.hypot(t.x, t.z) / 40));
     });
   }
@@ -278,7 +299,7 @@ export function createBackwoodsCamp(container, scene0) {
   function setOwner(i, m) {
     const P = plates[i]; if (!P) return; P.owner = m;
     P.mark.visible = !!m; if (m) { P.mark.material.map = markTex(m); P.mark.material.needsUpdate = true; }
-    if (P.dot) P.dot.material.color.set(m && m.locked ? 0xffd54a : 0x6dff7a);
+    if (P.dot) P.dot.material.color.set(m && m.locked ? 0xffb81f : 0x2fe04a);
   }
   function setLive(bay) { mats.forEach((m, k) => m.material.color.set(k === bay ? 0x467f3e : 0x2c4229)); }
 
@@ -309,8 +330,8 @@ export function createBackwoodsCamp(container, scene0) {
     setAim(i) { aimI = i == null ? -1 : i; aimMark.visible = aimI >= 0; },
     animate(clock, dt) {
       flash = Math.max(0, flash - dt);
-      lanterns.forEach((l, k) => l.material.color.setRGB(1, 0.75, 0.44).multiplyScalar(flash > 0 ? (Math.floor(clock * 8 + k) % 2 ? 2 : 0.6) : 1 + 0.08 * Math.sin(clock * 7 + k * 2)));
-      if (windHub) windHub.rotation.z += dt * 0.5;
+      lanterns.forEach((l, k) => l.material.color.setRGB(1, 0.82, 0.48).multiplyScalar(flash > 0 ? (Math.floor(clock * 8 + k) % 2 ? 2 : 0.6) : 1 + 0.08 * Math.sin(clock * 7 + k * 2)));
+      if (windHub) windHub.rotateZ(dt * 0.5);
       for (const P of plates) {
         // the dot breathes, so it reads as lit from far off
         if (P.dot) P.dot.material.opacity = 0.8 + 0.2 * Math.sin(clock * 2.4 + P.t.i);

@@ -106,6 +106,8 @@ export const SLABS = [
   [-74, 178, 26, 30, B, 12, 3], [-78, 184, 18, 20, 12, 26, 1], [-80, 188, 10, 11, 26, 37, 2],
   [84, 95, 18, 30, B, 12, 0], [90, 100, 13, 21, 12, 24, 3], [94, 103, 8, 12, 24, 33, 1],
   [82, 170, 26, 32, B, 13, 2], [88, 176, 17, 20, 13, 29, 0], [-70, 40, 12, 16, B, 6, 3], [72, 42, 11, 15, B, 5, 2],
+  // the grey-box's outliers by the bluff and its low foreground rocks (added 12 December: drawn, so solid)
+  [-52, 48, 9, 8, B, 2.5, 2], [-56, 60, 9, 9, B, 9, 3], [-17, 25, 5, 4, B, -3.6, 1], [-26, 33, 6, 5, B, -2.2, 2], [20, 24, 4.5, 3.5, B, -4, 0], [24, 30, 3, 3, B, -2.6, 3],
 ].map(([x, d, rx, rz, y0, y1, tone], i) => ({ i, x, d, rx, rz, y0, y1, tone }));
 
 // Built solids: oriented boxes { x, d, hw (half length along its axis), hd (half depth), y0, y1, rot (radians the
