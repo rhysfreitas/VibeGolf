@@ -9,6 +9,8 @@ import { shotsFor, carryOf, bagOf } from '../players.js';
 import { avatar, describe, newPlayer, bagPicker, handName, ensureStyles } from '../players-ui.js';
 import { bagSummary, clubById } from '../world/clubs.js';
 import { BLEND_SHOTS } from '../distances.js';
+import { accountLine, mergeNote, playerActs, handleAccountClick } from './account-ui.js';
+import { sync } from '../sync.js';
 
 const $ = id => document.getElementById(id);
 const DEMO = /[?&]demo=1\b/.test(location.search);
@@ -225,24 +227,25 @@ function renderProfile() {
     return;
   }
   const mine = shotsFor(E).length, sel = v => (E.tees === v ? 'true' : 'false');
-  $('profile').innerHTML = `<div class="pf">
+  $('profile').innerHTML = `${mergeNote()}<div class="pf">
     <section class="glass pf-list" aria-label="Players">
-      <span class="lbl">Players on this device</span>
+      <span class="lbl">${profiles.account ? 'Players on this account' : 'Players on this device'}</span>
       ${P.map(p => `<button type="button" class="pf-row" data-x="view" data-p="${esc(p.id)}" aria-pressed="${p.id === E.id}">${avatar({ kind: 'profile', ...p })}<span><b>${esc(p.name)}</b><small>${esc(describe({ kind: 'profile', ...p }))}</small></span>${p.id === profiles.activeId ? '<em>Hitting</em>' : ''}</button>`).join('')}
       <button type="button" class="btn" data-x="add">+ Add player</button>
-      <p class="note">Saved on this device. Sign in to sync comes with accounts.</p>
+      ${accountLine()}
     </section>
     <section class="glass pf-card" aria-label="${esc(E.name)}'s profile">
       <div class="pf-line"><span class="lbl">Name</span>${naming ? `<input id="pfName" maxlength="14" value="${esc(E.name)}"><button type="button" class="btn" data-x="nameok">Save</button>` : `<b class="pf-name">${esc(E.name)}</b><button type="button" class="linkish" data-x="name">Rename</button>`}<span class="note">${mine} shot${mine === 1 ? '' : 's'} recorded</span>${E.id !== profiles.activeId ? '<button type="button" class="btn" data-x="active">Hitting now</button>' : ''}</div>
       <div class="pf-line"><span class="lbl">Level</span><div class="seg" role="group" aria-label="Level">${LEVELS.map(l => `<button type="button" data-x="level" data-v="${l.id}" aria-pressed="${E.level === l.id}">${l.name}</button>`).join('')}</div></div>
-      <div class="pf-line"><span class="lbl">Plays</span><div class="seg" role="group" aria-label="Hand"><button type="button" data-x="hand" data-v="R" aria-pressed="${!E.lefty}">Right-handed</button><button type="button" data-x="hand" data-v="L" aria-pressed="${!!E.lefty}">Left-handed</button></div></div>
-      <div class="pf-line"><span class="lbl">Shot view</span><div class="seg" role="group" aria-label="Shot view"><button type="button" data-x="view2" data-v="0" aria-pressed="${!E.picsDetail}">Simple</button><button type="button" data-x="view2" data-v="1" aria-pressed="${!!E.picsDetail}">Detailed</button></div></div>
-      <div class="pf-line"><span class="lbl">Tees</span><div class="seg" role="group" aria-label="Preferred tees">${TEE_PINS.map(([v, l]) => `<button type="button" data-x="tees" data-v="${v}" aria-pressed="${sel(v)}">${l}</button>`).join('')}</div><span class="note">${E.tees === 'suggested' ? 'Suggested from recent drives, or the level until there are some.' : 'Pinned: the same tee set on every course.'}</span></div>
+      <div class="pf-line"><span class="lbl">Plays</span><div class="seg" role="group" aria-label="Hand"><button type="button" data-x="hand" data-v="R" aria-pressed="${!E.lefty}">Right</button><button type="button" data-x="hand" data-v="L" aria-pressed="${!!E.lefty}">Left</button></div><span class="lbl">View</span><div class="seg" role="group" aria-label="Shot view"><button type="button" data-x="view2" data-v="0" aria-pressed="${!E.picsDetail}">Simple</button><button type="button" data-x="view2" data-v="1" aria-pressed="${!!E.picsDetail}">Detailed</button></div></div>
+      <div class="pf-line"><span class="lbl">Tees</span><div class="seg" role="group" aria-label="Preferred tees">${TEE_PINS.map(([v, l]) => `<button type="button" data-x="tees" data-v="${v}" aria-pressed="${sel(v)}">${l}</button>`).join('')}</div><span class="note pf-hint">${E.tees === 'suggested' ? 'Suggested from recent drives, or the level until there are some.' : 'Pinned: the same tee set on every course.'}</span></div>
       <div class="pf-line"><span class="lbl">Bag</span><b class="pf-bag">${bagOf(E).length} clubs · ${esc(bagSummary(bagOf(E)))}</b><button type="button" class="linkish" data-x="bag">Edit bag</button></div>
-      <div class="pf-line pf-end">${confirmRemove ? `<span class="note">Remove ${esc(E.name)}? Their recorded shots stay on this device.</span><button type="button" class="btn danger" data-x="rmyes">Remove</button><button type="button" class="btn" data-x="rmno">Keep</button>` : `<button type="button" class="linkish" data-x="rm">Remove player</button>`}</div>
+      ${playerActs(E)}
+      <div class="pf-line pf-end">${confirmRemove ? `<span class="note">Remove ${esc(E.name)}? ${profiles.account ? 'They go from this account on every device; their shots stay in your account\'s data.' : 'Their recorded shots stay on this device.'}</span><button type="button" class="btn danger" data-x="rmyes">Remove</button><button type="button" class="btn" data-x="rmno">Keep</button>` : `<button type="button" class="linkish" data-x="rm">Remove player</button>`}</div>
     </section></div>`;
 }
 $('profile').addEventListener('click', e => {
+  if (handleAccountClick(e, { render, setView: id => { viewId = id; confirmRemove = naming = false; } })) return;
   const b = e.target.closest('[data-x]'); if (!b) return;
   const x = b.dataset.x, E = viewEntry();
   if (x === 'add') { newPlayer({ onDone: p => { if (p) viewId = p.id; render(); } }); return; }
@@ -286,6 +289,7 @@ $('who').onclick = () => {
 
 function render() { drawWho(); ({ profile: renderProfile, bag: renderBag, practice: renderPractice, course: renderCourse, putting: renderPutting, sessions: renderSessions })[tab](); if (tab === 'bag') mountBagPicker(); }
 profiles.onChange(() => render());
+sync.onStatus(() => { if (tab === 'profile' && !naming) render(); });
 ensureStyles();
 if (fromHash === 'new' && !DEMO) setTimeout(() => newPlayer({ onDone: p => { if (p) viewId = p.id; history.replaceState(null, '', '#profile'); render(); } }), 0);
 recorder.onChange(() => render());

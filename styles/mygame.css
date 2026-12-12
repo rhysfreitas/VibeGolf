@@ -133,3 +133,5 @@ tr.thin td { color: var(--mist); }
 b.est { color: var(--flag); font-weight: 600; }
 @media (max-width: 600px) { .pf, .pf-bagWrap { grid-template-columns: 1fr; } }
 @media (max-width: 760px) and (orientation: landscape) { .pf-line > .lbl:first-child { width: 52px; } .seg button { padding: 6px 7px; font-size: 11.5px; } .pf-cl { grid-template-columns: 1fr; } }
+@media (max-height: 430px) { .pf-hint { display: none; } .pf-list { gap: 4px; } .pf-row { padding: 4px 8px; } }
+.pf-row small, .pf-list > .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

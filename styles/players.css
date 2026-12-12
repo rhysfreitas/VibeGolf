@@ -118,3 +118,65 @@
 
 /* the mini games: the avatar beside the name on the kit's card */
 .mg-player .pl-av { width: 20px; height: 20px; font-size: 11px; margin-right: 6px; vertical-align: -4px; }
+
+/* ---- accounts (stage 2): sign-in, the code boxes, the sync pill, the Profile tab's account section ---- */
+.ac-screen { position: fixed; inset: 0; z-index: 80; display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); align-items: center; gap: 24px;
+  padding: max(12px, env(safe-area-inset-top, 0px)) max(28px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(28px, env(safe-area-inset-left, 0px));
+  background: rgba(10, 18, 22, 0.55); color: #f2efe6; font-family: "Hanken Grotesk", system-ui, sans-serif; overflow-y: auto; }
+.ac-brand { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ac-brand h1 { margin: 0; font: 700 clamp(40px, 7vw, 60px)/.95 "Cormorant SC", Georgia, serif; letter-spacing: .02em; }
+.ac-tag { margin: 0; font: 500 13px/1.2 "Saira Semi Condensed", "Arial Narrow", sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #d3dde0; }
+.ac-brand .ac-note { margin-top: 12px; max-width: 300px; }
+.ac-panel { position: relative; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
+.ac-panel h2 { margin: 0; font: 700 28px/1 "Cormorant SC", Georgia, serif; letter-spacing: .02em; }
+.ac-form { display: flex; flex-direction: column; gap: 8px; }
+.ac-field { display: block; width: 100%; height: 44px; border-radius: 9px; border: 1px solid rgba(214, 228, 232, 0.3); background: rgba(0, 0, 0, 0.3); padding: 0 12px; color: #f2efe6; font: 500 17px/1 "Saira Semi Condensed", "Arial Narrow", sans-serif; box-sizing: border-box; }
+.ac-field:focus { outline: none; border-color: #f5c542; box-shadow: 0 0 0 2px rgba(245, 197, 66, 0.3); }
+.ac-go { min-height: 44px; }
+.ac-note { margin: 0; font-size: 12.5px; line-height: 1.4; color: #c9d6da; }
+.ac-note b { color: #f2efe6; }
+.ac-dim { color: #a9bcc2; }
+.ac-msg { margin: 0; font-size: 12.5px; line-height: 1.4; color: #ffb4a8; }
+.ac-msg.rate, .ac-msg.offline { color: #f5c542; }
+.ac-link { appearance: none; border: 0; background: none; padding: 0 2px; cursor: pointer; color: #f5c542; font: 600 12.5px/1 "Saira Semi Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.ac-link.danger { color: #ff8a7a; }
+.ac-row { display: flex; align-items: center; gap: 10px; }
+.ac-row > .pl-btn { white-space: nowrap; flex: none; }
+.ac-x { position: absolute; top: 6px; right: 8px; appearance: none; border: 0; background: none; color: #a9bcc2; font-size: 22px; cursor: pointer; padding: 4px 8px; }
+.ac-code { position: relative; display: flex; gap: 7px; cursor: text; }
+.ac-code span { width: 44px; height: 52px; border-radius: 9px; border: 1px solid rgba(214, 228, 232, 0.3); background: rgba(0, 0, 0, 0.3); display: grid; place-items: center; font: 700 26px/1 "Saira Semi Condensed", sans-serif; }
+.ac-code span.on { border-color: #f5c542; box-shadow: 0 0 0 2px rgba(245, 197, 66, 0.35); }
+.ac-code.bad span { border-color: #ff8a7a; color: #ffb4a8; }
+.ac-codeIn { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; padding: 0; font-size: 16px; color: transparent; background: transparent; caret-color: transparent; }
+.ac-pill { appearance: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; border: 1px solid rgba(245, 197, 66, 0.45); background: rgba(14, 26, 32, 0.84); color: #f2efe6; border-radius: 999px; padding: 5px 10px; font: 500 12.5px/1 "Saira Semi Condensed", sans-serif; letter-spacing: .04em; white-space: nowrap; }
+.ac-pill i { font-style: normal; color: #7cc4ff; }
+.ac-pill b { color: #f5c542; margin-left: 4px; }
+.ac-pill[hidden] { display: none; }
+@media (max-width: 700px) and (orientation: landscape) { .ac-screen { grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); gap: 16px; } .ac-brand h1 { font-size: 44px; } .ac-code span { width: 40px; height: 48px; } }
+@media (orientation: portrait) { .ac-screen { grid-template-columns: 1fr; align-content: center; } .ac-brand .ac-note { display: none; } }
+/* Profile tab: the account line, the merge note, the merge and own-account screens */
+.ac-acct { margin-top: auto; border-top: 1px solid rgba(214, 228, 232, 0.14); padding: 7px 4px 0; display: flex; flex-direction: column; gap: 3px; }
+.ac-acct .ac-who { font-size: 12px; color: #c9d6da; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-acct .ac-who b { color: #f2efe6; }
+.ac-sync { font-size: 11px; color: #7fdc8a; }
+.ac-sync.warn { color: #f5c542; }
+.ac-sync.bad { color: #ff8a7a; }
+.ac-banner { display: flex; align-items: center; gap: 8px; border: 1px solid rgba(245, 197, 66, 0.45); background: rgba(245, 197, 66, 0.1); border-radius: 9px; padding: 6px 10px; font: 500 13px/1.25 "Saira Semi Condensed", sans-serif; }
+.ac-banner[hidden] { display: none; }
+.ac-banner .ac-link { font-size: 13px; }
+.ac-banner .ac-close { margin-left: auto; appearance: none; border: 0; background: none; color: #a9bcc2; cursor: pointer; font-size: 18px; }
+.ac-acts { border-top: 1px solid rgba(214, 228, 232, 0.14); padding-top: 9px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ac-acts > div { display: flex; flex-direction: column; gap: 5px; }
+.ac-acts .ac-note { font-size: 11px; }
+.ac-merge { width: min(640px, 100%); padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.ac-merge h1, .ac-own h1 { font-size: 27px; }
+.ac-mGrid { display: grid; grid-template-columns: 1fr 34px 1fr; gap: 10px; align-items: center; }
+.ac-mArrow { font: 600 24px/1 "Saira Semi Condensed", sans-serif; text-align: center; color: #f5c542; }
+.ac-mList { display: flex; flex-direction: column; gap: 4px; max-height: 190px; overflow-y: auto; }
+.ac-own { width: min(820px, 100%); display: flex; flex-direction: column; gap: 10px; }
+.ac-ownGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ac-ownGrid > section { padding: 12px 14px; display: flex; flex-direction: column; gap: 9px; }
+.ac-ownGrid > section.off { opacity: .5; }
+.pl-btn.ac-danger { background: #ff8a7a; border-color: #ff8a7a; color: #2a0a06; }
+/* My game › Profile on a landscape phone: the card's helper lines give way so it fits without scrolling */
+@media (max-height: 430px) { .ac-acts .ac-note { display: none; } .ac-acts { padding-top: 6px; } .ac-banner { padding: 4px 10px; } }

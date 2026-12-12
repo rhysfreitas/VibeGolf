@@ -33,6 +33,7 @@ import { activePlayer, shareOn, deviceId } from './telemetry/player.js';
 import { createSink, registerTransport, SINK_KEY } from './telemetry/sink.js';
 import { supabaseTransport, SUPABASE } from './telemetry/supabase.js';
 import './profiles.js';   // tells the stamp who is hitting (setPlayerSource)
+import { account } from './account.js';
 
 export const STORE_KEY = 'vibegolf.sessions.v1';
 export const FEELS = ['pure', 'fat', 'thin', 'toe', 'heel'];
@@ -65,6 +66,8 @@ export function createRecorder({ storage = null, now = () => Date.now(), recordS
   function save() {
     let n = data.sessions.reduce((s, x) => s + x.shots.length, 0);
     const sent = data.sent || 0, lastT = x => Math.max(x.start, ...x.shots.map(r => r.t), ...(x.rounds || []).map(r => r.t));
+    // sessions downloaded from the account (remote: another device's) are copies, so they go first
+    if (n > MAX_SHOTS) for (let i = 0; i < data.sessions.length && n > MAX_SHOTS; ) { if (data.sessions[i].remote) n -= data.sessions.splice(i, 1)[0].shots.length; else i++; }
     while (n > MAX_SHOTS && data.sessions.length > 1 && (n > HARD_MAX || lastT(data.sessions[0]) <= sent)) n -= data.sessions.shift().shots.length;
     try { if (storage) storage.setItem(STORE_KEY, JSON.stringify(data)); } catch (e) { /* full or blocked: keep it in memory */ }
     for (const f of listeners) f();
@@ -79,11 +82,12 @@ export function createRecorder({ storage = null, now = () => Date.now(), recordS
     return session;
   }
   const find = id => { for (let i = data.sessions.length - 1; i >= 0; i--) { const S = data.sessions[i], s = S.shots.find(x => x.id === id) || (S.rounds && S.rounds.find(x => x.id === id)); if (s) return s; } return null; };
-  const touch = rec => { if (sink && rec) sink.send([rec]); };
+  const touch = rec => { if (sink && rec && !rec.from) sink.send([rec]); };   // a downloaded copy (from: device) isn't ours to send
   // the stamp on every record: who, which code, which device (no names)
   function stampOf() {
     let st = {}; try { st = stamp() || {}; } catch (e) { st = {}; }
     const o = { player: st.player || null, build: st.build || null, device: st.device || null };
+    if (st.account) o.account = st.account;            // the signed-in account (stage 2): uploads go only to it
     // a guest (profiles) feeds nobody's numbers: guest: true (what the server's guest column reads) and guestOf: { level, lefty }
     if (st.guest) { o.guest = true; if (typeof st.guest === 'object') o.guestOf = st.guest; }
     if (st.deploy) o.deploy = st.deploy;
@@ -194,9 +198,34 @@ export function createRecorder({ storage = null, now = () => Date.now(), recordS
     reassign(match, player) {
       let n = 0; const changed = [];
       for (const S of data.sessions) for (const r of S.shots.concat(S.rounds || [])) if (!r.guest && match(r.player || null)) { r.player = player; n++; changed.push(r); }
-      if (n) { save(); if (sink) sink.send(changed); }
+      if (n) { save(); if (sink) sink.send(changed.filter(r => !r.from)); }
       return n;
     },
+    // Records downloaded from the account (src/sync.js): [{ device, record }] from other devices, kept as copies
+    // (`from`: the device that made them) in sessions of their own (remote), never sent again, and the first to go
+    // past the shot cap. A record already here is replaced (it changed on the server). Returns how many were new.
+    importRemote(rows, { self = null } = {}) {
+      const byId = new Map(); for (const S of data.sessions) if (S.remote) byId.set(S.id, S);
+      let added = 0;
+      for (const row of rows || []) {
+        const r = row && row.record, dev = row && row.device;
+        if (!r || typeof r.id !== 'string' || !isFinite(r.t) || !dev || dev === self) continue;
+        const sid = `${dev}:${r.id.split('.')[0]}`;
+        let S = byId.get(sid);
+        if (!S) { S = { id: sid, remote: dev, start: r.t, mode: r.mode || 'range', page: null, shots: [], rounds: [] }; byId.set(sid, S); data.sessions.push(S); }
+        const list = ROUND_KINDS.includes(r.kind) ? S.rounds : S.shots;
+        const i = list.findIndex(x => x.id === r.id), rec = { ...r, from: dev };
+        if (i >= 0) list[i] = rec; else { list.push(rec); added++; }
+        if (r.t < S.start) S.start = r.t;
+      }
+      for (const S of byId.values()) { S.shots.sort((a, b) => a.t - b.t); S.rounds.sort((a, b) => a.t - b.t); }
+      data.sessions.sort((a, b) => a.start - b.start);
+      session = data.sessions.includes(session) ? session : null; save();
+      return added;
+    },
+    // a player's records leave this device's numbers (moved to their own account): downloaded copies go; this
+    // device's own stay (already on the server, now the other account's)
+    dropRemoteOf(player) { let n = 0; for (const S of data.sessions) if (S.remote) { const k = S.shots.length; S.shots = S.shots.filter(r => r.player !== player); n += k - S.shots.length; } if (n) save(); return n; },
     // a player's own shots (guests feed nobody's); records with no player at all count as the device's
     shotsOf(player) { return data.sessions.flatMap(s => s.shots).filter(r => !r.guest && r.player === player); },
     stampNow: () => stampOf(),
@@ -252,14 +281,19 @@ export function addBuildFiles(list) {
 }
 if (BW) addBuildFiles([...document.querySelectorAll('script[type=module][src]')].map(s => s.src).concat([new URL('./physics.js', import.meta.url), import.meta.url]));
 // a guest (src/profiles.js) carries no player id, only { level, lefty }
-const pageStamp = () => { const p = activePlayer(); return { player: p.guest ? null : p.id, guest: p.guest ? (typeof p.guest === 'object' ? p.guest : true) : false, build: build.build, deploy: build.deploy, device: pageDevice() }; };
+const pageStamp = () => { const p = activePlayer(); return { player: p.guest ? null : p.id, guest: p.guest ? (typeof p.guest === 'object' ? p.guest : true) : false, account: account.id, build: build.build, deploy: build.deploy, device: pageDevice() }; };
 
 export const recorder = createRecorder({ storage: ls, recordSim: simFlag, stamp: pageStamp });
 // The upload sink: the Supabase project when one is set (src/telemetry/supabase.js), else 'none'; localStorage
 // 'vibegolf.telemetry.sink' overrides it ('none' to stop uploads on this device, 'file' to queue them for Export).
 // It waits 20 s after a record arrives (so a shot's outcome joins it) and sends what's waiting when the page is hidden.
 export const BACKFILL_KEY = 'vibegolf.telemetry.backfill';
-const supa = supabaseTransport({ device: () => deviceId() });
+// Uploads go as the signed-in account (stage 2, src/account.js); src/sync.js sets `beforeUpload` so the server knows
+// the account's players before their shots arrive.
+let beforeUpload = null;
+export function setBeforeUpload(fn) { beforeUpload = typeof fn === 'function' ? fn : null; }
+const supa = supabaseTransport({ device: () => deviceId(), auth: async () => { const t = await account.token(); return t ? { id: account.id, token: t } : null; },
+  prepare: () => (beforeUpload ? beforeUpload() : true) });
 if (supa) registerTransport('supabase', supa);
 let sinkName = supa ? 'supabase' : 'none'; try { sinkName = (ls && ls.getItem(SINK_KEY)) || sinkName; } catch (e) { /* storage off */ }
 recorder.setSink(createSink({ storage: ls, transport: sinkName, share: shareOn, getRecord: id => recorder.get(id), delay: 20e3,
@@ -270,11 +304,12 @@ export function backfill(rec, sink, storage, server) {
   if (!server || sink.kind === 'none' || sink.kind === 'file' || !shareOn()) return 0;
   let done = null; try { done = storage && storage.getItem(BACKFILL_KEY); } catch (e) { done = null; }
   if (done === server) return 0;
-  const n = sink.send(rec.shots.concat(rec.rounds));
+  const n = sink.send(rec.shots.concat(rec.rounds).filter(r => !r.from));
   try { if (storage) storage.setItem(BACKFILL_KEY, server); } catch (e) { /* storage off */ }
   return n;
 }
 if (BW) {
+  import('./sync.js');   // the account's players and records (it imports this module, so it loads after)
   setTimeout(() => backfill(recorder, recorder.sink, ls, SUPABASE.url), 5000);
   addEventListener('online', () => recorder.sink.flush());
   addEventListener('pagehide', () => recorder.sink.flush({ keepalive: true }));

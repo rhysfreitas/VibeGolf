@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script src="src/gate.js" data-home></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#101c22">
 <meta name="description" content="Golf simulator for the Garmin Approach R10: the Practice Ground with coaching, five nine-hole courses and mini games.">
@@ -16,6 +17,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@400;500;600;700&family=Hanken+Grotesk:wght@400;500;600&family=Cormorant+SC:wght@600;700&display=swap">
 <style>
+/* Signed out (src/gate.js, stage 2): only the sign-in shows */
+html.signin main, html.signin #topbar, html.signin #settings { display: none !important; }
 /* Title screen: full-bleed course still, left-weighted column of mode tiles. */
 :root {
   color-scheme: dark;
@@ -105,7 +108,7 @@ footer kbd { font-family: inherit; border: 1px solid var(--line); border-radius:
   <p class="set-note" id="setNote" hidden>Each player's hand and shot view are in <a href="my-game.html#profile">My game › Profile</a>.</p>
   <label class="sw-row"><span><b>Test mode</b><small>Simulated swings: the shot tool and its aim line on every screen. Off, the game takes only your R10's shots.</small></span><input type="checkbox" id="setTest"></label>
   <label class="sw-row" id="rowLefty"><span><b>Left-handed</b><small>The shot pictures show your club from your side and name your draws and fades.</small></span><input type="checkbox" id="setLefty"></label>
-  <label class="sw-row"><span><b>Share play data</b><small>Your shots, game results and round scores, used to tune the games and courses. Kept on this device for now; when VibeGolf has a server it uploads them, never with your name.</small></span><input type="checkbox" id="setShare"></label>
+  <label class="sw-row"><span><b>Share play data</b><small>Your shots, game results and round scores, used to tune the games and courses. They go up to your account, never with your name.</small></span><input type="checkbox" id="setShare"></label>
   <label class="sw-row" id="rowDetail"><span><b>Detailed shot pictures</b><small>Adds the club from above (path, face, start), attack, smash, spin axis, landing angle and this club's last shots. Also on each play screen's Settings.</small></span><input type="checkbox" id="setDetail"></label>
 </aside>
 <main>
@@ -179,6 +182,31 @@ footer kbd { font-family: inherit; border: 1px solid var(--line); border-radius:
   // Share play data (src/telemetry/player.js): on by default; every upload sink respects it
   import { shareOn, setShare } from './src/telemetry/player.js';
   const el = document.getElementById('setShare'); el.checked = shareOn(); el.onchange = e => setShare(e.target.checked);
+</script>
+<script type="module">
+  // Accounts (stage 2, src/account.js): one account signed in to play. Signed out, the sign-in is all there is
+  // (src/gate.js put html.signin on); after it, the household syncs and any page the gate turned away opens.
+  import { account } from './src/account.js';
+  import { mustSignIn } from './src/gate-rules.js';
+  import { mountSignIn, mountSyncPill } from './src/signin.js';
+  import { sync } from './src/sync.js';
+  import { profiles } from './src/profiles.js';
+  import { newPlayer } from './src/players-ui.js';
+  const html = document.documentElement;
+  mountSyncPill(document.getElementById('topbar'));
+  const next = () => { let n = null; try { n = sessionStorage.getItem('vibegolf.signin.next'); sessionStorage.removeItem('vibegolf.signin.next'); } catch (e) { n = null; } return n && /^[\w-]+\.html/.test(n) && !/^index\.html/.test(n) ? n : null; };
+  function ask() {
+    html.classList.add('signin');
+    mountSignIn({ onDone: async () => {
+      html.classList.remove('signin');
+      await Promise.race([sync.signedIn(), new Promise(r => setTimeout(r, 6000))]);
+      const go = next();
+      if (!profiles.players.length) newPlayer({ onDone: () => { if (go) location.href = go; } });
+      else if (go) location.href = go;
+    } });
+  }
+  if (mustSignIn(window)) ask();
+  account.onChange(() => { if (mustSignIn(window) && !document.querySelector('.ac-screen')) ask(); });
 </script>
 <script type="module">import { menuBackground } from './src/menu-bg.js'; menuBackground('home');</script>
 <script type="module" src="src/app.js"></script>

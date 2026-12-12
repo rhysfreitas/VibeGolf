@@ -56,13 +56,19 @@ export function createSink({ storage = null, transport = 'none', share = () => t
     busy = true;
     if (soon) { cancel(soon); soon = null; }
     const ids = queue.slice(0, keepalive ? 40 : (T.batch || BATCH) * 4), recs = pendingRecords(ids);
-    let ok = false;
-    try { ok = recs.length ? !!(await T.deliver(recs, { keepalive })) : true; } catch (e) { ok = false; }
+    let ok = false, keep = [];
+    try {
+      const r = recs.length ? await T.deliver(recs, { keepalive }) : true;
+      if (r && typeof r === 'object') { ok = !!r.ok; keep = Array.isArray(r.keep) ? r.keep : []; } else ok = !!r;
+    } catch (e) { ok = false; }
     busy = false;
     if (ok) {
-      const sent = new Set(ids); queue = queue.filter(id => !sent.has(id)); save(); fails = 0;
-      if (onSent && recs.length) onSent(recs);
-      if (queue.length && !keepalive) schedule(flush, 0);
+      // delivered, except `keep`: another account's records (stage 2), moved to the back to wait for it
+      const kept = new Set(keep), sent = new Set(ids.filter(id => !kept.has(id)));
+      queue = queue.filter(id => !sent.has(id) && !kept.has(id)).concat(ids.filter(id => kept.has(id))); save(); fails = 0;
+      const out = recs.filter(r => !kept.has(r.id));
+      if (onSent && out.length) onSent(out);
+      if (queue.length > kept.size && sent.size && !keepalive) schedule(flush, 0);
     } else if (!keepalive) {
       cancel(timer); timer = schedule(flush, RETRY[Math.min(fails++, RETRY.length - 1)]);
     }

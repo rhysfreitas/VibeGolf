@@ -34,6 +34,8 @@ let page = await app.firstWindow();
 await page.waitForLoadState('load');
 check('hubUrl', page.url().startsWith('vibegolf://game/app.html'), page.url());
 let f = await gameFrame(page, 'index.html');
+// the smoke test plays without an account: test mode stands the sign-in gate aside (src/gate.js), as for every tool
+await f.evaluate(() => localStorage.setItem('vibegolf.testMode', '1'));
 const env1 = await f.evaluate(async () => {
   const m = await import('/src/launch-monitor.js');
   return { hubbed: !!m.launchMonitor.hubbed, secure: isSecureContext, bluetooth: !!(navigator.bluetooth && navigator.bluetooth.requestDevice), keepHidden: document.getElementById('keep').hidden, title: document.title };

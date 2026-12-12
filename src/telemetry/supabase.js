@@ -12,25 +12,35 @@ export const SUPABASE = {
 };
 export const BATCH = 100;
 
-// the request for one batch: POST /rest/v1/rpc/add_play_records { device, records }
-export function request(cfg, device, records, { keepalive = false } = {}) {
+// the request for one batch: POST /rest/v1/rpc/add_play_records { device, records }, as the signed-in account
+// (stage 2 of the profiles plan: the function refuses a request without one)
+export function request(cfg, device, records, { keepalive = false, token = null } = {}) {
   const headers = { 'Content-Type': 'application/json', apikey: cfg.key };
-  if (!/^sb_publishable_/.test(cfg.key)) headers.Authorization = `Bearer ${cfg.key}`;   // the older anon key is a JWT
+  if (token) headers.Authorization = `Bearer ${token}`;
+  else if (!/^sb_publishable_/.test(cfg.key)) headers.Authorization = `Bearer ${cfg.key}`;   // the older anon key is a JWT
   return { url: `${cfg.url.replace(/\/+$/, '')}/rest/v1/rpc/add_play_records`, init: { method: 'POST', headers, body: JSON.stringify({ device, records }), keepalive } };
 }
 
-// a sink transport: deliver(records) → true once the server has them all
-export function supabaseTransport({ cfg = SUPABASE, device, fetchFn = typeof fetch === 'function' ? fetch : null } = {}) {
+// a sink transport: deliver(records) → true once the server has them all, or { ok, keep: [ids] } when some are
+// another account's (stage 2): they stay queued for the next sign-in to that account.
+//   auth()     → the signed-in account's { id, token } or null (signed out, offline, a new code needed: try later)
+//   prepare()  → before a batch, so the server knows the account's players first (src/sync.js pushes them)
+export function supabaseTransport({ cfg = SUPABASE, device, fetchFn = typeof fetch === 'function' ? fetch : null, auth = null, prepare = null } = {}) {
   if (!cfg || !cfg.url || !cfg.key || !fetchFn) return null;
   return {
     batch: BATCH,
     async deliver(records, opts = {}) {
-      for (let i = 0; i < records.length; i += BATCH) {
-        const { url, init } = request(cfg, typeof device === 'function' ? device() : device, records.slice(i, i + BATCH), opts);
+      let who = null;
+      if (auth) { try { who = await auth(); } catch (e) { who = null; } if (!who || !who.token) return false; }
+      const mine = who ? records.filter(r => !r.account || r.account === who.id) : records;
+      const keep = who ? records.filter(r => r.account && r.account !== who.id).map(r => r.id) : [];
+      if (mine.length && prepare) { try { if ((await prepare()) === false) return false; } catch (e) { return false; } }
+      for (let i = 0; i < mine.length; i += BATCH) {
+        const { url, init } = request(cfg, typeof device === 'function' ? device() : device, mine.slice(i, i + BATCH), { ...opts, token: who && who.token });
         let res = null; try { res = await fetchFn(url, init); } catch (e) { return false; }   // offline, or the project paused
         if (!res || !res.ok) return false;
       }
-      return true;
+      return keep.length ? { ok: true, keep } : true;
     },
   };
 }

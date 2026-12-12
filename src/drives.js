@@ -18,3 +18,7 @@ export function recordDrive(totalYd, player) {
 export function adoptDeviceDrives(id) {
   try { const a = read(KEY); if (a.length && !read(`${KEY}.${id}`).length) localStorage.setItem(`${KEY}.${id}`, JSON.stringify(a)); } catch (e) { /* storage off */ }
 }
+// one player merged into another (stage 2, Merge on the Profile tab): the drives join, the newest kept
+export function mergeDrives(from, into) {
+  try { const a = read(`${KEY}.${into}`).concat(read(`${KEY}.${from}`)); localStorage.setItem(`${KEY}.${into}`, JSON.stringify(a.slice(-MAX))); localStorage.removeItem(`${KEY}.${from}`); } catch (e) { /* storage off */ }
+}

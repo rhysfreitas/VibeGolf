@@ -1,0 +1,21 @@
+# Keeps the free Supabase project (VibeGolf) awake: a project with no requests for a week pauses, and a paused
+# project would block sign-ins (stage 2 of the profiles plan). Once a day this calls public.ping(), a harmless
+# function that only returns 'ok', with the project's publishable key (public by design, as in src/telemetry/supabase.js).
+name: Keep the server awake
+on:
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call ping()
+        run: |
+          code=$(curl -s -o out.txt -w '%{http_code}' -X POST \
+            -H 'apikey: sb_publishable_LCGYBC2NUeW8nzeQm1V9BQ_-a33IAff' -H 'Content-Type: application/json' \
+            -d '{}' https://xazdfdstpxpwpugarfdr.supabase.co/rest/v1/rpc/ping)
+          cat out.txt; echo
+          test "$code" = 200

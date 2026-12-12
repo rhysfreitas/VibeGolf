@@ -17,7 +17,11 @@ export function deviceId(storage = ls) {
   let id = null;
   try { id = storage && storage.getItem(KEY_DEVICE); } catch (e) { id = null; }
   if (!id || !/^d-[a-z0-9]{6,}$/.test(id)) {
-    id = 'd-' + Math.random().toString(36).slice(2, 10).padEnd(8, '0');
+    // 16 random characters (the server trusts a device id as the device's own: claim_device, stage 2)
+    let r = '';
+    try { const a = new Uint8Array(16); crypto.getRandomValues(a); r = Array.from(a, b => (b % 36).toString(36)).join(''); } catch (e) { r = ''; }
+    if (r.length < 16) r = (Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2) + '0000000000000000').slice(0, 16);
+    id = 'd-' + r;
     try { if (storage) storage.setItem(KEY_DEVICE, id); } catch (e) { /* storage blocked: an id for this page only */ }
   }
   return id;

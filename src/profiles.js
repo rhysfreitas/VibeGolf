@@ -81,14 +81,69 @@ export function createProfiles({ storage = null, session = null, now = () => Dat
     if (patch.picsDetail !== undefined) p.picsDetail = !!patch.picsDetail;
     if (patch.tees !== undefined) p.tees = cleanTees(patch.tees);
     if (patch.bag !== undefined) p.bag = cleanBag(patch.bag);
+    if (patch.share !== undefined) p.share = !!patch.share;
     p.updated = now(); save();
     return p;
   }
-  function remove(id) {
+  // remove a player; on an account (stage 2) a synced one leaves a tombstone so every device drops it
+  function remove(id, { tomb = true } = {}) {
     const i = H.profiles.findIndex(p => p.id === id); if (i < 0) return false;
     H.profiles.splice(i, 1);
     if (H.active === id) H.active = H.profiles[0] ? H.profiles[0].id : null;
+    if (H.synced && id in H.synced) { if (tomb) (H.gone = H.gone || []).push({ id, updated: now() }); delete H.synced[id]; }
     save(); return true;
+  }
+
+  // ---- stage 2: the household mirrors the signed-in account's players (src/sync.js) ----
+  // H.account: the account these profiles belong to (null: made before accounts); H.synced: id → the `updated` the
+  // server last had; H.gone: players removed here, to send as deleted.
+  // 'same' | 'first' (this household joins the account as it is) | 'switch' (another account: start empty)
+  function bindAccount(acc) {
+    if (H.account === acc) return 'same';
+    if (!H.account) { H.account = acc; H.synced = {}; H.gone = []; save(); return 'first'; }
+    H = { v: 1, profiles: [], active: null, updated: 0, account: acc, synced: {}, gone: [] };
+    lineup = null; save(); return 'switch';
+  }
+  // everything gone from this device (Delete my data)
+  function reset() { H = { v: 1, profiles: [], active: null, updated: 0, account: null, synced: {}, gone: [] }; lineup = null; save(); }
+  // the rows to push: changed or new players, and the removed ones as deleted
+  function dirtyRows() {
+    const syn = H.synced || {};
+    return H.profiles.filter(p => !(syn[p.id] >= p.updated)).map(p => toRow(p))
+      .concat((H.gone || []).map(g => ({ id: g.id, name: 'x', level: 'average', updated: g.updated, deleted: true })));
+  }
+  // the server's rows → the household: latest `updated` wins; deleted ones and synced ones the server no longer has
+  // (merged, moved out, deleted on another device) go
+  function applyRemote(rows = []) {
+    const before = JSON.stringify([H.profiles, H.synced, H.gone, H.active]);
+    const syn = H.synced = H.synced || {}, seen = new Set();
+    for (const r of rows) {
+      const id = r.id, up = typeof r.updated === 'number' ? r.updated : Date.parse(r.updated) || 0;
+      seen.add(id);
+      H.gone = (H.gone || []).filter(g => !(g.id === id && (r.deleted || up >= g.updated)));
+      const i = H.profiles.findIndex(p => p.id === id);
+      if (r.deleted) { if (i >= 0) H.profiles.splice(i, 1); delete syn[id]; continue; }
+      const mine = i >= 0 ? H.profiles[i] : null;
+      if (mine && mine.updated > up) continue;                 // ours is newer: it goes up next
+      const p = fromRow(r, up);
+      if (mine) H.profiles[i] = p; else H.profiles.push(p);
+      syn[id] = up;
+    }
+    for (const id of Object.keys(syn)) if (!seen.has(id)) { const i = H.profiles.findIndex(p => p.id === id); if (i >= 0) H.profiles.splice(i, 1); delete syn[id]; }
+    if (!get(H.active)) H.active = H.profiles[0] ? H.profiles[0].id : null;
+    if (JSON.stringify([H.profiles, H.synced, H.gone, H.active]) !== before) save();
+  }
+  const toRow = p => ({ id: p.id, name: p.name, level: p.level, lefty: !!p.lefty, pics_detail: !!p.picsDetail, tees: String(p.tees ?? 'suggested'),
+    bag: p.bag || [], share: p.share !== false, created: p.created, updated: p.updated, deleted: false });
+  const fromRow = (r, up) => ({ id: r.id, name: cleanName(r.name) || 'Player', level: levelOf(r.level) ? r.level : 'average', lefty: !!r.lefty,
+    picsDetail: !!(r.pics_detail ?? r.picsDetail), tees: cleanTees(r.tees === 'suggested' ? 'suggested' : r.tees == null ? 'suggested' : +r.tees),
+    bag: cleanBag(Array.isArray(r.bag) ? r.bag : []), share: r.share !== false,
+    created: typeof r.created === 'number' ? r.created : Date.parse(r.created) || up, updated: up });
+  // players that share a name (the Merge note after a first sign-in)
+  function sameNames() {
+    const by = new Map();
+    for (const p of H.profiles) { const k = p.name.trim().toLowerCase(); by.set(k, (by.get(k) || []).concat(p)); }
+    return [...by.values()].filter(l => l.length > 1);
   }
   // a profile becomes who is hitting (and the guest steps aside)
   function setActive(id) {
@@ -138,7 +193,8 @@ export function createProfiles({ storage = null, session = null, now = () => Dat
         setTurn: i => { if (!lineup) return null; lineup.turn = ((i % lineup.entries.length) + lineup.entries.length) % lineup.entries.length; emit(); return lineup.entries[lineup.turn]; },
       };
     },
-    get, add, update, remove, setActive, setGuest, clearGuest, current, startLineup, endLineup,
+    get, add, update, remove, setActive, bindAccount, dirtyRows, applyRemote, sameNames, reset,
+    get account() { return H.account || null; }, setGuest, clearGuest, current, startLineup, endLineup,
     activePlayer: current,
     onChange(f) { listeners.add(f); return () => listeners.delete(f); },
     // re-read storage (another tab or page changed it)

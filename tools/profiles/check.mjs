@@ -2,7 +2,10 @@
 // the home grid with the chip, My game's Profile and Bag tabs, New player, Who's playing (a course and a mini game),
 // and Who's hitting on the range, at 844×390, 667×375 and desktop. Screenshots to tools/profiles/out/, and a line per
 // screen saying whether anything overflows the window.
-//   node tools/profiles/check.mjs [--only=home,mygame,new,whos,range,course,game] [--sizes=844x390,667x375,1280x800]
+// Stage 2 (accounts): `gate` (a play page signed out goes to the home page's sign-in), `signin` (email, code, wrong
+// code, signed in), `account` (My game › Profile with the account, the Merge note, Merge, Give their own account),
+// against a stand-in for the Supabase server (FAKE below; chats can't reach supabase.co).
+//   node tools/profiles/check.mjs [--only=home,mygame,new,whos,range,course,game,gate,signin,account] [--sizes=844x390,667x375,1280x800]
 import { createRequire } from 'module';
 import fs from 'fs';
 import path from 'path';
@@ -29,16 +32,36 @@ const SEED = () => {
 };
 
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-async function open(url, [w, h], { seed = true, empty = false } = {}) {
+// the server: codes are 123456; sync_players echoes the household (with a second Sam from another device)
+const SUPA = 'xazdfdstpxpwpugarfdr.supabase.co';
+const SESSION = () => JSON.stringify({ access_token: 'tok', refresh_token: 'ref', expires_at: Date.now() + 3600e3, user: { id: 'u-rhys', email: 'rhys@example.com' }, stale: false });
+function fakeServer(r) {
+  const u = new URL(r.request().url()), body = r.request().postData() ? JSON.parse(r.request().postData()) : null;
+  const json = (status, data) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
+  if (u.pathname === '/auth/v1/otp') return json(200, {});
+  if (u.pathname === '/auth/v1/verify') return body.token === '123456' ? json(200, { access_token: 'tok', refresh_token: 'ref', expires_in: 3600, user: { id: 'u-rhys', email: body.email } }) : json(403, { error_code: 'otp_expired' });
+  if (u.pathname === '/rest/v1/rpc/sync_players') {
+    const rows = (body.p_rows || []).map(x => ({ ...x, updated: new Date(x.updated).toISOString() }));
+    if (!rows.find(x => x.id === 'p-sam2')) rows.push({ id: 'p-sam2', name: 'Sam', level: 'short', lefty: true, pics_detail: false, tees: 'suggested', bag: ['DR', '5W', '7i', 'PW'], share: true, created: new Date().toISOString(), updated: new Date().toISOString(), deleted: false });
+    return json(200, rows);
+  }
+  if (u.pathname.startsWith('/rest/v1/rpc/')) return json(200, u.pathname.endsWith('offer_player') ? 'secret' : 1);
+  if (u.pathname === '/rest/v1/play_records') return json(200, []);
+  return json(404, {});
+}
+async function open(url, [w, h], { seed = true, empty = false, gate = false, signedIn = false } = {}) {
   const pg = await b.newPage({ viewport: { width: w, height: h } }); pg.setDefaultTimeout(600000);
   const errs = []; pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
   await pg.route('**/*', r => {
     const u = new URL(r.request().url());
+    if (u.hostname === SUPA) return fakeServer(r);
     if (u.hostname !== 'vibegolf.local') return r.fulfill({ body: '', contentType: 'text/css' });
     const f = path.join(REPO, decodeURIComponent(u.pathname));
     try { return r.fulfill({ body: fs.readFileSync(f), contentType: MIME[path.extname(f)] || 'application/octet-stream' }); } catch (e) { return r.fulfill({ status: 404, body: '' }); }
   });
-  await pg.addInitScript(([s, e]) => { window.__lowq = true; window.__noVar = true; if (!sessionStorage.getItem('seeded')) { localStorage.clear(); sessionStorage.setItem('seeded', '1'); if (s && !e) (0, eval)(`(${s})()`); } }, [seed ? SEED.toString() : null, empty]);
+  await pg.addInitScript(([s, e, g, si]) => { window.__lowq = true; window.__noVar = true; if (g) window.__gate = true;
+    if (!sessionStorage.getItem('seeded')) { localStorage.clear(); sessionStorage.setItem('seeded', '1'); if (s && !e) (0, eval)(`(${s})()`); if (si) localStorage.setItem('vibegolf.account.v1', si); } },
+    [seed ? SEED.toString() : null, empty, gate, signedIn ? SESSION() : null]);
   await pg.goto(`http://vibegolf.local/${url}`); await pg.waitForTimeout(1200);
   return { pg, errs };
 }
@@ -49,6 +72,7 @@ const overflow = pg => pg.evaluate(() => {
     const r = el.getBoundingClientRect(); if (!r.width || getComputedStyle(el).visibility === 'hidden') continue;
     if (r.right > W + 1 || r.left < -1) bad.push(`${el.tagName.toLowerCase()}.${el.className}`.slice(0, 50));
   }
+  for (const el of document.querySelectorAll('.ac-screen *, .ac-banner')) { const r = el.getBoundingClientRect(); if (r.width && (r.right > W + 1 || r.left < -1 || r.bottom > H + 1)) bad.push(`${el.tagName.toLowerCase()}.${el.className}`.slice(0, 50)); }
   const scr = document.querySelector('.pl-screen'); const sc = scr ? scr.scrollHeight > scr.clientHeight + 1 : document.documentElement.scrollHeight > H + 1;
   return { bad: [...new Set(bad)].slice(0, 6), scrolls: sc };
 });
@@ -100,6 +124,35 @@ for (const size of SIZES) {
     await shot(pg, 'course-card', size);
     const t3 = await pg.evaluate(() => ({ cardOpen: !document.querySelector('#card').hidden, next: document.querySelector('#cardNext').textContent, holes: JSON.parse(localStorage.getItem('vibegolf.sessions.v1')).sessions.flatMap(x => x.rounds || []).filter(r => r.kind === 'hole').map(r => `${r.player}:${r.score}:${r.tee}:${r.rid.split('.').pop()}`) }));
     console.log('  turn 1', JSON.stringify(t1), '\n  turn 2', JSON.stringify(t2), '\n  after', JSON.stringify(t3));
+    if (errs.length) console.log('  errors:', errs.join(' | ')); await pg.close();
+  }
+  if (ONLY.includes('gate')) {
+    const { pg, errs } = await open('range.html?mode=coach', size, { seed: false, gate: true }); await pg.waitForTimeout(800);
+    console.log('  gate: range.html signed out ->', new URL(pg.url()).pathname, 'next =', await pg.evaluate(() => sessionStorage.getItem('vibegolf.signin.next')));
+    if (errs.length) console.log('  errors:', errs.join(' | ')); await pg.close();
+  }
+  if (ONLY.includes('signin')) {
+    const { pg, errs } = await open('index.html', size, { gate: true });
+    await shot(pg, 'signin-email', size);
+    await pg.fill('#acEmail', 'rhys@example'); await pg.click('.ac-go'); await pg.waitForTimeout(200); await shot(pg, 'signin-bademail', size);
+    await pg.fill('#acEmail', 'rhys@example.com'); await pg.click('.ac-go'); await pg.waitForTimeout(400);
+    await pg.type('.ac-codeIn', '4180'); await shot(pg, 'signin-code', size);
+    await pg.type('.ac-codeIn', '22'); await pg.waitForTimeout(400); await shot(pg, 'signin-wrong', size);
+    await pg.fill('.ac-codeIn', ''); await pg.type('.ac-codeIn', '123456'); await pg.waitForTimeout(1500);
+    await shot(pg, 'signin-done', size);
+    console.log('  signed in:', await pg.evaluate(() => ({ acct: JSON.parse(localStorage.getItem('vibegolf.account.v1')).user.email, household: JSON.parse(localStorage.getItem('vibegolf.players.v1')).account, players: JSON.parse(localStorage.getItem('vibegolf.players.v1')).profiles.map(p => p.name).join(), signinClass: document.documentElement.classList.contains('signin') })));
+    if (errs.length) console.log('  errors:', errs.join(' | ')); await pg.close();
+  }
+  if (ONLY.includes('account')) {
+    const { pg, errs } = await open('my-game.html#profile', size, { gate: true, signedIn: true }); await pg.waitForTimeout(2500);
+    await shot(pg, 'account-profile', size);
+    await pg.evaluate(() => document.querySelector('.ac-banner [data-ac="merge"]').click()); await pg.waitForTimeout(300); await shot(pg, 'account-merge', size);
+    await pg.evaluate(() => document.querySelector('.pl-screen [data-a="no"]').click());
+    await pg.evaluate(() => document.querySelector('[data-ac="own"]').click()); await pg.waitForTimeout(300);
+    await pg.fill('#acOwnEmail', 'sam@example.com'); await pg.click('.ac-own form button'); await pg.waitForTimeout(500);
+    await pg.type('.ac-own .ac-codeIn', '7209'); await shot(pg, 'account-own', size);
+    await pg.evaluate(() => document.querySelector('[data-a="close"]').click());
+    await pg.evaluate(() => document.querySelector('[data-ac="signout"]').click()); await pg.waitForTimeout(200); await shot(pg, 'account-signout', size);
     if (errs.length) console.log('  errors:', errs.join(' | ')); await pg.close();
   }
   if (ONLY.includes('game')) {

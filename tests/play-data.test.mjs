@@ -45,7 +45,7 @@ test('the stamp: build fingerprints, device, deploy', () => {
   assert.equal(deployOf({ appSha: 'abcdef123456' }), 'app:abcdef1');
   assert.equal(deployOf({ lastModified: 'Fri, 11 Dec 2026 19:52:00 GMT', loadedAt: Date.parse('2026-12-11T20:30:00Z') }), 'site:2026-12-11T19:52Z');
   assert.equal(deployOf({ lastModified: new Date(1e12).toUTCString(), loadedAt: 1e12 + 500 }), null, 'no header: the page time is "now"');
-  const s = mem(), id = deviceId(s); assert.match(id, /^d-[a-z0-9]{8}$/); assert.equal(deviceId(s), id, 'one id a device');
+  const s = mem(), id = deviceId(s); assert.match(id, /^d-[a-z0-9]{16}$/); assert.equal(deviceId(s), id, 'one id a device');
   assert.equal(courseTune('aerie'), 1); assert.equal(courseTune('nowhere'), 1); assert.ok(Object.keys(COURSE_TUNES).length >= 13);
 });
 
