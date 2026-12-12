@@ -502,6 +502,9 @@ export function createKit(cfg) {
     const p = player(); p.shotPts = 0;
     if (p.pidx != null && profiles.lineup) profiles.lineup.setTurn(p.pidx);   // this seat hits as its player
     if (Math.round(shownScore) !== p.score) showScore(p.score);
+    // the last shot's result card goes and the prompt and the tool come back (Rhys, 12 December 2026: in test mode
+    // the tool stayed hidden after the first shot, since only the phase setter brought it back and no game used it)
+    R.result.hidden = true; R.play.style.visibility = '';
     S.phase = p.cpu ? 'cpu' : 'aim'; tool.setEnabled(!p.cpu); renderHud(); flushLive();
     if (announce) {
       R.bannerName.textContent = `${p.name}`; R.bannerSub.textContent = sub != null ? sub : RUN ? `your run · ${p.difficulty.label}` : `your turn · shot ${p.shots + 1} of ${shotsPerPlayer}`;
