@@ -1,6 +1,6 @@
 // The Online tile (stage 3 part A; the project's claude/brief-profiles-stage3.md, screens as the approved mockups on
-// the design canvas's "Stage 3: online" page): Play (who of my friends is online; playing together comes in part
-// B), Friends (my code and its QR, add by code or scan, requests, the list), Leaderboards (a course or a mini game,
+// the design canvas's "Stage 3: online" page): Play (who of my friends is online, and a room to play together in:
+// part B, boards M and N on the "Stage 3B" page), Friends (my code and its QR, add by code or scan, requests, the list), Leaderboards (a course or a mini game,
 // me and my friends) and Activity (what we played lately). Every read is a server function that checks the
 // friendship (supabase/migrations/20261212010000_friends.sql); friends only ever see the account holder's name and
 // finished scores. Hooks: window.__online.
@@ -11,6 +11,8 @@ import { sync } from '../sync.js';
 import { COURSES, GAMES, courseById, gameById } from './catalog.js';
 import { cleanCode, showCode, codeLink, toPar, ago, ranked, feedLine, friendWords } from './view.js';
 import { watchFriends, startPresence } from './presence.js';
+import { connectRoom, rooms } from './rooms-net.js';
+import { newSeed, MAX_PLAYERS } from './room.js';
 
 ensureStyles();
 const $ = id => document.getElementById(id);
@@ -24,6 +26,7 @@ const S = {
   tab: 'play', code: null, friends: [], online: {}, feed: null,
   board: { kind: prefs.kind || 'course', course: prefs.course || 'redmesa', game: prefs.game || 'shape-it', diff: prefs.diff || {} },
   rows: null, busy: false,
+  link: null, roomBusy: false,      // the room this device is in (room-link.js), part B
 };
 let stopWatch = null;
 
@@ -47,6 +50,42 @@ async function loadBoard() {
   S.rows = r.ok ? r.data || [] : { why: r.why }; draw();
 }
 async function loadFeed() { S.feed = null; draw(); const r = await rpc('friend_feed', { p_limit: 30 }); S.feed = r.ok ? r.data || [] : { why: r.why }; draw(); }
+// ---- the room (part B): the one this account is in, kept live from Realtime; when the host starts, everyone goes ----
+async function loadRoom() {
+  const r = await rooms.mine();
+  if (!r.ok) return;
+  const v = r.data && r.data.room;
+  if (v && v.room) attachRoom(v.room.id); else if (S.link) { S.link.stop(); S.link = null; }
+  draw();
+}
+function attachRoom(id) {
+  if (S.link && S.link.id === id) return;
+  if (S.link) S.link.stop();
+  const link = connectRoom(id, { holes: 9, onChange: () => { roomMoved(); draw(); } });
+  link.id = id; S.link = link; link.start();
+}
+function roomMoved() {
+  const R = S.link && S.link.core.room; if (!R) return;
+  if (R.state === 'closed' || (S.link.core.mine && ['left', 'dropped', 'declined'].includes(S.link.core.mine.status) && R.state === 'open')) {
+    S.link.stop(); S.link = null; rooms.forget(); toast(R.state === 'closed' ? 'The room was closed.' : 'You left the room.'); return;
+  }
+  // the host's Start sends everyone in the room; coming back to this page mid-round offers the way back instead
+  if (R.state === 'playing' && S.lastState === 'open' && S.link.core.mine && S.link.core.mine.status === 'joined') goPlay(R);
+  S.lastState = R.state;
+}
+let going = false;
+function goPlay(R) {
+  if (going) return; going = true; rooms.remember(R);
+  if (R.mode === 'course') location.href = `course.html?c=${encodeURIComponent(R.target || 'redmesa')}&room=${encodeURIComponent(R.id)}`;
+  else { going = false; toast('Online mini games come next.'); }
+}
+async function openRoom(mode) {
+  if (S.roomBusy) return; S.roomBusy = true; draw();
+  const r = await rooms.open(mode, mode === 'course' ? (prefs.roomCourse || 'redmesa') : (prefs.roomDiff || 'amateur'), prefs.roomPlay || 'turns');
+  S.roomBusy = false;
+  if (!r.ok) { toast(r.why === 'offline' ? 'Starting a room needs the internet.' : 'The room didn\'t open. Try again in a minute.'); draw(); return; }
+  attachRoom(r.data.room.id); draw();
+}
 const diffOf = g => S.board.diff[g] || (gameById(g) ? gameById(g).difficulties[1].id : 'amateur');
 
 function note(why) {
@@ -73,20 +112,55 @@ function drawMe() {
   $('me').innerHTML = h ? `${avatar({ kind: 'profile', ...h })}<span>${esc(h.name)}</span>` : '';
   $('me').title = 'Friends see the account holder: change it in My game › Profile';
 }
+function seatAv(p) { return `<span class="pl-av on-seat" style="background:${p.color}">${esc((p.name || '?').slice(0, 1).toUpperCase())}</span>`; }
 function drawPlay() {
   const fr = S.friends.filter(f => f.state === 'friend');
   const on = fr.filter(f => S.online[f.account]), off = fr.filter(f => !S.online[f.account]);
+  const C = S.link && S.link.core, R = C && C.room, host = C && C.isHost && R && R.state === 'open';
+  const inRoom = acct => { const p = C && C.player(acct); return p && ['joined', 'invited'].includes(p.status) ? p.status : null; };
+  const full = C ? [...C.S.players.values()].filter(p => ['joined', 'invited'].includes(p.status)).length >= MAX_PLAYERS : false;
+  const extra = f => { if (!host) return ''; const st = inRoom(f.account);
+    return st === 'joined' ? '<span class="on-best on-in">In the room</span>' : st === 'invited' ? '<span class="on-chip on-sent">Sent</span>'
+      : full ? '' : `<button type="button" class="btn sm" data-x="invite">Invite</button>`; };
+  const subOf = f => { const st = inRoom(f.account); return st === 'joined' ? 'In your room' : st === 'invited' ? 'Invited&hellip;' : null; };
+  const row = f => { const s0 = subOf(f); return s0 ? friendRow(f, extra(f)).replace(/<small>.*?<\/small>/, `<small><span class="dot on"></span>${s0}</small>`) : friendRow(f, extra(f)); };
   $('play').innerHTML = `<div class="on-split">
     <section class="glass on-box" aria-label="Friends"><span class="lbl">Friends online now &middot; ${on.length}</span>
-      ${on.map(f => friendRow(f)).join('') || '<p class="on-empty">None of your friends is playing right now.</p>'}
+      ${on.map(row).join('') || '<p class="on-empty">None of your friends is playing right now.</p>'}
       ${off.length ? `<span class="lbl" style="padding-top:8px">Offline</span>${off.map(f => friendRow(f)).join('')}` : ''}
       ${fr.length ? '' : '<p class="on-empty">No friends yet. Swap codes on the Friends tab.</p>'}
+      ${host ? '<p class="note dim" style="padding:6px 4px 0">Tap Invite on a friend who&rsquo;s online. Up to 4 in a room.</p>' : ''}
     </section>
-    <section class="glass on-play"><span class="lbl">Play together</span><h2>Start a room</h2>
-      <div class="on-modes"><div class="on-mode"><b>Course round</b><small>Same course, your own sims, strict turns. A friend's shot flies in their colour.</small></div>
-      <div class="on-mode"><b>Mini game</b><small>Golf HORSE or Golf Bowling, taking turns, one result for everyone.</small></div></div>
-      <p class="note on-soon dim">Playing together is coming soon. Meanwhile, friends can see each other here and race on the leaderboards.</p>
-    </section></div>`;
+    ${R ? roomPanel(C, R) : `<section class="glass on-play"><span class="lbl">Play together</span><h2>Start a room</h2>
+      <div class="on-modes">
+        <button type="button" class="on-mode" data-open="course"${S.roomBusy ? ' disabled' : ''}><b>Course round</b><small>Same course, your own sims. Take turns, or all hit at once. A friend's shot flies in their colour.</small></button>
+        <button type="button" class="on-mode" disabled><b>Golf HORSE &middot; Golf Bowling</b><small>Taking turns, one result for everyone. Coming next.</small></button>
+      </div>
+      <p class="note on-soon dim">Open a room, then invite friends who are online. They get the invite on whatever page they're on.</p>
+    </section>`}</div>`;
+}
+function roomPanel(C, R) {
+  const host = C.isHost && R.state === 'open', me = C.mine;
+  const c = courseById(R.target) || COURSES[0];
+  const players = [...C.S.players.values()].filter(p => ['joined', 'invited'].includes(p.status)).sort((a, b) => (a.seat || 9) - (b.seat || 9));
+  const teeOf = p => c.tees.find(t => t.id === p.tee);
+  const teeBtn = p => { const t = teeOf(p), can = R.state === 'open' && (host || p.account === me?.account);
+    return `<button type="button" class="on-teeBtn" data-tee="${esc(p.account)}"${can ? '' : ' disabled'}>${t ? `<span class="tee"><i style="background:${t.color}"></i>${esc(t.name)}</span>` : '<span class="tee dim">Suggested</span>'}${can ? ' &rsaquo;' : ''}</button>`; };
+  const prow = p => `<div class="on-row">${seatAv(p)}<span class="on-who"><b>${esc(p.name || 'Friend')}${p.account === R.host ? ' &middot; host' : ''}${p.account === me?.account ? ' (you)' : ''}</b><small>${p.status === 'joined' ? `<span style="color:var(--green)">${p.account === R.host ? 'Here' : 'Joined'}</span>` : 'Invited, waiting for them'}</small></span>${teeBtn(p)}</div>`;
+  const joined = players.filter(p => p.status === 'joined').length;
+  const hostName = (C.player(R.host) || {}).name || 'the host';
+  return `<section class="glass on-play on-room">
+    <div class="on-roomHead"><h2>${host ? 'Your room' : `${esc(hostName)}&rsquo;s room`}</h2>
+      <div class="on-seg" role="group" aria-label="Mode"><button type="button" aria-pressed="${R.mode === 'course'}" data-mode="course"${host ? '' : ' disabled'}>Course</button><button type="button" aria-pressed="false" disabled title="Coming next">HORSE</button><button type="button" aria-pressed="false" disabled title="Coming next">Bowling</button></div></div>
+    <div class="on-pick"><span class="lbl">Course</span><div class="on-chips">${host ? COURSES.map(x => `<button type="button" class="on-chip" data-rcourse="${x.id}" aria-pressed="${x.id === c.id}">${esc(x.name)}</button>`).join('') : `<span class="on-chip" aria-pressed="true">${esc(c.name)}</span>`}</div></div>
+    <div class="on-pick"><span class="lbl">Play</span><div class="on-seg" role="group" aria-label="How to play"><button type="button" data-play="turns" aria-pressed="${R.play === 'turns'}"${host ? '' : ' disabled'}>Take turns</button><button type="button" data-play="together" aria-pressed="${R.play === 'together'}"${host ? '' : ' disabled'}>All at once</button></div>
+      <span class="note dim on-playNote">${R.play === 'turns' ? 'Farthest from the hole first; you watch each shot from their ball.' : 'Everyone hits when ready; you wait at the next tee for the others.'}</span></div>
+    <div class="on-players">${players.map(prow).join('')}</div>
+    <div class="on-roomFoot"><p class="note dim">${R.state === 'playing' ? 'The round is on.' : 'Everyone plays the course&rsquo;s own conditions, the same wind on each hole.'}</p>
+      <button type="button" class="btn" data-x="leave">Leave</button>
+      ${R.state === 'playing' ? '<button type="button" class="btn pri" data-x="back">Back to the round</button>' : ''}
+      ${R.state === 'playing' ? '' : host ? `<button type="button" class="btn pri" data-x="start"${joined < 2 ? ' disabled' : ''}>${joined < 2 ? 'Start' : `Start &middot; ${joined} here`}</button>` : `<span class="note">Waiting for ${esc(hostName)} to start</span>`}</div>
+  </section>`;
 }
 function drawFriends() {
   const inc = S.friends.filter(f => f.state === 'incoming'), out = S.friends.filter(f => f.state === 'outgoing'), fr = S.friends.filter(f => f.state === 'friend');
@@ -159,6 +233,7 @@ function draw() {
 function setTab(t) {
   S.tab = t; draw();
   if (t === 'boards') loadBoard(); else if (t === 'activity') loadFeed(); else loadFriends();
+  if (t === 'play') loadRoom();
   if (t === 'friends' && !S.code) loadCode();
 }
 
@@ -246,7 +321,22 @@ $('on').addEventListener('click', async e => {
     else if (a === 'accept' || a === 'decline') { x.disabled = true; await rpc('answer_friend', { p_from: acct, p_accept: a === 'accept' }); loadFriends(); }
     else if (a === 'cancel') { await rpc('remove_friend', { p_other: acct, p_block: false }); loadFriends(); }
     else if (a === 'more') friendMenu(acct);
+    else if (a === 'invite' && S.link) { x.disabled = true; const r = await S.link.invite(acct); if (!r.ok) toast('The invite didn\'t go. Try again.'); else if (r.data && r.data.status === 'full') toast('The room is full (4).'); draw(); }
+    else if (a === 'leave' && S.link) { x.disabled = true; await S.link.leave(); S.link.stop(); S.link = null; rooms.forget(); draw(); }
+    else if (a === 'back' && S.link) goPlay(S.link.core.room);
+    else if (a === 'start' && S.link) { x.disabled = true; const r = await S.link.begin({ seed: newSeed() }); if (!r.ok || (r.data && r.data.status === 'alone')) { toast(r.ok ? 'Nobody has joined yet.' : 'The room didn\'t start. Try again.'); draw(); } }
     return;
+  }
+  const op = e.target.closest('[data-open]'), rc = e.target.closest('[data-rcourse]'), pl = e.target.closest('[data-play]'), te = e.target.closest('[data-tee]'), md = e.target.closest('[data-mode]');
+  if (op) { openRoom(op.dataset.open); return; }
+  if (S.link && S.link.core.room) {
+    const R = S.link.core.room;
+    if (rc) { prefs.roomCourse = rc.dataset.rcourse; keep(); for (const p of S.link.core.S.players.values()) p.tee = null; await S.link.set(R.mode, rc.dataset.rcourse, R.play); return; }
+    if (pl) { prefs.roomPlay = pl.dataset.play; keep(); await S.link.set(R.mode, R.target, pl.dataset.play); return; }
+    if (md) { await S.link.set(md.dataset.mode, R.target, R.play); return; }
+    if (te) { const p = S.link.core.player(te.dataset.tee), c = courseById(R.target); if (!p || !c) return;
+      const ids = [null, ...c.tees.map(t => t.id)], nx = ids[(ids.indexOf(p.tee ?? null) + 1) % ids.length];
+      await S.link.tee(p.account, nx); return; }
   }
   const k = e.target.closest('[data-kind]'), cc = e.target.closest('[data-course]'), gg = e.target.closest('[data-game]'), dd = e.target.closest('[data-diff]'), fd = e.target.closest('[data-feed]');
   if (k) { S.board.kind = k.dataset.kind; prefs.kind = S.board.kind; keep(); loadBoard(); }
@@ -270,4 +360,4 @@ if (hashCode) { history.replaceState(null, '', location.pathname + location.sear
 else setTab(prefs.tab && ['play', 'friends', 'boards', 'activity'].includes(prefs.tab) ? prefs.tab : 'play');
 document.querySelector('.on-tabs').addEventListener('click', () => { prefs.tab = S.tab; keep(); });
 if (account.signedIn) sync.tick();
-window.__online = { S, setTab, addByCode, loadBoard, loadFeed, loadFriends, draw };
+window.__online = { S, setTab, addByCode, loadBoard, loadFeed, loadFriends, loadRoom, openRoom, draw };

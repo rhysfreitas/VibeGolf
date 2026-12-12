@@ -13,6 +13,7 @@ export function packRound(s, now = Date.now()) {
     holeIdx: s.holeIdx, strokes: s.strokes, ball: s.ball.map(n => Math.round(n * 100) / 100), lie: s.lie, holed: !!s.holed,
     once: Array.isArray(s.once) ? s.once.filter(k => typeof k === 'string') : [],   // once-a-round events already seen (the Lost Valley's pterosaur)
     rolls: s.rolls && typeof s.rolls === 'object' ? Object.fromEntries(Object.entries(s.rolls).filter(([k, v]) => typeof v === 'string')) : {},   // what the course rolled (Emerald Bay's tide: versions.js)
+    room: typeof s.room === 'string' && s.room.length <= 40 ? s.room : null,   // an online round's room (stage 3, part B): resumed only in that room
     ...packPlayers(s),
   };
 }

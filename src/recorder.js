@@ -351,7 +351,7 @@ export function backfill(rec, sink, storage, server) {
 if (BW) {
   import('./sync.js');   // the account's players and records (it imports this module, so it loads after)
   // who's online (stage 3): this page tracks itself for its account's friends; never under the review tools
-  import('./gate-rules.js').then(g => { if (!g.toolRun(window)) import('./online/presence.js').then(m => m.startPresence()); });
+  import('./gate-rules.js').then(g => { if (!g.toolRun(window)) import('./online/presence.js').then(m => m.startPresence()); if (!g.toolRun(window) || window.__invites) import('./online/invite-ui.js').then(m => m.startInvites()); });
   setTimeout(() => backfill(recorder, recorder.sink, ls, SUPABASE.url), 5000);
   addEventListener('online', () => recorder.sink.flush());
   addEventListener('pagehide', () => recorder.sink.flush({ keepalive: true }));

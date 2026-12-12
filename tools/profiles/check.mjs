@@ -35,6 +35,9 @@ const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftsha
 // the server: codes are 123456; sync_players echoes the household (with a second Sam from another device)
 const SUPA = 'xazdfdstpxpwpugarfdr.supabase.co';
 const SESSION = () => JSON.stringify({ access_token: 'tok', refresh_token: 'ref', expires_at: Date.now() + 3600e3, user: { id: 'u-rhys', email: 'rhys@example.com' }, stale: false });
+const RM = { room: null, players: [], events: [], invite: false };
+const rev = (account, kind, data) => { RM.room.seq++; RM.events.push({ seq: RM.room.seq, account, kind, data, at: Date.now() }); };
+const rview = () => ({ room: { ...RM.room }, players: RM.players.map(p => ({ ...p, me: p.account === 'u-rhys' })), events: RM.events.slice() });
 function fakeServer(r) {
   const u = new URL(r.request().url()), body = r.request().postData() ? JSON.parse(r.request().postData()) : null;
   const json = (status, data) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
@@ -50,6 +53,14 @@ function fakeServer(r) {
   const FR = { dave: '11111111-1111-4111-8111-111111111111', jo: '22222222-2222-4222-8222-222222222222', mike: '33333333-3333-4333-8333-333333333333', sam: '44444444-4444-4444-8444-444444444444' };
   const fn = u.pathname.slice(13);
   if (fn === 'my_friend_code') return json(200, 'K7M2QX');
+  // rooms (part B): one room in memory, enough for the Play tab's screens and the invite card
+  if (fn === 'my_rooms') return json(200, { invites: RM.invite ? [{ room: 'rr-1', mode: 'course', target: 'redmesa', play: 'turns', from: 'Dave', host: FR.dave, with: ['Dave'] }] : [], room: RM.room ? rview() : null });
+  if (fn === 'room_open') { RM.room = { id: 'room-1', host: 'u-rhys', mode: body.p_mode, target: body.p_target, play: body.p_play, settings: {}, state: 'open', seq: 0 }; RM.players = [{ account: 'u-rhys', name: 'Rhys', seat: 1, tee: null, status: 'joined' }]; RM.events = []; rev('u-rhys', 'open', { mode: body.p_mode, target: body.p_target, play: body.p_play }); return json(200, rview()); }
+  if (fn === 'room_get') return json(200, RM.room ? rview() : null);
+  if (fn === 'room_invite') { RM.players.push({ account: body.p_friend, name: body.p_friend === FR.dave ? 'Dave' : 'Jo', seat: null, tee: null, status: 'invited' }); rev('u-rhys', 'invite', { account: body.p_friend }); return json(200, { status: 'sent' }); }
+  if (fn === 'room_set') { Object.assign(RM.room, { mode: body.p_mode, target: body.p_target, play: body.p_play }); rev('u-rhys', 'set', { mode: body.p_mode, target: body.p_target, play: body.p_play }); return json(200, rview()); }
+  if (fn === 'room_tee') { const pl = RM.players.find(x => x.account === (body.p_account || 'u-rhys')); pl.tee = body.p_tee; rev('u-rhys', 'tee', { account: pl.account, tee: body.p_tee }); return json(200, true); }
+  if (fn === 'room_answer') return json(200, { status: 'started' });
   if (fn === 'my_friends') return json(200, [{ account: FR.sam, name: 'Sam R.', state: 'incoming', since: iso(1) }, { account: FR.dave, name: 'Dave', state: 'friend', since: iso(200) },
     { account: FR.jo, name: 'Jo', state: 'friend', since: iso(30) }, { account: FR.mike, name: 'Mike', state: 'friend', since: iso(2) }]);
   if (fn === 'find_friend_code') return json(200, body.p_code === 'DV49KP' ? { status: 'ok', name: 'Dave', code: 'DV49KP' } : { status: 'none' });
@@ -70,7 +81,7 @@ function fakeServer(r) {
   if (u.pathname === '/rest/v1/play_records') return json(200, []);
   return json(404, {});
 }
-async function open(url, [w, h], { seed = true, empty = false, gate = false, signedIn = false } = {}) {
+async function open(url, [w, h], { seed = true, empty = false, gate = false, signedIn = false, invites = false } = {}) {
   const pg = await b.newPage({ viewport: { width: w, height: h } }); pg.setDefaultTimeout(600000);
   const errs = []; pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
   await pg.route('**/*', r => {
@@ -80,6 +91,7 @@ async function open(url, [w, h], { seed = true, empty = false, gate = false, sig
     const f = path.join(REPO, decodeURIComponent(u.pathname));
     try { return r.fulfill({ body: fs.readFileSync(f), contentType: MIME[path.extname(f)] || 'application/octet-stream' }); } catch (e) { return r.fulfill({ status: 404, body: '' }); }
   });
+  if (invites) await pg.addInitScript(() => { window.__invites = true; });
   await pg.addInitScript(([s, e, g, si]) => { window.__lowq = true; window.__noVar = true; if (g) window.__gate = true;
     if (!sessionStorage.getItem('seeded')) { localStorage.clear(); sessionStorage.setItem('seeded', '1'); if (s && !e) (0, eval)(`(${s})()`); if (si) localStorage.setItem('vibegolf.account.v1', si); } },
     [seed ? SEED.toString() : null, empty, gate, signedIn ? SESSION() : null]);
@@ -160,6 +172,71 @@ for (const size of SIZES) {
     console.log('  turn 1', JSON.stringify(t1), '\n  turn 2', JSON.stringify(t2), '\n  after', JSON.stringify(t3));
     if (errs.length) console.log('  errors:', errs.join(' | ')); await pg.close();
   }
+  if (ONLY.includes('room')) {
+    // an online course round against a stand-in room (window.__roomLink): your turn, a friend's shot from their ball,
+    // a reaction, the card; then all at once: waiting at the next tee
+    for (const play of ['turns', 'together']) {
+      const pg = await b.newPage({ viewport: { width: size[0], height: size[1] } }); pg.setDefaultTimeout(600000);
+      const errs = []; pg.on('pageerror', e => errs.push(e.message));
+      await pg.route('**/*', r => { const u = new URL(r.request().url()); if (u.hostname === SUPA) return fakeServer(r); if (u.hostname !== 'vibegolf.local') return r.fulfill({ body: '', contentType: 'text/css' });
+        const f = path.join(REPO, decodeURIComponent(u.pathname)); try { return r.fulfill({ body: fs.readFileSync(f), contentType: MIME[path.extname(f)] || 'application/octet-stream' }); } catch (e) { return r.fulfill({ status: 404, body: '' }); } });
+      await pg.addInitScript(([play, seed]) => { window.__lowq = true; window.__noVar = true; localStorage.clear(); (0, eval)(`(${seed})()`);
+        window.__roomLink = opts => {
+          const L = { posts: [], online: new Set(['me', 'dave', 'jo']), pending: 0, core: null, seq: 0 };
+          const deliver = e => { e.seq = ++L.seq; e.at = e.rt = Date.now(); if (L.core.apply(e) === 'ok') { opts.onEvent(e); opts.onChange(); } };
+          L.start = async () => { const m = await import('./src/online/room.js'); L.core = m.createRoom({ me: 'me', holes: opts.holes });
+            const evs = [{ kind: 'open', account: 'me', data: { mode: 'course', target: 'aerie', play } }, { kind: 'join', account: 'dave', data: { seat: 2, name: 'Dave' } }, { kind: 'join', account: 'jo', data: { seat: 3, name: 'Jo' } }, { kind: 'start', account: 'me', data: { settings: { seed: 5 } } }];
+            L.core.load({ room: { id: 'r1', host: 'me', mode: 'course', target: 'aerie', play, settings: { seed: 5 }, state: 'playing' },
+              players: [{ account: 'me', name: 'Rhys', seat: 1, status: 'joined' }, { account: 'dave', name: 'Dave', seat: 2, status: 'joined' }, { account: 'jo', name: 'Jo', seat: 3, status: 'joined' }],
+              events: evs.map((e, i) => ({ ...e, seq: i + 1, at: Date.now() })) });
+            L.seq = 4; return true; };
+          L.post = (kind, data) => { L.posts.push({ kind, data }); deliver({ account: 'me', kind, data }); };
+          L.remote = (account, kind, data) => deliver({ account, kind, data });
+          L.stop = () => {};
+          window.__fakeRoom = L; return L;
+        };
+      }, [play, SEED.toString()]);
+      await pg.goto(`http://vibegolf.local/course.html?c=aerie&room=r1`); await pg.waitForTimeout(3500);
+      await pg.evaluate(() => document.querySelector('#skip').click()); await pg.waitForTimeout(800);
+      await pg.evaluate(() => window.__advance(0.5, 2));
+      await shot(pg, `room-${play}-tee`, size);
+      const tee = await pg.evaluate(() => __state.ball.toArray());
+      const arc = (from, to, apex, dur) => { const pts = []; for (let i = 0; i <= 30; i++) { const t = i / 30; pts.push([from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t + apex * 4 * t * (1 - t), from[2] + (to[2] - from[2]) * t]); } return { pts, dur }; };
+      if (play === 'turns') {
+        // you hit first (seat order on the first tee), then it's Dave's turn: the camera goes behind his ball
+        await pg.keyboard.press('Space'); await pg.evaluate(() => window.__advance(12, 6)); await pg.waitForTimeout(600); await pg.evaluate(() => window.__advance(1, 2));
+        const st1 = await pg.evaluate(() => ({ phase: __state.phase, turn: __room.link.core.turn(), posts: __fakeRoom.posts.map(p => p.kind).join(',') }));
+        await pg.evaluate(t => __fakeRoom.remote('dave', 'lie', { h: 0, s: 0, ball: t, lie: 'tee', d: 330 }), tee); await pg.evaluate(() => window.__advance(2, 4));
+        await shot(pg, 'room-turns-watch', size);
+        const a = arc(tee, [-4, tee[1] - 6.7, -212], 30, 5);
+        await pg.evaluate(([t, a]) => __fakeRoom.remote('dave', 'shot', { h: 0, s: 1, from: t, yaw: Math.atan2(-4, 217), pts: a.pts, dur: a.dur }), [tee, a]);
+        await pg.evaluate(() => window.__advance(2.6, 3));
+        await pg.evaluate(() => __fakeRoom.remote('jo', 'react', { r: 'nice' }));
+        await pg.evaluate(() => window.__advance(0.2, 1));
+        console.log('  bubble:', await pg.evaluate(() => (document.querySelector('.rc-bub') || {}).textContent || 'none'), '·', await pg.evaluate(() => __room.link.core.recentReacts(Date.now()).length));
+        await shot(pg, 'room-turns-flight', size);
+        await pg.evaluate(() => window.__advance(3, 3));
+        await pg.evaluate(t => __fakeRoom.remote('dave', 'lie', { h: 0, s: 1, ball: [-4, t[1] - 6.7, -212], lie: 'fairway', d: 160 }), tee);
+        await pg.evaluate(() => window.__advance(1.5, 3));
+        const st2 = await pg.evaluate(() => ({ phase: __state.phase, turn: __room.link.core.turn() }));
+        console.log('  turns:', JSON.stringify(st1), '→', JSON.stringify(st2));
+        await pg.evaluate(() => document.querySelector('#btnCard').click()); await pg.waitForTimeout(300);
+        await shot(pg, 'room-turns-card', size);
+      } else {
+        await shot(pg, 'room-together-play', size);
+        await pg.evaluate(() => document.querySelector('.rc-rxbtn').click()); await pg.waitForTimeout(200);
+        await shot(pg, 'room-together-rx', size);
+        await pg.evaluate(() => __players.holeOutWith(4)); await pg.evaluate(() => window.__advance(3, 3)); await pg.waitForTimeout(2800); await pg.evaluate(() => window.__advance(1, 2));
+        const st = await pg.evaluate(() => ({ phase: __state.phase, waitNext: __state.waitNext, waiting: __room.link.core.waitingFor(1).map(p => p.name) }));
+        await shot(pg, 'room-together-waiting', size);
+        await pg.evaluate(() => { __fakeRoom.remote('dave', 'hole', { h: 0, score: 5 }); __fakeRoom.remote('jo', 'hole', { h: 0, score: 3 }); });
+        await pg.waitForTimeout(1500); await pg.evaluate(() => window.__advance(1, 2));
+        const st2 = await pg.evaluate(() => ({ phase: __state.phase, hole: __state.holeIdx }));
+        console.log('  together:', JSON.stringify(st), '→', JSON.stringify(st2));
+      }
+      if (errs.length) console.log('  errors:', errs.join(' | ')); await pg.close();
+    }
+  }
   if (ONLY.includes('gate')) {
     const { pg, errs } = await open('range.html?mode=coach', size, { seed: false, gate: true }); await pg.waitForTimeout(800);
     console.log('  gate: range.html signed out ->', new URL(pg.url()).pathname, 'next =', await pg.evaluate(() => sessionStorage.getItem('vibegolf.signin.next')));
@@ -200,6 +277,30 @@ for (const size of SIZES) {
     await pg.evaluate(() => document.querySelector('[data-kind="game"]').click()); await pg.waitForTimeout(700); await shot(pg, 'online-board-game', size);
     await pg.evaluate(() => window.__online.setTab('activity')); await pg.waitForTimeout(700); await shot(pg, 'online-activity', size);
     if (errs.length) console.log('  errors:', errs.join(' | ')); await pg.close();
+  }
+  if (ONLY.includes('onlineroom')) {
+    // the Play tab's room (board M) and the invite card on another page (board N), against the stand-in server
+    RM.room = null; RM.invite = false;
+    const { pg, errs } = await open('online.html', size, { gate: true, signedIn: true }); await pg.waitForTimeout(1500);
+    const onl = () => pg.evaluate(() => { window.__online.S.online = { '11111111-1111-4111-8111-111111111111': { where: 'On the menu' }, '22222222-2222-4222-8222-222222222222': { where: 'Playing Red Mesa' } }; window.__online.draw(); });
+    await onl(); await shot(pg, 'room-start', size);
+    await pg.evaluate(() => window.__online.openRoom('course')); await pg.waitForTimeout(800); await onl();
+    await pg.waitForSelector('[data-acct="11111111-1111-4111-8111-111111111111"] [data-x="invite"]');
+    await pg.evaluate(() => document.querySelector('[data-acct="11111111-1111-4111-8111-111111111111"] [data-x="invite"]').click()); await pg.waitForTimeout(600);
+    RM.players.find(x => x.name === 'Dave').status = 'joined'; RM.players.find(x => x.name === 'Dave').seat = 2; rev('11111111-1111-4111-8111-111111111111', 'join', { seat: 2, name: 'Dave' });
+    await onl(); await pg.waitForSelector('[data-acct="22222222-2222-4222-8222-222222222222"] [data-x="invite"]');
+    await pg.evaluate(() => document.querySelector('[data-acct="22222222-2222-4222-8222-222222222222"] [data-x="invite"]').click()); await pg.waitForTimeout(600);
+    await pg.evaluate(() => document.querySelector('[data-rcourse="redmesa"]').click()); await pg.waitForTimeout(500);
+    await pg.evaluate(() => document.querySelector('[data-tee="u-rhys"]').click()); await pg.waitForTimeout(500);
+    await onl(); await shot(pg, 'room-lobby', size);
+    console.log('  room:', await pg.evaluate(() => { const C = window.__online.S.link.core; return JSON.stringify({ state: C.room.state, target: C.room.target, players: [...C.S.players.values()].map(p => `${p.name}:${p.status}:${p.tee}`) }); }));
+    if (errs.length) console.log('  errors:', errs.filter(e => !/WebSocket/.test(e)).join(' | ')); await pg.close();
+    RM.invite = true; RM.room = null;
+    const h = await open('index.html', size, { gate: true, signedIn: true, invites: true }); await h.pg.waitForTimeout(2200);
+    await shot(h.pg, 'room-invite', size); await h.pg.close();
+    const c = await open('course.html?c=aerie', size, { signedIn: true, invites: true }); await c.pg.waitForTimeout(3500);
+    await c.pg.evaluate(() => { const i = document.querySelector('#suGo'); if (i) i.click(); }); await c.pg.waitForTimeout(1500); await c.pg.evaluate(() => document.querySelector('#skip') && document.querySelector('#skip').click()); await c.pg.waitForTimeout(800);
+    await shot(c.pg, 'room-invite-course', size); await c.pg.close(); RM.invite = false;
   }
   if (ONLY.includes('game')) {
     // two players and a guest in Shape It: Who's playing, the kit's start screen (names read-only), turns stamped per seat

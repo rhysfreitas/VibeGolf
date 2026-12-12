@@ -12,6 +12,8 @@ import { placeOf } from './catalog.js';
 
 let rt = null, mine = null, mineFor = null;
 const rtNow = () => rt || (rt = createRealtime({ url: SUPABASE.url, key: SUPABASE.key, token: () => account.token() }));
+// the page's one Realtime connection, shared with rooms (rooms-net.js)
+export const sharedRealtime = () => rtNow();
 
 export function startPresence() {
   if (!account.signedIn || typeof location === 'undefined') return null;

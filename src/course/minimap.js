@@ -111,7 +111,7 @@ export function createMinimap(canvas) {
     ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]);
   }
 
-  // d = { ball:{x,z}, ballVisible, aim:{land:{x,z}, rest:{x,z}|null, color, lat, dep, yaw}|null, tracks:[[{x,z}]], live:[{x,z}] }
+  // d = { ball:{x,z}, ballVisible, aim:{land:{x,z}, rest:{x,z}|null, color, lat, dep, yaw}|null, tracks:[[{x,z}]], live:[{x,z}], others:[{x,z,color}] }
   function draw(d) {
     const r = canvas.getBoundingClientRect();                 // re-fit if the box changed (rotation)
     if (Math.round(r.width) !== W || Math.round(r.height) !== H) size();
@@ -131,6 +131,11 @@ export function createMinimap(canvas) {
       ctx.strokeStyle = d.aim.color; ctx.lineWidth = 1.6; ctx.stroke();
       ctx.globalAlpha = 0.18; ctx.fillStyle = d.aim.color; ctx.fill(); ctx.restore();
       if (d.aim.rest) { const [ra, rb] = view.map(d.aim.rest.x, d.aim.rest.z); ctx.beginPath(); ctx.arc(ra, rb, 1.8, 0, 7); ctx.fillStyle = 'rgba(242,239,230,0.9)'; ctx.fill(); }
+    }
+    for (const o of d.others || []) {          // friends' balls in an online round, in their colours
+      const [a, b] = view.map(o.x, o.z);
+      ctx.beginPath(); ctx.arc(a, b, 3.2, 0, 7); ctx.fillStyle = o.color; ctx.fill();
+      ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.stroke();
     }
     if (d.ballVisible) {
       const [a, b] = view.map(d.ball.x, d.ball.z);

@@ -22,6 +22,7 @@ test('catalog: every course the course page plays, with its name and par', async
     const m = await import(`../src/course/${map[c.id]}`);
     assert.equal(c.name, m.COURSE.name, c.id);
     assert.equal(c.par, m.HOLES.reduce((a, h) => a + h.par, 0), c.id);
+    assert.deepEqual(c.tees, m.COURSE.teeSets.map(t => ({ id: t.id, name: t.name, color: t.color })), c.id);
   }
 });
 

@@ -1,12 +1,22 @@
 // What the Online tile names (stage 3): every course and mini game with a board, without loading their modules.
 // tests/online.test.mjs checks it against the course modules, the course page's list and the mini games' own
-// difficulties, so a new course or game that's missing here fails the suite.
+// difficulties, so a new course or game that's missing here fails the suite. A course carries its tee sets (back to
+// front), for the room screen's tee picker.
 export const COURSES = [
-  ['aerie', 'The Aerie', 36], ['redmesa', 'Red Mesa', 36], ['hollowmere', 'Hollowmere', 36], ['reclaim', 'The Reclaim', 36],
-  ['rimeholm', 'Rimeholm', 36], ['emberfell', 'Emberfell', 36], ['lostvalley', 'The Lost Valley', 37], ['halcyon', 'Halcyon Ring', 35],
-  ['buriedkingdom', 'The Buried Kingdom', 36], ['wreckersreach', "Wrecker's Reach", 36], ['eldergrove', 'Eldergrove', 36],
-  ['cloudrest', 'Cloudrest', 36], ['emeraldbay', 'Emerald Bay', 36],
-].map(([id, name, par]) => ({ id, name, par }));
+  ['aerie', 'The Aerie', 36, 'eagle Eagle #2f5fa8|hawk Hawk #f2efe6|swift Swift #c94a3a|wren Wren #e0b84a'],
+  ['redmesa', 'Red Mesa', 36, 'canyon Canyon #b5532f|mesa Mesa #d9a521|sage Sage #6f9a5a|lizard Lizard #dcc79c'],
+  ['hollowmere', 'Hollowmere', 36, 'eagle Eagle #2f5fa8|hawk Hawk #f2efe6|swift Swift #c94a3a|wren Wren #e0b84a'],
+  ['reclaim', 'The Reclaim', 36, 'spire Spire #2f5fa8|brick Brick #f2efe6|ivy Ivy #c94a3a|moss Moss #e0b84a'],
+  ['rimeholm', 'Rimeholm', 36, 'mammoth Mammoth #2f5fa8|raven Raven #f2efe6|lynx Lynx #c94a3a|hare Hare #e0b84a'],
+  ['emberfell', 'Emberfell', 36, 'obsidian Obsidian #1d1b22|basalt Basalt #3f6290|pumice Pumice #efe8d6|ash Ash #9a958d'],
+  ['lostvalley', 'The Lost Valley', 37, 'titan Titan #2f3a26|rex Rex #a3432a|raptor Raptor #d8b25a|compy Compy #9cc879'],
+  ['halcyon', 'Halcyon Ring', 35, 'zenith Zenith #1f3b5c|meridian Meridian #c9a24a|horizon Horizon #e8e4da|nadir Nadir #8fb3c9'],
+  ['buriedkingdom', 'The Buried Kingdom', 36, 'falcon Falcon #1f3f73|jackal Jackal #262626|ibis Ibis #f4f1e6|scarab Scarab #2f9c84'],
+  ['wreckersreach', "Wrecker's Reach", 36, 'galleon Galleon #1d2e4a|frigate Frigate #8c2f1e|brig Brig #ece6d4|lugger Lugger #2f7f8c'],
+  ['eldergrove', 'Eldergrove', 36, 'redwood Redwood #7a2e1f|cedar Cedar #b5762e|rowan Rowan #c9402f|hazel Hazel #d9c27a'],
+  ['cloudrest', 'Cloudrest', 36, 'summit Summit #7b2d26|ridge Ridge #c8962e|ledge Ledge #2f6f6a|terrace Terrace #e8e2d0'],
+  ['emeraldbay', 'Emerald Bay', 36, 'marlin Marlin #1f4e79|manta Manta #2a8c8c|turtle Turtle #5f8f3a|clownfish Clownfish #e8772e'],
+].map(([id, name, par, tees]) => ({ id, name, par, tees: tees.split('|').map(t => { const [tid, tname, color] = t.split(' '); return { id: tid, name: tname, color }; }) }));
 
 const STD = [['beginner', 'Beginner'], ['amateur', 'Amateur'], ['pro', 'Pro'], ['tour', 'Tour']];
 const ZOMB = [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard'], ['nightmare', 'Nightmare']];

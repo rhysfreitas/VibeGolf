@@ -32,6 +32,10 @@ import { CLUBS } from '../world/clubs.js';
 import { profiles } from '../profiles.js';
 import { carryOf, bagOf, teeFor } from '../players.js';
 import { whosPlaying, needWhosPlaying, playerChip, avatar } from '../players-ui.js';
+import { account } from '../account.js';
+import { toolRun } from '../gate-rules.js';
+import { courseSettings, thinPath, distTo } from '../online/room.js';
+import { createCourseRoom, COURSE_ROOM_CSS } from './online.js';
 
 THREE.ColorManagement.legacyMode = false;
 
@@ -1595,7 +1599,7 @@ function drawMinimap() {
     ball: flying ? { x: ball.position.x, z: ball.position.z } : { x: state.ball.x, z: state.ball.z },
     ballVisible: ball.visible || state.phase === 'holed',
     aim: state.phase === 'address' ? state.previewAim : null,
-    tracks: state.tracks, live,
+    tracks: state.tracks, live, others: roomUI ? roomUI.others() : null,
   });
 }
 
@@ -1610,6 +1614,9 @@ const state = {
   club: 0, k: 1, target: 0, tracks: [], previewAim: null, aimCustom: null, phase: 'intro', cam: 'tv', sound: true,
   flight: null, t: 0, restTimer: 0, preview: null, lastShot: null, puttAnim: null, flyT: 0, lastLie: null,
 };
+// online (stage 3, part B): the room this round is played in, if any (see "playing online" below)
+const ROOM_ID = new URLSearchParams(location.search).get('room');
+let room = null, roomUI = null, roomClock = 0, lastLieKey = '';
 const $ = id => document.getElementById(id);
 // Several players (profiles, claude/brief-profiles-stage1.md): the line-up picked on "Who's playing?" plays in turn
 // order, each from their own tee with their own bag and card. Each player plays the hole out in turn, then the next
@@ -1926,7 +1933,7 @@ let toastT = 0;
 function toast(title, msg, ms = 2600) { const t = $('toast'); t.innerHTML = `<b>${title}</b>${msg || ''}`; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
 function setPhaseUI() {
   const onGreen = state.phase === 'putt';
-  $('swingUI').hidden = onGreen || state.phase === 'holed' || state.phase === 'rolling'; $('putt').hidden = !(onGreen || state.phase === 'rolling');
+  $('swingUI').hidden = onGreen || state.phase === 'holed' || state.phase === 'rolling' || state.phase === 'watch'; $('putt').hidden = !(onGreen || state.phase === 'rolling');
   tool.setEnabled(state.phase === 'address');
   $('puttBtn').disabled = state.phase !== 'putt';
   $('dock').style.visibility = state.phase === 'intro' || state.phase === 'setup' ? 'hidden' : 'visible';
@@ -1939,6 +1946,7 @@ function setPhaseUI() {
   $('intro').hidden = state.phase !== 'intro';
   renderHoleCard();
   renderPics();
+  roomDraw();
 }
 
 /* ===================== the picture bar (src/shot-pictures.js) ===================== */
@@ -2132,7 +2140,7 @@ function realSwing(base) {
 const liveQ = createLiveQueue({
   ready: () => state.phase === 'address', canHold: () => state.phase === 'flight' || state.phase === 'rest', play: shot => launch(shot),
   onHold: () => toast('Swing received', 'It plays when the ball is ready.', 2200),
-  onDrop: (s, why) => { if (why === 'too-early') toast('Swing not counted', 'It came before the ball was ready.', 2400); else if (state.phase === 'putt' || state.phase === 'rolling') toast('On the green', 'Tap Putt to putt.', 2000); },
+  onDrop: (s, why) => { if (why === 'too-early') toast('Swing not counted', 'It came before the ball was ready.', 2400); else if (state.phase === 'putt' || state.phase === 'rolling') toast('On the green', 'Tap Putt to putt.', 2000); else if (state.phase === 'watch') toast('Not your turn yet', `${roomUpName()} is up. Swing when it's you.`, 2400); },
 });
 function receiveShot(shot) { initAudio(); if (state.phase === 'intro') endIntro(); liveQ.push(shot); }
 keepAwake();
@@ -2150,7 +2158,7 @@ function logRound(finished) {
     if (n > 1) setTurn(j);
     const e = entryNow(), teeId = (e && e.tee) || cond.tee, ts = COURSE.teeSets.find(x => x.id === teeId) || {};
     const r = playLog.round({ scores: HOLES.map((h, i) => state.cards[j][i] ?? null), pars: HOLES.map(h => h.par), tee: teeId, teeName: ts.name || null, teeColor: ts.color || null, courseName: COURSE.name, cond: playCond(), rolls: state.rolls || null, tune: courseTune(COURSE.id), at }, finished && j === n - 1);
-    if (r) { if (n > 1) { r.rid += `.p${j + 1}`; r.players = n; r.seat = j + 1; } recorder.round(r); }
+    if (r) { if (n > 1) { r.rid += `.p${j + 1}`; r.players = n; r.seat = j + 1; } if (room) { r.room = ROOM_ID; r.roomPlayers = room.core.active().length; } recorder.round(r); }
   }
   if (n > 1) setTurn(was);
 }
@@ -2179,6 +2187,7 @@ function launch(raw) {
   r.apexT = W.reduce((b, p) => p.w.y > b.y ? { y: p.w.y, t: p.t } : b, { y: -1e9, t: 0 }).t;
   state.flight = { r, shot, raw, W, from: state.ball.clone(), fromLie: state.lie, arr: [], aim: state.previewLand ? state.previewLand.clone() : null, k: state.k };
   state.t = 0; state.phase = 'flight'; state.strokes++;
+  if (room) room.post('shot', { h: state.holeIdx, s: state.strokes, from: [state.ball.x, state.ball.y, state.ball.z].map(v => Math.round(v * 100) / 100), yaw: Math.round(state.yaw * 1e4) / 1e4, pts: thinPath(W.map(p => [p.w.x, p.w.y, p.w.z])), dur: Math.round(W.at(-1).t * 100) / 100 });
   // the Overlook's pterosaur takes off from its spire with the round's first tee shot on its hole, once a round
   if (VALLEY && mesaCtx && mesaCtx.ptero && mesaCtx.ptero.atTee && state.strokes === 1 && !state.once.has('ptero')) { mesaCtx.ptero.launch(); state.once.add('ptero'); }
   for (const m of [aimRing, aimFill, restDot]) m.visible = false; previewArc.visible = false;
@@ -2273,6 +2282,7 @@ function recordCourseShot(f, r, end, restLie) {
   const hz = hazardOf({ surface: surf, treeHits: r.treeHits || 0, rockHits: r.rockHits || 0, name: surf === 'void' ? 'Void' : surf === 'holed' ? null : lieLabel(surf, end.x, end.z) });
   if (hz) c.hazard = hz;
   c.tee = cond.tee;
+  if (room) c.room = ROOM_ID;
   if (f.aim) { // + = long / right of where you aimed
     const ax = f.aim.x - f.from.x, az = f.aim.z - f.from.z, L = Math.hypot(ax, az) || 1, ux = ax / L, uz = az / L;
     const dx = land.x - f.aim.x, dz = land.z - f.aim.z;
@@ -2296,6 +2306,8 @@ function nextLie() {
   if (SHAPED && skyCtx?.drifts?.length) SP.moveDrifts(skyCtx);
   if (CAVE && T.cart) T.cart.next(); // the ore cart rolls on between shots
   if (state.lie === 'green' || (state.lie === 'fringe' && state.ball.distanceTo(HOLE.pinPos) < 22)) { startPutting(); return; }
+  postLie();
+  if (room && (!room.core.mayStart(state.holeIdx) || !myTurn())) { enterWatch(); return; }   // online: wait for the others, or for your turn
   state.phase = 'address'; state.aimCustom = null;
   if (liveQ.pending) setTimeout(() => liveQ.flush(), 400);
   const av = availableTargets();
@@ -2339,6 +2351,8 @@ function startPutting() {
   state.phase = 'putt'; placeBall(); saveRound();
   const ft = state.ball.distanceTo(HOLE.pinPos) / 0.3048;
   if ($('gimme').checked && ft <= 3) { state.strokes++; playLog.gimme(); toast('Gimme', 'Picked up and counted.'); holeOut(); return; }
+  postLie();
+  if (room && !myTurn()) { enterWatch(); return; }
   $('puttDist').innerHTML = (ft < 10 ? ft.toFixed(1) : Math.round(ft)) + '<small>ft</small>';
   state.read = puttRead(state.ball, HOLE.pinPos);
   $('puttOdds').textContent = `${state.read.words.join(', ')[0].toUpperCase()}${state.read.words.join(', ').slice(1)} · tour make rate ${Math.round(makeProb(ft) * state.read.k * 100)}%`;
@@ -2362,6 +2376,7 @@ function putt() {
   }
   state.strokes++; playLog.putt();
   state.puttAnim = { from, end, made, t: 0, dur: Math.min(4, 1.1 + Math.sqrt(dist) * 0.55) };
+  if (room) room.post('shot', { h: state.holeIdx, s: state.strokes, putt: true, from: [from.x, from.y, from.z].map(v => Math.round(v * 100) / 100), end: [end.x, end.y, end.z].map(v => Math.round(v * 100) / 100), made, dur: Math.round(state.puttAnim.dur * 100) / 100 });
   state.phase = 'rolling'; setPhaseUI();
   tick(520, 0.06, 0.35);
 }
@@ -2371,7 +2386,8 @@ function holeOut() {
   state.phase = 'holed'; ball.visible = false;
   state.cards[state.turn][state.holeIdx] = state.strokes;
   { const hr = playLog.holeOut({ hole: state.holeIdx + 1, par: HOLE.par, score: state.strokes, tee: cond.tee, cond: playCond(), rolls: state.rolls || null, tune: courseTune(COURSE.id) });
-    if (hr) { if (nPlayers() > 1) { hr.rid += `.p${state.turn + 1}`; hr.players = nPlayers(); hr.seat = state.turn + 1; } recorder.round(hr); } }
+    if (hr) { if (nPlayers() > 1) { hr.rid += `.p${state.turn + 1}`; hr.players = nPlayers(); hr.seat = state.turn + 1; } if (room) hr.room = ROOM_ID; recorder.round(hr); } }
+  if (room) room.post('hole', { h: state.holeIdx, score: state.strokes });
   const nextP = nPlayers() > 1 ? firstWithout(state.holeIdx) : -1;   // someone still to play this hole
   if (nextP < 0 && nextOpen(doneNow(), state.holeIdx, HOLES.length) < 0) { clearRound(); logRound(true); } else saveRound(true);
   const diff = state.strokes - HOLE.par;
@@ -2379,6 +2395,7 @@ function holeOut() {
   { const e = nPlayers() > 1 ? entryNow() : null; toast(word, `${e ? e.name + ': ' : ''}${state.strokes} strokes on ${HOLE.name}`, 2800); }
   tick(220, 0.12, 0.6); setTimeout(() => tick(180, 0.15, 0.5), 90);
   setPhaseUI();
+  if (room) { roomAfterHole(); return; }
   const at = state.holeIdx;
   if (nextP >= 0) { setTimeout(() => { if (state.phase === 'holed' && state.holeIdx === at) startTurn(nextP); }, 2400); return; }
   setTimeout(() => { if (state.phase === 'holed' && state.holeIdx === at) showCard(true); }, 2400);   // not if a hole was picked meanwhile
@@ -2395,13 +2412,17 @@ function showCard(afterHole) {
   $('card').hidden = false;
 }
 function drawCard() {
-  const { afterHole, pick } = cardState, canPick = !ballMoving() && state.phase !== 'setup';
-  const n = nPlayers(), E = profiles.lineup ? profiles.lineup.entries : null;
+  const { afterHole, pick } = cardState, canPick = !ballMoving() && state.phase !== 'setup' && !room;
+  // online: a column for everyone in the room, filled live from the room's log (yours from this device)
+  const RP = room ? [...room.core.S.players.values()].filter(p => p.status !== 'invited' && p.status !== 'declined' && p.seat).sort((a, b) => a.seat - b.seat) : null;
+  const n = RP ? RP.length : nPlayers(), E = RP ? RP.map(p => ({ name: p.account === ME() ? 'You' : p.name, color: p.color })) : profiles.lineup ? profiles.lineup.entries : null;
+  const cards = RP ? RP.map(p => (p.account === ME() ? state.cards[0] : p.cards)) : state.cards;
   const cell = (s, h) => { const d = s != null ? s - h.par : null; return `<td class="${d < 0 ? 'u' : d > 0 ? 'o' : ''}">${s ?? '—'}</td>`; };
-  const rows = HOLES.map((h, i) => { const cls = [i === state.holeIdx && state.phase !== 'holed' ? 'here' : '', i === pick ? 'picked' : ''].filter(Boolean).join(' '); return `<tr data-h="${i}"${cls ? ` class="${cls}"` : ''}><td>${i + 1}</td><td class="nm">${h.name}</td><td>${n > 1 ? '' : yardsOf(h)}</td><td>${h.par}</td>${state.cards.map(c => cell(c[i], h)).join('')}</tr>`; }).join('');
-  const totals = state.cards.map(c => { const played = c.filter(s => s != null), par = HOLES.filter((h, i) => c[i] != null).reduce((a, h) => a + h.par, 0), tot = played.reduce((a, b) => a + b, 0), rel = tot - par;
+  const rows = HOLES.map((h, i) => { const cls = [i === state.holeIdx && state.phase !== 'holed' ? 'here' : '', i === pick ? 'picked' : ''].filter(Boolean).join(' '); return `<tr data-h="${i}"${cls ? ` class="${cls}"` : ''}><td>${i + 1}</td><td class="nm">${h.name}</td><td>${n > 1 ? '' : yardsOf(h)}</td><td>${h.par}</td>${cards.map(c => cell(c[i], h)).join('')}</tr>`; }).join('');
+  const totals = cards.map(c => { const played = c.filter(s => s != null), par = HOLES.filter((h, i) => c[i] != null).reduce((a, h) => a + h.par, 0), tot = played.reduce((a, b) => a + b, 0), rel = tot - par;
     return `<td class="${rel < 0 ? 'u' : rel > 0 ? 'o' : ''}">${played.length ? tot + (n > 1 ? `<small>${rel === 0 ? 'E' : rel > 0 ? '+' + rel : rel}</small>` : ` (${rel === 0 ? 'E' : rel > 0 ? '+' + rel : rel})`) : '—'}</td>`; }).join('');
-  const heads = n > 1 ? E.map((e, j) => `<th class="pcol${j === state.turn ? ' turn' : ''}" title="${e.name}">${avatar(e)}</th>`).join('') : '<th>Score</th>';
+  const heads = RP ? E.map(e => `<th class="pcol" title="${e.name}"><span class="pl-av" style="background:${e.color};color:#101c22">${e.name.slice(0, 1).toUpperCase()}</span></th>`).join('')
+    : n > 1 ? E.map((e, j) => `<th class="pcol${j === state.turn ? ' turn' : ''}" title="${e.name}">${avatar(e)}</th>`).join('') : '<th>Score</th>';
   $('scTable').innerHTML = `<thead><tr><th>Hole</th><th></th><th>${n > 1 ? '' : 'Yds'}</th><th>Par</th>${heads}</tr></thead><tbody>${rows}<tr><td></td><td class="nm">Total</td><td>${n > 1 ? '' : HOLES.reduce((a, h) => a + yardsOf(h), 0)}</td><td>${HOLES.reduce((a, h) => a + h.par, 0)}</td>${totals}</tr></tbody>`;
   $('scTable').classList.toggle('multi', n > 1);
   const nx = nextOpen(doneNow(), state.holeIdx, HOLES.length), last = afterHole && nx < 0;
@@ -2418,6 +2439,10 @@ function drawCard() {
     $('cardNote').textContent = !canPick ? (state.phase === 'setup' ? '' : 'Pick a hole once the ball stops.') : 'Tap a hole to play it.';
   }
   $('cardNext').hidden = !(afterHole || pick != null);
+  if (room) {   // online: holes in order, together; the card is for reading, and at the end it goes back to the Online tile
+    $('cardNote').textContent = last ? 'Round complete. Your scores are saved; friends see them on the boards.' : `Playing online with ${E.filter(e => e.name !== 'You').map(e => e.name).join(', ')}.`;
+    $('cardNext').hidden = !last; $('cardNext').textContent = 'Back to Online';
+  }
 }
 $('scTable').onclick = e => {
   const tr = e.target.closest('tr[data-h]'); if (!tr || ballMoving() || state.phase === 'setup') return;
@@ -2425,6 +2450,7 @@ $('scTable').onclick = e => {
 };
 function playHole(i) { if (state.phase !== 'holed' && state.strokes > 0) playLog.skip(state.holeIdx + 1, state.strokes); $('card').hidden = true; startHole(i); saveRound(); }
 $('cardNext').onclick = () => {
+  if (room) { location.href = 'online.html'; return; }
   if (cardState.pick != null) { playHole(cardState.pick); return; }
   const nx = nextOpen(doneNow(), state.holeIdx, HOLES.length);
   if (nx < 0) { $('card').hidden = true; state.cards = state.cards.map(() => []); state.rolls = null; openSetup(); } else playHole(nx);
@@ -2436,6 +2462,7 @@ function startHole(i) {
   if (nPlayers() > 1) { const f = firstWithout(i); setTurn(f >= 0 ? f : 0); if (chip) chip.draw(); }
   pics.cur = pics.last = null; pics.show = 'ahead';
   state.holeIdx = i; state.strokes = 0; state.rimDrop = null; state.tracks = []; state.previewAim = null;
+  if (roomUI) { roomUI.clearHole(); lastLieKey = ''; }
   oldTracers.forEach(o => { scene.remove(o); o.geometry.dispose(); o.material.dispose(); }); oldTracers.length = 0;
   tracerCore.visible = tracerGlow.visible = false;
   buildHole(HOLES[i]);
@@ -2528,6 +2555,16 @@ function camTarget(dt) {
     // standing behind the putt, reading the line to the hole
     const sv = stanceView(state.ball, d, baseFov(STANCE.fov), { back: 2.2, up: 1.35, ballAt: 0.84, groundAt });
     return { pos: sv.pos, look: sv.look, fov: STANCE.fov, k: 2.5 };
+  }
+  // online, a friend's turn: behind their ball, down their line (their shot's direction while it flies)
+  if (ph === 'watch' && roomUI) {
+    const w = roomUI.watchView();
+    if (w && w.from) {
+      const from = new THREE.Vector3(w.from[0], w.from[1], w.from[2]);
+      const dir = w.yaw != null ? dirFromYaw(w.yaw) : HOLE.pinPos.clone().sub(from).setY(0).normalize();
+      const sv = w.putt ? stanceView(from, dir, baseFov(STANCE.fov), { back: 2.2, up: 1.35, ballAt: 0.84, groundAt }) : stanceView(from, dir, baseFov(STANCE.fov), { groundAt });
+      return { pos: sv.pos, look: sv.look, fov: STANCE.fov, k: 2.2, posHold: false };
+    }
   }
   // address: standing over the ball, looking down the aim line (ball at the bottom centre)
   const sv = stanceView(state.ball, yawDir, baseFov(STANCE.fov), { groundAt });
@@ -2653,6 +2690,7 @@ function step(dt) {
   updateWindHud();
   if (state.phase === 'address' && HOLE && HOLE.pinPos.y - state.ball.y > 7) { const t = $('tagPin'); if (t.hidden) t.hidden = false; t.innerHTML = `⚑ <b>${yd(Math.hypot(HOLE.pinPos.x - state.ball.x, HOLE.pinPos.z - state.ball.z))}</b> · ↑${Math.round(HOLE.pinPos.y - state.ball.y)} m`; projectTag(t, tmp2.copy(HOLE.pinPos).add(tmp.set(0, 2.6, 0))); }
   else if (!$('tagPin').hidden) $('tagPin').hidden = true;
+  if (roomUI) { roomUI.tick(dt); roomClock += dt; if (roomClock > 0.5) { roomClock = 0; roomCheck(); } }
   drawMinimap();
   for (const g of oldTracers) g.visible = state.cam === 'map' && g.geometry.attributes.instanceStart && g.geometry.attributes.instanceStart.count > 1;
   updateCamera(dt);
@@ -2745,7 +2783,7 @@ const TEE_KEY = `vibegolf.course.${CID}.tee`;
 const ROUND_KEY = `vibegolf.course.${CID}.round`;
 function saveRound(holed = false) {
   if (!HOLE || state.phase === 'setup') return;
-  try { localStorage.setItem(ROUND_KEY, JSON.stringify(packRound({ courseId: CID, cond, windRoll, pinPick: state.pinPick, scores: doneNow(), players: profiles.lineup ? profiles.lineup.entries : null, cards: state.cards, turn: state.turn, holeIdx: state.holeIdx, strokes: state.strokes, ball: [state.ball.x, state.ball.y, state.ball.z], lie: state.lie, holed, once: [...state.once], rolls: state.rolls || {} }))); } catch (e) { /* storage off */ }
+  try { localStorage.setItem(ROUND_KEY, JSON.stringify(packRound({ courseId: CID, cond, windRoll, pinPick: state.pinPick, scores: doneNow(), players: profiles.lineup ? profiles.lineup.entries : null, cards: state.cards, turn: state.turn, holeIdx: state.holeIdx, strokes: state.strokes, ball: [state.ball.x, state.ball.y, state.ball.z], lie: state.lie, holed, once: [...state.once], rolls: state.rolls || {}, room: room ? ROOM_ID : null }))); } catch (e) { /* storage off */ }
 }
 function clearRound() { try { localStorage.removeItem(ROUND_KEY); } catch (e) { /* storage off */ } }
 function savedRound() { try { return readRound(localStorage.getItem(ROUND_KEY), { id: CID, holes: HOLES.length, teeIds: TEE_SETS.map(t => t.id) }); } catch (e) { return null; } }
@@ -2820,7 +2858,7 @@ function openSetup() {
   applySky(RING || LINKS ? HOLES[0].frame.heading : HOLES[0].heading ?? 0);
   setPhaseUI();
   const sv = savedRound(), rb = $('suResume');
-  rb.hidden = !sv; if (sv) { rb.textContent = 'Resume · ' + describeRound(sv, HOLES.map(h => h.par)); rb.onclick = () => resumeRound(sv); }
+  rb.hidden = !sv || !!sv.room; if (sv && !sv.room) { rb.textContent = 'Resume · ' + describeRound(sv, HOLES.map(h => h.par)); rb.onclick = () => resumeRound(sv); }
   $('setup').hidden = false;
 }
 $('suSig').onclick = () => { Object.assign(cond, COURSE.signature); openSetup(); };
@@ -2831,21 +2869,125 @@ $('suGo').onclick = () => {
   startHole(0); initAudio();
 };
 
+/* ===================== playing online (stage 3, part B) ===================== */
+// course.html?c=<course>&room=<id>: a round with friends, each on their own sim (src/online/room.js, src/course/online.js).
+// Take turns: farthest first, and while a friend hits the camera glides behind their ball ('watch'). All at once:
+// everyone hits when ready; a player who holes out waits at the next tee. The room's seed sets the conditions, wind,
+// pins and rolls for everyone; each shot goes to the room as it's struck and its lie when it rests.
+const ME = () => (room && room.core.S.me) || account.id;
+function myTurn() {
+  if (!room || !room.core.room || room.core.room.play !== 'turns') return true;
+  const t = room.core.turn(); return !t || t === ME();
+}
+const roomUpName = () => { const t = room && room.core.turn(); const p = t && room.core.player(t); return p ? p.name : 'Someone'; };
+function postLie() {
+  if (!room || !HOLE) return;
+  const b = state.ball, key = `${state.holeIdx}:${state.strokes}:${state.lie}:${Math.round(b.x)}:${Math.round(b.z)}`;
+  if (key === lastLieKey) return; lastLieKey = key;
+  room.post('lie', { h: state.holeIdx, s: state.strokes, ball: [b.x, b.y, b.z].map(v => Math.round(v * 100) / 100), lie: state.lie, d: Math.round(distTo([b.x, b.y, b.z], [HOLE.pinPos.x, HOLE.pinPos.y, HOLE.pinPos.z]) * 10) / 10 });
+}
+function enterWatch() {
+  state.phase = 'watch';
+  for (const m of [aimRing, aimFill, restDot]) m.visible = false; previewArc.visible = false;
+  placeBall(); setPhaseUI();
+}
+// your turn again (or the others caught up): back to your own ball
+function resumeMine() {
+  if (state.lie === 'green' || (state.lie === 'fringe' && state.ball.distanceTo(HOLE.pinPos) < 22)) startPutting(); else nextLie();
+}
+function roomAfterHole() {
+  const h = state.holeIdx, next = nextOpen(doneNow(), h, HOLES.length);
+  if (next < 0) { setTimeout(() => showCard(true), 2400); if (room.core.isHost) setTimeout(() => { if (room.core.finished()) room.post('done', {}); }, 3000); return; }
+  state.waitNext = next; state.waitSince = Date.now();
+  setTimeout(() => { if (state.waitNext === next) { if (room.core.room.play === 'turns') enterWatch(); roomCheck(); } }, 2400);
+}
+// called on every room change and twice a second: start the next hole once everyone has holed out, take your turn
+function roomCheck() {
+  if (!room) return;
+  if (state.waitNext != null && (state.phase === 'holed' || state.phase === 'watch') && room.core.mayStart(state.waitNext) && !roomUI.flying()) {
+    const n = state.waitNext; state.waitNext = null; startHole(n); return;
+  }
+  if (state.waitNext == null && state.phase === 'watch' && !roomUI.flying() && room.core.mayStart(state.holeIdx) && myTurn()) { resumeMine(); return; }
+  if ((state.phase === 'address' || state.phase === 'putt') && !myTurn()) enterWatch();
+  roomDraw();
+}
+function roomDraw() {
+  if (!roomUI) return;
+  if (state.phase === 'setup' || state.phase === 'intro') { roomUI.hide(); return; }
+  const tb = $('targetsBox'), hc = $('holeCard');
+  const top = !tb.hidden && tb.offsetHeight ? tb.getBoundingClientRect().bottom + 8 : hc.getBoundingClientRect().bottom + 10;
+  roomUI.draw({ phase: state.phase, myTurn: myTurn(), top, compact: state.phase === 'address' && !tb.hidden,
+    waitingFor: state.waitNext != null ? room.core.waitingFor(state.waitNext).map(p => p.account) : [],
+    waitLong: state.waitNext != null && Date.now() - (state.waitSince || 0) > 30e3 });
+}
+function roomEvent(e) {
+  if (!roomUI || e.account === ME()) {
+    if (e.kind === 'drop' && e.data && e.data.account === ME()) toast('Playing on without you', 'The host moved the round on. Rejoin from the column.', 3200);
+    return;
+  }
+  if (e.kind === 'shot') { if (state.phase === 'intro' && e.data && e.data.h === state.holeIdx) endIntro(); roomUI.shot(e); }
+  else if (e.kind === 'hole') {
+    const p = room.core.player(e.account), h = HOLES[e.data.h]; if (!p || !h) return;
+    const d = e.data.score - h.par, word = e.data.score === 1 ? 'Hole in one' : ({ '-3': 'Albatross', '-2': 'Eagle', '-1': 'Birdie', '0': 'Par', '1': 'Bogey', '2': 'Double bogey' }[d] || `+${d}`);
+    if (state.phase !== 'flight' && state.phase !== 'rolling') toast(`${p.name}: ${word}`, `${e.data.score} on ${h.name}`, 2200);
+  } else if (e.kind === 'close') toast('The room closed', 'Your round carries on here.', 3000);
+}
+async function joinRoom() {
+  const fake = window.__roomLink;   // the review tools hand in a stand-in link (tools/profiles/check.mjs --only=room)
+  if (!ROOM_ID || (!fake && (!account.signedIn || toolRun(window)))) return null;
+  const { connectRoom } = fake ? {} : await import('../online/rooms-net.js');
+  const opts = { holes: HOLES.length, onEvent: e => roomEvent(e), onChange: () => { if (roomUI) { roomUI.placeBalls(); roomCheck(); } } };
+  const link = fake ? fake(opts) : connectRoom(ROOM_ID, opts);
+  const ok = await link.start();
+  const R = link.core.room, mine = link.core.mine;
+  if (!ok || !R || R.mode !== 'course' || R.state === 'open' || R.state === 'closed' || !mine) { link.stop(); toast('Playing on your own', 'That room isn\'t playing this course now.', 3200); return null; }
+  return link;
+}
+function startRoomRound() {
+  const R = room.core.room, mine = room.core.mine;
+  const s = courseSettings(R.settings, { signature: COURSE.signature || {}, rollWind, rollPicks, rolls: COURSE.rolls, holes: HOLES });
+  Object.assign(cond, s.cond);
+  const e = entryNow(), pt = e ? teeFor(e, TEE_SETS, suggestTee) : null;
+  cond.tee = mine.tee && TEE_SETS.some(t => t.id === mine.tee) ? mine.tee : pt ? pt.id : suggestTee(TEE_SETS, recentDrives()).id;
+  cond.teeChosen = true;
+  const sv = savedRound();
+  if (sv && sv.room === ROOM_ID) { resumeRound(sv); return; }
+  windRoll = s.windRoll; state.pinPick = s.pinPick.slice(); setRolls(s.picks);
+  state.cards = [[]]; state.turn = 0; state.once = new Set(); playLog.start();
+  mine.cards.forEach((v, i) => { if (v != null) state.cards[0][i] = v; });   // holes this account already finished in the room
+  $('setup').hidden = true;
+  const h = room.core.holeOf(ME());
+  if (h >= HOLES.length) { state.phase = 'holed'; showCard(true); return; }
+  startHole(h); initAudio();
+}
+
 /* ===================== boot ===================== */
 resize();
 $('cName').textContent = COURSE.name;
 // Who's playing (profiles): with more than one profile on the device, pick the players and their tees first; with
 // one, that profile plays (its tee, bag and hand); with none, as before. The name chip shows whose turn it is.
 chip = playerChip(document.querySelector('.hcClear'), { mode: 'turn' });
-if (needWhosPlaying() && !window.__soloCheck) {
+room = await joinRoom();
+if (room) {
+  // online: the account holder plays, one player per device
+  const h = profiles.get(profiles.holderId()); if (h) profiles.startLineup([{ kind: 'profile', id: h.id }]);
+  const st = document.createElement('style'); st.textContent = COURSE_ROOM_CSS; document.head.appendChild(st);
+  roomUI = createCourseRoom({ link: room, me: ME(), scene, setLine, pinOf: () => HOLE.pinPos, holeNow: () => state.holeIdx,
+    mkLine: (c, w, o) => { const l = mkLine(c, w, o); l.material.resolution.set(renderer.domElement.width, renderer.domElement.height); return l; },
+    onReact: r => room.post('react', { r }),
+    onSkip: acc => { const p = room.core.player(acc), g = room.core.groupHole(); room.post('skip', { account: acc, h: g, s: (p && p.strokes[g]) || 0 }); },
+    onDrop: acc => room.post('drop', { account: acc }),
+    onRejoin: async () => { const { rooms } = await import('../online/rooms-net.js'); await rooms.answer(ROOM_ID, true); location.reload(); } });
+  window.__room = { link: room, ui: roomUI, myTurn, check: roomCheck };
+} else if (needWhosPlaying() && !window.__soloCheck) {
   const pick = await whosPlaying({ sub: `${COURSE.name} · ${HOLES.length} holes`, back: 'Courses', teeSets: TEE_SETS, suggestTee, start: 'Start round' });
   if (!pick) { location.href = 'courses.html'; await new Promise(() => {}); }
   profiles.startLineup(pick.entries); state.handicap = !!pick.handicap;
 } else if (profiles.current()) {
   const e = profiles.current(); profiles.startLineup([e.kind === 'guest' ? { kind: 'guest', level: e.level, lefty: e.lefty } : { kind: 'profile', id: e.id }]);
 }
-state.cards = Array.from({ length: nPlayers() }, () => []);
+if (!room) state.cards = Array.from({ length: nPlayers() }, () => []);
 chip.draw();
-openSetup();
+if (room) startRoomRound(); else openSetup();
 renderPlan();
 requestAnimationFrame(t => { last = t; frame(t); });
