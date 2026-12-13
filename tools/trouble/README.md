@@ -4,7 +4,7 @@ The mini game's design tools and its check. The record is in the project: `claud
 `claude/status-team-triage-wildfire.md`, `claude/trouble-shooters-picks-2026-12-12.md`, `claude/status-trouble-shooters-dam.md`.
 
 - `check.mjs`: `node tools/trouble/check.mjs [greenkeeper] [wildfire] [--w=844 --h=390]` renders each scene in the
-  game (start screen, play, with trouble grown, after a shot, the wide view) into `tools/review/out/trouble_*.png` and
+  game (start screen, play, with trouble grown, the fix coming in and its burst, after a shot, the ending; `--only=wide` for the wide view) into `tools/review/out/trouble_*.png` and
   prints the draw cost, an Ideal shot at every spot (a `!` marks one that doesn't land on its spot) and what a shot at
   the most urgent trouble did. No server needed.
 - `greenkeeper/`, `wildfire/`, `dam/`: the grey-boxes Rhys approved (12 December 2026; the dam's on 13 December, its third round: a mirrored canyon with two ledges, `scene.html?view=tee|tee2|over|aerial`), as they were made: `course.js` (the

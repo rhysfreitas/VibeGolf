@@ -8,7 +8,10 @@
 // Every scene is drawn to its approved grey-box (the books of 12 December 2026; the scripts are in tools/trouble/):
 // port it, and keep it looking at least as good as that grey-box's tee render (the rule from the Shooting Gallery).
 //
+// A scene's build may also return `fix` ({ mesh(), burst, puff, splat, onLand(x, z, i) }: what the ball turns into as it
+// comes in on trouble, and what it throws up where it lands) and `ending()` (a few seconds of what was lost).
 // API: sync(st, clock) · setAim(i | null) (a spot's index; SPOTS.length = the beacon) · pick(ndcX, ndcY) → index or -1
+//      fix: { ball(position, k), hide(), land(x, z, i) } or null · ending()
 //      ring(x, z, hex) · animate(clock, dt) · airDrop() where the scene has one
 
 import { createStage, rng } from '../../world/stage.js';
@@ -112,8 +115,42 @@ export function createTroubleScene(container, SC, opts) {
     return Math.hypot(x * 0.6, d) >= 40;
   }
 
+  /* ---------------- effects: bits thrown up from a point, and patches that fade ---------------- */
+  // (a fix landing, a scene's ending; drawn bigger the further away, like everything else that has to read from the tee)
+  const FXN = 160, fxMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ toneMapped: false, fog: false }), FXN);
+  const fxM = new THREE.Matrix4(), fxC = new THREE.Color(), fxBits = new Array(FXN).fill(null); let fxI = 0;
+  fxM.makeScale(0, 0, 0); for (let i = 0; i < FXN; i++) { fxMesh.setMatrixAt(i, fxM); fxMesh.setColorAt(i, fxC.set(0xffffff)); }
+  fxMesh.frustumCulled = false; fxMesh.renderOrder = 4; scene.add(fxMesh);
+  const farK = (x, z) => Math.max(1, Math.hypot(x, z) / 40);
+  // o: { hex, n, speed (outward), up, grav, life, size, drift (a steady sideways push) }; k scales it for distance
+  function burst(x, y, z, o, k = farK(x, z)) {
+    for (let j = 0; j < (o.n || 20); j++) {
+      const a = Math.random() * 6.283, sp = (o.speed == null ? 6 : o.speed) * k * (0.35 + Math.random() * 0.65), i = fxI++ % FXN;
+      fxBits[i] = { x, y, z, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: (o.up == null ? 6 : o.up) * k * (0.5 + Math.random() * 0.6), g: (o.grav == null ? 12 : o.grav) * k, t: 0, life: (o.life || 0.9) * (0.7 + Math.random() * 0.5), s: (o.size || 0.3) * k * (0.6 + Math.random() * 0.8), grow: o.grow || 0 };
+      fxMesh.setColorAt(i, fxC.set(Array.isArray(o.hex) ? o.hex[j % o.hex.length] : o.hex));
+    }
+    fxMesh.instanceColor.needsUpdate = true;
+  }
+  const splats = [];
+  function splat(x, d, r, hex, life = 5, opacity = 0.85, rot = 0, rd = r) {
+    const g = patchGeo(x, d, r, rd, rot, 0.34 + liftAt(x, d), 0.16); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: hex, roughness: 0.9, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -10 }));
+    m.frustumCulled = false; m.renderOrder = 2; scene.add(m); const S = { m, t: 0, life, opacity }; splats.push(S); return S;
+  }
+  function stepFx(dt) {
+    let any = false;
+    for (let i = 0; i < FXN; i++) {
+      const b = fxBits[i]; if (!b) continue; any = true;
+      b.t += dt; b.vy -= b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+      const u = b.t / b.life, sc = u >= 1 ? 0 : b.s * (1 + b.grow * u) * (1 - u * u);
+      fxM.makeScale(sc, sc, sc).setPosition(b.x, b.y, b.z); fxMesh.setMatrixAt(i, fxM); if (u >= 1) fxBits[i] = null;
+    }
+    if (any) fxMesh.instanceMatrix.needsUpdate = true;
+    for (let k = splats.length - 1; k >= 0; k--) { const S = splats[k]; S.t += dt; S.m.material.opacity = S.opacity * Math.min(1, S.t / 0.25) * Math.min(1, Math.max(0, (S.life - S.t) / 1.2)); if (S.t > S.life) { scene.remove(S.m); S.m.geometry.dispose(); S.m.material.dispose(); splats.splice(k, 1); } }
+  }
+
   const B = { lit: makeBatch(), glow: makeBatch(), decalA: makeBatch(), decalB: makeBatch() };
-  const ctx = { st, scene, camera, R, h, B, lit, unlit, patchGeo, ribbonGeo, liftAt, clear, frame, CAM, SC };
+  const ctx = { st, scene, camera, R, h, B, lit, unlit, patchGeo, ribbonGeo, liftAt, clear, frame, CAM, SC, fx: { burst, splat, farK } };
   const hooks = opts.build(ctx) || {};
   scene.add(B.lit.mesh(lit()));
   if (B.glow.count()) scene.add(B.glow.mesh(unlit(), { cast: false, receive: false }));
@@ -160,10 +197,28 @@ export function createTroubleScene(container, SC, opts) {
     return best;
   }
 
+  /* ---------------- the fix: the ball becomes what mends the trouble as it comes in, and bursts where it lands ---------------- */
+  let fixObj = null;
+  const fix = hooks.fix ? {
+    // k: 0 as it starts to change, 1 at the ground
+    ball(p, k) {
+      if (!fixObj) { fixObj = hooks.fix.mesh(); fixObj.traverse(o => { o.frustumCulled = false; }); scene.add(fixObj); }
+      const sc = Math.max(1.2, camera.position.distanceTo(p) / 30) * (0.3 + 0.7 * Math.min(1, k * 1.6));   // big enough to read from the tee
+      fixObj.visible = true; fixObj.position.copy(p); fixObj.scale.setScalar(sc); fixObj.rotation.set(k * 2.2, k * 3.1, 0.2 * Math.sin(k * 14));
+    },
+    hide() { if (fixObj) fixObj.visible = false; },
+    land(x, z, i) {
+      const F = hooks.fix, y = groundAt(x, z) + 0.4, k = farK(x, z); if (fixObj) fixObj.visible = false;
+      if (F.burst) burst(x, y, z, F.burst, k); if (F.puff) burst(x, y, z, F.puff, k);
+      if (F.splat) splat(x, -z, F.splat.r * k, F.splat.hex, F.splat.life, F.splat.opacity);
+      F.onLand && F.onLand(x, z, i);
+    },
+  } : null;
+
   let last = null;
   return {
     renderer: st.renderer, scene, camera, sunDir: st.sunDir, aimShadows: st.aimShadows, groundAt, surfaceAt: () => 'fairway',
-    setAim, pick, ring, airDrop: hooks.airDrop || (() => {}),
+    setAim, pick, ring, airDrop: hooks.airDrop || (() => {}), fix, ending: () => { hooks.ending && hooks.ending(); },
     sync(state, clock) {
       last = state;
       const seen = new Set();
@@ -178,6 +233,7 @@ export function createTroubleScene(container, SC, opts) {
     animate(clock, dt) {
       if (aimI >= 0) { const g = target(aimI), k = Math.max(1, Math.hypot(g.x, g.d) / 45); aimMark.scale.setScalar(k); aimMark.position.set(g.x, g.y + (hooks.aimLift ? hooks.aimLift(aimI, last) : 4 * k) + 1.6 * k + Math.sin(clock * 4) * 0.3 * k, -g.d); aimMark.rotation.y = clock * 1.5; }
       for (let k = rings.length - 1; k >= 0; k--) { const r = rings[k]; r.t += dt; r.m.scale.setScalar((1 + r.t * 9) * r.k); r.m.material.opacity = Math.max(0, 1 - r.t / 0.9); if (r.t > 0.9) { scene.remove(r.m); r.m.geometry.dispose(); r.m.material.dispose(); rings.splice(k, 1); } }
+      stepFx(dt);
       hooks.animate && hooks.animate(clock, dt);
     },
   };

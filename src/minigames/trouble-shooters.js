@@ -169,8 +169,10 @@ function launch(ball, src) {
   const direct = TL.findDirect(SC, st, r.pts), pts = TL.cutAt(r.pts, direct);
   const aim = G.aim, tgt = spot(aim);
   G.shot = { r, pts, direct, ball, src, aim: tgt, stage: aim < N ? st.spots[aim].stage : 0, heading: aim < N && st.spots[aim].to !== NONE ? (st.spots[aim].to === GOAL ? 'goal' : SC.SPOTS[st.spots[aim].to].name) : null, wave: st.wave };
-  const fl = sv.fly({ ...r, pts });
-  fl.onDone = () => setTimeout(finishShot, 450);
+  // will it land on trouble (or on the spot a trail is heading for)? Then the ball turns into the fix as it comes in
+  { const q = pts[pts.length - 1].p, i = direct ? direct.i : TL.spotAt(SC, q[0], -q[2], G.scale); G.shot.fix = world.fix && i >= 0 && (st.spots[i].stage > 0 || st.spots.some(s => s.stage === 3 && s.to === i)) ? i : -1; G.shot.end = new THREE.Vector3(q[0], q[1], q[2]); }
+  const fl = sv.fly({ ...r, pts }); G.shot.fl = fl;
+  fl.onDone = () => { if (G.shot && G.shot.fix >= 0) { sv.ball.visible = false; world.fix.land(G.shot.end.x, G.shot.end.z, G.shot.fix); kit.sfx.noise(0.22, 1400, 0.35); } setTimeout(finishShot, 450); };
   kit.sfx.tone(180, { len: 0.06, vol: 0.2, type: 'triangle' }); kit.sfx.noise(0.06, 3200, 0.4);
 }
 
@@ -215,6 +217,8 @@ function finishShot() {
   setTimeout(() => { if (G.ended) return; if (st.over) endGame(); else kit.next(); }, 1500);
 }
 
+const ENDING_MS = 5200;      // how long the ending plays before the end screen
+
 /* ===================== turns ===================== */
 kit.on('start', ({ players }) => {
   G.players = players; players.forEach((p, k) => { p.idx = k; });
@@ -225,9 +229,11 @@ kit.on('start', ({ players }) => {
 kit.on('advance', ({ index }) => { if (G.ended) return; if (G.st.over) { endGame(); return; } turn((index + 1) % G.players.length); });
 function endGame() {
   if (G.ended) return; G.ended = true; G.running = false; world.setAim(null);
-  kit.sfx.tone(140, { len: 0.9, vol: 0.25, type: 'sawtooth' });
+  // a few seconds of what was lost (the town alight, the dam going, the Island dug up), then the end screen
+  kit.aimAt(SC.GOAL.x, -SC.GOAL.d); world.setAim(null); world.ending();
+  kit.sfx.tone(140, { len: 0.9, vol: 0.25, type: 'sawtooth' }); kit.sfx.boom(); kit.sfx.noise(3.2, 320, 0.3, 0.4);
   kit.splash(W.over, { big: true, sub: `${W.overSub} · wave ${G.st.wave}, ${G.st.cleared} cleared` });
-  setTimeout(() => kit.finishGame(), 2600);
+  setTimeout(() => kit.finishGame(), window.__endingMs || ENDING_MS);   // (the review tools render slowly and ask for longer)
 }
 function turn(i) {
   const p = G.players[i]; G.scale = p.difficulty.s || 1;
@@ -266,11 +272,13 @@ function stepSim(dt) {
     G.mapT -= dt; if (G.mapT <= 0) { G.mapT = 0.25; drawMap(); if (kit.phase === 'aim' && !G.ended) renderPrompt(); }
   }
   sv.update(dt);
+  // the last stretch of a shot that is going to land on trouble: the scene's fix in place of the ball
+  if (G.shot && G.shot.fix >= 0 && G.shot.fl && !G.shot.fl.done) { const left = sv.ball.position.distanceTo(G.shot.end), from = Math.min(45, Math.max(18, G.shot.end.length() * 0.3)); if (left < from) { sv.ball.visible = false; world.fix.ball(sv.ball.position, 1 - left / from); } }
   world.animate(clock, dt);
 }
 function frame(now) { const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; fitToScreen(); stepSim(dt); renderer.render(scene, camera); requestAnimationFrame(frame); }
 window.__advance = (sec, n) => { for (let i = 0; i < sec * 30; i++) { stepSim(1 / 30); if (n && i % n === 0) renderer.render(scene, camera); } renderer.render(scene, camera); };
-window.__ts = { G, SC, TL, pickTarget, solveNow, launch }; window.__kit = kit; window.__world = world;
+window.__ts = { G, SC, TL, pickTarget, solveNow, launch, sv, end: () => endGame() }; window.__kit = kit; window.__world = world;
 // the review tools' wide view (games.mjs, the menu background): over the shoulder, as in the grey-box book
 window.__widePose = sceneDef.wide;
 

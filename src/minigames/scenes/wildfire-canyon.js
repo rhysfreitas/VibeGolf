@@ -133,7 +133,54 @@ export function createWildfireCanyon(container, SC) {
         g.visible = false; scene.add(g); return g;
       }
       let windRy = 0;
+
+      /* ---- the fix: a water balloon; the ending: the town goes up, house by house ---- */
+      const { fx } = ctx;
+      const balloon = () => {
+        const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x2f9bff, emissive: 0x0b3f8a, roughness: 0.25 });
+        const b = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), m); b.scale.set(1, 1.18, 1); g.add(b);
+        const k = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.4, 8), m); k.position.y = 1.3; k.rotation.x = Math.PI; g.add(k);
+        const hi = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshBasicMaterial({ color: 0xd8efff, toneMapped: false })); hi.position.set(-0.4, 0.5, 0.75); g.add(hi);
+        return g;
+      };
+      let end = null;
+      function ending() {
+        if (end) return;
+        const T = SC.GOAL, spots = [[13, 146, 1.5], [-11.2, 159, 1.7]];          // the water tower and the church go last
+        for (let i = 0; i < 16; i++) { const a = i * 2.4, r = Math.sqrt((i + 0.5) / 16); spots.push([T.x + Math.cos(a) * r * 14, T.d + Math.sin(a) * r * 11, 1]); }
+        spots.sort((p, q) => Math.hypot(p[0] - T.x, p[1] - T.d) - Math.hypot(q[0] - T.x, q[1] - T.d));
+        const fires = spots.map(([x, d, big], i) => {
+          const fb = makeBatch(), y = h(x, d);
+          for (let j = 0; j < 6; j++) { const hh = (5 + R() * 6) * big, ox = (R() - 0.5) * 5, od = (R() - 0.5) * 5; fb.add(new THREE.ConeGeometry(hh * 0.3, hh, 6), FL[j % 3], { p: [x + ox, hh / 2, -(d + od)] }); }
+          const m = fb.mesh(flameMat, { cast: false, receive: false }); m.position.y = y; m.scale.y = 0.001; m.visible = false; scene.add(m);
+          return { m, x, d, y, at: 0.15 + i * 0.19, lit: false };
+        });
+        const sb = makeBatch(); let px = 0, py = 6, r = 7;
+        for (let j = 0; j < 8; j++) { sb.add(new THREE.IcosahedronGeometry(r, 1), 0xffffff, { p: [px, py, 0] }); py += r * 1.15; px += r * 0.8; r *= 1.14; }
+        const smoke = sb.mesh(smokeMat, { cast: false, receive: false }); smoke.material = new THREE.MeshStandardMaterial({ color: 0x3a332e, transparent: true, opacity: 0, depthWrite: false, roughness: 1 });
+        smoke.position.set(T.x, h(T.x, T.d), -T.d); smoke.rotation.y = windRy; smoke.scale.setScalar(0.2); smoke.renderOrder = 3; scene.add(smoke);
+        const glow = new THREE.PointLight(0xff6a1a, 0, 260, 1.6); glow.position.set(T.x, h(T.x, T.d) + 14, -T.d); scene.add(glow);
+        fx.splat(T.x, T.d, 19, 0x2a211d, 60, 0.6, 0, 15);
+        end = { t: 0, fires, smoke, glow, ember: 0 };
+      }
+      function stepEnding(clock, dt) {
+        const E = end; E.t += dt;
+        for (const f of E.fires) {
+          if (E.t < f.at) continue;
+          if (!f.lit) { f.lit = true; f.m.visible = true; fx.burst(f.x, f.y + 3, -f.d, { hex: [0xffb21f, 0xff7a1a], n: 7, speed: 2.5, up: 7, grav: 5, life: 1.1, size: 0.35 }); }
+          const u = Math.min(1, (E.t - f.at) / 0.8); f.m.scale.y = u * (1 + 0.12 * Math.sin(clock * 11 + f.x));
+        }
+        const u = Math.min(1, E.t / 4); E.smoke.scale.setScalar(0.2 + 1.1 * u); E.smoke.material.opacity = 0.6 * Math.min(1, E.t / 1.2); E.glow.intensity = 2.4 * u * (1 + 0.15 * Math.sin(clock * 13));
+        if (E.t - E.ember > 0.22) { E.ember = E.t; const f = E.fires[Math.floor(Math.random() * E.fires.length)]; if (f.lit) fx.burst(f.x, f.y + 6, -f.d, { hex: [0xffd27a, 0xff7a1a], n: 4, speed: 2, up: 9, grav: 2, life: 1.6, size: 0.28 }); }
+      }
       return {
+        fix: {
+          mesh: balloon,
+          burst: { hex: [0x4fb0ff, 0x9fd6ff, 0xffffff], n: 26, speed: 6, up: 6.5, grav: 13, life: 0.9, size: 0.3 },
+          puff: { hex: 0xf2f4f5, n: 9, speed: 1.6, up: 3.2, grav: -1.5, life: 1.7, size: 0.7, grow: 1.4 },     // steam
+          splat: { r: 3.2, hex: 0x3b5d78, life: 4, opacity: 0.55 },
+        },
+        ending,
         aimLift: i => (Z[i] ? Math.max(2.2, Math.hypot(Z[i].x, Z[i].d) * 0.026) * 1.6 : 16),
         airDrop() { fly = { t: 0 }; dropK = 0; },
         sync(st) {
@@ -148,6 +195,7 @@ export function createWildfireCanyon(container, SC) {
           for (const m of bullMats) m.color.copy(m.userData.on).multiplyScalar(ready ? 1 : 0.35);
         },
         animate(clock, dt) {
+          if (end) stepEnding(clock, dt);
           for (let i = 0; i < Z.length; i++) if (shown[i]) { const g = fires[i][shown[i] - 1], fl = g.userData.flames, s = 1 + 0.08 * Math.sin(clock * 9 + i * 1.7); fl.scale.y = s; fl.position.y = g.userData.base * (1 - s); }
           if (fly) {
             fly.t += dt; const u = Math.min(1, fly.t / 9), p = route.getPointAt(u), q = route.getPointAt(Math.min(1, u + 0.01));

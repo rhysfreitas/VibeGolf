@@ -1,5 +1,6 @@
 // Trouble Shooters: headless renders and a play check of each scene (no server needed; served from the repo).
-//   node tools/trouble/check.mjs [greenkeeper] [wildfire] [dam] [--w=844 --h=390] [--only=start,play,trouble,wide,shot]
+//   node tools/trouble/check.mjs [greenkeeper] [wildfire] [dam] [--w=844 --h=390] [--only=start,play,trouble,shot,end,wide]
+// (wide and end can't share a run: the ending leaves the game over)
 // Writes tools/review/out/trouble_<scene>_<view>.png and prints the draw cost, an Ideal shot at every spot
 // (it must land on it) and what a shot at a spot with trouble does.
 import { createRequire } from 'module';
@@ -10,7 +11,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
 const args = process.argv.slice(2), flag = k => (args.find(a => a.startsWith(`--${k}=`)) || '').split('=')[1];
 const scenes = args.filter(a => !a.startsWith('--')).length ? args.filter(a => !a.startsWith('--')) : ['greenkeeper', 'wildfire', 'dam'];
-const W = +(flag('w') || 844), H = +(flag('h') || 390), only = (flag('only') || 'start,play,trouble,wide,shot').split(',');
+const W = +(flag('w') || 844), H = +(flag('h') || 390), only = (flag('only') || 'start,play,trouble,shot,end').split(',');
 fs.mkdirSync(OUT, { recursive: true });
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const errs = [];
@@ -22,9 +23,9 @@ for (const sc of scenes) {
     const f = path.join(REPO, decodeURIComponent(u.pathname));
     try { return r.fulfill({ body: fs.readFileSync(f), contentType: MIME[path.extname(f)] || 'application/octet-stream' }); } catch (e) { return r.fulfill({ status: 404, body: '' }); }
   });
-  await pg.addInitScript(() => { window.__lowq = true; try { localStorage.clear(); } catch (e) { /* off */ } });
+  await pg.addInitScript(() => { window.__lowq = true; window.__endingMs = 600000; try { localStorage.clear(); } catch (e) { /* off */ } });
   await pg.goto(`http://vibegolf.local/trouble-shooters.html?scene=${sc}`); await pg.waitForTimeout(2500);
-  const shot = async v => { if (only.includes(v)) await pg.screenshot({ path: path.join(OUT, `trouble_${sc}_${v}${W === 844 ? '' : '_' + W}.png`) }); };
+  const shot = async v => { if (only.includes(v) || (only.includes('shot') && (v === 'fix' || v === 'burst')) || (only.includes('end') && v === 'end1')) await pg.screenshot({ path: path.join(OUT, `trouble_${sc}_${v}${W === 844 ? '' : '_' + W}.png`) }); };
   await pg.evaluate(() => __advance(0.5, 3)); await shot('start');
   await pg.evaluate(() => document.querySelector('[data-go]')?.click()); await pg.waitForTimeout(1200);
   await pg.evaluate(() => __advance(6, 6)); await shot('play');
@@ -37,12 +38,17 @@ for (const sc of scenes) {
   });
   // let the trouble grow, then look, then hit the most urgent one
   await pg.evaluate(() => __advance(62, 30)); await shot('trouble');
-  const res = await pg.evaluate(() => { const { G, SC, TL, pickTarget, solveNow, launch } = __ts; const i = TL.mostUrgent(SC, G.st); pickTarget(i, { quiet: true }); const before = G.st.spots[i].stage; launch(solveNow().ball, 'Ideal'); __advance(12, 10); return [i, before]; });
+  const res = await pg.evaluate(() => { const { G, SC, TL, pickTarget, solveNow, launch } = __ts; const i = TL.mostUrgent(SC, G.st); pickTarget(i, { quiet: true }); const before = G.st.spots[i].stage; launch(solveNow().ball, 'Ideal'); return [i, before]; });
+  // the ball turning into the fix as it comes in, then the burst where it lands
+  const fixed = await pg.evaluate(() => { const { G } = __ts; let n = 0; while (n++ < 400 && !(__world.fix && G.shot && G.shot.fl && !G.shot.fl.done && __ts.sv.ball.position.distanceTo(G.shot.end) < 9)) __advance(0.05, 1); return G.shot ? G.shot.fix : -2; });
+  await shot('fix'); await pg.evaluate(() => { __advance(0.45, 3); }); await shot('burst'); await pg.evaluate(() => __advance(11, 10));
   await pg.waitForTimeout(900); await pg.evaluate(() => __advance(0.2, 1));
   const res2 = await pg.evaluate(([i, before]) => { const { G, SC } = __ts; return `${SC.SPOTS[i].name}: stage ${before} → ${G.st.spots[i].stage}, cleared ${G.st.cleared}, score ${__kit.player.score}`; }, res);
   await shot('shot');
-  if (only.includes('wide')) { await pg.addStyleTag({ content: 'body *{visibility:hidden!important}' }); await pg.evaluate(() => { __world.renderer.domElement.style.setProperty('visibility', 'visible', 'important'); const c = __world.camera, R = __world.renderer, orig = R.render.bind(R), to = new THREE.Vector3(...__widePose.pos), look = new THREE.Vector3(...__widePose.look); R.render = (s, cam) => { c.position.copy(to); c.lookAt(look); c.updateMatrixWorld(); orig(s, cam); }; __advance(0); }); await shot('wide'); }
-  console.log(`${sc}: ${cost.calls} draws, ${Math.round(cost.tris / 1000)}k triangles (meshes ${cost.big.join(' ')}) | ideal ${ideal} | ${res2}`);
+  // the ending: what was lost, for a few seconds before the end screen
+  if (only.includes('end')) { await pg.waitForTimeout(1800); await pg.evaluate(() => { __advance(0.3, 1); __ts.end(); __advance(1.4, 4); }); await shot('end1'); await pg.evaluate(() => __advance(2.6, 6)); await shot('end'); }
+  if (only.includes('wide') && !only.includes('end')) { await pg.addStyleTag({ content: 'body *{visibility:hidden!important}' }); await pg.evaluate(() => { __world.renderer.domElement.style.setProperty('visibility', 'visible', 'important'); const c = __world.camera, R = __world.renderer, orig = R.render.bind(R), to = new THREE.Vector3(...__widePose.pos), look = new THREE.Vector3(...__widePose.look); R.render = (s, cam) => { c.position.copy(to); c.lookAt(look); c.updateMatrixWorld(); orig(s, cam); }; __advance(0); }); await shot('wide'); }
+  console.log(`${sc}: ${cost.calls} draws, ${Math.round(cost.tris / 1000)}k triangles (meshes ${cost.big.join(' ')}) | ideal ${ideal} | ${res2} | fix on spot ${fixed + 1}`);
   await pg.close();
 }
 await b.close();

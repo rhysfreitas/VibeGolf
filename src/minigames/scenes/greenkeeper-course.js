@@ -138,7 +138,42 @@ export function createGreenkeeperCourse(container, SC) {
         g.visible = false; scene.add(g); return g;
       }
       const shown = G.map(() => ({ stage: 0, hu: 9, hv: 9 }));
+
+      /* ---- the fix: a mallet (whack!); the ending: the Island dug up, gophers popping up all over it ---- */
+      const { fx } = ctx;
+      const mallet = () => {
+        const g = new THREE.Group(), P = (geo, hex, y, rz) => { const o = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 0.25, roughness: 0.7 })); o.position.y = y; o.rotation.z = rz || 0; g.add(o); return o; };
+        P(new THREE.CylinderGeometry(0.16, 0.16, 2.4, 8), 0xc9a36a, 0.6);
+        P(new THREE.CylinderGeometry(0.62, 0.62, 1.5, 12), 0xd6281f, -0.8, Math.PI / 2);
+        for (const s of [-1, 1]) P(new THREE.CylinderGeometry(0.66, 0.66, 0.16, 12), 0xf4efe2, -0.8, Math.PI / 2).position.x = s * 0.62;
+        return g;
+      };
+      let end = null;
+      function ending() {
+        if (end) return;
+        const I = G[SC.GOAL.spot], k = Math.max(2.4, Math.hypot(I.x, I.d) * 0.024) * 1.25, list = [];
+        for (let i = 0; i < 9; i++) {
+          const a = i * 2.4, r = i ? 0.25 + 0.6 * Math.sqrt(i / 9) : 0, p = worldOf(I, Math.cos(a) * r, Math.sin(a) * r), y = h(p.x, p.d), g = gopher(i + 20);
+          g.position.set(p.x, y, -p.d); g.scale.setScalar(k * (i ? 0.75 + 0.3 * R() : 1.25)); g.lookAt(CAM.x, y, CAM.z); g.userData.body.position.y = -1.4;
+          list.push({ g, x: p.x, y, d: p.d, at: 0.2 + i * 0.36, up: false });
+        }
+        end = { t: 0, list };
+      }
+      function stepEnding(clock, dt) {
+        const E = end; E.t += dt;
+        for (const q of E.list) {
+          if (E.t < q.at) continue;
+          if (!q.up) { q.up = true; q.g.visible = true; fx.burst(q.x, q.y + 0.5, -q.d, { hex: [0x7a5236, 0x5e3f29, 0x8c6a48], n: 12, speed: 4, up: 6, grav: 13, life: 0.9, size: 0.3 }); fx.splat(q.x, q.d, 2.2 * q.g.scale.x / 2.4, 0x6b4a31, 60, 0.9); }
+          const u = Math.min(1, (E.t - q.at) / 0.3); q.g.userData.body.position.y = -1.4 * (1 - u) + (u >= 1 ? 0.22 * Math.abs(Math.sin(clock * 6 + q.x)) : 0);   // up, then a little victory bounce
+        }
+      }
       return {
+        fix: {
+          mesh: mallet,
+          burst: { hex: [0x7a5236, 0x5e3f29, 0x9ccb5a], n: 18, speed: 5, up: 5.5, grav: 13, life: 0.8, size: 0.28 },
+          puff: { hex: [0xffe14d, 0xffffff], n: 7, speed: 4, up: 7, grav: 6, life: 0.7, size: 0.22 },                  // stars off the bonk
+        },
+        ending,
         aimLift: (i, st) => (st && st.spots[i] && st.spots[i].stage ? figure(SC, st, i).h : 2.5 * Math.max(1, Math.hypot(G[i].x, G[i].d) / 45)),
         sync(st) {
           st.spots.forEach((s, i) => {
@@ -150,6 +185,7 @@ export function createGreenkeeperCourse(container, SC) {
           });
         },
         animate(clock, dt) {
+          if (end) stepEnding(clock, dt);
           for (const g of figs) if (g && g.visible) { g.userData.pop = Math.min(1, (g.userData.pop || 0) + dt * 3); const p = g.userData.pop; g.userData.body.position.y = -1.3 * (1 - p) + Math.sin(clock * 5 + g.position.x) * 0.03; }
         },
       };

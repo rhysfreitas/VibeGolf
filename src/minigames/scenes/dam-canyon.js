@@ -36,13 +36,14 @@ export function createDamCanyon(container, SC) {
       const box = (w, hh, dp, hex, x, y, z, ry = 0, o = {}) => B.lit.add(new THREE.BoxGeometry(w, hh, dp), hex, { p: [x, y, z], r: [o.rx || 0, ry, o.rz || 0], in: o.in });
       const add = (geo, hex, x, y, z, ry = 0, o = {}) => B.lit.add(geo, hex, { p: [x, y, z], r: [o.rx || 0, ry, o.rz || 0], s: o.s, in: o.in });
 
+      let lake = null;
       /* ---- the lake behind the dam ---- */
       {
         const pos = [], idx = [], n = 40;
         for (let i = 0; i <= n; i++) { const sp = ((-1.15 + 2.3 * i / n) / TH0 + 1) / 2; for (const off of [THICK - 0.5, 900]) { const q = SC.arc(sp, off); pos.push(q.x, RES, -q.d); } }
         for (let i = 0; i < n; i++) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-        const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x3f86b0, roughness: 0.25, side: THREE.DoubleSide })); m.receiveShadow = true; m.frustumCulled = false; scene.add(m);
+        const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x3f86b0, roughness: 0.25, side: THREE.DoubleSide })); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); lake = m;
       }
 
       /* ---- the dam: one painted face (lifts, block joints, old stains, the bays' frames, the keystone), then the crest ---- */
@@ -179,7 +180,54 @@ export function createDamCanyon(container, SC) {
       }
       // grout going in: a pale pulse runs up the floats to the dam
       let pump = null;
+
+      /* ---- the fix: a glob of cement that patches the bay; the ending: the keystone goes and the lake comes through ---- */
+      const { fx, h } = ctx;
+      const glob = () => {
+        const g = new THREE.IcosahedronGeometry(1, 1), P = g.attributes.position;
+        for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), f = 1 + 0.22 * Math.sin(x * 5.1 + y * 3.3) * Math.cos(z * 4.7 + x * 2.1); P.setXYZ(i, x * f, y * f * 0.9, z * f); }
+        g.computeVertexNormals();
+        return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x6f6d68, emissive: 0x1c1b19, roughness: 0.95, flatShading: true }));
+      };
+      const face = r => { const a = SC.arc(0.5, -r); return [a.x, a.d]; };      // down the face from the crest's edge, and on across the pool
+      let end = null;
+      function ending() {
+        if (end) return;
+        const K = SC.GOAL, r0 = (CREST - K.y) / TAN, toe = SC.arc(0.5, -RMAX), dk = Math.hypot(K.x, K.d);
+        const mat = (hex, op) => new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: op, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 });
+        const mesh = (g, m, ro) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = ro; scene.add(o); return o; };
+        // the cracks, the hole, then the water: a narrow white jet first, the broad torrent after it
+        const cracks = [[-1, 0.2], [1, -0.15], [-0.45, -1], [0.5, 1]].map(([ds, dr], i) => {
+          const pts = []; for (let j = 0; j <= 5; j++) { const s = 0.5 + ds * 0.085 * j / 5 + 0.006 * Math.sin(j * 2.3 + i), r = Math.max(0.6, Math.min(RMAX - 1, r0 + dr * 9 * j / 5 + 1.1 * Math.sin(j * 1.9 + i * 2))); const a = SC.arc(s, -r); pts.push([a.x, a.d]); }
+          return mesh(ribbonGeo(pts, 0.9, 0.3), mat(0x15120f, 0.95), 2);
+        });
+        const hole = mesh(patchGeo(K.x, K.d, 12.5, 11.5 / TAN, 0, 0.36, 0.3), mat(0x100e0c, 0.97), 3);
+        const path = []; for (let r = r0 - 2; r < RMAX + 95; r += 3.5) path.push(face(r));
+        const jet = mesh(ribbonGeo(path, 5, 0.5), mat(0xf4fbff, 0), 4), flood = mesh(ribbonGeo(path, 22, 0.42), mat(0x8fc6e6, 0), 4);
+        const g = new THREE.CircleGeometry(230, 40); g.rotateX(-Math.PI / 2);
+        const rise = mesh(g, new THREE.MeshStandardMaterial({ color: 0x4d93bd, roughness: 0.3, transparent: true, opacity: 0, depthWrite: false }), 3); rise.position.set(toe.x, WATER - 0.3, -toe.d);
+        end = { t: 0, K, toe, cracks, hole, jet, flood, rise, spray: 0, k: Math.max(1, dk / 40) };
+        fx.burst(K.x, K.y + 1, -K.d, { hex: [0xcfcbc0, 0x8a8a84, 0x5d5b56], n: 30, speed: 9, up: 5, grav: 11, life: 1.5, size: 0.55 });
+      }
+      function stepEnding(clock, dt) {
+        const E = end, t = (E.t += dt), u = x => Math.max(0, Math.min(1, x));
+        const s = 0.25 + 0.75 * u(t / 1.6); E.hole.scale.setScalar(s); E.hole.position.set(E.K.x * (1 - s), h(E.K.x, E.K.d) * (1 - s), -E.K.d * (1 - s));
+        E.jet.material.opacity = 0.9 * u((t - 0.3) / 0.5) * (0.85 + 0.15 * Math.sin(clock * 23)); E.flood.material.opacity = 0.78 * u((t - 0.9) / 1.1) * (0.9 + 0.1 * Math.sin(clock * 17));
+        E.rise.material.opacity = 0.8 * u((t - 1.2) / 1.2); E.rise.position.y = WATER - 0.3 + 7.5 * u((t - 1.2) / 4);
+        if (lake) lake.position.y = -4 * u((t - 0.8) / 4);
+        if (t - E.spray > 0.1 && t > 0.35) {
+          E.spray = t;
+          fx.burst(E.K.x, E.K.y, -E.K.d, { hex: [0xffffff, 0xcfe8f7], n: 4, speed: 5, up: 3, grav: 9, life: 0.8, size: 0.32 }, E.k);
+          fx.burst(E.toe.x, WATER + 1, -E.toe.d, { hex: [0xffffff, 0xdff0fa, 0x9fd0ea], n: 9, speed: 8, up: 9, grav: 10, life: 1.3, size: 0.5, grow: 0.8 }, E.k);
+        }
+      }
       return {
+        fix: {
+          mesh: glob,
+          burst: { hex: [0xb9b7ae, 0x8f8d86, 0xd6d3c8], n: 22, speed: 4.5, up: 4, grav: 12, life: 0.8, size: 0.32 },
+          onLand(x, z, i) { const b = Z[i]; if (b) fx.splat(b.x, b.d, b.rx * 0.72, 0xdedcd3, 10, 0.97, b.rot, b.rd * 0.72); },
+        },
+        ending,
         aimLift: i => (Z[i] ? Math.max(1, Math.hypot(Z[i].x, Z[i].d) / 95) * 5 : 9),
         airDrop() { pump = { t: 0 }; },
         sync(state) {
@@ -193,6 +241,7 @@ export function createDamCanyon(container, SC) {
           for (const m of hopMats) m.color.copy(m.userData.on).multiplyScalar(ready ? 1 : 0.35);
         },
         animate(clock, dt) {
+          if (end) stepEnding(clock, dt);
           for (let i = 0; i < Z.length; i++) if (shown[i]) { const m = leaks[i][shown[i] - 1].userData.mist; m.position.y = 0.35 * Math.sin(clock * 2.2 + i * 1.3); }
           floats.forEach((m, i) => { let s = 1; if (pump) { const u = pump.t * 3 - i; s = 1 + 1.6 * Math.max(0, 1 - Math.abs(u - Math.floor(u / 4) * 4 - 1)); } m.scale.setScalar(s); m.position.y = WATER + 0.2 + 0.08 * Math.sin(clock * 1.6 + i); });
           if (pump) { pump.t += dt; if (pump.t > 7) pump = null; }
