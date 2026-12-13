@@ -41,7 +41,7 @@ function lineD(h) { const tee = Object.values(h.tees)[0], line = h.line || [tee,
 
 export function withBays(hole) {
   const opt = hole.bays === true ? {} : hole.bays, free = freeAt(hole), dLine = lineD(hole), fy = hole.floor ? hole.floor.y : -1e9;
-  const P = (hole.islands || []).map(I => prepIsland({ ...I })), talus = [];
+  const P = (hole.islands || []).map(I => prepIsland({ ...I })), talus = [], ledges = [];
   const islands = hole.islands.map((I0, n) => {
     const I = P[n], m = Math.min(I.rx, I.rz);
     if ((I.kind !== 'rock' && I.kind !== 'mesa') || I0.bays === false || I.slope || m < 14) return I0;
@@ -67,6 +67,19 @@ export function withBays(hole) {
       off[j] = join * hold * ((rock ? both * w - Ain * (1 - n1) / 2 * (1 - w) : both) - (rock ? 2.6 : 1.2) * Math.max(0, fineN) * k);
     }
     for (let pass = 0; pass < 1; pass++) { const o = new Float32Array(N); for (let j = 0; j < N; j++) o[j] = (off[(j + N - 1) % N] + off[j] * 2 + off[(j + 1) % N]) / 4; off = o; }
+    // ledges: in some bays of a tall wall the bay doesn't run to the ground; a bench of rock part-way up fills it,
+    // its front on the wall's old line (never nearer the play), the wall above standing back from it
+    const H = I.top - (hole.floor ? fy : I.top - I.depth);
+    if (opt.ledges !== 0 && rock && H >= 22) for (let j = 1; j < N; j += 2) {
+      if (!(off[j] < -Ain * 0.45 && off[j] <= off[(j + N - 3) % N] && off[j] <= off[(j + 3) % N])) continue;
+      const R = rng(Math.round(Math.abs(pts[j][0] * 3 + pts[j][1] * 11)) + n * 7); if (R() > (opt.ledgeShare ?? 0.6)) continue;
+      let a = j, b = j; while (b - j < N / 4 && off[(b + 1) % N] < off[j] * 0.3) b++; while (j - a < N / 4 && off[(a - 1 + N) % N] < off[j] * 0.3) a--;
+      const pa = pts[(a + N) % N], pb = pts[b % N], half = Math.hypot(pa[0] - pb[0], pa[1] - pb[1]) / 2; if (half < 9) continue;
+      const mx = (pa[0] + pb[0]) / 2, mz = (pa[1] + pb[1]) / 2, ox = mx - I.x, oz = mz - I.z, ol = Math.hypot(ox, oz) || 1, nx = ox / ol, nz = oz / ol, rz = -off[j] * 0.6;
+      const c = [mx - nx * rz, mz - nz * rz];
+      if (ledges.some(L => Math.hypot(L.x - c[0], L.z - c[1]) < 70) || free.anchor(c[0], c[1]) < 6) continue;
+      ledges.push({ x: c[0], z: c[1], rx: half * 1.05, rz, rot: Math.atan2(-nx, nz), p: 3 + R() * 1.5, top: Math.round((I.top - H * (0.42 + R() * 0.26)) * 10) / 10, depth: 0, kind: 'rock', seed: 700 + n * 37 + j, bays: false, ledge: true, bottom: I.top - I.depth, d: dLine(c[0], c[1]) });
+    }
     // talus: a fan of fallen rock at the foot of a tall wall, in the back of a bay, where there is room for it
     if (hole.floor?.solid !== false && (rock || I.top - fy > 14)) for (let j = 2; j < N; j += 3) {
       if (!(off[j] < -Ain * 0.35 && off[j] <= off[(j + N - 4) % N] && off[j] <= off[(j + 4) % N])) continue;
@@ -74,11 +87,13 @@ export function withBays(hole) {
       const R = rng(Math.round(Math.abs(x * 7 + z * 13)) + n), rz = 9 + R() * 5, rx = 11 + R() * 8, c = [e[0] + nx * rz * 0.7, e[1] + nz * rz * 0.7];
       if (dLine(c[0], c[1]) > 190 || free(c[0], c[1]) < rz - 6) continue;
       if (talus.some(t => Math.hypot(t.x - c[0], t.z - c[1]) < 55)) continue;
+      if (ledges.some(L => Math.hypot(L.x - c[0], L.z - c[1]) < Math.max(L.rx, L.rz) + rz + 6)) continue;
       talus.push({ x: c[0], z: c[1], rx, rz, toward: [e[0] - nx * 6, e[1] - nz * 6], height: Math.min(9, 4 + R() * 5), n: 16 + Math.round(R() * 12), size: [0.35, 1.7], talus: true, d: dLine(c[0], c[1]) });
     }
     return { ...I0, bay: Array.from(off, (v, j) => Math.round(v / rad[j] * 1e4) / 1e4) };
   });
   talus.sort((a, b) => a.d - b.d);
   const keep = talus.slice(0, opt.talus ?? 6).map(({ d, ...t }) => t);
-  return { ...hole, islands, rockfalls: [...(hole.rockfalls || []), ...keep] };
+  const benches = ledges.sort((a, b) => a.d - b.d).slice(0, opt.ledges ?? 5).map(({ d, bottom, ...L }) => ({ ...L, depth: Math.round((L.top - bottom) * 10) / 10 }));
+  return { ...hole, islands: [...islands, ...benches], rockfalls: [...(hole.rockfalls || []), ...keep] };
 }
