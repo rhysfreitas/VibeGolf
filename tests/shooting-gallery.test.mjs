@@ -233,12 +233,65 @@ test('the Old West: the Ideal swing hits every target, at Amateur and Tour', () 
 test('art pass 1: every target in both scenes has a prop (the shy ones apart)', async () => {
   // gallery-props.js is drawing code, but its table of props is plain data: read the names without loading THREE
   const src = (await import('node:fs')).readFileSync(new URL('../src/minigames/scenes/gallery-props.js', import.meta.url), 'utf8');
-  for (const id of ['backwoods', 'oldwest']) {
+  for (const id of ['backwoods', 'oldwest', 'carnival']) {
     const SC = await import(`../src/minigames/gallery/${id}.js`);
     for (const t of SC.TARGETS) {
       if (t.hidden) continue;
       const base = t.name.replace(/ \d+$/, '');
       assert.ok(src.includes(`'${t.name}'`) || src.includes(`"${t.name}"`) || src.includes(`'${base}`) || src.includes(`"${base}`), `${id}: no prop for ${t.name}`);
+    }
+  }
+});
+
+/* ---------- the Mechanical carnival ---------- */
+const C = await import('../src/minigames/gallery/carnival.js');
+const csim = b => simulate(b, { groundAt: G.groundFor(C), flightOnly: true });
+
+test('the carnival: seven set pieces, four surprises, one hidden target, six shelves stepping up and back', () => {
+  assert.equal(new Set(C.TARGETS.map(t => t.set)).size, 7);
+  assert.equal(Object.keys(C.SURPRISES).length, 4);
+  for (const n of Object.keys(C.SURPRISES)) assert.ok(C.TARGETS.find(t => t.name === n && t.surprise), n);
+  for (const v of Object.values(C.SURPRISES)) if (v.wakes !== 'all') for (const n of v.wakes) assert.ok(C.TARGETS.find(t => t.name === n), n);
+  assert.equal(C.TARGETS.filter(t => t.hidden).length, 1);
+  assert.ok(C.TARGETS.length >= 45);
+  const sh = C.BOXES.filter(b => b.id === 'shelf');
+  assert.equal(sh.length, 6);
+  for (let k = 1; k < 6; k++) assert.ok(sh[k].y1 > sh[k - 1].y1 + 2 && sh[k].d > sh[k - 1].d + 8, `shelf ${k}`);
+});
+
+test('the carnival: the ducks never stop, glide slowly and pay double; four or more are in view', () => {
+  const ducks = C.TARGETS.filter(t => t.moving);
+  assert.equal(ducks.length, 6); assert.equal(C.LIVE, true);
+  const still = Math.max(...C.TARGETS.filter(t => !t.moving && t.size === 'M' && t.d <= 80).map(t => t.points));
+  for (const t of ducks) assert.ok(t.points > still, `${t.name} ${t.points}`);
+  for (let sec = 0; sec < 200; sec += 5) {
+    const lay = G.layout(C, AM, sec);
+    assert.ok(lay.targets.filter(t => t.moving && !t.away).length >= 4, `at ${sec} s`);
+    for (const t of ducks) { const a = C.place(t, sec), b = C.place(t, sec + 1); if (b.x > a.x) assert.ok(Math.abs(b.x - a.x - 1.2) < 1e-6); }
+  }
+  // led, a duck is hit near its middle; aimed where it stands now, the ball passes behind it
+  const lay = G.layout(C, AM, 12), t = lay.targets.find(q => q.moving && !q.away && Math.abs(q.x) < 20);
+  const sol = G.solveClear(csim, CLUBS, t, lay, C, { toolBall }), h = G.findHit(csim(sol.ball).pts, lay, C).hit;
+  assert.ok(h && h.kind === 'target' && h.i === t.i && Math.abs(h.u) < t.w * 0.25);
+  const flat = G.solveAim(csim, CLUBS, G.aimPoint(t), { toolBall }), h2 = G.findHit(csim(flat.ball).pts, lay, C).hit;
+  assert.ok(!h2 || h2.i !== t.i || h2.u < -t.w * 0.2, 'unled, it lands on the trailing side or misses');
+});
+
+test('the carnival: nothing hides a dot or sits in a solid at any size, and the Ideal swing hits every target', () => {
+  for (const diff of G.DIFFICULTIES) for (const sec of [0, 13, 29]) {
+    const lay = G.layout(C, diff, sec);
+    for (const t of lay.targets) {
+      if (t.away) continue;
+      if (!t.moving) assert.equal(G.plateBuried(C, lay, t.i), null, `${t.name} ${diff.id}`);
+      if (!t.hidden) assert.equal(G.sightBlocker(C, lay, t.i), null, `${t.name} ${diff.id}`);
+    }
+  }
+  for (const id of ['amateur', 'tour']) {
+    const lay = G.layout(C, G.DIFFICULTIES.find(d => d.id === id), 4);
+    for (const t of lay.targets) {
+      if (t.away) continue;
+      const sol = G.solveClear(csim, CLUBS, t, lay, C, { toolBall }), h = G.findHit(csim(sol.ball).pts, lay, C).hit;
+      assert.ok(h && h.kind === 'target' && h.i === t.i, `${t.name} at ${id}: ${h ? h.what || lay.targets[h.i].name : 'nothing'}`);
     }
   }
 });

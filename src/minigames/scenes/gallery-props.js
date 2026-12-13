@@ -11,7 +11,7 @@
 
 const W = 0x9a7450, DK = 0x5e4734, PL = 0xb8905f, TIN = 0x8d8a84, RUST = 0x8a4a34, IRON = 0x4a4541, RED = 0xb23a2e, CREAM = 0xe8dcc0,
   GRN = 0x5f8f4e, STONE = 0xa39a8c, ROPE = 0xc9b58a, GOLD = 0xd8b04a, BLK = 0x25221f, WHT = 0xf2efe6, BLUE = 0x4d79a8, HAY = 0xd8c070,
-  FLAME = -0xffa23a, LIT = -0xffd27a;
+  FLAME = -0xffa23a, LIT = -0xffd27a, BRASSC = 0xc09a44;
 const b = (c, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) => ['b', c, x, y, z, sx, sy, sz, rx, ry, rz];
 const c = (c0, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) => ['c', c0, x, y, z, sx, sy, sz, rx, ry, rz];
 const u = (c0, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) => ['u', c0, x, y, z, sx, sy, sz, rx, ry, rz];
@@ -164,7 +164,31 @@ const DEFS = {
   'Church bell': () => P([b(WHT, 0, 0.46, Z, 0.9, 0.08, 0.2), b(WHT, -0.42, 0, Z, 0.08, 0.9, 0.2), b(WHT, 0.42, 0, Z, 0.08, 0.9, 0.2)], { p: [0, 0.4, Z], ax: 'z', k: 0.6, parts: bell(0xc9a24a).map(q => (q[3] -= 0.4, q[4] -= Z, q)) }),
 };
 DEFS['Ore cart 2'] = DEFS['Ore cart 3'] = DEFS['Ore cart 4'] = DEFS['Ore cart 1'];
-export const propFor = name => (DEFS[name] ? DEFS[name]() : null);
+
+/* ----- the Mechanical carnival (a numbered target, "Duck 3", uses its name without the number) ----- */
+const star = (C, r = 0.4, z = 0) => [...[0, 1, 2, 3, 4].map(i => { const a = H + i * 1.2566; return k(C, Math.cos(a) * r * 0.62, Math.sin(a) * r * 0.62, z, r * 0.5, r * 0.9, 0.12, 0, 0, a - H); }), c(C, 0, 0, z, r * 0.8, 0.12, r * 0.8, H)];
+Object.assign(DEFS, {
+  'Tin can': () => P([c(TIN, 0, -0.05, Z, 0.5, 0.8, 0.5), c(RED, 0, -0.05, Z, 0.52, 0.42, 0.52), c(0xc8c4bc, 0, 0.36, Z, 0.54, 0.05, 0.54), c(0xc8c4bc, 0, -0.46, Z, 0.54, 0.05, 0.54), b(CREAM, 0, -0.05, Z + 0.27, 0.24, 0.2, 0.02)]),
+  'Milk bottles': () => P([...[[-0.24, -0.26], [0.24, -0.26], [0, 0.16]].flatMap(([x, y]) => [d(WHT, x, y, Z, 0.34, 0.34, 0.34), c(WHT, x, y - 0.08, Z, 0.34, 0.2, 0.34), c(WHT, x, y + 0.2, Z, 0.12, 0.12, 0.12), c(RED, x, y + 0.27, Z, 0.14, 0.04, 0.14)]), b(PL, 0, -0.47, Z, 0.9, 0.05, 0.5)]),
+  'Star spinner': () => P([c(IRON, 0, -0.32, Z, 0.06, 0.36, 0.06), b(IRON, 0, -0.48, Z, 0.4, 0.04, 0.3)], { p: [0, 0.08, Z], ax: 'z', k: 1, parts: [...star(GOLD, 0.42), s(RED, 0, 0, 0.06, 0.18, 0.18, 0.1)] }),
+  'Pinwheel': () => P([c(CREAM, 0, -0.28, Z, 0.05, 0.44, 0.05)], { p: [0, 0.1, Z], ax: 'z', k: 1, parts: [...[RED, GOLD, BLUE, GRN].map((C, i) => k(C, Math.cos(i * H) * 0.2, Math.sin(i * H) * 0.2, 0, 0.26, 0.42, 0.06, 0, 0, i * H - H + 0.5)), s(WHT, 0, 0, 0.05, 0.1)] }),
+  'Tin cat': () => P([b(PL, 0, -0.47, Z, 0.8, 0.05, 0.4)], pop([s(BLK, -0.06, -0.14, Z, 0.5, 0.56, 0.4), s(BLK, 0.14, 0.2, Z, 0.34, 0.32, 0.36), k(BLK, 0.04, 0.4, Z, 0.12, 0.16, 0.1), k(BLK, 0.24, 0.4, Z, 0.12, 0.16, 0.1), s(-0xffe07a, 0.08, 0.22, Z + 0.17, 0.07), s(-0xffe07a, 0.22, 0.22, Z + 0.17, 0.07), t(BLK, -0.34, 0.06, Z, 0.3, 0.4, 0.3)], 0.3)),
+  'Lever': () => P([b(IRON, 0, -0.36, Z, 0.5, 0.26, 0.4), c(BRASSC, 0, -0.22, Z, 0.2, 0.3, 0.2, H)], { p: [0, -0.22, Z], ax: 'z', k: 0.9, parts: [c(TIN, 0, 0.3, 0, 0.07, 0.6, 0.07), s(RED, 0, 0.62, 0, 0.22)] }),
+  'Duck': () => P([b(BLUE, 0, -0.46, Z, 0.9, 0.08, 0.3), s(GOLD, -0.04, -0.12, Z, 0.66, 0.5, 0.26), s(GOLD, 0.22, 0.2, Z, 0.34, 0.34, 0.24), k(0xe8742a, 0.44, 0.18, Z, 0.14, 0.2, 0.12, 0, 0, -H), k(GOLD, -0.38, 0.06, Z, 0.2, 0.3, 0.14, 0, 0, 0.9), s(BLK, 0.28, 0.26, Z + 0.12, 0.05), s(0xf4dc8a, -0.06, -0.12, Z + 0.12, 0.36, 0.2, 0.08)]),
+  'Carousel horse': () => P([c(GOLD, 0, 0, Z, 0.05, 1, 0.05)], pop(quad({ c: WHT, hc: WHT, nose: 0xe8d8d0, tail: GOLD, pack: RED, leg: WHT }), 0.22)),
+  'Bullseye board': () => P([b(DK, 0, -0.38, Z - 0.06, 0.1, 0.24, 0.1), c(WHT, 0, 0.04, Z, 0.86, 0.08, 0.86, H), c(RED, 0, 0.04, Z + 0.03, 0.62, 0.08, 0.62, H), c(WHT, 0, 0.04, Z + 0.06, 0.38, 0.08, 0.38, H), c(RED, 0, 0.04, Z + 0.09, 0.15, 0.08, 0.15, H)]),
+  'High striker': () => P([b(RED, 0, -0.34, Z, 0.7, 0.3, 0.5), b(CREAM, 0, 0.1, Z - 0.1, 0.3, 0.8, 0.1), c(IRON, -0.3, -0.12, Z + 0.1, 0.07, 0.3, 0.07, 0, 0, 0.5), b(IRON, -0.4, 0.02, Z + 0.1, 0.2, 0.14, 0.2)], pop([b(GOLD, 0, -0.1, Z, 0.24, 0.1, 0.14)], 0.5)),
+  'Swing chair': () => P([b(BLUE, 0, 0.47, Z, 0.9, 0.06, 0.2)], { p: [0, 0.44, Z], ax: 'z', k: 0.7, parts: [c(TIN, -0.16, -0.3, 0, 0.025, 0.6, 0.025), c(TIN, 0.16, -0.3, 0, 0.025, 0.6, 0.025), b(RED, 0, -0.64, 0, 0.42, 0.08, 0.34), b(RED, 0, -0.5, -0.16, 0.42, 0.3, 0.05), b(GOLD, 0, -0.56, 0.17, 0.42, 0.04, 0.03)] }),
+  'Big bell': () => P([b(BRASSC, 0, 0.44, Z, 0.9, 0.08, 0.14), b(BRASSC, -0.42, 0.1, Z, 0.07, 0.7, 0.14), b(BRASSC, 0.42, 0.1, Z, 0.07, 0.7, 0.14)], { p: [0, 0.4, Z], ax: 'z', k: 0.6, parts: bell(0xd8b04a).map(q => (q[3] -= 0.38, q[4] -= Z, q)) }),
+  'Jackpot star': () => P([t(RED, 0, 0, Z - 0.04, 1.0, 1.0, 0.3)], { p: [0, 0, Z], ax: 'z', k: 1, parts: [...star(GOLD, 0.52), s(LIT, 0, 0, 0.08, 0.2, 0.2, 0.1)] }),
+  'Striker bell': () => P([c(BRASSC, 0, -0.3, Z, 0.08, 0.4, 0.08)], { p: [0, 0.1, Z], ax: 'z', k: 0.5, parts: [c(GOLD, 0, 0, 0, 0.8, 0.12, 0.8, H), c(BRASSC, 0, 0, 0.08, 0.2, 0.1, 0.2, H), s(RED, 0.34, -0.34, 0.1, 0.12)] }),
+  'Calliope': () => P([b(RED, 0, -0.22, Z, 0.92, 0.42, 0.5), b(GOLD, 0, -0.01, Z, 0.96, 0.05, 0.54), b(GOLD, 0, -0.43, Z, 0.96, 0.05, 0.54), ...[-0.36, -0.24, -0.12, 0, 0.12, 0.24, 0.36].map((x, i) => c(BRASSC, x, 0.2 + (3 - Math.abs(i - 3)) * 0.035, Z, 0.09, 0.4 + (3 - Math.abs(i - 3)) * 0.07, 0.09)), ...[-0.3, 0.3].map(x => t(GOLD, x, -0.4, Z + 0.28, 0.22, 0.22, 0.4))]),
+  'Pennant': () => P([c(CREAM, -0.3, 0, Z, 0.04, 1, 0.04), s(GOLD, -0.3, 0.5, Z, 0.08)], { p: [-0.3, 0.28, Z], ax: 'y', k: 0.9, parts: [k(RED, 0.3, 0, 0, 0.3, 0.6, 0.03, 0, 0, -H), k(GOLD, 0.16, 0, 0.01, 0.16, 0.3, 0.03, 0, 0, -H)] }),
+  'Coaster car': () => P([b(CREAM, 0, -0.44, Z, 1, 0.04, 0.5), ...[-0.26, 0.26].map(x => t(IRON, x, -0.36, Z + 0.26, 0.2, 0.2, 0.5))], { p: [0, -0.3, Z], ax: 'z', k: 0.18, parts: [u(RED, 0, 0.16, 0, 0.8, 0.4, 0.56), b(GOLD, 0, 0.36, 0, 0.84, 0.04, 0.6), b(BLUE, -0.2, 0.46, 0, 0.1, 0.3, 0.5), k(GOLD, 0.44, 0.14, 0, 0.2, 0.26, 0.4, 0, 0, -H), s(LIT, 0.5, 0.14, 0.1, 0.09)] }),
+  'Wheel hub': () => P([t(CREAM, 0, 0, Z, 1.0, 1.0, 0.25)], { p: [0, 0, Z], ax: 'z', k: 1, parts: [...[0, 1, 2, 3].map(i => b(CREAM, 0, 0, 0, 0.84, 0.04, 0.04, 0, 0, i * 0.7854)), c(BRASSC, 0, 0, 0.02, 0.3, 0.2, 0.3, H), s(LIT, 0, 0, 0.14, 0.14)] }),
+  'Gondola': () => P([b(CREAM, 0, 0.47, Z, 0.5, 0.05, 0.1)], { p: [0, 0.44, Z], ax: 'z', k: 0.5, parts: [c(TIN, 0, -0.12, 0, 0.03, 0.24, 0.03), k(CREAM, 0, -0.3, 0, 0.8, 0.2, 0.6), u(RED, 0, -0.62, 0, 0.72, 0.4, 0.56), b(GOLD, 0, -0.44, 0, 0.76, 0.04, 0.6), s(LIT, 0, -0.42, 0.3, 0.1)] }),
+});
+export const propFor = name => { const f = DEFS[name] || DEFS[name.replace(/ \d+$/, '')]; return f ? f() : null; };
 export const PROP_NAMES = Object.keys(DEFS);
 
 /* ---------- building ---------- */

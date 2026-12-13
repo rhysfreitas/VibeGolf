@@ -15,7 +15,8 @@ export function createGalleryAudio(isOn, scene) {
     // the bed: the creek (band-passed noise that gurgles) or the desert wind (low noise that swells)
     const src = ctx.createBufferSource(); src.buffer = noise; src.loop = true;
     const f = ctx.createBiquadFilter(), g = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain();
-    if (scene === 'oldwest') { f.type = 'lowpass'; f.frequency.value = 420; g.gain.value = 0.16; lfo.frequency.value = 0.09; lg.gain.value = 0.1; lfo.connect(lg).connect(g.gain); }
+    if (scene === 'carnival') { f.type = 'bandpass'; f.frequency.value = 520; f.Q.value = 0.4; g.gain.value = 0.045; lfo.frequency.value = 0.3; lg.gain.value = 0.02; lfo.connect(lg).connect(g.gain); }   // the crowd, far off
+    else if (scene === 'oldwest') { f.type = 'lowpass'; f.frequency.value = 420; g.gain.value = 0.16; lfo.frequency.value = 0.09; lg.gain.value = 0.1; lfo.connect(lg).connect(g.gain); }
     else { f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 0.7; g.gain.value = 0.05; lfo.frequency.value = 5.5; lg.gain.value = 500; lfo.connect(lg).connect(f.frequency); }
     src.connect(f).connect(g).connect(master); src.start(); lfo.start(); bed = g;
   };
@@ -32,7 +33,12 @@ export function createGalleryAudio(isOn, scene) {
   };
   // the things that happen now and then: [seconds between, jitter, what plays]
   const N = { D4: 293.7, E4: 329.6, G4: 392, A4: 440, B4: 493.9, D5: 587.3, E5: 659.3, G5: 784, C4: 261.6, F4: 349.2, C5: 523.3 };
-  const EVENTS = scene === 'oldwest' ? [
+  const EVENTS = scene === 'carnival' ? [
+    [16, 10, at => { [N.C5, N.E5, N.G5, N.E5, N.C5, N.G4, N.A4, N.C5, N.E5, N.C5, N.A4, N.F4, N.G4, N.B4, N.D5, N.B4, N.G4, N.D4].forEach((f, i) => { tone(f, at + i * 0.24, 0.26, 0.026, 'square'); if (i % 3 === 0) tone(f / 2, at + i * 0.24, 0.5, 0.02, 'triangle'); }); }],   // the calliope's waltz
+    [9, 7, at => { tone(1568, at, 0.5, 0.02, 'sine'); tone(2093, at + 0.12, 0.5, 0.014, 'sine'); }],                                                // a bell dings somewhere on the wall
+    [21, 14, at => { hiss(at, 1.2, 700, 0.03); hiss(at + 1.25, 0.5, 1800, 0.05); for (let i = 0; i < 6; i++) hiss(at + 1.4 + i * 0.09, 0.08, 3000 + i * 300, 0.02); }],   // a firework: whoosh, crack, crackle
+    [5, 4, at => { for (let i = 0; i < 5; i++) hiss(at + i * 0.16, 0.03, 2400, 0.012); }],                                                          // the clockwork ticking over
+  ] : scene === 'oldwest' ? [
     [34, 20, at => { [N.C4, N.E4, N.G4, N.C5, N.G4, N.E4, N.F4, N.A4, N.C5, N.A4, N.G4, N.E4, N.C4].forEach((f, i) => { tone(f, at + i * 0.17, 0.2, 0.035, 'triangle'); if (i % 2 === 0) tone(f / 2, at + i * 0.17, 0.16, 0.02, 'triangle'); }); }],   // the saloon's piano
     [48, 30, at => { for (let i = 0; i < 5; i++) { tone(1180, at + i * 0.62, 0.5, 0.03, 'sine'); tone(1765, at + i * 0.62, 0.4, 0.014, 'sine'); } }],                                  // a train bell, far off
     [26, 18, at => { tone(2300, at, 0.5, 0.02, 'sine', 0.72); tone(2300, at + 0.7, 0.45, 0.014, 'sine', 0.72); }],                                                                          // a hawk

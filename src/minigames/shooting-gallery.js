@@ -21,6 +21,7 @@ if (document.fonts) await Promise.race([document.fonts.load('40px "Rye"'), new P
 const SCENES = [
   { id: 'backwoods', label: 'Backwoods camp', data: './gallery/backwoods.js', draw: './scenes/backwoods-camp.js', make: 'createBackwoodsCamp' },
   { id: 'oldwest', label: 'Old West town', data: './gallery/oldwest.js', draw: './scenes/oldwest-town.js', make: 'createOldWestTown' },
+  { id: 'carnival', label: 'Mechanical carnival', data: './gallery/carnival.js', draw: './scenes/carnival-night.js', make: 'createCarnivalNight' },
 ];
 const SCENE_KEY = 'vibegolf.mg.shooting-gallery.opt.scene';
 const stored = (() => { try { return JSON.parse(localStorage.getItem(SCENE_KEY)); } catch (e) { return null; } })();
