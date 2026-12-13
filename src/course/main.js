@@ -1329,7 +1329,8 @@ function buildTrees(list, group) {
   const LEAF = LAYERS ? ML.leafy() : null;   // the trial: lumpy sprays with a cut, ragged edge in place of faceted clumps
   const NB = LEAF ? 11 : REDROCK ? 6 : 4, blobs = new THREE.InstancedMesh(LEAF ? LEAF.geo : REDROCK ? clumpGeo : blobGeo, LEAF ? LEAF.mat : REDROCK ? clumpMat : foliageMat, oaks.length * NB);
   if (LEAF) blobs.customDepthMaterial = LEAF.depth;
-  const trunks = new THREE.InstancedMesh(LEAF ? LEAF.trunk : trunkGeo, LEAF ? LEAF.bark : trunkMat, list.length);
+  const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, list.length);
+  const gnarl = LEAF ? LEAF.trunks.map(v => { const im = new THREE.InstancedMesh(v.geo, LEAF.bark, oaks.length); im.count = 0; return im; }) : [];
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), c = new THREE.Color();
   const R = rng(list.length * 31 + 7);
   let k = 0, ti = 0;
@@ -1350,20 +1351,27 @@ function buildTrees(list, group) {
     const H = shape[0] * t.s, s = shape[1] * t.s;
     m.compose(ps.set(t.x, t.y - 0.3, t.z), q.identity(), sc.set(t.s * shape[2], H + 1.2, t.s * shape[2])); trunks.setMatrixAt(ti++, m);
     let crown = null;
-    if (LEAF && t.type !== 'cotton') {   // a juniper as it stands on the rim: a bare twisted trunk, the crown in pads at its top, off to one side
-      const yaw = t.r * 6.28, Ht = s * (0.95 + ((t.r * 7) % 1) * 0.6), w = s * 0.5, [ux, , uz] = ML.TRUNK_TOP;
-      m.compose(ps.set(t.x, t.y - 0.1, t.z), q.setFromEuler(new THREE.Euler(0, yaw, 0)), sc.set(w, Ht, w)); trunks.setMatrixAt(ti - 1, m); q.identity();
-      crown = [t.x + (ux * Math.cos(yaw) + uz * Math.sin(yaw)) * w, t.y + Ht, t.z + (-ux * Math.sin(yaw) + uz * Math.cos(yaw)) * w, Math.cos(yaw), -Math.sin(yaw)];
+    if (LEAF && t.type !== 'cotton') {   // a juniper: one of five trunks, in one of four habits, so no two stand alike
+      const h1 = (t.r * 7) % 1, h2 = (t.r * 13) % 1, h3 = (t.r * 29) % 1, yaw = t.r * 6.28;
+      // habit: tall, the rim classic, low and spreading, or wind-thrown
+      const F = h2 < 0.2 ? { v: h3 < 0.7 ? 1 : 4, k: 0.85 + h1 * 0.35, ht: 1.55 + h1 * 0.7, sp: 0.7, up: 1.15, out: 0.2 }
+        : h2 < 0.52 ? { v: h3 < 0.55 ? 0 : h3 < 0.8 ? 4 : 1, k: 0.85 + h1 * 0.4, ht: 0.9 + h1 * 0.6, sp: 1, up: 1, out: 0.4 }
+        : h2 < 0.85 ? { v: h3 < 0.65 ? 3 : 0, k: 0.75 + h1 * 0.6, ht: 0.32 + h1 * 0.3, sp: 1.45, up: 0.75, out: 0.25 }
+        : { v: 2, k: 0.9 + h1 * 0.4, ht: 0.7 + h1 * 0.45, sp: 1.1, up: 0.7, out: 0.95 };
+      const S = s * F.k, Ht = S * F.ht, w = S * (F.v === 3 ? 0.75 : 0.5), [ux, , uz] = LEAF.trunks[F.v].top, im = gnarl[F.v];
+      m.compose(ps.set(t.x, t.y - 0.1, t.z), q.setFromEuler(new THREE.Euler(0, yaw, 0)), sc.set(w, Ht, w)); im.setMatrixAt(im.count++, m); q.identity();
+      m.compose(ps.set(t.x, t.y - 50, t.z), q, sc.set(0.001, 0.001, 0.001)); trunks.setMatrixAt(ti - 1, m);   // the plain trunk steps aside
+      crown = { x: t.x + (ux * Math.cos(yaw) + uz * Math.sin(yaw)) * w, y: t.y + Ht, z: t.z + (-ux * Math.sin(yaw) + uz * Math.cos(yaw)) * w, cx: Math.cos(yaw), cz: -Math.sin(yaw), S, F };
     }
     const pal = CITY ? [0x2f4a20, 0x3a5726, 0x46622c] : REDROCK && t.type !== 'cotton' ? [0x3e4c34, 0x4a5a3a, 0x3a4a33] : { juniper: [0x3a4a30, 0x445436, 0x34432e], pinyon: [0x3d5230, 0x48593a, 0x3a4c2c], cotton: [0x7c8c3a, 0x8f9a44, 0x6e8034] }[t.type] || [0x3f5a28, 0x4a6230, 0x56692f];
     const base = pal[Math.floor(R() * 3)];
     if (REDROCK) { // a juniper or pinyon: an irregular crown of small faceted clumps, lopsided
       const lean = R() * 6.28;
       for (let b = 0; b < NB; b++) {
-        if (crown) {   // pads: a big one over the trunk's top, the rest piled round it and out along the lean
-          const a = R() * 6.28, rr = b === 0 ? 0 : s * (0.2 + R() * 0.42), bs = s * (b === 0 ? 0.66 : 0.28 + R() * 0.28), out = b === 0 ? 0.1 : R() * 0.4;
-          m.compose(ps.set(crown[0] + Math.cos(a) * rr + crown[3] * s * out, crown[1] + s * (b === 0 ? 0.35 : 0.0 + R() * 0.7), crown[2] + Math.sin(a) * rr + crown[4] * s * out), q.setFromEuler(new THREE.Euler((R() - 0.5) * 0.5, R() * 6, (R() - 0.5) * 0.5)), sc.set(bs * 1.1, bs * 0.82, bs * 1.1));
-          blobs.setMatrixAt(k, m); c.set(base).offsetHSL((R() - 0.5) * 0.03, 0.08 + (R() - 0.5) * 0.08, 0.15 + (R() - 0.5) * 0.08); blobs.setColorAt(k, c); k++; continue;
+        if (crown) {   // pads: a big one over the trunk's top, the rest piled round it and out along the lean, by habit
+          const { S, F } = crown, a = R() * 6.28, rr = b === 0 ? 0 : S * (0.2 + R() * 0.42) * F.sp, bs = S * (b === 0 ? 0.66 : 0.28 + R() * 0.28), out = (b === 0 ? 0.1 : R()) * F.out;
+          m.compose(ps.set(crown.x + Math.cos(a) * rr + crown.cx * S * out, crown.y + S * (b === 0 ? 0.35 : R() * 0.7) * F.up, crown.z + Math.sin(a) * rr + crown.cz * S * out), q.setFromEuler(new THREE.Euler((R() - 0.5) * 0.5, R() * 6, (R() - 0.5) * 0.5)), sc.set(bs * 1.1, bs * (F.up > 1 ? 0.95 : 0.8), bs * 1.1));
+          blobs.setMatrixAt(k, m); c.set(base).offsetHSL((R() - 0.5) * 0.04, 0.08 + (R() - 0.5) * 0.1, 0.15 + (R() - 0.5) * 0.1); blobs.setColorAt(k, c); k++; continue;
         }
         const a = R() * 6.28, rr = b === 0 ? 0 : s * (0.25 + R() * 0.45), bs = s * (b === 0 ? 0.7 : 0.38 + R() * 0.3);
         m.compose(ps.set(t.x + Math.cos(a) * rr + Math.cos(lean) * s * 0.15, t.y + H * (0.55 + R() * 0.6) + bs * 0.4, t.z + Math.sin(a) * rr + Math.sin(lean) * s * 0.15), q.setFromEuler(new THREE.Euler(R() * 0.8, R() * 6, R() * 0.5)), sc.set(bs, bs * (0.7 + R() * 0.4), bs));
@@ -1377,7 +1385,7 @@ function buildTrees(list, group) {
       blobs.setMatrixAt(k, m); c.set(base).offsetHSL((R() - 0.5) * 0.03, (R() - 0.5) * 0.08, (R() - 0.5) * 0.06); blobs.setColorAt(k, c); k++;
     }
   }
-  for (const im of [cones, blobs, trunks]) { im.castShadow = true; im.receiveShadow = true; if (im.count) group.add(im); }
+  for (const im of [cones, blobs, trunks, ...gnarl]) { im.castShadow = true; im.receiveShadow = true; if (im.count) group.add(im); }
 }
 
 /* ---------- cloud puffs ---------- */
