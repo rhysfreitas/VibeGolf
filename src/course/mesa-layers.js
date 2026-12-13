@@ -38,8 +38,24 @@ export function layerIslands(h, T, decos) {
   return out;
 }
 
+/* ---------- wall relief: how far a wall stands out from its outline at a depth (t: 0 the rim, 1 the foot) ----------
+   Beds that step out at two wandering levels, each bed with its own flutes and buttresses, wide bays and
+   points along the wall, and on the far mesas a scree skirt. The hole's own walls move only a little, since
+   the ball meets the outline. */
+const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export function wallRelief(I, arc, t, H) {
+  const far = !!I.ragged, A = far ? Math.min(10, 2 + H * 0.06) : Math.min(2.4, H * 0.07), wl = far ? 36 : 15, sd = I.seed * 1.37;
+  const b1 = 0.3 + (fbm(arc / 90 + sd, 1.3) - 0.5) * 0.22, b2 = 0.6 + (fbm(arc / 70 + sd, 2.9) - 0.5) * 0.22, band = t < b1 ? 0 : t < b2 ? 1 : 2;
+  const flute = 1 - Math.abs(2 * fbm(arc / wl + sd * 3 + band * 7.3, band * 2.1 + 0.4) - 1);
+  let o = ((flute - 0.55) * A * 1.3 + (fbm(arc / (wl * 3.5) + sd, 5.1) - 0.5) * A * 2.2) * Math.min(1, t / 0.1);
+  const w = far ? Math.min(16, H * 0.09) : Math.min(2, H * 0.045);
+  o += w * (sst(b1 - 0.035, b1 + 0.035, t) + sst(b2 - 0.035, b2 + 0.035, t));
+  if (far && t > 0.7) o += Math.pow((t - 0.7) / 0.3, 1.3) * Math.min(45, H * 0.4);
+  return o;
+}
+
 /* ---------- stacked stone: closed, rounded, banded like the walls ---------- */
-const BANDS = [0x9a4326, 0xab5230, 0x853823, 0xb9683f, 0x94412a, 0xc98e66, 0x7a3220, 0xa34a2c];
+const BANDS = [0x7d3a26, 0x8a4630, 0x6e3224, 0x96573c, 0x78382a, 0xa3765a, 0x642c20, 0x84402c];
 function stoneMaker() {
   const pos = [], col = [], idx = [], c = new THREE.Color(), c2 = new THREE.Color();
   const RINGS = [[0, 0.84], [0.08, 0.97], [0.24, 1], [0.4, 0.965], [0.56, 1], [0.72, 0.97], [0.88, 0.985], [1, 0.87]];
@@ -56,7 +72,7 @@ function stoneMaker() {
     }
     const nr = RINGS.length;
     for (let q = 0; q < nr - 1; q++) for (let j = 0; j < m; j++) { const A = base + q * m + j, B = base + q * m + (j + 1) % m, C = A + m, D = B + m; idx.push(A, C, B, B, C, D); }
-    const top = pos.length / 3; pos.push(cx, y0 + hgt * 1.02, cz); c2.set(0xa8683f).offsetHSL(0, 0, tint); col.push(c2.r, c2.g, c2.b);
+    const top = pos.length / 3; pos.push(cx, y0 + hgt * 1.02, cz); c2.set(0x8a5a40).offsetHSL(0, 0, tint); col.push(c2.r, c2.g, c2.b);
     for (let j = 0; j < m; j++) idx.push(base + (nr - 1) * m + j, top, base + (nr - 1) * m + (j + 1) % m);
   }
   function mesh(coarse) {
@@ -81,8 +97,8 @@ export function buildLayers(h, T, { group, trees, coarse }) {
 
   // 1. rims: buttresses that step down from the lip to the canyon floor
   for (const I of T.ISL) {
-    if (I.kind !== 'mesa' && I.kind !== 'rock') continue;
-    const per = Math.PI * (I.rx + I.rz), n = Math.max(6, Math.round(per / (coarse ? 34 : 26)));
+    if (I.kind !== 'rock') continue;   // the mesas' own walls carry their relief now (wallRelief)
+    const per = Math.PI * (I.rx + I.rz), n = Math.max(6, Math.round(per / 40));
     for (let j = 0; j < n; j++) {
       const th = (j + R() * 0.6) / n * 6.2832, e = edgeRadius(I, th), ox = e.x - I.x, oz = e.z - I.z, ol = Math.hypot(ox, oz) || 1, nx = ox / ol, nz = oz / ol;
       const rim = T.groundAt(e.x - nx * 1.5, e.z - nz * 1.5); if (rim === null) continue;
@@ -99,7 +115,7 @@ export function buildLayers(h, T, { group, trees, coarse }) {
   // 2. ledges beside the hole: low slabs of slickrock on native ground and rough, a juniper by some
   let len = 0; for (let i = 1; i < line.length; i++) len += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
   const at = s => { let acc = 0; for (let i = 1; i < line.length; i++) { const l = Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]); if (s <= acc + l || i === line.length - 1) { const t = (s - acc) / l; return { x: line[i - 1][0] + (line[i][0] - line[i - 1][0]) * t, z: line[i - 1][1] + (line[i][1] - line[i - 1][1]) * t, ux: (line[i][0] - line[i - 1][0]) / l, uz: (line[i][1] - line[i - 1][1]) / l }; } acc += l; } };
-  for (let s = 24, side = 1; s < len + 40; s += 17 + R() * 14, side = -side) {
+  for (let s = 24, side = 1; s < len + 40; s += 42 + R() * 30, side = -side) {
     const P = at(Math.min(s, len));
     for (let lat = 22 + R() * 10; lat < 95; lat += 6) {
       const x = P.x - P.uz * lat * side + P.ux * (s - Math.min(s, len)), z = P.z + P.ux * lat * side + P.uz * (s - Math.min(s, len)), g = T.groundAt(x, z);
@@ -114,7 +130,7 @@ export function buildLayers(h, T, { group, trees, coarse }) {
   }
   // 3. by the back tee: rock and a juniper either side, close enough to frame the view
   const P0 = at(0);
-  [[10, -10, 1.8, 2.0], [17, -15, 2.8, 3.6], [26, -18, 2.0, 1.3], [11, 11, 2.0, 1.5], [21, 16, 3.0, 2.8], [33, 22, 2.4, 4.4]].forEach(([f, l, r, top]) => {
+  [[16, -14, 2.2, 2.4], [22, 17, 2.6, 2.0], [36, 23, 2.0, 3.2]].forEach(([f, l, r, top]) => {
     const x = tee[0] + P0.ux * f - P0.uz * l, z = tee[1] + P0.uz * f + P0.ux * l, g = T.groundAt(x, z);
     if (g === null || !open(x, z, 6)) return;
     stack(x, z, g, g + top, r); S.stone(x + r * 0.9, g - 0.4, z + r * 0.5, r * 0.55, r * 0.5, seed++); S.stone(x - r * 0.8, g - 0.3, z - r * 0.7, r * 0.4, r * 0.35, seed++);
@@ -132,4 +148,22 @@ export function buildLayers(h, T, { group, trees, coarse }) {
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c, fog: false, side: THREE.DoubleSide })); m.name = 'layers-ridge'; group.add(m);
   });
   return { stones: seed - 1, tris: S.count() };
+}
+
+/* ---------- foliage: a lumpy spray with a ragged, cut edge (junipers and pinyons) ---------- */
+let LEAF = null;
+export function leafy() {
+  if (LEAF) return LEAF;
+  const geo = new THREE.IcosahedronGeometry(1, 3), p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 0.78 + fbm(x * 1.7 + 3, z * 1.7 + y * 2.1) * 0.55 + fbm(x * 5 + y * 3, z * 5) * 0.16; p.setXYZ(i, x * k, y * k * 0.9, z * k); }
+  geo.computeVertexNormals();
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d'), R = rng(77);
+  // sprays of scale leaves: small soft tufts, lighter at their tips, with gaps between them
+  for (let i = 0; i < 820; i++) { const x = R() * 256, y = R() * 256, r = 4 + R() * 6, l = 150 + R() * 105, a = R() * 3.14;
+    for (const dx of [0, 256, -256]) { g.save(); g.translate(x + dx, y); g.rotate(a); g.fillStyle = `rgb(${l * 0.92 | 0},${l | 0},${l * 0.85 | 0})`; g.beginPath(); g.ellipse(0, 0, r, r * 0.45, 0, 0, 6.3); g.fill(); g.restore(); } }
+  const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(3, 2); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
+  const mat = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.92 });
+  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: 0.5 });
+  geo.userData.keep = true;
+  return LEAF = { geo, mat, depth };
 }

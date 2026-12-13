@@ -1207,7 +1207,7 @@ const inBox = (x, z) => playBox && x > playBox.x0 && x < playBox.x1 && z > playB
 const emberFarMat = EMBER ? (() => { const m = islandMat.clone(); m.vertexColors = true; m.onBeforeCompile = sh => { islandMat.onBeforeCompile(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', ''); }; m.customProgramCacheKey = () => 'emberFar'; return m; })() : null;
 const playMat = islandMat.clone(); playMat.onBeforeCompile = islandMat.onBeforeCompile; playMat.polygonOffset = true; playMat.polygonOffsetFactor = -1; playMat.polygonOffsetUnits = -2;
 function buildMesa(I, N, rings, group, trees) {
-  const K = coarse ? 9 : 12, rows = rings.length + K;
+  const K = LAYERS ? (coarse ? 14 : 18) : coarse ? 9 : 12, rows = rings.length + K;
   const pos = new Float32Array((N + 1) * rows * 3), aW = new Float32Array((N + 1) * rows * 4), aD = new Float32Array((N + 1) * rows);
   const R = rng(I.seed * 977 + 13), RT = rng(I.seed * 131 + 7); // RT: talus only, so the trees (which play) keep their places
   let vi = 0;
@@ -1230,11 +1230,12 @@ function buildMesa(I, N, rings, group, trees) {
     const fx = e.x + nx * 5, fz = e.z + nz * 5;
     let bottom = T.floor ? (T.inGorge(fx, fz) ? T.floor.y - 120 : T.floorShape(fx, fz)) : I.top - I.depth;
     if (bottom === null || bottom > ry - 0.5) bottom = ry - 1.5;
-    const H = ry - bottom, pad = H < 4, talus = Math.min(10, H * 0.16), arc = th * Math.max(I.rx, I.rz);
+    const H = ry - bottom, pad = H < 4, talus = Math.min(10, H * 0.16), arc = (j === N ? 0 : th) * Math.max(I.rx, I.rz);   // the last column is the first again: no seam
     for (let k = 1; k <= K; k++) {
       const t = k / K, y = pad ? ry - (H + 1.5) * t : ry - 0.6 - (H + 1.2) * Math.pow(t, 1.1);
       let off = pad ? t * 1.5 : (fbm(arc / 14 + I.seed, y / 7) - 0.5) * 3.2 + (k === 1 ? 0.3 : 0);
       if (!pad && t > 0.75) off += Math.pow((t - 0.75) / 0.25, 1.6) * talus;
+      if (LAYERS && !pad) off += ML.wallRelief(I, arc, t, H);   // the trial: beds that step out, flutes and bays, a scree skirt on the far ones
       pos.set([e.x + nx * off, y, e.z + nz * off], vi * 3);
       aW.set([0, 0, 0, pad ? 0 : 1], vi * 4); aD[vi] = ry - y; vi++;
     }
@@ -1325,7 +1326,9 @@ function buildTrees(list, group) {
   if (!MESA) return skyPines(list, group);
   const pines = list.filter(t => t.type === 'pine'), oaks = list.filter(t => t.type !== 'pine');
   const cones = new THREE.InstancedMesh(coneGeo, foliageMat, pines.length * (ICE ? 6 : 3));
-  const NB = REDROCK ? 6 : 4, blobs = new THREE.InstancedMesh(REDROCK ? clumpGeo : blobGeo, REDROCK ? clumpMat : foliageMat, oaks.length * NB);
+  const LEAF = LAYERS ? ML.leafy() : null;   // the trial: lumpy sprays with a cut, ragged edge in place of faceted clumps
+  const NB = LEAF ? 11 : REDROCK ? 6 : 4, blobs = new THREE.InstancedMesh(LEAF ? LEAF.geo : REDROCK ? clumpGeo : blobGeo, LEAF ? LEAF.mat : REDROCK ? clumpMat : foliageMat, oaks.length * NB);
+  if (LEAF) blobs.customDepthMaterial = LEAF.depth;
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, list.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), c = new THREE.Color();
   const R = rng(list.length * 31 + 7);
@@ -1351,9 +1354,9 @@ function buildTrees(list, group) {
     if (REDROCK) { // a juniper or pinyon: an irregular crown of small faceted clumps, lopsided
       const lean = R() * 6.28;
       for (let b = 0; b < NB; b++) {
-        const a = R() * 6.28, rr = b === 0 ? 0 : s * (0.25 + R() * 0.45), bs = s * (b === 0 ? 0.7 : 0.38 + R() * 0.3);
+        const a = R() * 6.28, rr = b === 0 ? 0 : s * (0.25 + R() * (LEAF ? 0.62 : 0.45)), bs = s * (b === 0 ? 0.7 : LEAF ? 0.3 + R() * 0.3 : 0.38 + R() * 0.3);
         m.compose(ps.set(t.x + Math.cos(a) * rr + Math.cos(lean) * s * 0.15, t.y + H * (0.55 + R() * 0.6) + bs * 0.4, t.z + Math.sin(a) * rr + Math.sin(lean) * s * 0.15), q.setFromEuler(new THREE.Euler(R() * 0.8, R() * 6, R() * 0.5)), sc.set(bs, bs * (0.7 + R() * 0.4), bs));
-        blobs.setMatrixAt(k, m); c.set(base).offsetHSL((R() - 0.5) * 0.03, (R() - 0.5) * 0.08, (R() - 0.5) * 0.07); blobs.setColorAt(k, c); k++;
+        blobs.setMatrixAt(k, m); c.set(base).offsetHSL((R() - 0.5) * 0.03, (R() - 0.5) * 0.08, (R() - 0.5) * 0.07 + (LEAF ? 0.03 : 0)); blobs.setColorAt(k, c); k++;
       }
       continue;
     }
@@ -1391,7 +1394,7 @@ function holeBox(h) { // the area the hole is played over (paint texture, near f
   return { x0: Math.min(...xs) - 150, x1: Math.max(...xs) + 150, z0: Math.min(...zs) - 140, z1: Math.max(...zs) + 120 };
 }
 function buildHole(h) {
-  if (holeGroup) { scene.remove(holeGroup); holeGroup.traverse(o => { if (o.geometry && o.geometry !== coneGeo && o.geometry !== blobGeo && o.geometry !== clumpGeo && o.geometry !== trunkGeo && o.geometry !== poleGeo && !o.geometry.userData.keep) o.geometry.dispose(); }); }
+  if (holeGroup) { scene.remove(holeGroup); holeGroup.traverse(o => { if (o.geometry && o.geometry !== coneGeo && o.geometry !== blobGeo && o.geometry !== clumpGeo && !(LAYERS && o.geometry === ML.leafy().geo) && o.geometry !== trunkGeo && o.geometry !== poleGeo && !o.geometry.userData.keep) o.geometry.dispose(); }); }
   if (surfU.uSurf.value) { surfU.uSurf.value.dispose(); surfU.uSurf.value = null; }
   HOLE = h; holeGroup = new THREE.Group(); scene.add(holeGroup);
   // today's pin: one of the green's pin positions, picked per round
@@ -1425,7 +1428,7 @@ function buildHole(h) {
   const segDist = (x, z) => { const ab = b.clone().sub(a), t = THREE.MathUtils.clamp(new THREE.Vector2(x, z).sub(a).dot(ab) / ab.lengthSq(), 0, 1); return new THREE.Vector2(x, z).distanceTo(a.clone().addScaledVector(ab, t)); };
   if (MESA) {
     if (!CAVE && !FIELD) { const decos = MW.decoMesas(h, T, h.pinPos, coarse);
-      for (const I of LAYERS ? decos.concat(ML.layerIslands(h, T, decos)) : decos) buildIsland(I, { seg: Math.max(40, Math.min(90, Math.round(I.rx * 0.6))), side: 10 }, holeGroup, trees); }
+      for (const I of LAYERS ? decos.concat(ML.layerIslands(h, T, decos)) : decos) buildIsland(I, { seg: LAYERS ? Math.max(56, Math.min(150, Math.round(I.rx * 1.1))) : Math.max(40, Math.min(90, Math.round(I.rx * 0.6))), side: 10 }, holeGroup, trees); }
     if (!FIELD) MW.buildFloor(T, box, islandMat, coarse, holeGroup, true, { gorgeEdge: CAVE });
     MW.buildPlayfield(GROVE ? GW.drawTerrain(T, h) : T, box, playMat, coarse, holeGroup, { steepFine: CAVE || FIELD, snapEdges: CAVE || FIELD, levels: LEVELS, keepSteep: FIELD, ...(BAY ? { steepStep: 2, deep: (Number.isFinite(h.sea) ? h.sea : 0) - 1.5 } : {}) });   // the Stair's decks are grown wood: the playfield draws the floor under them
     MW.buildWater(T, holeGroup);
