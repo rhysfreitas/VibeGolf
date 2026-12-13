@@ -69,7 +69,7 @@ export function withBays(hole) {
     for (let pass = 0; pass < 1; pass++) { const o = new Float32Array(N); for (let j = 0; j < N; j++) o[j] = (off[(j + N - 1) % N] + off[j] * 2 + off[(j + 1) % N]) / 4; off = o; }
     // ledges: in some bays of a tall wall the bay doesn't run to the ground; a bench of rock part-way up fills it,
     // its front on the wall's old line (never nearer the play), the wall above standing back from it
-    const H = I.top - (hole.floor ? fy : I.top - I.depth);
+    const H = hole.floor && hole.floor.solid !== false ? Math.min(I.depth, I.top - fy) : I.depth;
     if (opt.ledges !== 0 && rock && H >= 22) for (let j = 1; j < N; j += 2) {
       if (!(off[j] < -Ain * 0.45 && off[j] <= off[(j + N - 3) % N] && off[j] <= off[(j + 3) % N])) continue;
       const R = rng(Math.round(Math.abs(pts[j][0] * 3 + pts[j][1] * 11)) + n * 7); if (R() > (opt.ledgeShare ?? 0.6)) continue;

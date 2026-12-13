@@ -64,7 +64,7 @@ const L9 = [[0, 0], [-4, -220], [30, -340], [-6, -462]];
 
 const RAW = [
   {
-    name: 'Rimrock', par: 4, heading: 4,
+    name: 'Rimrock', par: 4, heading: 4, bays: true,
     yards: { canyon: 395, mesa: 355, sage: 310, lizard: 240 },
     blurb: 'A Cape along the rim: the hole bends right around a notch of canyon to a green out on a promontory. Bite off the corner for a short approach over the notch, or play safe left and come in longer. The fairway steps down a low ledge toward the edge, a house-sized boulder sits off the left of the landing area, and a miss right drops forty metres to the canyon floor.',
     line: L1, pin: [52, -352],
@@ -107,7 +107,7 @@ const RAW = [
     glyph: 'spiral',
   },
   {
-    name: 'The Chute', par: 4, heading: 82,
+    name: 'The Chute', par: 4, heading: 82, bays: { seed: 2 },
     yards: { canyon: 410, mesa: 370, sage: 320, lizard: 260 },
     blurb: 'Out through a slot in the rim, 27 m between rock, and down a sandstone ramp into a box canyon that opens up at the fork. A grove of cottonwoods splits the landing area: left of it, a wide plateau a few metres up with rock spilling down its face; right, the lower fairway, 60 to 70 m wide, with a speed slot. A dry wash crosses short of the green where the canyon walls are cut back. The green falls from a rockfall on the left toward a pot bunker on the right.',
     line: L2, pin: [1, -374],
@@ -156,7 +156,7 @@ const RAW = [
     glyph: 'snake',
   },
   {
-    name: 'Kestrel', par: 3, heading: 192,
+    name: 'Kestrel', par: 3, heading: 192, bays: true,
     yards: { canyon: 265, mesa: 190, sage: 160, lizard: 120 },
     blurb: 'The big drop, to a big Redan angled away from you, with wide short-grass runoffs around it. The wash snakes in to the front left of the green and plays like a greenside bunker; a big bunker sits back right. Short of the wash is a fairway to bail out to. Every tee sits right at the lip of its ledge, so you see the whole shot below you. On the mesa behind, a great arch.',
     pin: P3,
@@ -185,7 +185,7 @@ const RAW = [
     glyph: 'bird',
   },
   {
-    name: "Needle's Eye", par: 4, heading: 250,
+    name: "Needle's Eye", par: 4, heading: 250, bays: true,
     yards: { canyon: 370, mesa: 335, sage: 290, lizard: 235 },
     blurb: 'Through a long arch slung diagonally across the fairway about 170 yards out, then the fairway turns left around a bunker group and climbs 8 m to a two-tier green up on a bench of the mesa, with short grass falling away round it. From the right side you can see the back tier and attack it; from the left you can\'t.',
     line: L4, pin: [-57.2, -322.9],
@@ -290,7 +290,7 @@ const RAW = [
     glyph: 'train',
   },
   {
-    name: 'Hoodoos', par: 4, heading: 10,
+    name: 'Hoodoos', par: 4, heading: 10, bays: true,
     yards: { canyon: 320, mesa: 295, sage: 260, lizard: 205 },
     blurb: 'A drivable par four with nothing in between: a table rock the size of a house blocks the straight line, with a few small spires to its right. Go for the receiving fairway in front of the green, around or over the rock, or lay up on the raised fairway plateau to the left, with a huge bunker below its left edge. Miss either and you are in the native desert. The two forward tees sit on a ramp that climbs from the mesa top to the plateau, so it is easy to reach, and the plateau tilts gently toward the hole.',
     line: L7, pin: [18, -312], corridor: 0, // no rough down the middle: miss the targets and you are in the native
@@ -326,7 +326,7 @@ const RAW = [
     glyph: 'spirals',
   },
   {
-    name: 'Dry Wash', par: 4, heading: 168,
+    name: 'Dry Wash', par: 4, heading: 168, bays: true,
     yards: { canyon: 475, mesa: 420, sage: 370, lizard: 225 },
     blurb: 'Off a ledge 12 m up the canyon wall, beside a waterfall that pours off the left wall and becomes a burn on the canyon floor below. It swings right across the front of the landing area, back left across the second shot, then cuts across the front of the green and into the right wall. The green is an Eden, back to front, with a bunker right.',
     line: L8, pin: [22, -412],
@@ -358,7 +358,7 @@ const RAW = [
     glyph: 'lizard',
   },
   {
-    name: 'The Climb', par: 5, heading: 262,
+    name: 'The Climb', par: 5, heading: 262, bays: true,
     yards: { canyon: 598, mesa: 515, sage: 400, lizard: 325 },
     blurb: 'The walk home: three tiers stepping back up to the top, each shot up a level: two steps of 14 m with level ground between. The fairway climbs each step up a steep bank in a gully eroded into the tier\'s wall. The last rise hides the green, so the third is blind, and the plateau green has a false front: come up short and it rolls back down the gully. The junior tee sits on its own ledge just below the middle tier. The clubhouse and a window arch wait on the summit.',
     line: L9, pin: [-6, -468],

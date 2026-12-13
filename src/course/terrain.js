@@ -391,6 +391,7 @@ export function createTerrain(hole) {
     if (I && I.kind === 'green') { const d = Math.hypot(x - I.green.x, z - I.green.z); return d < I.green.r ? 'green' : d < I.green.r + 2 ? 'fairway' : 'rough'; }
     if (I && I.green) { const d = Math.hypot(x - I.green.x, z - I.green.z); if (d < I.green.r) return 'green'; if (d < I.green.r + 2.5) return 'fairway'; }
     if (onFloor && washD(x, z) < 0) return 'waste'; // a dry wash: desert waste
+    if (I && I.ledge && !(fairways.length && fairwayD(x, z) < 0)) return 'desert';   // a bench part-way up a wall is bare rock, never rough
     if (fairways.length) { const d = fairwayD(x, z); if (d < 0) return 'fairway'; if (hole.line && d < 2.2) return 'firstcut'; if (hole.line && d < roughAt(x, z)) return 'rough'; }
     if (cave && cave.wallDepth(x, z) < 9) return 'desert';  // broken rock at a cave wall's foot: a bad lie
     if (onFloor && !floorPlays) return 'desert';
