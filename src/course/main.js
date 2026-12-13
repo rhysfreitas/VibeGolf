@@ -68,9 +68,11 @@ const FIELD = CITY || ICE || EMBER || VALLEY || RING || KINGDOM || LINKS || GROV
 const MESA = COURSE.theme === 'mesa' || CAVE || FIELD;
 const DESERT = MESA && !FIELD; // the red-rock colours (fog, the ground shader's native earth)
 const REDROCK = DESERT && !CAVE; // Red Mesa itself: its art (junipers, talus, ragged far mesas)
+const LAYERS = REDROCK && (!!window.__layers || new URLSearchParams(location.search).get('layers') === '1');   // a trial: layered rock and distance on Red Mesa
 // a sky course drawn from shaped ground (features, a painted surface), like Red Mesa's playfield
 const SHAPED = !MESA && !!COURSE.shaped;
 const MW = MESA || SHAPED ? await import('./mesa-world.js') : null;
+const ML = LAYERS ? await import('./mesa-layers.js') : null;
 const CW = CAVE ? await import('./cave-world.js') : null;
 const CTW = CITY ? await import('./city-world.js') : null;
 const IW = ICE ? await import('./ice-world.js') : null;
@@ -1422,7 +1424,8 @@ function buildHole(h) {
   const a = new THREE.Vector2(h.tee[0], h.tee[1]), b = new THREE.Vector2(h.pinPos.x, h.pinPos.z);
   const segDist = (x, z) => { const ab = b.clone().sub(a), t = THREE.MathUtils.clamp(new THREE.Vector2(x, z).sub(a).dot(ab) / ab.lengthSq(), 0, 1); return new THREE.Vector2(x, z).distanceTo(a.clone().addScaledVector(ab, t)); };
   if (MESA) {
-    if (!CAVE && !FIELD) for (const I of MW.decoMesas(h, T, h.pinPos, coarse)) buildIsland(I, { seg: Math.max(40, Math.min(90, Math.round(I.rx * 0.6))), side: 10 }, holeGroup, trees);
+    if (!CAVE && !FIELD) { const decos = MW.decoMesas(h, T, h.pinPos, coarse);
+      for (const I of LAYERS ? decos.concat(ML.layerIslands(h, T, decos)) : decos) buildIsland(I, { seg: Math.max(40, Math.min(90, Math.round(I.rx * 0.6))), side: 10 }, holeGroup, trees); }
     if (!FIELD) MW.buildFloor(T, box, islandMat, coarse, holeGroup, true, { gorgeEdge: CAVE });
     MW.buildPlayfield(GROVE ? GW.drawTerrain(T, h) : T, box, playMat, coarse, holeGroup, { steepFine: CAVE || FIELD, snapEdges: CAVE || FIELD, levels: LEVELS, keepSteep: FIELD, ...(BAY ? { steepStep: 2, deep: (Number.isFinite(h.sea) ? h.sea : 0) - 1.5 } : {}) });   // the Stair's decks are grown wood: the playfield draws the floor under them
     MW.buildWater(T, holeGroup);
@@ -1442,6 +1445,7 @@ function buildHole(h) {
     else if (CITY) { mesaCtx = CTW.buildCity(h, T, box, COURSE.city, HOLES.indexOf(h), { group: holeGroup, coarse, groundMat: playMat, sunDir, beams: cond.weather !== 'overcast' && cond.time !== 'night' }); trees.push(...mesaCtx.trees); }
     else {
       MW.talus(talusPts, coarse, holeGroup); talusPts = null;
+      if (LAYERS) ML.buildLayers(h, T, { group: holeGroup, trees, coarse });   // the layering trial (mesa-layers.js)
       MW.scatterShrubs(T, box, coarse, holeGroup, { red: true });
       trees.push(...MW.cottonwoodSpots(T, h));
       mesaCtx = MW.buildProps(h, T, h.tees ? Object.values(h.tees)[0] : h.tee, islandMat, holeGroup, { life: true });

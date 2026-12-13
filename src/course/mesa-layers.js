@@ -1,0 +1,135 @@
+// Red Mesa, a trial (13 December 2026; Rhys: the holes "lack depth, variety and visual appeal", against the
+// Shooting Gallery's layered rock). Off unless the page has ?layers=1 or window.__layers. Scenery only in the
+// trial: nothing here is in the terrain, so the hole plays as before.
+//   layerIslands: benches under and tiers over the far mesas, and buttes at several depths beyond the green,
+//                 as ragged islands the course's own renderer draws in its sandstone
+//   buildLayers:  stacked stone (stepped buttresses down the rims, blocks round the outcrops, ledges beside
+//                 the hole, clusters by the tee), junipers beside them, and two far ridgelines in the haze
+import { prepIsland, edgeRadius } from './terrain.js';
+import { rng, fbm } from './noise.js';
+
+const THREE = window.THREE;
+
+export function layerIslands(h, T, decos) {
+  const fy = T.floor ? T.floor.y : -60, out = [], R = rng(h.par * 53 + Math.round(h.heading) * 7 + 3);
+  const tee = Object.values(h.tees)[0], pin = h.pin, dx = pin[0] - tee[0], dz = pin[1] - tee[1], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L;
+  const add = (o, seed) => out.push(prepIsland({ kind: 'rock', relief: 2, ragged: true, seed, ...o, depth: o.top - fy }));
+  decos.forEach((D, i) => {
+    const H = D.top - fy, far = Math.hypot(D.x - tee[0], D.z - tee[1]);
+    if (far > 2200) return;
+    // a bench of fallen rock and a lower shelf under each mesa, so its wall comes down in steps
+    add({ x: D.x + (R() - 0.5) * D.rx * 0.2, z: D.z + (R() - 0.5) * D.rz * 0.2, rx: D.rx * (1.22 + R() * 0.2), rz: D.rz * (1.22 + R() * 0.2), rot: D.rot + (R() - 0.5) * 0.3, p: Math.max(2, D.p - 0.4), top: fy + H * (0.36 + R() * 0.14) }, 900 + i * 3);
+    add({ x: D.x + (R() - 0.5) * D.rx * 0.4, z: D.z + (R() - 0.5) * D.rz * 0.4, rx: D.rx * (1.5 + R() * 0.3), rz: D.rz * (1.5 + R() * 0.3), rot: D.rot + (R() - 0.5) * 0.6, p: 2, top: fy + H * (0.12 + R() * 0.08) }, 901 + i * 3);
+    // and on the bigger ones a second storey set back from the rim
+    if (D.rx > 70 && R() < 0.6) add({ x: D.x + (R() - 0.5) * D.rx * 0.7, z: D.z + (R() - 0.5) * D.rz * 0.7, rx: D.rx * (0.3 + R() * 0.2), rz: D.rz * (0.3 + R() * 0.25), rot: R() * 3, p: 2.6, top: D.top + H * (0.25 + R() * 0.3) }, 902 + i * 3);
+  });
+  // buttes and spires at several depths beyond the green, either side of the line you look down
+  for (let i = 0, n = 0; i < 200 && n < 9; i++) {
+    const d = L + 180 + Math.pow(R(), 0.8) * 1500, side = (R() - 0.5) * 2, lat = side * (90 + d * 0.42);
+    const x = tee[0] + ux * d - uz * lat, z = tee[1] + uz * d + ux * lat;
+    if (h.islands.some(I => Math.hypot(I.x - x, I.z - z) < Math.max(I.rx, I.rz) + 90)) continue;
+    const r = 22 + R() * 46 + d * 0.012, H = 85 + R() * 150 + d * 0.03, rot = R() * 3;
+    add({ x, z, rx: r * 2.3, rz: r * 2.1, rot, p: 2, top: fy + H * 0.2 }, 1200 + n * 5);
+    add({ x: x + (R() - 0.5) * r * 0.5, z: z + (R() - 0.5) * r * 0.5, rx: r * 1.5, rz: r * 1.35, rot, p: 2.2, top: fy + H * 0.42 }, 1201 + n * 5);
+    add({ x, z, rx: r, rz: r * (0.6 + R() * 0.5), rot, p: 2.8, top: fy + H }, 1202 + n * 5);
+    if (R() < 0.6) { const a = R() * 6.28, q = r * (1.6 + R()); add({ x: x + Math.cos(a) * q, z: z + Math.sin(a) * q, rx: 7 + R() * 9, rz: 7 + R() * 8, rot: R() * 3, p: 2.6, top: fy + H * (0.7 + R() * 0.35) }, 1203 + n * 5); }
+    n++;
+  }
+  return out;
+}
+
+/* ---------- stacked stone: closed, rounded, banded like the walls ---------- */
+const BANDS = [0x9a4326, 0xab5230, 0x853823, 0xb9683f, 0x94412a, 0xc98e66, 0x7a3220, 0xa34a2c];
+function stoneMaker() {
+  const pos = [], col = [], idx = [], c = new THREE.Color(), c2 = new THREE.Color();
+  const RINGS = [[0, 0.84], [0.08, 0.97], [0.24, 1], [0.4, 0.965], [0.56, 1], [0.72, 0.97], [0.88, 0.985], [1, 0.87]];
+  function stone(cx, y0, cz, r, hgt, seed, { m = 12, flat = 1 } = {}) {
+    const R = rng(seed * 7919 + 17), a = R() * 6.28, b = R() * 6.28, d = R() * 6.28, el = 1 + R() * 0.45, rot = R() * 3.14, cr = Math.cos(rot), sr = Math.sin(rot);
+    const base = pos.length / 3, tint = (R() - 0.5) * 0.07;
+    for (const [t, k] of RINGS) for (let j = 0; j < m; j++) {
+      const th = j / m * 6.2832, rr = r * k * (1 + 0.17 * Math.sin(th * 2 + a) + 0.1 * Math.sin(th * 3 + b) + 0.06 * Math.sin(th * 5 + d));
+      const u = Math.cos(th) * rr * el, v = Math.sin(th) * rr * flat, x = cx + u * cr - v * sr, z = cz + u * sr + v * cr, y = y0 + hgt * t;
+      pos.push(x, y, z);
+      const band = Math.floor(y / 0.9 + fbm(x * 0.05, z * 0.05) * 3);
+      c.set(BANDS[((band * 37 + 11) % BANDS.length + BANDS.length) % BANDS.length]).offsetHSL(0, 0, tint + (t > 0.95 ? 0.05 : t < 0.05 ? -0.08 : 0));
+      col.push(c.r, c.g, c.b);
+    }
+    const nr = RINGS.length;
+    for (let q = 0; q < nr - 1; q++) for (let j = 0; j < m; j++) { const A = base + q * m + j, B = base + q * m + (j + 1) % m, C = A + m, D = B + m; idx.push(A, C, B, B, C, D); }
+    const top = pos.length / 3; pos.push(cx, y0 + hgt * 1.02, cz); c2.set(0xa8683f).offsetHSL(0, 0, tint); col.push(c2.r, c2.g, c2.b);
+    for (let j = 0; j < m; j++) idx.push(base + (nr - 1) * m + j, top, base + (nr - 1) * m + (j + 1) % m);
+  }
+  function mesh(coarse) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const mm = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94 }));
+    mm.castShadow = !coarse; mm.receiveShadow = true; mm.name = 'layers-stone'; return mm;
+  }
+  return { stone, mesh, count: () => idx.length / 3 };
+}
+
+export function buildLayers(h, T, { group, trees, coarse }) {
+  const S = stoneMaker(), R = rng(h.par * 211 + 9), fy = T.floor ? T.floor.y : -60;
+  const tees = Object.values(h.tees), tee = tees[0], pin = h.pin, line = h.line || [tee, pin];
+  const open = (x, z, off = 12) => { const s = T.surfaceAt(x, z); return (s === 'desert' || s === 'rough') && T.fairwayD(x, z) > off && !tees.some(t => Math.hypot(t[0] - x, t[1] - z) < 7) && Math.hypot(pin[0] - x, pin[1] - z) > 26; };
+  const low = (x, z) => T.groundAt(x, z) ?? (T.inGorge?.(x, z) ? null : T.floorShape ? T.floorShape(x, z) : fy);
+  let seed = 1;
+  const juniper = (x, z) => { const y = T.groundAt(x, z); if (y !== null && open(x, z, 14)) trees.push({ x, y, z, s: 0.8 + R() * 0.8, type: R() < 0.7 ? 'juniper' : 'pinyon', r: R() }); };
+  // a stack: stones piled from the ground up to a height, each a little smaller and off-centre
+  const stack = (x, z, y0, top, r) => { let y = y0 - 0.6, rr = r, cx = x, cz = z;
+    for (let k = 0; k < 12 && y < top - 0.3; k++) { const hh = Math.max(0.5, Math.min(top - y, rr * (0.45 + R() * 0.35))); S.stone(cx, y, cz, rr, hh, seed++); y += Math.max(0.4, hh * 0.93); rr *= 0.86 + R() * 0.1; cx += (R() - 0.5) * rr * 0.3; cz += (R() - 0.5) * rr * 0.3; } };
+
+  // 1. rims: buttresses that step down from the lip to the canyon floor
+  for (const I of T.ISL) {
+    if (I.kind !== 'mesa' && I.kind !== 'rock') continue;
+    const per = Math.PI * (I.rx + I.rz), n = Math.max(6, Math.round(per / (coarse ? 34 : 26)));
+    for (let j = 0; j < n; j++) {
+      const th = (j + R() * 0.6) / n * 6.2832, e = edgeRadius(I, th), ox = e.x - I.x, oz = e.z - I.z, ol = Math.hypot(ox, oz) || 1, nx = ox / ol, nz = oz / ol;
+      const rim = T.groundAt(e.x - nx * 1.5, e.z - nz * 1.5); if (rim === null) continue;
+      const g1 = low(e.x + nx * 9, e.z + nz * 9); if (g1 === null || rim - g1 < 7) continue;
+      if (I.kind === 'rock' && !open(e.x + nx * 6, e.z + nz * 6, 8)) continue;
+      const H = rim - g1, k = I.kind === 'rock' ? 0.55 : 1;
+      [[3.5, 0.7, 7], [9.5, 0.44, 8.5], [16.5, 0.2, 10]].forEach(([d, f, r], q) => {
+        const x = e.x + nx * d * k + (R() - 0.5) * 4, z = e.z + nz * d * k + (R() - 0.5) * 4, g = low(x, z);
+        if (g === null || (I.kind === 'rock' && !open(x, z, 6)) || R() < 0.12 * q) return;
+        stack(x, z, g, g1 + H * (f + (R() - 0.5) * 0.14), r * k * (0.75 + R() * 0.5));
+      });
+    }
+  }
+  // 2. ledges beside the hole: low slabs of slickrock on native ground and rough, a juniper by some
+  let len = 0; for (let i = 1; i < line.length; i++) len += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
+  const at = s => { let acc = 0; for (let i = 1; i < line.length; i++) { const l = Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]); if (s <= acc + l || i === line.length - 1) { const t = (s - acc) / l; return { x: line[i - 1][0] + (line[i][0] - line[i - 1][0]) * t, z: line[i - 1][1] + (line[i][1] - line[i - 1][1]) * t, ux: (line[i][0] - line[i - 1][0]) / l, uz: (line[i][1] - line[i - 1][1]) / l }; } acc += l; } };
+  for (let s = 24, side = 1; s < len + 40; s += 17 + R() * 14, side = -side) {
+    const P = at(Math.min(s, len));
+    for (let lat = 22 + R() * 10; lat < 95; lat += 6) {
+      const x = P.x - P.uz * lat * side + P.ux * (s - Math.min(s, len)), z = P.z + P.ux * lat * side + P.uz * (s - Math.min(s, len)), g = T.groundAt(x, z);
+      if (g === null) break; if (!open(x, z, 13)) continue;
+      const big = R() < 0.3, r = big ? 5 + R() * 4 : 2.6 + R() * 3, n = 2 + Math.floor(R() * 3);
+      for (let q = 0; q < n; q++) { const a = R() * 6.28, d = q ? r * (0.5 + R() * 0.9) : 0, sx = x + Math.cos(a) * d, sz = z + Math.sin(a) * d, sg = T.groundAt(sx, sz);
+        if (sg === null || !open(sx, sz, 11)) continue;
+        const rr = r * (q ? 0.45 + R() * 0.4 : 1); stack(sx, sz, sg, sg + rr * (big && !q ? 0.75 + R() * 0.6 : 0.28 + R() * 0.3), rr); }
+      if (R() < 0.7) juniper(x + (R() - 0.5) * r * 3, z + (R() - 0.5) * r * 3);
+      break;
+    }
+  }
+  // 3. by the back tee: rock and a juniper either side, close enough to frame the view
+  const P0 = at(0);
+  [[10, -10, 1.8, 2.0], [17, -15, 2.8, 3.6], [26, -18, 2.0, 1.3], [11, 11, 2.0, 1.5], [21, 16, 3.0, 2.8], [33, 22, 2.4, 4.4]].forEach(([f, l, r, top]) => {
+    const x = tee[0] + P0.ux * f - P0.uz * l, z = tee[1] + P0.uz * f + P0.ux * l, g = T.groundAt(x, z);
+    if (g === null || !open(x, z, 6)) return;
+    stack(x, z, g, g + top, r); S.stone(x + r * 0.9, g - 0.4, z + r * 0.5, r * 0.55, r * 0.5, seed++); S.stone(x - r * 0.8, g - 0.3, z - r * 0.7, r * 0.4, r * 0.35, seed++);
+    juniper(x - P0.uz * Math.sign(l) * (r + 2.5), z + P0.ux * Math.sign(l) * (r + 2.5));
+  });
+  if (S.count()) group.add(S.mesh(coarse));
+
+  // 4. two ridgelines far out in the haze, stepped like mesas, so the horizon is never a ruled line
+  [[5200, 150, 0.6, 0x8a4c3c], [7400, 260, 0.78, 0x7c5a58]].forEach(([rad, hh, haze, colr], k) => {
+    const N = 220, p = [], ix = [], c = new THREE.Color(colr).lerp(new THREE.Color(0xe2b58e), haze);
+    for (let j = 0; j <= N; j++) { const th = j / N * 6.2832, q = fbm(th * 9 + k * 31, 0.3 + k), step = Math.floor(q * 6) / 6, y = fy + hh * (0.25 + step * 1.1 + (fbm(th * 60, k) - 0.5) * 0.06);
+      const x = tee[0] + Math.cos(th) * rad, z = tee[1] + Math.sin(th) * rad; p.push(x, fy - 80, z, x, y, z); }
+    for (let j = 0; j < N; j++) { const a = j * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c, fog: false, side: THREE.DoubleSide })); m.name = 'layers-ridge'; group.add(m);
+  });
+  return { stones: seed - 1, tris: S.count() };
+}
