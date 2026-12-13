@@ -10,12 +10,14 @@ export function planStones(h, T) {
   const stones = [], stacks = [], junipers = [], S = { stone: (x, y, z, r, hh, seed) => stones.push([x, y, z, r, hh, seed]) };
   const R = rng(h.par * 211 + 9), fy = T.floor ? T.floor.y : -60;
   const tees = Object.values(h.tees), tee = tees[0], pin = h.pin, line = h.line || [tee, pin];
-  const open = (x, z, off = 12) => { const s = T.surfaceAt(x, z); return (s === 'desert' || s === 'rough') && T.fairwayD(x, z) > off && !tees.some(t => Math.hypot(t[0] - x, t[1] - z) < 7) && Math.hypot(pin[0] - x, pin[1] - z) > 26; };
+  const flat = (x, z) => { const a = T.groundAt(x - 2.5, z), b = T.groundAt(x + 2.5, z), c = T.groundAt(x, z - 2.5), d = T.groundAt(x, z + 2.5); return a !== null && b !== null && c !== null && d !== null && Math.abs(a - b) < 1.6 && Math.abs(c - d) < 1.6; };   // never on a bank (the Trestle's notch walls)
+  const open = (x, z, off = 12) => { const s = T.surfaceAt(x, z); return (s === 'desert' || s === 'rough') && flat(x, z) && T.fairwayD(x, z) > off && !tees.some(t => Math.hypot(t[0] - x, t[1] - z) < 7) && Math.hypot(pin[0] - x, pin[1] - z) > 26; };
   const low = (x, z) => T.groundAt(x, z) ?? (T.inGorge?.(x, z) ? null : T.floorShape ? T.floorShape(x, z) : fy);
   let seed = 1;
   const juniper = (x, z) => { const y = T.groundAt(x, z); if (y !== null && open(x, z, 14)) junipers.push({ x, y, z, s: 0.8 + R() * 0.8, type: R() < 0.7 ? 'juniper' : 'pinyon', r: R() }); };
   // a stack: stones piled from the ground up to a height, each a little smaller and off-centre
-  const stack = (x, z, y0, top, r) => { let y = y0 - 0.6, rr = r, cx = x, cz = z; if (top - y0 > 0.7) stacks.push({ x, z, y: y0 - 0.5, r: r * 0.95, h: top - y0 + 0.5 });
+  const stack = (x, z, y0, top, r) => { let y = y0 - 0.6, rr = r, cx = x, cz = z;
+    for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const g = low(x + ax * r, z + az * r); if (g === null || Math.abs(g - y0) > Math.max(1.6, r * 0.35)) return; }   // its whole foot on ground: nothing hangs over a lip if (top - y0 > 0.7) stacks.push({ x, z, y: y0 - 0.5, r: r * 0.95, h: top - y0 + 0.5 });
     for (let k = 0; k < 8 && y < top - 0.3; k++) { const hh = Math.max(0.5, Math.min(top - y, rr * (0.45 + R() * 0.35))); S.stone(cx, y, cz, rr, hh, seed++); y += Math.max(0.4, hh * 0.93); rr *= 0.86 + R() * 0.1; cx += (R() - 0.5) * rr * 0.3; cz += (R() - 0.5) * rr * 0.3; } };
 
   // 1. rims: buttresses that step down from the lip to the canyon floor

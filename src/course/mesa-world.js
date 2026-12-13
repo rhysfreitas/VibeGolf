@@ -834,7 +834,12 @@ export function buildPlayfield(T, box, mat, coarse, group, { steepFine = false, 
       nrm.push(-gx / L, 1 / L, -gz / L);
     }
     // a cell across a cliff is dropped (Red Mesa's walls stand there); keepSteep (the city: no walls) draws it as a bank
-    const ok = (...k) => { let lo = Infinity, hi = -Infinity; for (const q of k) { const y = H[q]; if (y === null) return false; lo = Math.min(lo, y); hi = Math.max(hi, y); } return keepSteep || hi - lo < Math.max(2.5, step * 0.9); };
+    // with levels (Red Mesa) a steep cell is only dropped where it crosses from one island to another or to the floor:
+    // a bank inside one island has no wall to cover it (the Trestle's notch: its sides were left open, the rim floating)
+    let LVc = null; const lvOf = q => { if (!LVc) LVc = new Array(H.length); if (LVc[q] === undefined) LVc[q] = levelAt(T, tx + (q % (n + 1)) * step, tz + Math.floor(q / (n + 1)) * step); return LVc[q]; };
+    const ok = (...k) => { let lo = Infinity, hi = -Infinity; for (const q of k) { const y = H[q]; if (y === null) return false; lo = Math.min(lo, y); hi = Math.max(hi, y); }
+      if (keepSteep || hi - lo < Math.max(2.5, step * 0.9)) return true;
+      return levels && lvOf(k[0]) === lvOf(k[1]) && lvOf(k[1]) === lvOf(k[2]); };
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const a = j * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1;
       if (ok(a, b, c) && !(In && In[a] && In[b] && In[c])) idx.push(base + a, base + c, base + b);

@@ -170,7 +170,8 @@ export function leafy() {
 export function buildPlants(h, T, box, { group, coarse }) {
   const R = rng(h.par * 71 + 5), tees = Object.values(h.tees), line = h.line || [tees[0], h.pin];
   const dLine = (x, z) => { let d = 1e9; for (let i = 1; i < line.length; i++) { const [ax, az] = line[i - 1], [bx, bz] = line[i], ex = bx - ax, ez = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez))); d = Math.min(d, Math.hypot(x - ax - ex * t, z - az - ez * t)); } return d; };
-  const ok = (x, z, off) => { const s = T.surfaceAt(x, z); return (s === 'desert' || (s === 'rough' && T.fairwayD(x, z) > off)) && !tees.some(t => Math.hypot(t[0] - x, t[1] - z) < 5) && !T.features.greens.some(G => Math.hypot(x - G.x, z - G.z) < (G.reach || Math.max(G.rx, G.rz)) + G.apron + 6); };
+  const flat = (x, z) => { const a = T.groundAt(x - 1.5, z), b = T.groundAt(x + 1.5, z), c = T.groundAt(x, z - 1.5), d = T.groundAt(x, z + 1.5); return a !== null && b !== null && c !== null && d !== null && Math.abs(a - b) < 1.3 && Math.abs(c - d) < 1.3; };
+  const ok = (x, z, off) => { const s = T.surfaceAt(x, z); return flat(x, z) && (s === 'desert' || (s === 'rough' && T.fairwayD(x, z) > off)) && !tees.some(t => Math.hypot(t[0] - x, t[1] - z) < 5) && !T.features.greens.some(G => Math.hypot(x - G.x, z - G.z) < (G.reach || Math.max(G.rx, G.rz)) + G.apron + 6); };
   // grass: three crossed cards of blades
   const S = 128, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d');
   for (let i = 0; i < 150; i++) { const x0 = S / 2 + (R() - 0.5) * 26, lean = (R() - 0.5) * 1.5, hh = 50 + R() * 76, l = 170 + R() * 85;
