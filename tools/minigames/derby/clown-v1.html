@@ -1,0 +1,58 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#fff;overflow:hidden}</style></head><body>
+<script src="../../../vendor/three-r147/three.min.js"></script>
+<script>
+// Carnival Derby, Clown scene grey-box: four giant clown heads in a fairground booth. Metres; the ball at the origin, -z downrange; you in bay 2.
+const Q=new URLSearchParams(location.search), VIEW=Q.get('view')||'tee', W=innerWidth,H=innerHeight, YD=0.9144;
+const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setSize(W,H);R.setPixelRatio(1);R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.outputEncoding=THREE.sRGBEncoding;document.body.appendChild(R.domElement);
+const S=new THREE.Scene();S.background=new THREE.Color(0xdfeaf2);S.fog=new THREE.Fog(0xdfeaf2,300,1400);
+const L=(c,o={})=>new THREE.MeshLambertMaterial({color:c,...o}), B=c=>new THREE.MeshBasicMaterial({color:c});
+function add(g,m,x,y,z,cast=true){const o=new THREE.Mesh(g,typeof m==='number'?L(m):m);o.position.set(x,y,z);o.castShadow=cast;o.receiveShadow=true;S.add(o);return o;}
+const box=(w,h,d,c,x,y,z,cast=true)=>add(new THREE.BoxGeometry(w,h,d),c,x,y,z,cast);
+const sph=(r,c,x,y,z,sx=1,sy=1,sz=1)=>{const o=add(new THREE.SphereGeometry(r,32,22),c,x,y,z);o.scale.set(sx,sy,sz);return o;};
+const LANE=44, XS=[-LANE,0,LANE,2*LANE], COL=[0xc8372d,0x2f6fb5,0xe0a92a,0x3f8f55], X0=-LANE*1.5, X1=LANE*2.5, CX=LANE/2;
+const ZP=-100*YD, MY=16.8, MOUTH=[[22,15],[15,10],[10,6.6],[6.4,4.3]], PUFF=[5,8,3,10], GY=-6, RED=0xa8281f, CREAM=0xe9dfc4;
+// ground: the booth's plank floor between you and the clowns, the fairground beyond
+box(1600,2,1600,0x9bb886,CX,GY-1.2,-300,false);
+box(X1-X0+24,0.6,8-ZP+30,0xcdb892,CX,GY+0.1,(8+ZP-30)/2,false);
+for(const yd of [25,50,75]){box(X1-X0,0.1,0.8,0xf4f1e6,CX,GY+0.45,-yd*YD,false);}
+// your bay: the counter you hit from, 6 m over the floor, bay plates, posts with bulbs
+box(X1-X0+10,6,12,RED,CX,GY+3-0.05,4);
+XS.forEach((x,i)=>{box(LANE-3,0.1,9,0xdcd3ba,x,0,3.4,false);box(3,0.08,1.5,0x4c8a4f,x,0.06,0,false);box(3.4,0.1,3.4,COL[i],x-12,0.08,-0.2,false);});
+for(let i=0;i<=4;i++){const x=X0+i*LANE;box(1.2,1.1,10,i%4?CREAM:RED,x,0.55,3.4);add(new THREE.CylinderGeometry(0.5,0.5,5.2,12),CREAM,x,2.6,-2.6);add(new THREE.SphereGeometry(0.75,12,10),B(0xffe9a8),x,5.6,-2.6,false);}
+// the booth: a striped back wall behind the heads, side wings, a valance with bulbs across the top
+const WZ=ZP-22, WH=74;
+for(let i=0;i<22;i++){const w=(X1-X0+60)/22;box(w,WH,2,i%2?0xf1e9d6:0xc8483c,X0-30+w*(i+0.5),GY+WH/2,WZ,false);}
+for(const s of [-1,1]){const o=box(2,WH,-WZ+10,0xe7dcc4,s<0?X0-30:X1+30,GY+WH/2,(WZ+10)/2,false);for(let i=0;i<6;i++)box(2.2,WH,8,0xc8483c,s<0?X0-30:X1+30,GY+WH/2,WZ+10+i*20,false);}
+box(X1-X0+64,5,3,RED,CX,GY+WH-2.5,WZ+3,false);
+// shelf the heads sit on
+box(X1-X0+20,8,26,RED,CX,GY+4,ZP-9);
+function ell(w,h,c,x,y,z){const g=new THREE.CircleGeometry(1,48);const o=add(g,B(c),x,y,z,false);o.scale.set(w/2,h/2,1);return o;}
+XS.forEach((x,i)=>{const c=COL[i], cy=21, cz=ZP-9;
+  sph(1,0xf6f1e7,x,cy,cz,17,19,9);                                              // the face
+  for(const s of [-1,1]){sph(7,c,x+s*16,cy+9,cz-2,1,1.1,0.8);sph(5,c,x+s*18.5,cy+1,cz-2,1,1,0.8);    // hair
+    sph(1.5,0x222222,x+s*5.5,cy+10.5,cz+7.4,1,1.5,0.5); ell(5.4,5.4,0xe98a80,x+s*11,cy-1.5-(MOUTH[i][1]>9?-6:0),cz+8.05+(MOUTH[i][1]>9?-2.2:0)).visible=MOUTH[i][1]<=9;}
+  sph(2.6,0xd8352b,x,cy+6.2,cz+8.6);                                            // the nose
+  const [mw,mh]=MOUTH[i]; ell(mw+3.2,mh+3.2,0xc22a22,x,MY,ZP+0.05); ell(mw,mh,0x241413,x,MY,ZP+0.12); ell(mw*0.3,mh*0.3,0xf4c93b,x,MY,ZP+0.2).visible=false;
+  const hat=add(new THREE.ConeGeometry(6,12,24),c,x,cy+24,cz); sph(1.6,0xf6f1e7,x,cy+30.5,cz);
+  const ruff=add(new THREE.CylinderGeometry(13,19,5,28),c,x,cy-19.5,cz); 
+  // the balloon on its nozzle, and the hoop it pops at
+  const r=2.2+PUFF[i]*0.36, by=cy+32.5; sph(r,c,x,by+r,cz,1,1.08,1); add(new THREE.CylinderGeometry(0.5,0.5,2,10),0x444444,x,by-0.6,cz);
+  const hoop=add(new THREE.TorusGeometry(6.6,0.22,8,48),0x333333,x,by+6.6*1.08,cz,false);
+  // a gauge of 12 lamps up the right side of the head
+  for(let k=0;k<12;k++) add(new THREE.SphereGeometry(0.85,10,8),B(k<PUFF[i]?0xffd45a:0x6b6258),x+20.5,GY+12+k*3.1,ZP-1,false);
+});
+// your stream: a tracer up through the mouth of clown 2
+{const pts=[];const T=106*YD;for(let t=0.03;t<=1;t+=0.02){const z=-T*t;pts.push(new THREE.Vector3(0.4*t,0.05+ (MY+0.6)*(t/ (100/106)) * (1+0.9*(1-t/(100/106))) ,z));}
+ add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),80,0.07,6),B(0xffffff),0,0,0,false);}
+add(new THREE.SphereGeometry(0.06,12,8),0xffffff,0,0.06,0);
+// fairground past the booth's sides: a wheel and a tent, for the over-the-shoulder view
+{const wx=X1+150,wz=-260;const t=add(new THREE.TorusGeometry(55,1.2,8,48),0x8d98a6,wx,GY+62,wz,false);for(let k=0;k<8;k++){const s=box(110,0.8,0.8,0x8d98a6,wx,GY+62,wz,false);s.rotation.z=k*Math.PI/8;}
+ add(new THREE.ConeGeometry(60,40,10),0xd9c9a8,X0-170,GY+50,-240,false);add(new THREE.CylinderGeometry(60,60,30,10),0xc8483c,X0-170,GY+15,-240,false);}
+S.add(new THREE.HemisphereLight(0xffffff,0x9a9282,0.7));
+const sun=new THREE.DirectionalLight(0xfff2dc,0.62);sun.position.set(CX-120,260,160);sun.target.position.set(CX,10,-80);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);const sc=sun.shadow.camera;sc.left=-200;sc.right=200;sc.top=200;sc.bottom=-200;sc.near=20;sc.far=700;sun.shadow.bias=-0.0006;S.add(sun);S.add(sun.target);
+let cam;
+if(VIEW==='tee'){cam=new THREE.PerspectiveCamera(+(Q.get('fov')||52),W/H,0.3,4000);cam.position.set(0,1.6,5.2);cam.rotation.order='YXZ';cam.rotation.set(+(Q.get('pitch')||0.125),0,0);}
+else if(VIEW==='over'){cam=new THREE.PerspectiveCamera(46,W/H,1,5000);cam.position.set(-120,62,95);cam.lookAt(CX+6,20,-70);}
+else {cam=new THREE.OrthographicCamera(-75*W/H,75*W/H,62,-22,1,3000);cam.position.set(X0-400,20,-45);cam.lookAt(X0,20,-45);S.fog=null;}
+R.render(S,cam);window.__done=true;
+</script></body></html>

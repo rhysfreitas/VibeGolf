@@ -1,0 +1,124 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#fff;overflow:hidden}</style></head><body>
+<script src="../../../vendor/three-r147/three.min.js"></script>
+<script>
+// Carnival Derby, Clown scene grey-box 2: a big fairground water-gun booth at dusk. Metres; the ball at the origin, -z downrange; you in bay 2.
+const Q=new URLSearchParams(location.search), VIEW=Q.get('view')||'tee', W=innerWidth,H=innerHeight, YD=0.9144;
+const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setSize(W,H);R.setPixelRatio(1);R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.outputEncoding=THREE.sRGBEncoding;document.body.appendChild(R.domElement);
+const S=new THREE.Scene();S.fog=new THREE.Fog(0x232a4a,500,1800);
+const L=(c,o={})=>new THREE.MeshLambertMaterial({color:c,...o}), P=(c,sh=60,o={})=>new THREE.MeshPhongMaterial({color:c,shininess:sh,specular:0x555555,...o}), B=c=>new THREE.MeshBasicMaterial({color:c,toneMapped:false});
+function add(g,m,x,y,z,cast=true){const o=new THREE.Mesh(g,typeof m==='number'?L(m):m);o.position.set(x,y,z);o.castShadow=cast;o.receiveShadow=true;S.add(o);return o;}
+const box=(w,h,d,c,x,y,z,cast=true)=>add(new THREE.BoxGeometry(w,h,d),c,x,y,z,cast);
+const SG=new THREE.SphereGeometry(1,28,20);
+const sph=(r,c,x,y,z,sx=1,sy=1,sz=1,cast=true)=>{const o=add(SG,c,x,y,z,cast);o.scale.set(r*sx,r*sy,r*sz);return o;};
+function tex(w,h,draw){const cv=document.createElement('canvas');cv.width=w;cv.height=h;draw(cv.getContext('2d'),w,h);const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;return t;}
+function star(c,x,y,r,col){c.fillStyle=col;c.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*0.45:r;c.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr);}c.closePath();c.fill();}
+const LANE=44, XS=[-LANE,0,LANE,2*LANE], COL=[0xd23a2e,0x2f78c8,0xf0b429,0x3fa35c], CSS=['#d23a2e','#2f78c8','#f0b429','#3fa35c'], TINT=['#f6b9ae','#b5d3f2','#fbe3a0','#b9e2c3'], X0=-LANE*1.5, X1=LANE*2.5, CX=LANE/2;
+const ZP=-100*YD, MY=16.8, MOUTH=[[22,15],[15,10],[10,6.6],[6.4,4.3]], PUFF=[5,8,3,10], GY=-6, RED=0xb3261e, DRED=0x7d1712, CREAM=0xf3e8cf, GOLD=0xe9b94a;
+const BULBS=[]; const bulb=(x,y,z,s=1)=>BULBS.push([x,y,z,s]);
+// ---- the sky and the fairground beyond (seen over the shoulder) ----
+{const t=tex(16,512,(c,w,h)=>{const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#141a3a');g.addColorStop(0.55,'#3b3a6e');g.addColorStop(0.8,'#b0607a');g.addColorStop(0.93,'#f2a065');g.addColorStop(1,'#f6c98a');c.fillStyle=g;c.fillRect(0,0,w,h);});
+ const m=add(new THREE.SphereGeometry(2400,24,16,0,Math.PI*2,0,Math.PI/2),new THREE.MeshBasicMaterial({map:t,side:THREE.BackSide,fog:false,toneMapped:false}),CX,GY-40,-200,false);m.receiveShadow=false;}
+box(3000,2,3000,0x2c2a33,CX,GY-1.2,-300,false);
+// ---- the booth's floor: planks with a painted runner down each lane ----
+{const FW=X1-X0+60, FD=10-ZP+22; const t=tex(2048,1024,(c,w,h)=>{c.fillStyle='#8a5a36';c.fillRect(0,0,w,h);for(let i=0;i<64;i++){c.fillStyle=['#93613a','#855633','#9a6840','#7c4f2e'][i%4];c.fillRect(0,i*h/64,w,h/64-1.5);}
+   XS.forEach((x,i)=>{const px=(x-(X0-30))/FW*w, pw=20/FW*w;c.globalAlpha=0.78;c.fillStyle=CSS[i];c.fillRect(px-pw/2,0,pw,h);c.globalAlpha=1;c.fillStyle='#fbf3dc';c.fillRect(px-pw/2-5,0,5,h);c.fillRect(px+pw/2,0,5,h);for(let k=1;k<10;k++)star(c,px,k*h/10,pw*0.28,'#fbf3dc');});});
+ const g=new THREE.PlaneGeometry(FW,FD);g.rotateX(-Math.PI/2);add(g,new THREE.MeshPhongMaterial({map:t,shininess:25,specular:0x332211}),CX,GY+0.4,(10+ZP-22)/2,false);}
+// ---- the back wall: stripes, a sunburst behind each head, the marquee ----
+const WZ=ZP-22, WT=84, WX0=X0-30, WW=X1-X0+60;
+{const t=tex(2360,900,(c,w,h)=>{const px=x=>(x-WX0)*10, py=y=>(WT-y)*10;
+   for(let i=0;i<40;i++){c.fillStyle=i%2?'#f4e9d0':'#c63a2f';c.fillRect(i*w/40,0,w/40+1,h);}
+   const sh=c.createLinearGradient(0,py(60),0,py(GY));sh.addColorStop(0,'rgba(40,10,20,0)');sh.addColorStop(1,'rgba(40,10,20,0.35)');c.fillStyle=sh;c.fillRect(0,0,w,h);
+   XS.forEach((x,i)=>{const cx=px(x),cy=py(21),r=300;c.save();c.beginPath();c.arc(cx,cy,r,0,7);c.clip();for(let k=0;k<24;k++){c.fillStyle=k%2?TINT[i]:'#fdf6e3';c.beginPath();c.moveTo(cx,cy);c.arc(cx,cy,r+5,k*Math.PI/12,(k+1)*Math.PI/12);c.closePath();c.fill();}c.restore();c.lineWidth=16;c.strokeStyle='#e9b94a';c.beginPath();c.arc(cx,cy,r,0,7);c.stroke();c.lineWidth=5;c.strokeStyle='#7d1712';c.beginPath();c.arc(cx,cy,r+11,0,7);c.stroke();});
+   // marquee
+   const my0=py(82), my1=py(64);c.fillStyle='#7d1712';c.fillRect(0,0,w,my1+16);c.fillStyle='#a8211a';c.fillRect(30,my0,w-60,my1-my0);c.lineWidth=10;c.strokeStyle='#e9b94a';c.strokeRect(30,my0,w-60,my1-my0);
+   c.font='italic bold 138px Georgia';c.textAlign='center';c.textBaseline='middle';const tx=px(CX)-0, ty=(my0+my1)/2+4;c.fillStyle='#3d0906';c.fillText('C L O W N   S P L A S H',tx+7,ty+8);c.fillStyle='#ffe9a8';c.fillText('C L O W N   S P L A S H',tx,ty);
+   for(const sx of [px(X0-8),px(X1+8)]){star(c,sx,ty,62,'#ffe9a8');star(c,sx+(sx<w/2?-130:130),ty,36,'#f0b429');}
+   c.fillStyle='#7d1712';c.fillRect(0,py(3),w,h);});
+ const g=new THREE.PlaneGeometry(WW,WT-GY);add(g,new THREE.MeshLambertMaterial({map:t}),WX0+WW/2,(WT+GY)/2,WZ,false);
+ for(let x=WX0+6;x<=WX0+WW-6;x+=5){bulb(x,82.6,WZ+0.6,1.3);bulb(x,63.4,WZ+0.6,1.3);}
+ XS.forEach(x=>{for(let k=0;k<40;k++){const a=k/40*Math.PI*2;bulb(x+Math.cos(a)*30,21+Math.sin(a)*30,WZ+0.6,1.15);}});}
+// side wings with prize shelves
+const stripeT=tex(512,64,(c,w,h)=>{for(let i=0;i<8;i++){c.fillStyle=i%2?'#f4e9d0':'#c63a2f';c.fillRect(i*w/8,0,w/8,h);}});stripeT.wrapS=THREE.RepeatWrapping;stripeT.repeat.set(2.5,1);
+function plush(x,y,z,s,c,ry=0){const g=new THREE.Group();const m=L(c),w=L(0xf6ead2);const p=(r,xx,yy,zz,mm=m,sx=1,sy=1,sz=1)=>{const o=new THREE.Mesh(SG,mm);o.position.set(xx,yy,zz);o.scale.set(r*sx,r*sy,r*sz);o.castShadow=true;g.add(o);};
+  p(0.42,0,0.42,0,m,1,1.05,0.9);p(0.3,0,1.0,0.03);p(0.11,-0.24,1.27,0);p(0.11,0.24,1.27,0);p(0.13,0,0.93,0.26,w);p(0.2,0,0.4,0.3,w,1,1.1,0.5);p(0.14,-0.42,0.62,0.1,m,1,1.5,1);p(0.14,0.42,0.62,0.1,m,1,1.5,1);p(0.16,-0.22,0.06,0.2,m,1,1,1.4);p(0.16,0.22,0.06,0.2,m,1,1,1.4);
+  for(const sx of [-0.1,0.1]){const e=new THREE.Mesh(SG,L(0x1c1c1c));e.position.set(sx,1.07,0.27);e.scale.setScalar(0.035);g.add(e);}
+  g.scale.setScalar(s);g.position.set(x,y,z);g.rotation.y=ry;S.add(g);return g;}
+const PC=[0xd23a2e,0x2f78c8,0xf0b429,0x3fa35c,0xd86aa8,0x8a5bd0,0xf08a3c,0x47b9c6];
+for(const s of [-1,1]){const x=s<0?WX0:WX0+WW, D=-WZ+12;const g=new THREE.PlaneGeometry(D,WT-GY);const o=add(g,new THREE.MeshLambertMaterial({map:stripeT,side:THREE.DoubleSide}),x,(WT+GY)/2,(WZ+12)/2,false);o.rotation.y=s<0?Math.PI/2:-Math.PI/2;
+  for(let r=0;r<4;r++){const y=4+r*17;box(12,1,D-16,0x6b4027,x-s*6,y,(WZ+12)/2);for(let k=0;k<9;k++){const z=WZ+14+k*(D-30)/8;plush(x-s*7,y+0.5,z,9+((k*7+r*3)%4),PC[(k+r*3)%8],s<0?Math.PI/2:-Math.PI/2);}
+    for(let z=WZ+8;z<6;z+=5)bulb(x-s*12.3,y-0.2,z,1);}}
+// ---- the shelf the clowns sit on ----
+{const SW=X1-X0+44;const t=tex(2048,128,(c,w,h)=>{c.fillStyle='#a8211a';c.fillRect(0,0,w,h);for(let i=0;i<34;i++){const x=(i+0.5)*w/34;c.fillStyle=i%2?'#ffe9a8':'#f0b429';c.beginPath();c.moveTo(x,18);c.lineTo(x+22,h/2);c.lineTo(x,h-18);c.lineTo(x-22,h/2);c.closePath();c.fill();}c.fillStyle='#7d1712';c.fillRect(0,0,w,8);c.fillRect(0,h-8,w,8);});
+ box(SW,8,30,new THREE.MeshLambertMaterial({map:t}),CX,GY+4,ZP-11);box(SW+2,0.8,31,GOLD,CX,GY+8.2,ZP-11);
+ for(let x=CX-SW/2+3;x<=CX+SW/2-3;x+=4)bulb(x,GY+8.9,ZP+4.3,1.1);
+ for(let k=0;k<34;k++){const x=CX-SW/2+(k+0.5)*SW/34;const o=add(new THREE.ConeGeometry(3.6,5,3),k%2?CREAM:COL[k%4],x,GY-0.2+2.2,ZP+4.6,false);o.rotation.z=Math.PI;o.scale.z=0.15;}}
+// ---- the clowns ----
+function disc(w,h,m,x,y,z){const o=add(new THREE.CircleGeometry(1,56),m,x,y,z,false);o.scale.set(w/2,h/2,1);return o;}
+XS.forEach((x,i)=>{const c=COL[i], cy=21, cz=ZP-9, F=P(0xfbf5ea,35), [mw,mh]=MOUTH[i], big=mh>9;
+  sph(1,F,x,cy,cz,17,19,9);
+  for(const s of [-1,1]){                                                        // hair in curls, ears, eyes
+    for(const [dx,dy,r] of [[15.5,11,6.2],[19,5,5.6],[20,-2,5],[17.5,-8,4.4],[12,16,4.6]]) sph(r,P(c,20),x+s*dx,cy+dy,cz-2.5,1,1,0.8);
+    const ey=cy+11.2, ex=x+s*5.6;
+    const dm=add(new THREE.ConeGeometry(2.6,7.5,4),P([0x2f78c8,0xd23a2e,0x3fa35c,0x8a5bd0][i],30),ex,ey+0.2,cz+6.6,false);dm.scale.set(1.5,1.5,0.12);
+    sph(2.7,P(0xffffff,80),ex,ey,cz+7.0,1,1.25,0.45);sph(1.45,P(0x151515,120),ex+s*0.2,ey-0.2,cz+8.15,1,1.2,0.4);sph(0.42,B(0xffffff),ex-0.5,ey+0.75,cz+8.75,1,1,0.3,false);
+    const br=add(new THREE.TorusGeometry(3.4,0.45,8,20,Math.PI*0.6),0x2a1a14,ex,ey+1.8,cz+6.2,false);br.rotation.z=Math.PI*0.2;
+    if(!big) sph(2.9,L(0xf08a86),x+s*(mw/2+5.2),cy-3.2,cz+6.9-(mw>12?1.2:0),1,1,0.25,false);}
+  sph(2.9,P(0xe0251b,120),x,cy+5.6,cz+8.7);sph(0.5,B(0xffd9d2),x-0.9,cy+6.7,cz+11.2,1,1,0.4,false);
+  // the mouth: lips, the dark throat, a tongue
+  disc(mw+4,mh+4,P(0xd42a22,90),x,MY,ZP+0.05);disc(mw+1.2,mh+1.2,L(0x8e1512),x,MY,ZP+0.1);disc(mw,mh,B(0x1d0b0d),x,MY,ZP+0.16);
+  disc(mw*0.62,mh*0.42,L(0xe2677a),x,MY-mh*0.27,ZP+0.2);
+  // hat, pom-poms, ruff, bow tie
+  const hat=add(new THREE.ConeGeometry(6.5,13,28),P(c,30),x,cy+24.3,cz);for(let k=0;k<3;k++)sph(0.9,L(0xfbf5ea),x+(k-1)*1.6*(1-k*0.0),cy+20.5+k*3.6,cz+ (5.4-k*1.6),1,1,0.6,false);
+  add(new THREE.TorusGeometry(6.6,0.9,10,32),0xfbf5ea,x,cy+18.2,cz).rotation.x=Math.PI/2;sph(1.7,L(0xfbf5ea),x,cy+31,cz);
+  for(let k=0;k<18;k++){const a=k/18*Math.PI*2;sph(3.4,L(k%2?0xfbf5ea:c),x+Math.cos(a)*14.5,cy-18.6,cz+Math.sin(a)*8.5+1,1,0.8,1);}
+  for(const s of [-1,1]){const b=add(new THREE.ConeGeometry(3.6,6.5,20),P(c,40),x+s*3.6,cy-15.2,cz+10.5);b.rotation.z=s*Math.PI/2;b.scale.z=0.6;}
+  sph(1.5,P(0xfbf5ea,60),x,cy-15.2,cz+10.8);
+  // the balloon on a brass nozzle, and the gold hoop it pops at
+  const r=2.3+PUFF[i]*0.36, by=cy+33;sph(r,P(c,110,{specular:0xffffff}),x,by+r*1.06,cz,1,1.1,1);sph(0.5,L(c),x,by+0.1,cz);add(new THREE.CylinderGeometry(0.6,0.9,1.6,12),P(0xc9a24a,90),x,by-0.9,cz);
+  add(new THREE.TorusGeometry(6.4,0.32,10,56),P(0xe9b94a,100),x,by+6.4*1.1,cz,false);
+  // a barber-pole gauge of 12 lamps
+  const gx=x+21.5;add(new THREE.CylinderGeometry(1.5,1.5,42,16),CREAM,gx,GY+29.5,ZP-2);sph(2.2,P(0xe9b94a,90),gx,GY+51.5,ZP-2);
+  for(let k=0;k<12;k++){const y=GY+11.5+k*3.3;if(k<PUFF[i])bulb(gx,y,ZP-0.3,1.8);else sph(0.85,L(0x5d5148),gx,y,ZP-0.5,1,1,1,false);}
+});
+// prizes hung under the marquee, between the balloons
+for(const [x,n] of [[-66,2],[-22,3],[22,3],[66,3],[110,2]])for(let k=0;k<n;k++){const s=6.2;const px=x+(k-(n-1)/2)*8;add(new THREE.CylinderGeometry(0.12,0.12,5,6),0x3a2a22,px,61.2,WZ+5,false);plush(px,50.2+(k%2)*1.2,WZ+5,s,PC[(k*3+Math.round(x/22)+9)%8]);}
+// ---- your bay: the counter, its rail, two water cannons, the awning's scallops, a prize in the corner ----
+box(X1-X0+10,6,13,RED,CX,GY+3-0.05,4.5);
+XS.forEach((x,i)=>{box(LANE-3,0.1,10,0xe6d9bb,x,0,3.6,false);box(3,0.08,1.5,0x4c8a4f,x,0.06,0,false);});
+{const t=tex(1024,64,(c,w,h)=>{c.fillStyle='#a8211a';c.fillRect(0,0,w,h);for(let i=0;i<24;i++)star(c,(i+0.5)*w/24,h/2,15,i%2?'#ffe9a8':'#f0b429');});t.wrapS=THREE.RepeatWrapping;t.repeat.set(14,1);
+ box(X1-X0+10,0.34,0.5,new THREE.MeshLambertMaterial({map:t}),CX,0.17,-2.6);box(X1-X0+10,0.08,0.8,GOLD,CX,0.38,-2.6);for(let x=X0-4;x<=X1+4;x+=1.3)bulb(x,0.5,-2.6,0.13);}
+for(const s of [-1,1]){const g=new THREE.Group();const m=(geo,mat,x,y,z)=>{const o=new THREE.Mesh(geo,mat);o.position.set(x,y,z);o.castShadow=true;g.add(o);return o;};
+  m(new THREE.CylinderGeometry(0.22,0.3,0.7,14),P(0x8c2019,40),0,0.35,0);m(SG,P(0xc9a24a,90),0,0.82,0).scale.setScalar(0.26);
+  const b=m(new THREE.CylinderGeometry(0.1,0.17,1.5,14),P(0x2f78c8,90),0,1.05,-0.45);b.rotation.x=-1.18;const n=m(new THREE.CylinderGeometry(0.07,0.1,0.3,12),P(0xc9a24a,90),0,1.37,-1.16);n.rotation.x=-1.18;
+  const t=m(SG,P(0xcfe6f5,120,{transparent:true,opacity:0.75}),0,1.0,0.32);t.scale.set(0.3,0.36,0.3);const h=m(new THREE.BoxGeometry(0.1,0.42,0.14),P(0x222222,40),0,0.62,0.3);h.rotation.x=0.4;
+  g.position.set(s*3.5,0,-1.7);g.rotation.y=s*-0.08;S.add(g);}
+{const VY=7.75, VZ=-3.6;box(60,1.6,0.3,RED,0,VY+1.9,VZ,false);for(let k=-14;k<=14;k++){const o=add(new THREE.CircleGeometry(1.05,20,Math.PI,Math.PI),new THREE.MeshLambertMaterial({color:k%2?0xf4e9d0:0xc63a2f,side:THREE.DoubleSide}),k*2.1,VY+1.12,VZ+0.02,false);bulb(k*2.1+1.05,VY+1.0,VZ+0.1,0.26);}
+ for(const x of [-10.2,10.4]){add(new THREE.CylinderGeometry(0.22,0.22,9,12),CREAM,x,3.5,VZ);for(let k=0;k<9;k++){const o=add(new THREE.TorusGeometry(0.235,0.05,6,16),RED,x,k+0.2,VZ,false);o.rotation.x=Math.PI/2;}}
+ plush(-9.3,5.4,VZ+0.3,1.35,0xd86aa8,0.5);plush(-8.0,6.0,VZ+0.1,1.0,0x47b9c6,0.2);}
+// ---- your stream: water up through the mouth of clown 2 ----
+{const pts=[];const T=101*YD;for(let t=0.02;t<=1;t+=0.02){const d=T*t, u=d/(100*YD);pts.push(new THREE.Vector3(0.25*t,0.06+MY*u*(1+1.25*(1-u)),-d));}
+ add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),90,0.1,8),B(0xd9f1ff),0,0,0,false);
+ for(let k=0;k<9;k++)sph(0.35+((k*37)%5)*0.09,B(0xe6f6ff),((k*53)%9-4)*0.5,MY+((k*29)%7-3)*0.55,ZP+0.5,1,1,1,false);}
+add(new THREE.SphereGeometry(0.06,12,8),P(0xffffff,80),0,0.06,0);
+// ---- the fairground outside (over the shoulder): a lit wheel, tents, booths ----
+{const wx=X1+210,wz=-330,wy=GY+86;add(new THREE.TorusGeometry(80,1.2,8,64),0x565f78,wx,wy,wz,false);for(let k=0;k<12;k++){const s=box(160,0.8,0.8,0x565f78,wx,wy,wz,false);s.rotation.z=k*Math.PI/12;const a=k/12*Math.PI*2;sph(4.5,L(PC[k%8]),wx+Math.cos(a)*80,wy+Math.sin(a)*80-5,wz,1,1,1,false);}
+ for(let k=0;k<72;k++){const a=k/72*Math.PI*2;bulb(wx+Math.cos(a)*80,wy+Math.sin(a)*80,wz+1.5,2.6);}
+ for(const [x,z,r,c] of [[X0-240,-260,70,0xc63a2f],[X0-330,-60,50,0x2f78c8],[X1+330,-40,55,0xf0b429]]){add(new THREE.CylinderGeometry(r,r,r*0.45,12),c,x,GY+r*0.22,z,false);add(new THREE.ConeGeometry(r*1.08,r*0.7,12),CREAM,x,GY+r*0.8,z,false);for(let k=0;k<24;k++){const a=k/24*Math.PI*2;bulb(x+Math.cos(a)*r*1.05,GY+r*0.46,z+Math.sin(a)*r*1.05,2.4);}}
+ box(WW+8,3,6,DRED,WX0+WW/2,WT+1.5,WZ,false);for(const s of [-1,1])box(6,3,-WZ+16,DRED,s<0?WX0:WX0+WW,WT+1.5,(WZ+12)/2,false);}
+// ---- bulbs: a warm core and a halo each ----
+{const n=BULBS.length, core=new THREE.InstancedMesh(new THREE.SphereGeometry(0.5,8,6),B(0xfff1c4),n), M=new THREE.Matrix4(), pos=new Float32Array(n*3), sz=new Float32Array(n);
+ BULBS.forEach(([x,y,z,s],i)=>{M.makeScale(s,s,s).setPosition(x,y,z);core.setMatrixAt(i,M);pos.set([x,y,z+0.3*s],i*3);sz[i]=s;});S.add(core);
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('aS',new THREE.BufferAttribute(sz,1));
+ const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uH:{value:H}},
+  vertexShader:'attribute float aS;uniform float uH;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=min(34.,aS*4.6*uH*projectionMatrix[1][1]*.5/max(.1,-mv.z)+1.5);}',
+  fragmentShader:'void main(){float d=length(gl_PointCoord-.5)*2.;float a=pow(max(0.,1.-d),2.2);gl_FragColor=vec4(1.,.78,.42,1.)*a*.55;}'});
+ if(VIEW!=='side')S.add(new THREE.Points(g,m));}
+// ---- light: the booth's own warm floods from the front, a cool dusk fill ----
+S.add(new THREE.HemisphereLight(0xc9cdea,0x6a4a3c,0.5));
+const key=new THREE.DirectionalLight(0xffe6c0,0.62);key.position.set(CX-70,150,190);key.target.position.set(CX,14,-90);key.castShadow=true;key.shadow.mapSize.set(4096,4096);const sc=key.shadow.camera;sc.left=-170;sc.right=170;sc.top=150;sc.bottom=-80;sc.near=20;sc.far=700;key.shadow.bias=-0.0008;S.add(key);S.add(key.target);
+const warm=new THREE.PointLight(0xffb36b,0.25,260,1.4);warm.position.set(CX,40,-40);S.add(warm);
+let cam;
+if(VIEW==='tee'){cam=new THREE.PerspectiveCamera(+(Q.get('fov')||56),W/H,0.3,6000);cam.position.set(0,1.6,5.2);cam.rotation.order='YXZ';cam.rotation.set(+(Q.get('pitch')||0.15),0,0);}
+else {cam=new THREE.PerspectiveCamera(48,W/H,1,6000);cam.position.set(-150,95,150);cam.lookAt(CX+4,26,-70);}
+R.render(S,cam);window.__done=true;
+</script></body></html>

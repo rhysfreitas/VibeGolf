@@ -1,0 +1,109 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#fff;overflow:hidden}</style></head><body>
+<script src="../../../vendor/three-r147/three.min.js"></script>
+<script>
+// Carnival Derby grey-box: a tabletop tin derby toy at giant size (x250: 1 cm of the toy = 2.5 m) on a games table.
+// Metres; the ball at the origin, -z downrange. You are in bay 2 of 4.
+const Q=new URLSearchParams(location.search), VIEW=Q.get('view')||'tee';
+const W=innerWidth,H=innerHeight, YD=0.9144;
+const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setSize(W,H);R.setPixelRatio(1);R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.outputEncoding=THREE.sRGBEncoding;document.body.appendChild(R.domElement);
+const S=new THREE.Scene();S.background=new THREE.Color(0xe9e4dc);S.fog=new THREE.Fog(0xe9e4dc,500,2600);
+let sd=11;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
+const L=(c,o={})=>new THREE.MeshLambertMaterial({color:c,...o});
+function add(g,m,x,y,z,ry=0,cast=true){const o=new THREE.Mesh(g,typeof m==='number'?L(m):m);o.position.set(x,y,z);o.rotation.y=ry;o.castShadow=cast;o.receiveShadow=true;S.add(o);return o;}
+const box=(w,h,d,c,x,y,z,ry=0,cast=true)=>add(new THREE.BoxGeometry(w,h,d),c,x,y,z,ry,cast);
+const cyl=(r,h,c,x,y,z,seg=28,r2=r)=>add(new THREE.CylinderGeometry(r2,r,h,seg),c,x,y,z);
+function label(txt,w,h,x,y,z,{bg='#b3261e',fg='#fff5d6',ry=0,font='bold 150px Georgia',rx=0}={}){const cv=document.createElement('canvas');cv.width=1024;cv.height=Math.round(1024*h/w);const c=cv.getContext('2d');c.fillStyle=bg;c.fillRect(0,0,cv.width,cv.height);c.fillStyle=fg;c.font=font;c.textAlign='center';c.textBaseline='middle';c.fillText(txt,cv.width/2,cv.height/2);
+  const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;const o=add(new THREE.PlaneGeometry(w,h),new THREE.MeshLambertMaterial({map:t}),x,y,z,ry,false);o.rotation.x=rx;return o;}
+const LANE=44, XS=[-LANE,0,LANE,2*LANE], COL=[0xc8372d,0x2f6fb5,0xe0a92a,0x3f8f55], CX=LANE/2;   // lane centres; you are lane 2 (x = 0)
+const X0=-LANE*1.5, X1=LANE*2.5, ZB=-176, TOP=0;
+const RINGS=[22,16,11,7.5].map(v=>v*YD), TZ=-140*YD;    // Beginner, Amateur (you), Pro, Tour
+// --- the games table and the room ---
+const TY=-9;                                             // felt, 9 m (3.6 cm) below the toy's playfield
+box(1500,6,1150,0x2f6b4a,CX+40,TY-3,-330,0,false);       // felt
+for(const [w,d,x,z] of [[1560,36,CX+40,-330-593],[1560,36,CX+40,-330+593],[36,1150,CX+40-768,-330],[36,1150,CX+40+768,-330]]) box(w,16,d,0x7a5236,x,TY+2,z);
+const FY=-190;                                           // the floor, 76 cm below the table top
+box(3600,4,3600,0xb89a78,CX,FY,-700,0,false);
+box(3600,1100,10,0xd9cdbd,CX,FY+550,-1500,0,false);      // far wall, 5 m from you
+box(10,1100,3600,0xd2c6b6,CX-1300,FY+550,-700,0,false); box(10,1100,3600,0xd2c6b6,CX+1500,FY+550,-700,0,false);
+// dartboard on the far wall (45 cm), its cabinet doors open
+{const z=-1492,y=250,x=CX-800; box(170,170,6,0x5b3d2a,x,y,z); const d=cyl(56,4,0x222222,x,y,z+5); d.rotation.x=Math.PI/2; for(const [r,c] of [[46,0xd8c9a0],[30,0x2c2c2c],[27,0xd8c9a0],[9,0x3f8f55],[4,0xc8372d]]){const m=cyl(r,1,c,x,y,z+8+(50-r)*0.02);m.rotation.x=Math.PI/2;}
+  box(84,170,5,0x6b4a34,x-127,y,z+30,0.5); box(84,170,5,0x6b4a34,x+127,y,z+30,-0.5);}
+// a window, a shelf of trophies, a framed print
+box(330,300,6,0xf6f9fb,CX+1080,270,-1493,0,false); for(const dx of [-165,0,165]) box(10,300,10,0xffffff,CX+1080+dx,270,-1490); box(350,10,10,0xffffff,CX+1080,270,-1490); box(350,10,14,0xffffff,CX+1080,118,-1486);box(350,10,10,0xffffff,CX+1080,422,-1490);
+box(230,8,40,0x6b4a34,CX-1150,300,-1478); for(let i=0;i<4;i++){cyl(10,34+i*6,0xd9b648,CX-1225+i*50,320+i*3,-1478,10,14);}
+// a pendant lamp over the table (shade only, high above the frame)
+if(VIEW!=='aerial'){const g=new THREE.ConeGeometry(190,110,28,1,true);add(g,L(0x3d6b52,{side:THREE.DoubleSide}),CX+40,560,-330,0,false);}
+// --- on the table round the toy ---
+function chips(x,z,n,c){for(let i=0;i<n;i++){cyl(5,0.75,i%2?0xf2eee4:c,x+(rnd()-0.5)*0.8,TY+0.4+i*0.8,z+(rnd()-0.5)*0.8,22);}}
+chips(-98,-62,22,0xc8372d); chips(-110,-74,14,0x2f6fb5); chips(-88,-78,30,0x222222); chips(-124,-58,9,0x3f8f55);
+chips(152,-118,26,0x2f6fb5); chips(166,-104,16,0xc8372d); chips(140,-134,34,0x3f8f55); chips(-150,-250,38,0xc8372d); chips(-166,-236,24,0x222222);
+function die(x,z,s,ry,c=0xf4efe6){const o=box(s,s,s,c,x,TY+s/2,z,ry);for(const [dx,dy,dz] of [[0,0,1],[0.25,0.25,1],[-0.25,-0.25,1]]){const p=cyl(s*0.07,0.1,0x222222,x,TY+s/2,z,10);p.rotation.x=Math.PI/2;p.position.set(x+dx*s*Math.cos(ry)+0.5*s*Math.sin(ry)*1.01,TY+s/2+dy*s,z-dx*s*Math.sin(ry)+0.5*s*Math.cos(ry)*1.01);p.rotation.z=0;p.rotation.y=ry;p.rotation.x=Math.PI/2;}}
+die(-84,-22,4.2,0.4); die(-91,-30,4.2,1.1,0xc8372d); die(138,-40,4.2,0.9);
+// a tumbler and a bottle (left, mid depth), a second glass far right
+{const g=add(new THREE.CylinderGeometry(11,9,34,28,1,true),L(0xcfe3ea,{transparent:true,opacity:0.45,side:THREE.DoubleSide}),-140,TY+17,-128,0,true);cyl(9,10,0xc98a3a,-140,TY+5.5,-128,24,10);}
+{cyl(10,46,0x355e3a,-148,TY+23,-222,24);cyl(10,10,0x355e3a,-148,TY+51,-222,24,4);cyl(3.6,22,0x355e3a,-148,TY+66,-222,16);cyl(4,3,0xd9b648,-148,TY+78,-222,16);label('ALE',16,12,-148+0.1,TY+26,-211.9,{bg:'#f2e7c8',fg:'#7a2a1e',font:'bold 220px Georgia'});}
+{add(new THREE.CylinderGeometry(11,9,34,28,1,true),L(0xcfe3ea,{transparent:true,opacity:0.45,side:THREE.DoubleSide}),230,TY+17,-262);}
+// playing cards: a fan lying flat by the right rail, and a house of cards beyond the board on the left
+for(let i=0;i<5;i++){const o=box(16,0.3,22,i%2?0xf7f3ea:0xfbf8f1,206+i*5,TY+0.3+i*0.32,-176+i*2,-0.5+i*0.22,false);} 
+function cardPair(x,y,z){const a=box(16,0.4,22,0xf7f3ea,x-4.6,y+10.4,z);a.rotation.z=1.13;const b=box(16,0.4,22,0xf7f3ea,x+4.6,y+10.4,z);b.rotation.z=-1.13;}
+for(let lvl=0;lvl<3;lvl++)for(let i=0;i<3-lvl;i++){cardPair(-150+i*18.6+lvl*9.3,TY+lvl*20.6,-372); if(i<2-lvl) box(20,0.4,22,0xfbf8f1,-150+i*18.6+lvl*9.3+9.3,TY+20.3+lvl*20.6,-372,0,true);}
+// pool balls and a cue lying across the far felt
+{const sp=(x,z,c)=>add(new THREE.SphereGeometry(7.1,24,16),c,x,TY+7.1,z);sp(256,-420,0xf4efe6);sp(300,-446,0x222222);sp(210,-470,0xe0a92a);sp(-262,-430,0xc8372d);
+ const cue=add(new THREE.CylinderGeometry(1.6,3.4,640,12),0xc49a5c,CX+60,TY+3.4,-520);cue.rotation.z=Math.PI/2;cue.rotation.y=0.18;}
+// --- the toy ---
+// The playfield is 8 m below your bay and tips up at 14% from 95 m out (as a roll-a-ball table does), so the rings face you.
+const TIN=0xd8d2c4, RED=0xa8281f, CREAM=0xe9dfc4, PY=-8, RAMP=-95, SL=0.14, ANG=Math.atan(SL);
+const gy=z=>z>RAMP?PY:PY+SL*(RAMP-z);
+function strip(x,w,h,c,yo=0,z0=-2,cast=false){            // a strip along the lane that follows the playfield
+  box(w,h,z0-RAMP,c,x,PY+yo+h/2,(z0+RAMP)/2,0,cast);
+  const Ln=(RAMP-ZB)/Math.cos(ANG), zc=(RAMP+ZB)/2; const o=box(w,h,Ln,c,x,gy(zc)+yo+h/2*Math.cos(ANG),zc,0,cast); o.rotation.x=ANG;}
+box(X1-X0+10,TY-PY+0.1>0?PY-TY-0.4:1,10-ZB+20,RED,(X0+X1)/2,(TY+PY-0.4)/2,(8+ZB-8)/2);       // the tin tray under the flat part
+{const g=new THREE.BufferGeometry();const xa=X0-5,xb=X1+5;const v=[];for(const x of [xa,xb]){v.push(x,TY,RAMP, x,PY-0.4,RAMP, x,gy(ZB)-0.4,ZB-12, x,TY,RAMP, x,gy(ZB)-0.4,ZB-12, x,TY,ZB-12);}g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.computeVertexNormals();add(g,L(RED,{side:THREE.DoubleSide}),0,0,0);}
+for(let i=0;i<4;i++) strip(XS[i],LANE-1.6,0.4,i%2?0xa9c4a3:0x9dbb98,-0.4);
+for(let i=0;i<=4;i++) strip(X0+i*LANE,1.6,i%4?2.4:5,i%4?CREAM:RED,0,-2,true);
+for(const yd of [50,75,100,125,150,175]){const z=-yd*YD;const o=box(X1-X0-2,0.06,0.9,0xf4f1e6,(X0+X1)/2,gy(z)+0.05,z,0,false);if(z<RAMP)o.rotation.x=ANG;}
+for(const yd of [50,100,150]){const z=-yd*YD-2.6;const o=label(String(yd),7,3.2,X0+LANE-4.4,gy(z)+0.08,z,{bg:'#9dbb98',fg:'#f4f1e6',rx:-Math.PI/2+(z<RAMP?ANG:0),font:'bold 300px Arial'});}
+// the targets: each lane's rings at its player's size, lying on the tipped playfield
+XS.forEach((x,i)=>{const r=RINGS[i];const disc=(rr,c,y)=>{const g=new THREE.CircleGeometry(rr,56);g.rotateX(-Math.PI/2);const o=add(g,c,x,gy(TZ)+y,TZ,0,false);o.rotation.x=ANG;};
+  disc(r,COL[i],0.1);disc(r*0.955,0xf7f2e2,0.16);disc(r*0.6,COL[i],0.22);disc(r*0.25,0xf4c93b,0.28);
+  cyl(0.25,8,0xffffff,x,gy(TZ)+4,TZ,8);box(3.6,2.3,0.12,COL[i],x+1.9,gy(TZ)+6.8,TZ);});
+// your bay: a deck 8 m over the playfield, a bay plate, low side rails; the other three bays beside it
+box(X1-X0+10,TOP-TY,12,RED,(X0+X1)/2,(TOP+TY)/2-0.05,4);
+XS.forEach((x,i)=>{box(LANE-3,0.1,9,0xdcd3ba,x,TOP,3.4,0,false);box(3,0.08,1.5,0x4c8a4f,x,TOP+0.06,0,0,false);
+  label(String(i+1),3.4,3.4,x-12,TOP+0.12,-0.2,{bg:['#c8372d','#2f6fb5','#e0a92a','#3f8f55'][i],rx:-Math.PI/2,font:'bold 620px Georgia'});});
+for(let i=0;i<=4;i++){const x=X0+i*LANE; box(1.2,1.1,10,i%4?CREAM:RED,x,TOP+0.55,3.4); cyl(0.5,5.2,CREAM,x,TOP+2.6,-2.6,12); add(new THREE.SphereGeometry(0.75,12,10),new THREE.MeshBasicMaterial({color:0xffe9a8}),x,TOP+5.6,-2.6,0,false);}
+// the wind-up key on the right side
+{const kx=X1+6;const s=cyl(1.6,16,0xb9b2a2,kx+6,PY+2,-60,12);s.rotation.z=Math.PI/2;const k=add(new THREE.TorusGeometry(9,2,10,24),0xb9b2a2,kx+17,PY+2,-60);k.rotation.y=Math.PI/2;k.scale.set(1,1.5,1);}
+// the back: a short tin apron, then the board
+const EY=gy(ZB);
+{const g=new THREE.CylinderGeometry(7,7,X1-X0,16,1,true,Math.PI,Math.PI/2);const m=add(g,L(RED,{side:THREE.DoubleSide}),(X0+X1)/2,EY+7,ZB+7);m.rotation.z=Math.PI/2;}
+const BZ=ZB-2, BW=X1-X0+12, BY0=EY+9, ROW=10, BH=4*ROW+15;
+box(BW,BH+BY0-TY,6,RED,(X0+X1)/2,(BY0+BH+TY)/2,BZ-3.2);
+box(BW-6,4*ROW+2,1,0xe6dcc0,(X0+X1)/2,BY0+2*ROW,BZ+0.2,0,false);
+label('D E R B Y',96,10,(X0+X1)/2,BY0+4*ROW+8,BZ+0.4,{font:'bold 150px Georgia',bg:'#8f1f18'});
+for(let x=X0-2;x<=X1+2;x+=6){for(const y of [BY0+4*ROW+14]) add(new THREE.SphereGeometry(0.9,10,8),new THREE.MeshBasicMaterial({color:0xffe9a8}),x,y,BZ+0.8,0,false);}
+const TX0=X0+16, TX1=X1-14, SP=(TX1-TX0)/12, POS=[5,7,4,9];
+for(let i=0;i<4;i++){const y=BY0+(3-i)*ROW; box(TX1-TX0+8,0.7,1.6,0x8a7a62,(TX0+TX1)/2,y+1,BZ+1);
+  label(String(i+1),7,7,X0+5,y+ROW/2,BZ+0.9,{bg:['#c8372d','#2f6fb5','#e0a92a','#3f8f55'][i],font:'bold 620px Georgia'});
+  for(let k=0;k<=12;k++) box(0.5,k%3?1.4:2.6,0.4,0x5c5346,TX0+k*SP,y+(k%3?2:2.6),BZ+0.8,0,false);
+  const hx=TX0+POS[i]*SP, c=COL[i], z=BZ+3; const g=new THREE.Group();
+  const part=(w,h,d,x,yy,rz=0,col=0x6b4a34)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),L(col));o.position.set(x,yy,0);o.rotation.z=rz;o.castShadow=true;g.add(o);};
+  part(7,3,1.6,0,5.2); part(1.6,4.2,1.5,3.6,7.4,-0.6); part(3.2,1.5,1.5,5.4,8.9,-0.25); part(0.8,3.4,1.2,-2.6,2.6,0.35); part(0.8,3.4,1.2,2.4,2.6,-0.4); part(0.8,3,1.2,-1.6,2.6,-0.3); part(0.8,3,1.2,3.2,2.9,0.5);
+  part(0.7,3,0.8,-4,5.6,0.9,0x2c2218); part(2.6,2.4,1.9,0.3,7.6,0,c); part(1.3,1.3,1.5,1,9.3,0,0xf3d9b8);
+  g.scale.setScalar(0.82); g.position.set(hx-3,y+1,z); S.add(g);}
+for(let i=0;i<8;i++) box(1.5,(4*ROW+2)/8,1.5,i%2?0xffffff:0x222222,TX1,BY0-1+(i+0.5)*(4*ROW+2)/8,BZ+1.6,0,false);
+label('FINISH',16,3.4,TX1-4,BY0+4*ROW+3.2,BZ+1,{bg:'#222',font:'bold 190px Arial'});
+// a ball in flight for scale of the shot (a tracer to the dot)
+if(Q.get('tracer')!=='0'){const pts=[];for(let t=0;t<=1;t+=0.02){if(t>0.03)pts.push(new THREE.Vector3(1.2*t,TOP+0.05+(gy(TZ)-TOP)*t+4*26*t*(1-t)*(1+0.25*t),TZ*t));}const tg=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),80,0.07,6);add(tg,new THREE.MeshBasicMaterial({color:0xffffff}),0,0,0,0,false);}
+add(new THREE.SphereGeometry(0.06,12,8),0xffffff,0,TOP+0.06,0);
+// light: the pendant lamp overhead and a soft room fill
+S.add(new THREE.HemisphereLight(0xfff4e2,0x8a7f70,0.62));
+const sun=new THREE.DirectionalLight(0xfff0d6,0.62);sun.position.set(CX-160,520,60);sun.target.position.set(CX,0,-140);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);const sc=sun.shadow.camera;sc.left=-420;sc.right=420;sc.top=420;sc.bottom=-420;sc.near=50;sc.far=1200;sun.shadow.bias=-0.0006;S.add(sun);S.add(sun.target);
+// camera
+let cam;
+if(VIEW==='tee'){cam=new THREE.PerspectiveCamera(+(Q.get('fov')||46),W/H,0.3,5000);cam.position.set(0,TOP+1.6,5.2);cam.rotation.order='YXZ';cam.rotation.set(+(Q.get('pitch')||0.085),0,0);}
+else if(VIEW==='over'){cam=new THREE.PerspectiveCamera(42,W/H,1,6000);cam.position.set(-150,140,150);cam.lookAt(CX+10,10,-130);}
+else if(VIEW==='room'){cam=new THREE.PerspectiveCamera(40,W/H,1,8000);cam.position.set(560,330,620);cam.lookAt(CX-40,10,-300);}
+else {cam=new THREE.OrthographicCamera(-170*W/H,170*W/H,170,-170,1,3000);cam.position.set(CX,900,-95);cam.up.set(0,0,-1);cam.lookAt(CX,0,-95);}
+R.render(S,cam);window.__done=true;
+</script></body></html>
