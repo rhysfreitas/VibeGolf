@@ -263,7 +263,7 @@ function sagebrushTexture() {
   sageTex = new THREE.CanvasTexture(cv); sageTex.encoding = THREE.sRGBEncoding; return sageTex;
 }
 const shrubMat = new THREE.MeshStandardMaterial({ roughness: 0.95, envMapIntensity: 0.4 });
-export function scatterShrubs(T, box, coarse, group, { red = false } = {}) {
+export function scatterShrubs(T, box, coarse, group, { red = false, soft = null } = {}) {
   const R = rng(Math.round(box.x0 * 7 + box.z1 * 3)), n = red ? (coarse ? 1600 : 3200) : coarse ? 900 : 1700, list = [];
   for (let i = 0; i < n * 4 && list.length < n; i++) {
     const x = box.x0 + R() * (box.x1 - box.x0), z = box.z0 + R() * (box.z1 - box.z0), s = T.surfaceAt(x, z);
@@ -271,9 +271,18 @@ export function scatterShrubs(T, box, coarse, group, { red = false } = {}) {
     if (T.features.greens.some(G => Math.hypot(x - G.x, z - G.z) < (G.reach || Math.max(G.rx, G.rz)) + G.apron + 10)) continue;
     if (vnoise(x / 30, z / 30) < 0.35) continue;
     const g = T.groundAt(x, z); if (g === null) continue;
+    if (soft) { const a1 = T.groundAt(x + 1.5, z), b1 = T.groundAt(x, z + 1.5); if (a1 === null || b1 === null || Math.abs(a1 - g) > 1.1 || Math.abs(b1 - g) > 1.1) continue; }   // no brush standing out of a bank's face
     list.push([x, g, z, 0.35 + R() * R() * 1.1, R()]);
   }
   const sage = !!red;
+  // near the hole the brush is soft rounded mounds (sagebrush silver-green, rabbitbrush with its yellow tops, dark blackbrush); the cut cards stay further off
+  if (soft) { const nearL = list.filter(p => soft.near(p[0], p[2])), far = list.filter(p => !soft.near(p[0], p[2])); list.length = 0; list.push(...far);
+    const dm = new THREE.InstancedMesh(soft.soft, soft.mat, Math.max(1, nearL.length * 2)), m2 = new THREE.Matrix4(), c2 = new THREE.Color(), q2 = new THREE.Quaternion(); let k2 = 0; dm.customDepthMaterial = soft.depth;
+    for (const [x, y, z, s, r] of nearL) { const kind = r < 0.58 ? 0 : r < 0.82 ? 1 : 2, w = s * (kind === 2 ? 0.8 : 1.05), hh = s * (kind === 1 ? 0.62 : 0.5);
+      for (let b = 0; b < 2; b++) { const a = r * 40 + b * 2.6, d = b ? w * 0.55 : 0, k = b ? 0.7 : 1;
+        m2.compose(V(x + Math.cos(a) * d, y + hh * k * 0.45, z + Math.sin(a) * d), q2.setFromAxisAngle(V(0, 1, 0), r * 9 + b), V(w * k, hh * k, w * k)); dm.setMatrixAt(k2, m2);
+        c2.set(kind === 0 ? 0xc4c2b0 : kind === 1 ? (b ? 0xd8c050 : 0xa8a862) : 0x7c7c58).offsetHSL(0, 0, (((r * 7) % 1) - 0.5) * 0.08).multiplyScalar(kind === 2 ? 1.3 : 1.55); dm.setColorAt(k2, c2); k2++; } }
+    dm.count = k2; dm.receiveShadow = true; dm.castShadow = !coarse; if (k2) group.add(dm); }
   const im = sage ? new THREE.InstancedMesh(sageGeo, new THREE.MeshStandardMaterial({ map: sagebrushTexture(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 1 }), list.length)
     : new THREE.InstancedMesh(shrubGeo, shrubMat, list.length), m = new THREE.Matrix4(), c = new THREE.Color(), q = new THREE.Quaternion();
   list.forEach(([x, y, z, s, r], i) => {

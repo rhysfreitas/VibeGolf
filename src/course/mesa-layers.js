@@ -118,6 +118,16 @@ function juniperTexture() {
     g.fillStyle = `rgb(${l * 0.9 | 0},${l | 0},${l * 0.76 | 0})`; g.beginPath(); g.ellipse(x, y, r, r * 0.7, R() * 3, 0, 6.3); g.fill(); }
   const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4; return tex;
 }
+// cottonwood leaves: the left half a mosaic of small round leaves with dark gaps, the right half a loose spray of them
+function cottonTexture() {
+  const S = 256, cv = document.createElement('canvas'); cv.width = S * 2; cv.height = S; const g = cv.getContext('2d'), R = rng(41);
+  g.fillStyle = 'rgb(120,124,96)'; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 1500; i++) { const x = R() * S, y = R() * S, l = 120 + R() * 135, r = 3 + R() * 4.5; g.fillStyle = `rgb(${l * 0.97 | 0},${l | 0},${l * 0.62 | 0})`; g.beginPath(); g.ellipse(x, y, r, r * 0.8, R() * 3, 0, 6.3); g.fill(); }
+  for (let i = 0; i < 150; i++) { g.fillStyle = 'rgba(40,44,22,0.55)'; g.beginPath(); g.arc(R() * S, R() * S, 3 + R() * 6, 0, 6.3); g.fill(); }
+  for (let i = 0; i < 230; i++) { const a = -Math.PI / 2 + (R() - 0.5) * 2.4, d = Math.pow(R(), 0.55) * S * 0.94, x = S * 1.5 + Math.cos(a) * d * 0.6, y = S + Math.sin(a) * d, l = 135 + R() * 120, r = 5 + R() * 6;
+    g.fillStyle = `rgb(${l * 0.97 | 0},${l | 0},${l * 0.62 | 0})`; g.beginPath(); g.ellipse(x, y, r, r * 0.82, R() * 3, 0, 6.3); g.fill(); }
+  const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4; return tex;
+}
 function limb(pts, r0, r1, P, N, I, C, pale = 0) {   // a tapered, spiral-grained tube through points
   const c = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), seg = 12, rad = 9, base = P.length / 3, fr = c.computeFrenetFrames(seg, false);
   for (let i = 0; i <= seg; i++) { const t = i / seg, o = c.getPoint(t), r = r0 + (r1 - r0) * Math.pow(t, 0.8);
@@ -127,6 +137,13 @@ function limb(pts, r0, r1, P, N, I, C, pale = 0) {   // a tapered, spiral-graine
       const l = (pale ? 0.8 : 0.5) + ridge * 0.34; C.push(l, l * 0.93, l * 0.84); } }   // pale weathered ridges, darker furrows
   for (let i = 0; i < seg; i++) for (let j = 0; j < rad; j++) { const a = base + i * rad + j, b = base + i * rad + (j + 1) % rad; I.push(a, b, a + rad, b, b + rad, a + rad); }
 }
+// lay the stipple on each face of a pad from whichever side it faces most (the first `n` vertices, three a face), so it never smears into streaks
+function padUV(P, U, n) {
+  for (let i = 0; i < n; i += 3) { const a = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], b = [P[i * 3 + 3], P[i * 3 + 4], P[i * 3 + 5]], c = [P[i * 3 + 6], P[i * 3 + 7], P[i * 3 + 8]];
+    const nx = Math.abs((b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1])), ny = Math.abs((b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2])), nz = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+    const ax = ny >= nx && ny >= nz ? [0, 2] : nx >= nz ? [2, 1] : [0, 1];
+    for (const [k, v] of [[0, a], [1, b], [2, c]]) { U[(i + k) * 2] = Math.min(0.49, Math.max(0.01, (v[ax[0]] * 0.36 + 0.5) * 0.5)); U[(i + k) * 2 + 1] = Math.min(0.99, Math.max(0.01, v[ax[1]] * 0.36 + 0.5)); } }
+}
 export function leafy() {
   if (LEAF) return LEAF;
   // a pad of foliage: a lumpy, flattened ball in fine stipple, with small sprays standing off its surface
@@ -135,6 +152,7 @@ export function leafy() {
   for (let i = 0; i < ip.count; i++) { const x = ip.getX(i), y = ip.getY(i), z = ip.getZ(i), k = 0.74 + fbm(x * 1.9 + 3, z * 1.9 + y * 2.3) * 0.42 + fbm(x * 5.5 + y * 3, z * 5.5 + 1) * 0.2;
     const nn = new THREE.Vector3(x, y + 0.25, z).normalize(); P.push(x * k, y * k, z * k); N.push(nn.x, nn.y, nn.z);
     U.push(Math.min(0.49, Math.max(0.01, (((x + z) * 0.6) * 0.5 + 0.5) * 0.5)), Math.min(0.99, Math.max(0.01, (y * 0.75 + (x - z) * 0.3) * 0.5 + 0.5))); }   // laid across the pad, no pole to pinch at
+  padUV(P, U, ip.count);
   for (let i = 0; i < 22; i++) {
     const y = 1 - (i + 0.5) / 22 * 1.75, rr = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996, d = new THREE.Vector3(Math.cos(a) * rr, y, Math.sin(a) * rr).normalize();
     const side = new THREE.Vector3(-d.z, (R() - 0.5) * 1.4, d.x).normalize().multiplyScalar(0.3), o = d.clone().multiplyScalar(0.72), e = d.clone().multiplyScalar(1.16);
@@ -163,7 +181,26 @@ export function leafy() {
   ];
   const bark = new THREE.MeshStandardMaterial({ color: 0xb09a84, vertexColors: true, roughness: 1 });
   geo.userData.keep = true;
-  return LEAF = { geo, mat, depth, trunks, bark };
+  // a lighter pad (100 triangles): the junipers further off, and the sagebrush near the hole
+  const soft = (() => { const P2 = [], U2 = [], N2 = [], ic2 = new THREE.IcosahedronGeometry(1, 1).toNonIndexed(), q = ic2.attributes.position, R2 = rng(9);
+    for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), k = 0.78 + fbm(x * 1.7 + 5, z * 1.7 + y * 2.1) * 0.4, nn = new THREE.Vector3(x, y + 0.3, z).normalize(); P2.push(x * k, y * k, z * k); N2.push(nn.x, nn.y, nn.z);
+      U2.push(Math.min(0.49, Math.max(0.01, ((x + y * 0.4) * 0.5 + 0.5) * 0.5)), Math.min(0.99, Math.max(0.01, (z - y * 0.4) * 0.5 + 0.5))); }   // laid on from above, so a low mound's top isn't stretched
+    padUV(P2, U2, q.count);
+    for (let i = 0; i < 10; i++) { const y = 0.95 - (i + 0.5) / 10 * 1.2, rr = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996, d = new THREE.Vector3(Math.cos(a) * rr, y, Math.sin(a) * rr).normalize();
+      const side = new THREE.Vector3(-d.z, (R2() - 0.5) * 1.4, d.x).normalize().multiplyScalar(0.34), o = d.clone().multiplyScalar(0.7), e = d.clone().multiplyScalar(1.2);
+      const c4 = [[o.x - side.x, o.y - side.y, o.z - side.z, 0.5, 0], [o.x + side.x, o.y + side.y, o.z + side.z, 1, 0], [e.x + side.x, e.y + side.y, e.z + side.z, 1, 1], [e.x - side.x, e.y - side.y, e.z - side.z, 0.5, 1]];
+      for (const k of [0, 1, 2, 0, 2, 3]) { const v = c4[k]; P2.push(v[0], v[1], v[2]); U2.push(v[3], v[4]); N2.push(d.x, d.y * 0.7 + 0.3, d.z); } }
+    const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(P2, 3)); g2.setAttribute('uv', new THREE.Float32BufferAttribute(U2, 2)); g2.setAttribute('normal', new THREE.Float32BufferAttribute(N2, 3)); g2.userData.keep = true; return g2; })();
+  // cottonwoods: a stout pale trunk that forks low into spreading limbs, under a broad open crown of leaves
+  const ctex = cottonTexture();
+  const cotton = { mat: new THREE.MeshStandardMaterial({ map: ctex, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.85 }), depth: new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: ctex, alphaTest: 0.42 }),
+    bark: new THREE.MeshStandardMaterial({ color: 0x9a9082, vertexColors: true, roughness: 1 }),
+    trunks: [
+      mk([0, 1, 0], [[[[0, -0.05, 0], [0.03, 0.2, 0.02], [-0.02, 0.4, 0]], 0.19, 0.14], [[[-0.02, 0.38, 0], [0.25, 0.62, 0.1], [0.55, 0.98, 0.2]], 0.12, 0.03], [[[-0.02, 0.38, 0], [-0.3, 0.6, -0.12], [-0.5, 0.95, -0.28]], 0.115, 0.03], [[[-0.02, 0.4, 0], [0.02, 0.75, -0.2], [0.05, 1.15, -0.5]], 0.11, 0.025], [[[0.25, 0.62, 0.1], [0.1, 0.85, 0.4], [-0.15, 1.05, 0.55]], 0.1, 0.025], [[[-0.3, 0.6, -0.12], [-0.75, 0.7, 0.1], [-1.0, 0.85, 0.2]], 0.08, 0.02]]),
+      mk([0, 1, 0], [[[[0, -0.05, 0], [0.08, 0.15, 0], [0.16, 0.3, 0.05]], 0.2, 0.15], [[[0.16, 0.3, 0.05], [0.5, 0.55, 0.15], [0.7, 0.95, 0.1]], 0.125, 0.03], [[[0.16, 0.3, 0.05], [-0.1, 0.6, -0.1], [-0.45, 1.0, -0.2]], 0.125, 0.03], [[[-0.1, 0.6, -0.1], [0, 0.9, -0.45], [0.2, 1.15, -0.6]], 0.11, 0.025], [[[0.5, 0.55, 0.15], [0.45, 0.8, 0.5], [0.2, 1.05, 0.7]], 0.1, 0.025], [[[-0.1, 0.6, -0.1], [-0.6, 0.72, 0.25], [-0.9, 0.9, 0.45]], 0.09, 0.02]]),
+    ],
+    tips: [[[0.55, 0.98, 0.2], [-0.5, 0.95, -0.28], [0.05, 1.15, -0.5], [-0.15, 1.05, 0.55], [-1.0, 0.85, 0.2]], [[0.7, 0.95, 0.1], [-0.45, 1.0, -0.2], [0.2, 1.15, -0.6], [0.2, 1.05, 0.7], [-0.9, 0.9, 0.45]]] };
+  return LEAF = { geo, mat, depth, trunks, bark, soft, cotton };
 }
 
 /* bunchgrass and yucca on the native ground and in the rough, thickest near the hole */

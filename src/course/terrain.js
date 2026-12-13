@@ -21,6 +21,11 @@ export function prepIsland(I) {
   I.bound = Math.max(I.rx, I.rz) * 1.25;
   const sd = I.seed * 1.7;
   I.wob = th => 1 + 0.06 * Math.sin(3 * th + sd) + 0.04 * Math.sin(7 * th + 2 * sd) + 0.022 * Math.sin(13 * th + 3 * sd);
+  if (I.bay) { // the wall's own bays and buttresses (mesa-bays.js): a table of how far the rim stands in or out, by outline angle
+    const B = I.bay, n = B.length, base = I.wob;
+    I.wob = th => { const f = (((th / 6.283185307) % 1) + 1) % 1 * n, i = Math.floor(f) % n, t = f - Math.floor(f); return base(th) * (1 + B[i] * (1 - t) + B[(i + 1) % n] * t); };
+    I.bound *= 1.1;
+  }
   if (I.slope) {
     const [ax, az, ay] = I.slope.from, [bx, bz, by] = I.slope.to, L2 = (bx - ax) ** 2 + (bz - az) ** 2;
     I.slopeAt = (x, z) => { const t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / L2)); return ay + (by - ay) * t; };

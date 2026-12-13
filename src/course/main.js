@@ -365,11 +365,11 @@ islandMat.onBeforeCompile = sh => {
   if (CAVE) sh.defines = { ...(sh.defines || {}), CAVE: '' };
   if (SHAPED) sh.defines = { ...(sh.defines || {}), PAINT: '' };
   sh.vertexShader = sh.vertexShader
-    .replace('#include <common>', '#include <common>\nattribute vec4 aW; attribute float aDepth; varying vec4 vW4; varying float vDepth; varying vec3 vWPos; varying vec3 vWN;')
-    .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW4 = aW; vDepth = aDepth; vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
+    .replace('#include <common>', '#include <common>\nattribute vec4 aW; attribute float aDepth; attribute float aOcc; varying float vOcc; varying vec4 vW4; varying float vDepth; varying vec3 vWPos; varying vec3 vWN;')
+    .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW4 = aW; vDepth = aDepth; vOcc = aOcc; vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', `#include <common>
-varying vec4 vW4; varying float vDepth; varying vec3 vWPos; varying vec3 vWN; uniform vec2 uDir;
+varying vec4 vW4; varying float vDepth; varying float vOcc; varying vec3 vWPos; varying vec3 vWN; uniform vec2 uDir;
 uniform sampler2D uSurf; uniform vec2 uSurfMin, uSurfSize; uniform float uFloorY;
 #ifdef ICE
 uniform sampler2D uSurf2; uniform vec3 uMoon; uniform vec2 uWind; uniform vec4 uPools[24]; uniform int uPoolN;
@@ -909,6 +909,7 @@ float varnish = pour * runs * (1.0 - smoothstep(8.0, 30.0 + 40.0*pour, rimD)) * 
 varnish = max(varnish, smoothstep(0.62, 0.85, fb(vec2((p.x+p.z)*0.3, p.y*0.02))) * steep * 0.45);
 rock = mix(rock, lin(vec3(0.17,0.09,0.06)), varnish * 0.75);
 rock *= (0.82 + 0.18*fine) * (0.92 + 0.08*strataLine(p.y));
+rock *= 1.0 - 0.5*clamp(vOcc, 0.0, 1.0) + 0.1*clamp(-vOcc, 0.0, 1.0);   // the backs of bays sit in shade, the prows of buttresses catch the light
 #else
 vec3 rock = mix(lin(vec3(0.6,0.25,0.14)), lin(vec3(0.8,0.43,0.24)), band);
 rock = mix(rock, lin(vec3(0.86,0.64,0.44)), smoothstep(0.6, 0.78, fb(vec2(p.y*0.45, (p.x-p.z)*0.008))) * 0.55);
@@ -1213,6 +1214,9 @@ function buildMesa(I, N, rings, group, trees) {
   const K = LAYERS ? (I.ragged ? (coarse ? 9 : 11) : coarse ? 14 : 18) : coarse ? 9 : 12, rows = rings.length + K;   // the hole's own walls get the fine rows
   const pos = new Float32Array((N + 1) * rows * 3), aW = new Float32Array((N + 1) * rows * 4), aD = new Float32Array((N + 1) * rows);
   const R = rng(I.seed * 977 + 13), RT = rng(I.seed * 131 + 7); // RT: talus only, so the trees (which play) keep their places
+  // how far each column of the wall sits back from its neighbours either side (the back of a bay) or stands out past them
+  const aO = new Float32Array((N + 1) * rows), rimR = Array.from({ length: N }, (_, j) => { const e = edgeRadius(I, j / N * Math.PI * 2); return Math.hypot(e.x - I.x, e.z - I.z); });
+  const sp = Math.max(1, Math.round(N * 12 / (Math.PI * (I.rx + I.rz)))), occAt = j => { const g = q => rimR[((j + q) % N + N) % N]; return Math.max(-1, Math.min(1, ((g(-sp) + g(sp)) * 0.3 + (g(-2 * sp) + g(2 * sp)) * 0.2 - g(0)) / 7)); };
   let vi = 0;
   for (let j = 0; j <= N; j++) {
     const th = (j / N) * Math.PI * 2, e0 = edgeRadius(I, th);
@@ -1240,7 +1244,7 @@ function buildMesa(I, N, rings, group, trees) {
       if (!pad && t > 0.75) off += Math.pow((t - 0.75) / 0.25, 1.6) * talus;
       if (LAYERS && !pad) off += ML.wallRelief(I, arc, t, H);   // the trial: beds that step out, flutes and bays, a scree skirt on the far ones
       pos.set([e.x + nx * off, y, e.z + nz * off], vi * 3);
-      aW.set([0, 0, 0, pad ? 0 : 1], vi * 4); aD[vi] = ry - y; vi++;
+      aW.set([0, 0, 0, pad ? 0 : 1], vi * 4); aD[vi] = ry - y; if (LAYERS && !pad) aO[vi] = occAt(j) * Math.min(1, t * 3); vi++;
     }
     // Red Mesa: blocks fallen from the face, heaped at the foot (scenery; the ground there is native)
     if (talusPts && !pad && H > 6 && bottom > (T.floor ? T.floor.y - 60 : -1e9) && RT() < (I.ragged ? 0.35 : 0.8)) {
@@ -1257,7 +1261,7 @@ function buildMesa(I, N, rings, group, trees) {
     idx.push(a, b, a + 1, b, b + 1, a + 1);
   }
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aW', new THREE.BufferAttribute(aW, 4)); geo.setAttribute('aDepth', new THREE.BufferAttribute(aD, 1));
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aW', new THREE.BufferAttribute(aW, 4)); geo.setAttribute('aDepth', new THREE.BufferAttribute(aD, 1)); geo.setAttribute('aOcc', new THREE.BufferAttribute(aO, 1));
   geo.setIndex(idx); geo.computeVertexNormals();
   const mesh = new THREE.Mesh(geo, islandMat); mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.island = I; group.add(mesh);
   // junipers and pinyons on the rough
@@ -1332,6 +1336,13 @@ function buildTrees(list, group) {
   const LEAF = LAYERS ? ML.leafy() : null;   // the trial: lumpy sprays with a cut, ragged edge in place of faceted clumps
   // the full junipers (pads, a gnarled trunk) stand only within 170 m of the hole's line; the thousands scattered beyond keep the cheap clumps
   const fine = t => !!LEAF && t.type !== 'cotton' && layerNear(t.x, t.z), nFine = LEAF ? oaks.filter(fine).length : 0;
+  // the junipers a little further off (to 420 m) are three soft stippled pads; only the specks beyond keep the faceted clumps
+  const mid = t => !!LEAF && t.type !== 'cotton' && !layerNear(t.x, t.z) && layerNear(t.x, t.z, 420), nMid = LEAF ? oaks.filter(mid).length : 0, NM = 3;
+  const softs = LEAF ? new THREE.InstancedMesh(LEAF.soft, LEAF.mat, Math.max(1, nMid * NM)) : null; let km = 0; if (softs) { softs.customDepthMaterial = LEAF.depth; softs.count = 0; }
+  // cottonwoods: a forking pale trunk and a crown of leaf clusters on its limbs
+  const cots = LEAF ? oaks.filter(t => t.type === 'cotton') : [], NC = 22, CW = LEAF ? LEAF.cotton : null;
+  const cleaf = CW ? new THREE.InstancedMesh(LEAF.geo, CW.mat, Math.max(1, cots.length * NC)) : null; let kc = 0; if (cleaf) { cleaf.customDepthMaterial = CW.depth; cleaf.count = 0; }
+  const ctrunk = CW ? CW.trunks.map(v => { const im = new THREE.InstancedMesh(v.geo, CW.bark, Math.max(1, cots.length)); im.count = 0; return im; }) : [];
   const NB = REDROCK ? 6 : 4, NP = 8, blobs = new THREE.InstancedMesh(REDROCK ? clumpGeo : blobGeo, REDROCK ? clumpMat : foliageMat, oaks.length * NB);
   const pads = LEAF ? new THREE.InstancedMesh(LEAF.geo, LEAF.mat, Math.max(1, nFine * NP)) : null; let kp = 0;
   if (pads) { pads.customDepthMaterial = LEAF.depth; pads.count = 0; }
@@ -1357,6 +1368,28 @@ function buildTrees(list, group) {
     const H = shape[0] * t.s, s = shape[1] * t.s;
     m.compose(ps.set(t.x, t.y - 0.3, t.z), q.identity(), sc.set(t.s * shape[2], H + 1.2, t.s * shape[2])); trunks.setMatrixAt(ti++, m);
     let crown = null;
+    if (CW && t.type === 'cotton') {
+      const v = t.r < 0.5 ? 0 : 1, yaw = t.r * 6.28, Sc = s, Ht = H + Sc * 0.5, w = Ht * 0.6, cy = Math.cos(yaw), sy = Math.sin(yaw), im = ctrunk[v];
+      m.compose(ps.set(t.x, t.y - 0.15, t.z), q.setFromEuler(new THREE.Euler(0, yaw, 0)), sc.set(w, Ht, w)); im.setMatrixAt(im.count++, m); q.identity();
+      m.compose(ps.set(t.x, t.y - 50, t.z), q, sc.set(0.001, 0.001, 0.001)); trunks.setMatrixAt(ti - 1, m);
+      const base = [0x93a544, 0xa3ad4c, 0x86993e, 0xb0ae48][Math.floor(R() * 4)], tips = CW.tips[v];
+      for (let b = 0; b < NC; b++) {
+        let px, py, pz, bs;
+        if (b < tips.length) { const [ux, uy, uz] = tips[b]; px = t.x + (ux * cy + uz * sy) * w; pz = t.z + (-ux * sy + uz * cy) * w; py = t.y + uy * Ht + Sc * 0.1; bs = Sc * (0.3 + R() * 0.08); }
+        else if (b === tips.length) { px = t.x; pz = t.z; py = t.y + Ht * 1.22; bs = Sc * 0.36; }
+        else { const a = b * 2.39996 + R() * 0.5, el = Math.pow(R(), 0.7) * 1.25, rr = Sc * 0.9 * Math.cos(el) * (0.75 + R() * 0.3); px = t.x + Math.cos(a) * rr; pz = t.z + Math.sin(a) * rr; py = t.y + Ht * 0.92 + Sc * 0.62 * Math.sin(el) - (R() < 0.25 ? Sc * 0.2 : 0); bs = Sc * (0.24 + R() * 0.16); }   // a broad lumpy dome over the limbs, its lower edge uneven
+        m.compose(ps.set(px, py, pz), q.setFromEuler(new THREE.Euler((R() - 0.5) * 0.6, R() * 6, (R() - 0.5) * 0.6)), sc.set(bs * 1.3, bs * 0.72, bs * 1.3));
+        cleaf.setMatrixAt(kc, m); c.set(base).offsetHSL((R() - 0.5) * 0.03, (R() - 0.5) * 0.1, 0.1 + (R() - 0.5) * 0.12 + (py - t.y - Ht) / (Sc * 6)); cleaf.setColorAt(kc, c); kc++;
+      }
+      cleaf.count = kc; continue;
+    }
+    if (mid(t)) {   // three soft pads on the plain trunk
+      const base = [0x3e4c34, 0x4a5a3a, 0x3a4a33][Math.floor(R() * 3)];
+      for (let b = 0; b < NM; b++) { const a = R() * 6.28, rr = b === 0 ? 0 : s * (0.3 + R() * 0.3), bs = s * (b === 0 ? 0.78 : 0.5 + R() * 0.2);
+        m.compose(ps.set(t.x + Math.cos(a) * rr, t.y + H * (0.6 + R() * 0.4) + bs * 0.45, t.z + Math.sin(a) * rr), q.setFromEuler(new THREE.Euler(0, R() * 6, 0)), sc.set(bs, bs * 0.8, bs));
+        softs.setMatrixAt(km, m); c.set(base).offsetHSL((R() - 0.5) * 0.04, 0.06, 0.14 + (R() - 0.5) * 0.08); softs.setColorAt(km, c); km++; }
+      softs.count = km; continue;
+    }
     if (fine(t)) {   // a juniper: one of five trunks, in one of four habits (juniper.js), so no two stand alike
       const J = juniperHabit(t), im = gnarl[J.F.v];
       m.compose(ps.set(t.x, t.y - 0.1, t.z), q.setFromEuler(new THREE.Euler(0, J.yaw, 0)), sc.set(J.w, J.Ht, J.w)); im.setMatrixAt(im.count++, m); q.identity();
@@ -1387,7 +1420,8 @@ function buildTrees(list, group) {
   }
   if (LEAF) blobs.count = k;   // the fine junipers left their places in the cheap clumps unused
   if (pads && pads.instanceColor) pads.instanceColor.needsUpdate = true;
-  for (const im of [cones, blobs, trunks, ...gnarl, ...(pads ? [pads] : [])]) { im.castShadow = true; im.receiveShadow = true; if (im.count) group.add(im); }
+  for (const im of [softs, cleaf]) if (im && im.instanceColor) im.instanceColor.needsUpdate = true;
+  for (const im of [cones, blobs, trunks, ...gnarl, ...ctrunk, ...(pads ? [pads, softs, cleaf] : [])]) { im.castShadow = true; im.receiveShadow = true; if (im.count) group.add(im); }
 }
 
 /* ---------- cloud puffs ---------- */
@@ -1425,7 +1459,7 @@ function buildHole(h) {
   if (LAYERS) {   // the stacked stone is planned on the hole's own ground, then the terrain is made again with each pile solid
     layerPlan = planStones(h, T);
     { const L = [...(h.line || [Object.values(h.tees)[0], h.pin]), h.pin];
-      layerNear = (x, z) => { for (let i = 1; i < L.length; i++) { const ex = L[i][0] - L[i - 1][0], ez = L[i][1] - L[i - 1][1], t = Math.max(0, Math.min(1, ((x - L[i - 1][0]) * ex + (z - L[i - 1][1]) * ez) / (ex * ex + ez * ez || 1))); if (Math.hypot(x - L[i - 1][0] - ex * t, z - L[i - 1][1] - ez * t) < 170) return true; } return false; }; }
+      layerNear = (x, z, within = 170) => { for (let i = 1; i < L.length; i++) { const ex = L[i][0] - L[i - 1][0], ez = L[i][1] - L[i - 1][1], t = Math.max(0, Math.min(1, ((x - L[i - 1][0]) * ex + (z - L[i - 1][1]) * ez) / (ex * ex + ez * ez || 1))); if (Math.hypot(x - L[i - 1][0] - ex * t, z - L[i - 1][1] - ez * t) < within) return true; } return false; }; }
     T = createTerrain({ ...h, rocks: [...(h.rocks || []), ...layerPlan.stacks.map(k => ({ type: 'boulder', x: k.x, z: k.z, y: k.y, r: k.r, h: k.h, pe: 2.6, draw: false }))] }); ISL = T.ISL;
   }
   h.tee = teeOf(h);
@@ -1477,7 +1511,7 @@ function buildHole(h) {
     else {
       MW.talus(talusPts, coarse, holeGroup); talusPts = null;
       if (LAYERS) { ML.buildLayers(h, T, { group: holeGroup, trees, coarse, plan: layerPlan }); ML.buildPlants(h, T, box, { group: holeGroup, coarse }); }   // the layering trial (mesa-layers.js)
-      MW.scatterShrubs(T, box, coarse, holeGroup, { red: true });
+      MW.scatterShrubs(T, box, coarse, holeGroup, { red: true, soft: LAYERS ? { ...ML.leafy(), near: (x, z) => layerNear(x, z, 95) } : null });
       trees.push(...MW.cottonwoodSpots(T, h));
       mesaCtx = MW.buildProps(h, T, h.tees ? Object.values(h.tees)[0] : h.tee, islandMat, holeGroup, { life: true });
     }

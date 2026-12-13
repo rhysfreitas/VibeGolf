@@ -11,6 +11,7 @@
 //             alcove at height y in the wall that faces rot, found by walking in from x, z)
 // The course builder will read and write this same shape.
 
+import { withBays } from './mesa-bays.js';
 export const COURSE = {
   id: 'redmesa', name: 'Red Mesa', theme: 'mesa', altFt: 5200,
   blurb: 'Nine holes across and between red-rock mesas. Miss off the top and you play it from the canyon floor.',
@@ -61,7 +62,7 @@ const L7 = [[-1, -23], [-6, -180], [18, -312]];
 const L8 = [[0, 0], [-4, -200], [8, -290], [22, -412]];
 const L9 = [[0, 0], [-4, -220], [30, -340], [-6, -462]];
 
-export const HOLES = [
+const RAW = [
   {
     name: 'Rimrock', par: 4, heading: 4,
     yards: { canyon: 395, mesa: 355, sage: 310, lizard: 240 },
@@ -224,7 +225,7 @@ export const HOLES = [
     glyph: 'sun',
   },
   {
-    name: 'Switchback', par: 5, heading: 348,
+    name: 'Switchback', par: 5, heading: 348, bays: true,
     yards: { canyon: 495, mesa: 460, sage: 425, lizard: 360 },
     blurb: 'A double dogleg up the foot of a long plateau wall, like the old road it is named for: the hole climbs about 12 m in two ramps at the bends, the fairway tilting toward the cliff. A band of desert waste crosses the second-shot zone: carry it or lay up. The crowned green sits in an alcove in the rock.',
     line: L5, pin: [26, -485],
@@ -259,7 +260,7 @@ export const HOLES = [
     glyph: 'hand',
   },
   {
-    name: 'Trestle', par: 3, heading: 96,
+    name: 'Trestle', par: 3, heading: 96, bays: { talus: 0 },
     yards: { canyon: 175, mesa: 150, sage: 130, lizard: 100 },
     blurb: 'Mesa to mesa over a deep gorge, the one true penalty on the course, to a Biarritz green split by a deep swale. The tees sit in a notch cut 17 m down into the mesa\'s lip, at the green\'s height, so it plays level: the whole carry, with no help from a drop. Front pin: land short of the swale. Back pin: carry it. The old railroad crosses the gorge on a trestle to your right.',
     pin: P6,
@@ -274,7 +275,12 @@ export const HOLES = [
       { x: -20, z: -176, rx: 102, rz: 72, p: 3, top: -12, depth: 128, kind: 'mesa', seed: 63, trees: 26 },
     ],
     // the notch: the tees cut 17 m down into the mesa's lip, to the green's height, so the shot is level across the gorge
-    landforms: [{ type: 'step', x: 0, z: 30, from: [0, 60], length: 12, width: 52, height: 17, run: 76 }],
+    landforms: [{ type: 'step', x: 0, z: 30, from: [0, 60], length: 12, width: 52, height: 17, run: 76 },
+      // the notch's walls aren't one straight cut: buttresses stand out of them and bays run back into the rim (all 13 m or more off the tees' lines)
+      { type: 'mound', x: -20, z: -6, width: 14, length: 16, height: 8 }, { type: 'bowl', x: -27, z: -22, width: 16, length: 14, height: 6 },
+      { type: 'mound', x: -20.5, z: -33, width: 11, length: 11, height: 5 }, { type: 'bowl', x: -26, z: 12, width: 14, length: 14, height: 5 },
+      { type: 'bowl', x: 27, z: -4, width: 16, length: 16, height: 6 }, { type: 'mound', x: 20, z: -19, width: 13, length: 14, height: 9 },
+      { type: 'bowl', x: 26, z: -31, width: 12, length: 10, height: 4 }, { type: 'mound', x: 20.5, z: 10, width: 12, length: 14, height: 6 }],
     fairways: [{ pts: [[-2, -112, 10], [-1, -136, 14]] }],
     green: { shape: [], x: 0, z: -170, rx: 13, rz: 22, rot: 0, lobes: [[1, -11, 13, 12, 0], [0, 11, 12, 12, 0]], join: 9, style: 'biarritz', apron: 11, runoff: true, pins: [P6, [-3, -180], [5, -155], [4, -186]] },
     bunkers: [{ x: -18, z: -170, rx: 3, rz: 14, style: 'flashed', toward: [0, -170] }, { x: 17, z: -166, rx: 3, rz: 12, style: 'flashed', toward: [0, -170] }],
@@ -397,3 +403,5 @@ export const HOLES = [
     glyph: 'stars',
   },
 ];
+// walls with bays and buttresses in their true outline, and talus at their feet (mesa-bays.js), on the holes marked `bays`
+export const HOLES = RAW.map(h => (h.bays ? withBays(h) : h));
