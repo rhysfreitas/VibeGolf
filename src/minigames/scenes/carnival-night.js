@@ -20,6 +20,7 @@ export function createCarnivalNight(container, SC) {
     ground: { lo: [0.07, 0.09, 0.14], hi: [0.05, 0.06, 0.11] },
     rock: [0x444a5a], wood: 0x8a3a30, dark: 0x4a2622, tin: 0x6a5a6a,
     sign: 'MECHANICAL CARNIVAL',
+    tag: { bg: '#7a1f22', fg: '#ffe9a8', edge: '#f2d27a' },
     scenery,
   });
 }
@@ -132,12 +133,20 @@ function scenery({ scene, SC, GY, R, std, canvasTex, halo, ticks, softTex }) {
     put(new THREE.SphereGeometry(0.8, 8, 6), GOLD, at(cx, top + 4.6, z));
     for (let i = 0; i < 14; i++) { const an = i / 14 * 6.283; bulb(cx + Math.cos(an) * r, top, z + Math.sin(an) * r * 0.22); }
   }
-  { // the coaster: two rails over hills behind the top shelf's cars, on trestle legs
-    const z = -(SC.ROWS[5].d + 3.4), y0 = topOf(5), pts = [];
-    for (let x = -62; x <= 62; x += 4) pts.push(new THREE.Vector3(x, y0 + 1.2 + 4.2 * (0.5 + 0.5 * Math.cos(x / 9.5)) * (Math.abs(x) < 30 ? 0.25 : 1), z));
-    const curve = new THREE.CatmullRomCurve3(pts);
-    for (const dy of [0, 0.5]) put(new THREE.TubeGeometry(curve, 90, 0.16, 5), 0xd8d2c8, at(0, dy, dy ? -0.9 : 0));
-    for (let i = 2; i < pts.length; i += 2) { const p = pts[i]; rod([p.x, y0, p.z], [p.x, p.y, p.z], 0.14, CREAM, 4); rod([p.x, y0, p.z - 0.9], [p.x, p.y + 0.5, p.z - 0.9], 0.14, CREAM, 4); if (p.y - y0 > 3) bulb(p.x, p.y + 0.6, p.z); }
+  { // the coaster: twin rails along the data's track (drawn only: a ball goes through), ties, a few legs, bulbs
+    const C = SC.COASTER, V = p => new THREE.Vector3(p[0], p[1], -p[2]);
+    const mid = new THREE.CatmullRomCurve3(C.pts.filter((_, i) => i % 2 === 0 || i === C.pts.length - 1).map(V));
+    for (const off of [-0.7, 0.7]) put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(mid.points.map(q => q.clone().add(new THREE.Vector3(0, 0, off)))), 260, 0.15, 5), 0xe8e2d6, new THREE.Matrix4());
+    put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(mid.points.map(q => q.clone().add(new THREE.Vector3(0, -0.5, 0)))), 200, 0.24, 5), RED, new THREE.Matrix4());
+    const shelfUnder = (x, d) => { let y = GY; for (const b of SC.BOXES) if (b.id === 'shelf' && Math.abs(x - b.x) <= b.hw && Math.abs(d - b.d) <= b.hd + 4) y = Math.max(y, b.y1); return y; };
+    for (let i = 3; i < C.pts.length; i += 3) { const p = C.pts[i]; rod([p[0], p[1] - 0.1, -p[2] - 0.75], [p[0], p[1] - 0.1, -p[2] + 0.75], 0.09, CREAM, 4); }
+    for (let s = 12; s < C.len - 6; s += 13) { // legs, only where the track isn't far above what's under it (and never through the loop)
+      const p = SC.trackAt(s), fy = shelfUnder(p.x, p.d); if (p.y - fy > 9 || Math.abs(p.tilt) > 0.9) continue;
+      rod([p.x, fy, -p.d], [p.x, p.y - 0.6, -p.d], 0.14, CREAM, 4);
+    }
+    for (let s = 4; s < C.len; s += 4.5) { const p = SC.trackAt(s); bulb(p.x, p.y - 0.9, -p.d + 0.2); }
+    // a mouth in each tower for the train to come out of and go into
+    for (const e of [C.pts[4], C.pts[C.pts.length - 5]]) { box(1, 6, 5, 0x120e14, e[0], e[1] + 2.4, -e[2]); box(1.4, 0.7, 6, GOLD, e[0], e[1] + 5.7, -e[2]); }
   }
   { // the high striker: a tall board from its puck up to its bell (it leans away, so from the tee it stands upright)
     const p = T('High striker'), b = T('Striker bell'), a0 = [p.x, p.y + p.h / 2, -(p.d + 1)], b0 = [b.x, b.y - b.h / 2 - 0.3, -(b.d + 1)];

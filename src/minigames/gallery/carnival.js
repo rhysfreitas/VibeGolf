@@ -15,11 +15,11 @@ export const NAME = 'Mechanical carnival';
 export const GY = -6;
 export const LIVE = true;       // the duck row keeps moving
 export const BLURB = 'One giant clockwork shooting gallery, all lit up. Hit anything in the air to set off its gag; hit the glowing dot for the big points.';
-export const STOPS = 'The machine’s shelves and towers stop the ball. The ducks keep gliding, slowly, and pay double: aim a little ahead.';
+export const STOPS = 'The machine’s shelves and towers stop the ball. The ducks and the coaster’s cars never stop, and pay double: aim a little ahead.';
 
 export const SETS = {
   cans: 'The can shelf', spin: 'The spinners', ducks: 'The duck row', boards: 'The bullseyes',
-  carousel: 'The carousel and swings', coaster: 'The top shelf', wheel: 'The big wheel',
+  carousel: 'The carousel and swings', coaster: 'The coaster and the top shelf', wheel: 'The big wheel',
 };
 
 // the rows: [d, v (the plates' middle), the shelf's name]
@@ -56,7 +56,7 @@ const T = [
   ['Lever', 'L', 'spin', 1, 0.46, 3.4, 3.6, 'swing', 'Clunks over', { surprise: 'All aboard: the rides start up' }],
   ['The shy one', 'S', 'spin', 1, -0.6, 2.6, 2.6, 'pop', 'A tin duck with no dot peeks out of the end cabinet', { hidden: true }],
   // the duck row: six ducks that never stop
-  ...[0, 1, 2, 3, 4, 5].map(k => [`Duck ${k + 1}`, 'M', 'ducks', 2, 0, 4.0, 3.4, 'flip', 'Flips flat with a quack and pops up again', { moving: true }]),
+  ...[0, 1, 2, 3, 4, 5].map(k => [`Duck ${k + 1}`, 'M', 'ducks', 2, 0, 4.0, 3.4, 'flip', 'Flips flat with a quack and pops up again', { moving: true, ride: 'ducks' }]),
   // the third shelf: the carousel on the left, the bullseyes in the middle, the high striker at the right
   ['Carousel horse 1', 'M', 'carousel', 3, -0.55, 4.4, 4.2, 'pop', 'Leaps on its pole'],
   ['Carousel horse 2', 'M', 'carousel', 3, -0.44, 4.4, 4.2, 'pop', 'Leaps on its pole'],
@@ -75,11 +75,10 @@ const T = [
   ['Jackpot star', 'M', 'coaster', 4, 0.08, 5.0, 4.2, 'spin', 'Spins and showers sparks', { surprise: 'Jackpot: the whole machine goes off' }],
   ['Striker bell', 'S', 'boards', [0.6 * (96 + CAMB), CAMU + 0.2 * (96 + CAMB), 96], 0, 4.0, 3.6, 'shake', 'Dings; the tower lights top to bottom'],
   // the top shelf: the swing ride on the left, the coaster cars, the calliope
-  ['Calliope', 'L', 'coaster', 5, 0.21, 6.2, 4.4, 'shake', 'Wheezes into a waltz', { surprise: 'The calliope plays: the carousel and the swings go round' }],
+  ['Calliope', 'L', 'coaster', 5, 0.0, 6.2, 4.4, 'shake', 'Wheezes into a waltz', { surprise: 'The calliope plays: the carousel and the swings go round' }],
   ['Pennant', 'S', 'coaster', 4, 0.2, 4.0, 4.2, 'swing', 'Runs up its pole and snaps'],
-  ['Coaster car 1', 'M', 'coaster', 5, -0.09, 5.4, 4.4, 'rock', 'Rattles up and back on its rails'],
-  ['Coaster car 2', 'M', 'coaster', 5, 0.0, 5.4, 4.4, 'rock', 'Rattles up and back on its rails'],
-  ['Coaster car 3', 'M', 'coaster', 5, 0.09, 5.4, 4.4, 'rock', 'Rattles up and back on its rails'],
+  // the coaster's train: four cars that never stop, on a track that swoops across the whole wall (COASTER, below)
+  ...[0, 1, 2, 3].map(k => [`Coaster car ${k + 1}`, 'M', 'coaster', [0, 0, 80], 0, 5.4, 4.4, 'rock', 'Rattles and throws sparks off its wheels', { moving: true, ride: 'coaster' }]),
   // the big wheel, off centre to the right, standing on the fourth shelf
   ['Wheel hub', 'L', 'wheel', [WHEEL.u * (WHEEL.d + CAMB), CAMU + WHEEL.v * (WHEEL.d + CAMB), WHEEL.d], 0, 5.6, 4.8, 'spin', 'The spokes light up one after another'],
   ...WHEEL.at.map((a, k) => { const [x, y] = wheelXY(a); return [`Gondola ${k + 1}`, 'S', 'wheel', [x, y, WHEEL.d], 0, 4.4, 3.6, 'swing', 'Rocks on its hanger; its lamp comes on']; }),
@@ -93,9 +92,9 @@ export const TARGETS = T.map(([name, size, set, row, u, w0, h, gag, says, extra 
   const w = +(w0 * WIDE(name)).toFixed(1);
   const R = Array.isArray(row) ? null : ROWS[row], d = R ? R.d : row[2], Z = d + CAMB;
   const x = R ? +(u * Z).toFixed(1) : +row[0].toFixed(1), y = R ? +(CAMU + R.v * Z).toFixed(1) : +row[1].toFixed(1);
-  const points = pay(d, y, size) * (extra.moving ? 2 : 1);
-  return { i, no: i + 1, name, size, set, where: R ? R.name : set === 'wheel' ? 'The big wheel' : 'The striker tower', x, y, d, w, h, points, gag, says,
-    surprise: extra.surprise || '', hidden: !!extra.hidden, moving: !!extra.moving };
+  const points = extra.ride === 'coaster' ? 500 : pay(d, y, size) * (extra.moving ? 2 : 1);
+  return { i, no: i + 1, name, size, set, where: R ? R.name : set === 'wheel' ? 'The big wheel' : extra.ride === 'coaster' ? 'The coaster' : 'The striker tower', x, y, d, w, h, points, gag, says,
+    surprise: extra.surprise || '', hidden: !!extra.hidden, moving: !!extra.moving, ride: extra.ride || null };
 });
 
 export const SURPRISES = {
@@ -111,8 +110,49 @@ export const SURPRISES = {
 export const DUCKS = { d: ROWS[2].d, u0: -0.72, u1: 0.72, show: 0.62, speed: 1.2 };
 const duckFoot = CAMU + ROWS[2].v * (ROWS[2].d + CAMB) - 3.4 / 2;
 export function duckU(k, sec) { const L = DUCKS.u1 - DUCKS.u0, Z = DUCKS.d + CAMB; return DUCKS.u0 + (((k / 6) * L + (DUCKS.speed / Z) * sec) % L + L) % L; }
+
+// The coaster (Rhys, 12 December 2026: "it would be cool to have a roller coaster incorporated somehow"): one track
+// that swoops across the whole wall, in front of the shelves, from the left tower down a big drop, round a loop, over
+// a hill, down low in front of the near rows and away into the right tower. It is drawn only (thin rails: a ball goes
+// through them); its four cars are the targets. Where the track is low it is also nearer, so it swings out toward you.
+// COASTER.pts is the track as points about a metre apart, [x, y, d]; cars run it at `speed` and come round again
+// after `gap` metres out of sight.
+const lerp = (a, b, f) => a + (b - a) * f;
+const rowY = k => CAMU + ROWS[k].v * (ROWS[k].d + CAMB);
+// how far out the track runs at a height: 7 m in front of the row whose plates stand at that height
+const dAt = y => { let k = 0; while (k < 4 && y > rowY(k + 1)) k++; const f = Math.max(-0.4, Math.min(1.25, (y - rowY(k)) / (rowY(k + 1) - rowY(k)))); return lerp(ROWS[k].d, ROWS[k + 1].d, f) - 7; };
+const P3 = (u, y) => { const d = dAt(y); return [u * (d + CAMB), y, d]; };
+const crom = (p0, p1, p2, p3, t) => p1.map((_, j) => 0.5 * ((2 * p1[j]) + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t * t + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t * t * t));
+const spline = (K) => { const out = []; for (let i = 0; i < K.length - 1; i++) { const p0 = K[Math.max(0, i - 1)], p1 = K[i], p2 = K[i + 1], p3 = K[Math.min(K.length - 1, i + 2)]; for (let t = 0; t < 1; t += 1 / 24) out.push(crom(p0, p1, p2, p3, t)); } out.push(K[K.length - 1]); return out; };
+export const COASTER = (() => {
+  const LOOP = { u: -0.15, y: 9, r: 5.5 };                                  // the loop's foot, and its radius
+  const foot = P3(LOOP.u, LOOP.y);
+  const lead = spline([P3(-0.66, 25.5), P3(-0.56, 25), P3(-0.46, 21), P3(-0.34, 11.5), P3(-0.24, 9), foot]);
+  const loop = []; for (let a = 0; a <= 360; a += 6) { const r = (a - 90) * Math.PI / 180; loop.push([foot[0] + Math.cos(r) * LOOP.r, LOOP.y + LOOP.r + Math.sin(r) * LOOP.r, foot[2] - 2.6 * a / 360]); }
+  const out = loop[loop.length - 1];
+  const tail = spline([out, [out[0] + 7, 9.6, out[2] - 0.6], P3(0.06, 17.5), P3(0.17, 18.5), P3(0.3, 8), P3(0.42, 3.2), P3(0.54, 5.5), P3(0.66, 9.5)]);
+  const raw = [...lead, ...loop.slice(1), ...tail.slice(1)];
+  // even steps of about a metre along it
+  const pts = [raw[0]], S = [0]; let acc = 0;
+  for (let i = 1; i < raw.length; i++) { const a = pts[pts.length - 1], b = raw[i], L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); if (L >= 1 || i === raw.length - 1) { acc += L; pts.push(b); S.push(acc); } }
+  return { pts, S, len: acc, speed: 1.5, gap: 46, space: 9.6, LOOP };
+})();
+// where the track is s metres along: [x, y, d] and its tilt (radians, the way a car leans: + nose up to the right)
+export function trackAt(s) {
+  const C = COASTER; let lo = 0, hi = C.S.length - 1;
+  s = Math.max(0, Math.min(C.len, s));
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (C.S[m] <= s) lo = m; else hi = m; }
+  const a = C.pts[lo], b = C.pts[hi], f = (s - C.S[lo]) / ((C.S[hi] - C.S[lo]) || 1);
+  return { x: lerp(a[0], b[0], f), y: lerp(a[1], b[1], f), d: lerp(a[2], b[2], f), tilt: Math.atan2(b[1] - a[1], b[0] - a[0]) };
+}
 export function place(t, sec) {
-  const k = TARGETS.filter(q => q.moving).findIndex(q => q.i === t.i), u = duckU(k, sec);
+  const k = TARGETS.filter(q => q.ride === t.ride).findIndex(q => q.i === t.i);
+  if (t.ride === 'coaster') {
+    const C = COASTER, L = C.len + C.gap, s = (((C.speed * sec - k * C.space + 40) % L) + L) % L, p = trackAt(s);
+    // out of play in the towers at either end; the plate's foot rides 0.4 m over the rail
+    return { x: p.x, y: p.y + 0.4, d: p.d, tilt: p.tilt, s, away: s < 9 || s > C.len - 9 };
+  }
+  const u = duckU(k, sec);
   return { x: u * (DUCKS.d + CAMB), y: duckFoot, d: DUCKS.d, u, away: Math.abs(u) > DUCKS.show };
 }
 

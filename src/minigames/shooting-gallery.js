@@ -14,7 +14,8 @@ import * as GL from './gallery-logic.js';
 import { createGalleryAudio } from './gallery-audio.js';
 import * as PD from './play-data.js';
 
-const { DIFFICULTIES, CHALLENGES, SOLO_SHOTS, ROOM_SHOTS, TUNE_V, YD } = GL;
+const { DIFFICULTIES, CHALLENGES, SOLO_SECONDS, ROOM_SECONDS, TUNE_V, YD } = GL;
+const clockText = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 if (document.fonts) await Promise.race([document.fonts.load('40px "Rye"'), new Promise(r => setTimeout(r, 1500))]).catch(() => {});
 
 // the scenes: the kit's start screen shows the choice; changing it reloads the page into that scene
@@ -41,9 +42,9 @@ const kit = createKit({
   blurb: SC.BLURB || 'A backwoods camp full of targets. Hit anything in the air to set off its gag; hit the glowing dot for the big points.',
   options: [{ id: 'scene', label: 'Scene', def: sceneDef.id, choices: SCENES.map(q => ({ id: q.id, label: q.label })) }],
   rules: [
-    `Solo: <b>${SOLO_SHOTS}</b> swings. Every target pays once; a hit on its glowing dot pays <b>double</b>.`,
-    `Two to four players take turns, <b>${ROOM_SHOTS}</b> swings each: a hit claims a target, a rival's hit steals it, and a hit on the dot <b>locks</b> it for good. You score the targets you hold at the end.`,
-    `Tap a target to aim at it. Far and high targets pay more. ${SC.STOPS || 'Rock and the cabin stop the ball.'}`,
+    `Solo: <b>${clockText(SOLO_SECONDS)}</b> on the clock. A target you hit drops and is done, so they thin out as you go; a hit on its glowing dot pays <b>double</b>.`,
+    `Two to four players take turns, a swing each, with <b>${clockText(ROOM_SECONDS)}</b> apiece that runs only on your turn: a hit claims a target, a rival's hit steals it back, and a hit on the dot <b>locks</b> it for good. You can't hit your own again. You score the targets you hold at the end.`,
+    `The little sign on each target is what it <b>plays like</b>, in yards of flat carry. Tap a target to aim at it. Far and high targets pay more. ${SC.STOPS || 'Rock and the cabin stop the ball.'}`,
     'Some targets set off a surprise, and one has no dot at all.',
   ],
   difficulties: DIFFICULTIES, challenges: CHALLENGES,
@@ -57,7 +58,13 @@ let clock = 0;
 const fsim = b => simulate(b, { groundAt: physGround, flightOnly: true });
 const heldBy = p => (G.race ? G.race.owner.filter(o => o === p).length : 0);
 const T = () => G.lay.targets[G.aimI];
-const shotsFor = () => (G.mode === 'solo' ? SOLO_SHOTS : ROOM_SHOTS);
+// what player p can no longer hit: solo, the targets they've hit; in a race, their own and any that are locked
+const spentFor = p => SC.TARGETS.map(t => (G.mode === 'solo' ? !!(G.paid[p] || [])[t.i] : !!G.race && (G.race.owner[t.i] === p || G.race.locked[t.i])));
+const open = t => !t.hidden && !t.away && !(G.lay.spent && G.lay.spent[t.i]);
+// the yardage signs: what each target plays like (a table of straight flights, built once)
+const plays = GL.makePlays((c, k) => simulate(toolBall(CLUBS[c], k, 0, {}), { groundAt: () => -12, flightOnly: true }).pts, CLUBS.length);
+const signOf = (x, y, z) => { const v = plays(Math.hypot(x, z), y); return v == null ? null : Math.round(v / 5) * 5; };
+function signs() { for (const t of G.lay.targets) { if (t.hidden) continue; const c = t.at ? t.at(clock - G.lay.step) : t; world.setYards(t.i, c.away ? null : signOf(c.x, c.y, c.z)); } }
 
 function solveNow(s = null) { // s: the simulated-shot tool's settings
   const t = T(), o = { toolBall, ...(s ? { club: s.clubAuto ? null : s.club, traj: s.traj, axis: s.axis } : {}) };
@@ -67,13 +74,14 @@ function solveNow(s = null) { // s: the simulated-shot tool's settings
 }
 // a target worth aiming at: the next one not yet yours, nearest the middle of the view (never the hidden one)
 function defaultTarget(p) {
-  const L = G.lay.targets.filter(t => !t.hidden && !t.away);
+  const L = G.lay.targets.filter(open);
   const mine = t => (G.mode === 'solo' ? (G.paid[p] || [])[t.i] : G.race.owner[t.i] === p || G.race.locked[t.i]);
-  const open = L.filter(t => !mine(t));
-  return (open.length ? open : L).sort((a, b) => Math.abs(a.x / a.d) + a.d / 400 - (Math.abs(b.x / b.d) + b.d / 400))[0].i;
+  const free = L.filter(t => !mine(t));
+  if (!L.length) return G.aimI;
+  return (free.length ? free : L).sort((a, b) => Math.abs(a.x / a.d) + a.d / 400 - (Math.abs(b.x / b.d) + b.d / 400))[0].i;
 }
 function pickTarget(i, { quiet = false } = {}) {
-  if (i < 0 || !G.lay.targets[i] || G.lay.targets[i].hidden) return;
+  if (i < 0 || !G.lay.targets[i] || G.lay.targets[i].hidden || (G.lay.spent && G.lay.spent[i] && !quiet)) return;
   G.aimI = i; world.setAim(i);
   const t = T(); kit.aimAt(t.x, t.z);
   // aimAt sets the club and swing length to land at a spot; a plate is hit in the air, so take the solver's instead
@@ -92,7 +100,7 @@ function holder(t) {
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function renderPrompt() {
-  const t = T(), c = CLUBS[G.sol.club], yd = Math.round(Math.hypot(t.x, t.z) / YD);
+  const t = T(), c = CLUBS[G.sol.club], yd = signOf(t.x, t.y, t.z) ?? Math.round(Math.hypot(t.x, t.z) / YD);   // what it plays like, as on its sign
   kit.setPrompt(`<span class="kick">${esc(SC.SETS[t.set])}</span><span class="big">${esc(t.name)} <small>${yd} yd</small></span>
     <span class="sub">${t.points} · dot ${t.points * 2} · try <b>${c.id}</b>${G.sol.k < 0.97 ? ` <small>${Math.round(G.sol.k * 100)}%</small>` : ''}${holder(t)}</span>
     <span class="sg-pick"><button data-step="-1" aria-label="Previous target">‹</button><button data-step="1" aria-label="Next target">›</button><span class="hint">or tap a target</span></span>`);
@@ -101,7 +109,7 @@ function renderPrompt() {
 // ‹ › walk the targets left to right across the view
 function step(dir) {
   if (kit.phase !== 'aim') return;
-  const L = G.lay.targets.filter(t => !t.hidden && !t.away).sort((a, b) => a.x / a.d - b.x / b.d || b.y - a.y);
+  const L = G.lay.targets.filter(open).sort((a, b) => a.x / a.d - b.x / b.d || b.y - a.y); if (!L.length) return;
   const k = L.findIndex(t => t.i === G.aimI);
   pickTarget(L[(k + dir + L.length) % L.length].i);
 }
@@ -149,7 +157,7 @@ function fireHit() {
   let pts = 0, word = t.name.toUpperCase() + '!', sub = '';
   if (G.mode === 'solo') {
     pts = kit.award(GL.soloAward(G.paid[pi] = G.paid[pi] || [], t, h.bull));
-    sub = pts ? `+${pts}` : 'already hit';
+    sub = `+${pts}`;
   } else {
     const prev = G.race.owner[t.i], c = GL.raceHit(G.race, t.i, pi, h.bull); S.claim = c.result;
     if (c.from >= 0 && (c.result === 'steal' || c.result === 'lock')) { pts = kit.award(t.points); kit.award(-t.points, { to: c.from }); }
@@ -158,6 +166,9 @@ function fireHit() {
     world.setOwner(t.i, { label: String(pi + 1), color: PLAYER_COL[pi], locked: G.race.locked[t.i] });
     if (c.result === 'locked') world.setOwner(t.i, { label: String(c.from + 1), color: PLAYER_COL[c.from], locked: true });
   }
+  // it's spent for this player now: once its gag has played it drops, and a ball goes through where it stood
+  if (G.lay.spent) G.lay.spent[t.i] = true;
+  setTimeout(() => { if (G.lay.spent && G.lay.spent[t.i]) world.setSpent(t.i, true); }, 1300);
   S.pts += pts;
   if (h.bull) { kit.sfx.perfect(); word = G.mode === 'solo' ? 'BULLSEYE!' : 'LOCKED!'; }
   else { kit.sfx.tone(700 + Math.min(600, t.points), { len: 0.16, vol: 0.18, type: 'square' }); kit.sfx.noise(0.1, 2400, 0.3); }
@@ -184,7 +195,8 @@ function finishShot() {
 
 /* ===================== turns ===================== */
 kit.on('start', ({ players }) => {
-  G.players = players; G.mode = players.length > 1 ? 'room' : 'solo'; G.swings = 0;
+  G.players = players; G.mode = players.length > 1 ? 'room' : 'solo';
+  G.left = players.map(() => (players.length > 1 ? ROOM_SECONDS : SOLO_SECONDS)); G.running = true; G.shown = '';
   G.paid = players.map(() => []); G.hits = players.map(() => new Set()); G.sets = players.map(() => new Set()); G.found = players.map(() => new Set());
   G.race = G.mode === 'room' ? GL.createRace(SC.TARGETS.length) : null;
   SC.TARGETS.forEach(t => world.setOwner(t.i, null));
@@ -192,16 +204,19 @@ kit.on('start', ({ players }) => {
   turn(0);
 });
 kit.on('advance', ({ index }) => {
-  const n = G.players.length, N = shotsFor();
-  if ((G.race && GL.raceOver(G.race)) || G.players.every(p => p.shots >= N)) { kit.finishGame(); return; }
-  let k = index; do { k = (k + 1) % n; } while (G.players[k].shots >= N);
+  const n = G.players.length;
+  // over when the clocks run out, when every target is locked (a race), or when there is nothing left to hit (solo)
+  const cleared = G.mode === 'solo' && SC.TARGETS.every(t => (G.paid[0] || [])[t.i]);
+  if ((G.race && GL.raceOver(G.race)) || cleared || G.left.every(s => s <= 0)) { endGame(); return; }
+  let k = index; do { k = (k + 1) % n; } while (G.left[k] <= 0);
   turn(k);
 });
+function endGame() { G.running = false; kit.finishGame(); }
 function turn(i) {
   const p = G.players[i];
-  G.diff = p.difficulty; relay(); world.setLive(SC.BOOTH.you);
-  kit.turnTo(i, { sub: G.mode === 'room' ? `swing ${p.shots + 1} of ${ROOM_SHOTS} · ${p.difficulty.label}` : null });
-  kit.setShotLabel(`Swing ${p.shots + 1} of ${shotsFor()}`);
+  G.cur = i; G.diff = p.difficulty; relay(); world.setLive(SC.BOOTH.you);
+  kit.turnTo(i, { sub: G.mode === 'room' ? `${clockText(G.left[i])} left · ${p.difficulty.label}` : null });
+  G.shown = clockText(G.left[i]); kit.setShotLabel(G.shown);
   sv.address(false);
   pickTarget(defaultTarget(i), { quiet: true });
 }
@@ -215,15 +230,29 @@ addEventListener('resize', refit); addEventListener('orientationchange', refit);
 if (window.visualViewport) visualViewport.addEventListener('resize', refit);
 
 // the layout as the scene stands now (a scene with moving targets is laid out again twice a second while you aim)
-function relay() { const keep = G.lay && G.aimI; G.lay = GL.layout(SC, G.diff || DIFFICULTIES[1], clock); G.solKey = ''; world.setLayout(G.lay); if (keep != null && kit.phase === 'aim') world.setAim(G.aimI); }
+function relay() {
+  const keep = G.lay && G.aimI; G.lay = GL.layout(SC, G.diff || DIFFICULTIES[1], clock); G.solKey = ''; world.setLayout(G.lay);
+  if (G.running) { G.lay.spent = spentFor(G.cur ?? kit.current); G.lay.spent.forEach((s, i) => world.setSpent(i, s)); }
+  signs();
+  if (keep != null && kit.phase === 'aim') world.setAim(G.aimI);
+}
 function stepSim(dt) {
   clock += dt;
+  if (G.running && (kit.phase === 'aim' || kit.phase === 'flight')) { // the clock of whoever is up
+    const i = kit.current; G.left[i] -= dt;
+    const s = clockText(G.left[i]); if (s !== G.shown) { G.shown = s; kit.setShotLabel(s); }
+    if (G.left[i] <= 0 && kit.phase === 'aim') { // time: a ball in the air still counts, then it's over or the next player's
+      kit.sfx.tone(220, { len: 0.5, vol: 0.2, type: 'sawtooth' });
+      if (G.left.every(v => v <= 0)) endGame(); else { let k = i; do { k = (k + 1) % G.players.length; } while (G.left[k] <= 0); turn(k); }
+    }
+  }
   if (SC.LIVE && G.lay) {
     if (kit.phase === 'aim' && clock - G.lay.step > 0.5) {
       relay();
       if (T().away) pickTarget(defaultTarget(kit.current), { quiet: true }); else if (T().moving) refreshAim();
     }
     world.moveTargets(G.lay, clock - G.lay.step);
+    for (const t of G.lay.targets) if (t.at && !t.hidden) { const c = t.at(clock - G.lay.step); world.setYards(t.i, c.away ? null : signOf(c.x, c.y, c.z)); }
   }
   if (G.shot && G.shot.hit && !G.shot.fired && sv.flight && sv.flight.t >= G.shot.hit.t) fireHit();
   sv.update(dt);
@@ -237,7 +266,7 @@ window.__widePose = { pos: [3, 9, -6], look: [0, 4, -95] };
 
 resize();
 sv.address(false);
-G.lay = GL.layout(SC, DIFFICULTIES[1]); world.setLayout(G.lay); world.setLive(SC.BOOTH.you);
+G.lay = GL.layout(SC, DIFFICULTIES[1]); world.setLayout(G.lay); world.setLive(SC.BOOTH.you); signs();
 kit.showStart();
 requestAnimationFrame(t => { last = t; frame(t); });
 

@@ -11,12 +11,14 @@
 
 // The tuning version (play data, claude/brief-play-data.md): bump it whenever a tuning number in this game changes,
 // so a review never mixes results from before and after.
-export const TUNE_V = 3;   // 3: targets that keep moving (the ore carts glide all the time and pay more; 12 December 2026)
+export const TUNE_V = 4;   // 4: a timed game, a hit target is spent, the carnival's coaster (12 December 2026); 3: targets that keep moving
 export const YD = 0.9144;
 export const BULL = 0.35;           // the dot: a circle 35% of the plate's mean size across (Proposed, brief)
 export const BALL = 0.0214;
-export const SOLO_SHOTS = 20;       // solo: 20 swings
-export const ROOM_SHOTS = 8;        // same room: 8 swings each
+// A timed game, not a count of swings (Rhys, 12 December 2026). Solo: six minutes on the clock. Same room: a chess
+// clock, three minutes each, running only on your own turn; the turn passes after every swing.
+export const SOLO_SECONDS = 360;
+export const ROOM_SECONDS = 180;
 export const CAM = { x: 0, y: 1.6, z: 4.5 };   // the tee camera (back 4.5 m, up 1.6 m), for the sight checks
 
 export const DIFFICULTIES = [
@@ -50,7 +52,7 @@ export function layout(scene, diff = DIFFICULTIES[1], step = 0) {
       // a bigger or smaller cut-out stands on the same spot: sizes grow from the plate's foot, not its middle
       const w = t.w * s, h = t.h * s, y = t.y - t.h / 2 + h / 2;
       const out = { ...t, z, y, w, h, n, r, bullR: BULL * (w + h) / 4 };
-      if (live) out.at = dt => { const q = scene.place(t0, step + dt); return { x: q.x, y: q.y + h / 2, z: -q.d, away: !!q.away }; };
+      if (live) out.at = dt => { const q = scene.place(t0, step + dt); return { x: q.x, y: q.y + h / 2, z: -q.d, away: !!q.away, tilt: q.tilt }; };
       return out;
     }),
   };
@@ -123,6 +125,8 @@ export function findHit(pts, lay, scene) {
     const at = f => [A[0] + dx * f, A[1] + dy * f, A[2] + dz * f], time = f => a.t + (b.t - a.t) * f;
     let best = null;
     for (const t of T) {
+      // a target this player has already hit is spent: the ball goes through where it stood (lay.spent, by index)
+      if (lay.spent && lay.spent[t.i]) continue;
       const c = t.at ? t.at(a.t) : t;                    // a moving plate is where it has got to by now
       if (c.away) continue;
       const sa = (A[0] - c.x) * t.n[0] + (A[2] - c.z) * t.n[2], sb = (P[0] - c.x) * t.n[0] + (P[2] - c.z) * t.n[2];
@@ -229,6 +233,35 @@ export function solveClear(sim, clubs, t, lay, scene, o = {}) {
   if (o.club != null || ok(first)) return { ...first, clear: o.club == null || ok(first) };
   for (let c = first.club - 1; c >= 0; c--) { const sol = lead({ ...o, club: c }); if (ok(sol)) return { ...sol, clear: true }; }
   return { ...first, clear: false };
+}
+
+/* ---------- what a target plays like ---------- */
+// The yardage on a target's sign (Rhys, 12 December 2026: "it's hard for me to judge what shot to hit"): the flat
+// carry of the swing that passes through it, so its height is already counted. A target 80 yd out and 20 m up plays
+// far longer than 80. Built once from a small table of straight flights (every club at eight swing lengths), then a
+// lookup: the shortest club that gets up to the target at its distance, trimmed until it passes through it.
+// flight(clubIndex, k) → physics points of that swing flown straight over ground well below the tee.
+export function makePlays(flight, nClubs) {
+  const KS = [0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.925, 1];
+  const yAt = (P, D) => { // the ball's height when it is D metres out (null if it never gets there)
+    for (let i = 1; i < P.length; i++) { const a = Math.hypot(P[i - 1].p[0], P[i - 1].p[2]), b = Math.hypot(P[i].p[0], P[i].p[2]); if (b >= D) return P[i - 1].p[1] + (P[i].p[1] - P[i - 1].p[1]) * (D - a) / ((b - a) || 1); }
+    // past where it came down (the table's ground is well below the tee): carry its last fall on, so the lookup stays smooth
+    const n = P.length, a = Math.hypot(P[n - 2].p[0], P[n - 2].p[2]), b = Math.hypot(P[n - 1].p[0], P[n - 1].p[2]);
+    return b > a ? P[n - 1].p[1] + (P[n - 1].p[1] - P[n - 2].p[1]) * (D - b) / (b - a) : null;
+  };
+  const carry = P => { for (let i = 2; i < P.length; i++) if (P[i].p[1] <= 0 && P[i - 1].p[1] > 0) { const f = P[i - 1].p[1] / (P[i - 1].p[1] - P[i].p[1]); return Math.hypot(P[i - 1].p[0] + (P[i].p[0] - P[i - 1].p[0]) * f, P[i - 1].p[2] + (P[i].p[2] - P[i - 1].p[2]) * f); } return Math.hypot(P[P.length - 1].p[0], P[P.length - 1].p[2]); };
+  const T = []; for (let c = 0; c < nClubs; c++) T.push(KS.map(k => { const P = flight(c, k); return { P, carry: carry(P) }; }));
+  // metres out and metres up (from the tee) → yards of flat carry, or null if no club reaches it
+  return (D, y) => {
+    for (let c = nClubs - 1; c >= 0; c--) { // clubs run long to short: start from the shortest
+      const top = yAt(T[c][KS.length - 1].P, D); if (top == null || top < y) continue;
+      for (let j = KS.length - 2; j >= 0; j--) {
+        const lo = yAt(T[c][j].P, D), hi = yAt(T[c][j + 1].P, D), l = lo == null ? -1e3 : lo;
+        if (l <= y || j === 0) { const f = Math.max(0, Math.min(1, (y - l) / ((hi - l) || 1))); return (T[c][j].carry + (T[c][j + 1].carry - T[c][j].carry) * f) / YD; }
+      }
+    }
+    return null;
+  };
 }
 
 /* ---------- the layout checks (tests, and the blockout's review) ---------- */

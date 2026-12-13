@@ -260,17 +260,17 @@ test('the carnival: seven set pieces, four surprises, one hidden target, six she
 });
 
 test('the carnival: the ducks never stop, glide slowly and pay double; four or more are in view', () => {
-  const ducks = C.TARGETS.filter(t => t.moving);
+  const ducks = C.TARGETS.filter(t => t.ride === 'ducks');
   assert.equal(ducks.length, 6); assert.equal(C.LIVE, true);
   const still = Math.max(...C.TARGETS.filter(t => !t.moving && t.size === 'M' && t.d <= 80).map(t => t.points));
   for (const t of ducks) assert.ok(t.points > still, `${t.name} ${t.points}`);
   for (let sec = 0; sec < 200; sec += 5) {
     const lay = G.layout(C, AM, sec);
-    assert.ok(lay.targets.filter(t => t.moving && !t.away).length >= 4, `at ${sec} s`);
+    assert.ok(lay.targets.filter(t => t.ride === 'ducks' && !t.away).length >= 4, `at ${sec} s`);
     for (const t of ducks) { const a = C.place(t, sec), b = C.place(t, sec + 1); if (b.x > a.x) assert.ok(Math.abs(b.x - a.x - 1.2) < 1e-6); }
   }
   // led, a duck is hit near its middle; aimed where it stands now, the ball passes behind it
-  const lay = G.layout(C, AM, 12), t = lay.targets.find(q => q.moving && !q.away && Math.abs(q.x) < 20);
+  const lay = G.layout(C, AM, 12), t = lay.targets.find(q => q.ride === 'ducks' && !q.away && Math.abs(q.x) < 20);
   const sol = G.solveClear(csim, CLUBS, t, lay, C, { toolBall }), h = G.findHit(csim(sol.ball).pts, lay, C).hit;
   assert.ok(h && h.kind === 'target' && h.i === t.i && Math.abs(h.u) < t.w * 0.25);
   const flat = G.solveAim(csim, CLUBS, G.aimPoint(t), { toolBall }), h2 = G.findHit(csim(flat.ball).pts, lay, C).hit;
@@ -291,7 +291,52 @@ test('the carnival: nothing hides a dot or sits in a solid at any size, and the 
     for (const t of lay.targets) {
       if (t.away) continue;
       const sol = G.solveClear(csim, CLUBS, t, lay, C, { toolBall }), h = G.findHit(csim(sol.ball).pts, lay, C).hit;
-      assert.ok(h && h.kind === 'target' && h.i === t.i, `${t.name} at ${id}: ${h ? h.what || lay.targets[h.i].name : 'nothing'}`);
+      // (a duck or a coaster car passing in front may take the ball meant for something behind it: that's the game)
+      assert.ok(h && h.kind === 'target' && (h.i === t.i || lay.targets[h.i].moving), `${t.name} at ${id}: ${h ? h.what || lay.targets[h.i].name : 'nothing'}`);
     }
   }
+});
+
+test('the carnival: the coaster swoops across the whole wall, round a loop, and its four cars never stop', () => {
+  const K = C.COASTER, cars = C.TARGETS.filter(t => t.ride === 'coaster');
+  assert.equal(cars.length, 4);
+  const us = K.pts.map(p => p[0] / (p[2] + 4.5)), ys = K.pts.map(p => p[1]);
+  assert.ok(Math.min(...us) < -0.6 && Math.max(...us) > 0.6, 'from one side of the view to the other');
+  assert.ok(Math.max(...ys) - Math.min(...ys) > 18, 'a real drop');
+  assert.ok(K.pts.some((p, i) => i > 0 && p[0] < K.pts[i - 1][0] - 0.3), 'it goes backwards over the top of the loop');
+  assert.ok(Math.max(...ys) < 27, 'never higher than a swing reaches');
+  for (let i = 1; i < K.pts.length; i++) assert.ok(Math.hypot(...K.pts[i].map((v, j) => v - K.pts[i - 1][j])) < 2.6, 'no jumps in the track');
+  for (let sec = 0; sec < 400; sec += 9) {
+    const P = cars.map(t => C.place(t, sec));
+    for (const p of P) if (!p.away) { const q = C.trackAt(p.s); assert.ok(Math.abs(q.y + 0.4 - p.y) < 1e-9); }
+    for (let k = 1; k < 4; k++) if (!P[k].away && !P[k - 1].away) assert.ok(Math.abs(P[k - 1].s - P[k].s - K.space) < 1e-6, 'the cars keep their spacing');
+    const a = C.place(cars[0], sec), b = C.place(cars[0], sec + 1); if (!a.away && !b.away) assert.ok(Math.abs(b.s - a.s - K.speed) < 1e-6);
+  }
+  for (const t of cars) assert.ok(t.points >= 500);
+  // a car in view can be hit by the led Ideal swing, low or up on the loop
+  for (const sec of [20, 44, 60, 95]) {
+    const lay = G.layout(C, AM, sec);
+    for (const t of lay.targets.filter(q => q.ride === 'coaster' && !q.away)) {
+      const sol = G.solveClear(csim, CLUBS, t, lay, C, { toolBall }), h = G.findHit(csim(sol.ball).pts, lay, C).hit;
+      assert.ok(h && h.kind === 'target' && lay.targets[h.i].moving, `${t.name} at ${sec} s: ${h ? h.what || lay.targets[h.i].name : 'nothing'}`);
+    }
+  }
+});
+
+test('a target that is spent lets the ball through; the clocks; what a target plays like', () => {
+  const lay = G.layout(S, AM), t = lay.targets.find(q => !q.hidden && q.d > 60 && q.d < 100);
+  const sol = G.solveClear(sim, CLUBS, t, lay, S, { toolBall }), pts = sim(sol.ball).pts;
+  assert.equal(G.findHit(pts, lay, S).hit.i, t.i);
+  lay.spent = S.TARGETS.map(q => q.i === t.i);
+  const h = G.findHit(pts, lay, S).hit;
+  assert.ok(!h || h.kind !== 'target' || h.i !== t.i, 'hit once, it is gone for that player');
+  assert.ok(G.SOLO_SECONDS >= 240 && G.ROOM_SECONDS >= 120 && G.SOLO_SHOTS === undefined);
+  // plays-like: flat carry through the target. Level with the tee it is the distance; high up it plays longer; below, shorter
+  const plays = G.makePlays((c, k) => simulate(toolBall(CLUBS[c], k, 0, {}), { groundAt: () => -12, flightOnly: true }).pts, CLUBS.length);
+  for (const D of [60, 100, 150]) {
+    const flat = plays(D, 0), up = plays(D, 15), down = plays(D, -4);
+    assert.ok(Math.abs(flat - D / G.YD) < 4, `level at ${D} m plays ${flat.toFixed(0)} yd`);
+    assert.ok(up > flat + 8 && down < flat - 2, `${D} m: up ${up.toFixed(0)}, level ${flat.toFixed(0)}, down ${down.toFixed(0)}`);
+  }
+  assert.equal(plays(100, 80), null, 'nothing reaches 80 m up');
 });

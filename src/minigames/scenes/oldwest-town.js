@@ -23,6 +23,7 @@ export function createOldWestTown(container, SC) {
     rock: [0xe0b090, 0xd29f80, 0xe8bc9c, 0xc8967a, 0xdcaa8a], rockTop: 0xe8cfa8,
     wood: 0xa8805a, dark: 0x6b523c, tin: 0x8d6a52,
     sign: 'OLD WEST SHOOTING GALLERY',
+    tag: { bg: '#e9dcc0', fg: '#3a2a1c', edge: '#6b523c' },   // a painted board
     scenery,
   });
 }

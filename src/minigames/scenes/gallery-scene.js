@@ -250,7 +250,10 @@ export function createGalleryScene(container, SC, opts) {
     const mark = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, toneMapped: false })); mark.visible = false; g.add(mark);
     g.rotation.y = Math.atan2(-t.x, t.d);   // face the tee
     scene.add(g);
-    plates.push({ t, g, face, plate, dot, eyes, mark, prop, anim: null, owner: null, fx: fxOf(t.says) });
+    // its yardage sign: a small plate at the target's foot, in the scene's own style, drawn over whatever is in front
+    const tag = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false }));
+    tag.visible = false; tag.renderOrder = 6; face.add(tag);
+    plates.push({ t, g, face, plate, dot, eyes, mark, prop, tag, yd: null, spent: false, down: 0, pz: 0, fz: 0.1, h: t.h, tilt: 0, anim: null, owner: null, fx: fxOf(t.says) });
   }
 
   // what flies off a target when it's hit, from what its gag says
@@ -265,13 +268,36 @@ export function createGalleryScene(container, SC, opts) {
   let aimI = -1, lay = null;
 
   // inside a building's footprint grown by pad (gallery-logic.js inBoxXZ's frame)
+  // the yardage signs (Rhys, 12 December 2026: signs built into the scene, somewhat discreet): one texture a number
+  const TAG = { bg: '#5a3d24', fg: '#f6e8c6', edge: '#2a1b0e', ...(opts.tag || {}) }, tagCache = new Map();
+  const tagTex = n => {
+    if (!tagCache.has(n)) tagCache.set(n, canvasTex(112, 52, (c, w, h) => {
+      c.fillStyle = TAG.edge; c.beginPath(); c.roundRect(2, 2, w - 4, h - 4, 9); c.fill();
+      c.fillStyle = TAG.bg; c.beginPath(); c.roundRect(6, 6, w - 12, h - 12, 6); c.fill();
+      c.fillStyle = TAG.fg; c.font = '800 34px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(n), w / 2, h / 2 + 2);
+    }));
+    return tagCache.get(n);
+  };
+  // the sign keeps one size on screen (about 9 px of lettering on a phone), so far targets' signs are bigger in the world
+  const placeTag = (P, x, z, h) => { const s = 0.0185 * Math.hypot(x, z - 4.5); P.tag.scale.set(s * 2.15, s, 1); P.tag.position.set(0, -h / 2 + s * 0.42, 0.4); };
+  function setYards(i, yd) {
+    const P = plates[i]; if (!P || P.yd === yd) return; P.yd = yd;
+    if (yd != null) { P.tag.material.map = tagTex(yd); P.tag.material.needsUpdate = true; }
+    P.tag.visible = yd != null && !P.spent;
+  }
+  // a target the player up can't hit any more (hit already, their own, or locked): it drops back and its marking goes
+  function setSpent(i, on) {
+    const P = plates[i]; if (!P || P.spent === !!on) return; P.spent = !!on;
+    P.plate.visible = !on; if (P.dot) P.dot.visible = !on; P.tag.visible = !on && P.yd != null;
+  }
   const nearBox = (b, x, d, pad) => { const c = Math.cos(b.rot || 0), sn = Math.sin(b.rot || 0), dx = x - b.x, dd = d - b.d, u = dx * c + dd * sn, v = -dx * sn + dd * c; return Math.abs(u) <= b.hw + pad && Math.abs(v) <= b.hd + pad; };
   // moving targets (a scene with place()): where each stands dt seconds after the layout was made
   function moveTargets(L, dt) {
     for (const t of L.targets) {
       if (!t.at) continue;
       const P = plates[t.i], c = t.at(dt);
-      P.g.position.set(c.x, 0, c.z); P.face.position.y = c.y; P.g.visible = !c.away;
+      P.g.position.set(c.x, 0, c.z); P.face.position.y = c.y; P.g.visible = !c.away; P.tilt = c.tilt || 0;
+      P.g.rotation.y = Math.atan2(-c.x, -c.z); placeTag(P, c.x, c.z, t.h);
       P.mark.position.y = c.y + t.h / 2 + 1.6;
     }
   }
@@ -280,7 +306,7 @@ export function createGalleryScene(container, SC, opts) {
     L.targets.forEach((t, k) => {
       const P = plates[k];
       P.g.position.set(t.x, 0, t.z);
-      P.face.position.y = t.y; P.plate.scale.set(t.w, t.h, 1);
+      P.face.position.y = t.y; P.plate.scale.set(t.w, t.h, 1); P.h = t.h; placeTag(P, t.x, t.z, t.h);
       if (P.dot) P.dot.scale.setScalar(t.bullR * 0.3);
       if (P.prop) {
         // a prop stands in front of its plate's plane, and clear of any building behind it: a window or a door on an
@@ -289,7 +315,8 @@ export function createGalleryScene(container, SC, opts) {
         const dz = Math.min(t.w, t.h) * 0.85, len = Math.hypot(t.x, t.z) || 1, ux = -t.x / len, ud = t.z / len;   // (x, d) toward the tee; t.z = -d
         const hit = k => { for (const sd of [-0.5, 0, 0.5]) { const x = t.x + ux * k + (-ud) * sd * t.w, d = -t.z + ud * k + ux * sd * t.w; for (const b of SC.BOXES || []) if (t.y + t.h * 0.3 >= b.y0 - 0.5 && t.y - t.h * 0.3 <= b.y1 + 0.5 && nearBox(b, x, d, 0.9)) return true; } return false; };
         let k = 0; while (k < 8 && hit(k)) k += 0.25;
-        P.prop.group.scale.set(t.w * 0.94, t.h * 0.94, dz); P.prop.group.position.z = k + dz * 0.5;
+        P.prop.group.scale.set(t.w * 0.94, t.h * 0.94, dz); P.pz = k + dz * 0.5;
+        P.fz = P.pz + 0.15; P.plate.position.z = P.fz;      // the marking and the dot are drawn just in front of the prop
       }
       if (P.eyes) P.eyes.scale.setScalar(Math.min(t.w, t.h));
       P.mark.position.y = t.y + t.h / 2 + 1.6; P.mark.scale.setScalar(Math.max(2.2, Math.hypot(t.x, t.z) / 40));
@@ -346,15 +373,15 @@ export function createGalleryScene(container, SC, opts) {
   function pick(nx, ny) {
     ray.setFromCamera({ x: nx, y: ny }, st.camera);
     const h = ray.intersectObjects(faces, false)[0];
-    if (h) return plates.findIndex(p => p.plate === h.object);
+    if (h) { const k = plates.findIndex(p => p.plate === h.object); if (k >= 0 && !plates[k].spent) return k; }
     // else the nearest plate on screen within a thumb's width
     let best = -1, bd = 0.09; const v = new THREE.Vector3();
-    plates.forEach((p, k) => { if (p.t.hidden) return; v.set(p.t.x, p.face.position.y, -p.t.d).project(st.camera); const d = Math.hypot(v.x - nx, (v.y - ny) * 0.6); if (v.z < 1 && d < bd) { bd = d; best = k; } });
+    plates.forEach((p, k) => { if (p.t.hidden || p.spent) return; v.set(p.t.x, p.face.position.y, -p.t.d).project(st.camera); const d = Math.hypot(v.x - nx, (v.y - ny) * 0.6); if (v.z < 1 && d < bd) { bd = d; best = k; } });
     return best;
   }
 
   const api = {
-    ...st, groundAt, surfaceAt: () => 'fairway', setLayout, moveTargets, hitTarget, surprise, setOwner, setLive, burst, pick, plates,
+    ...st, groundAt, surfaceAt: () => 'fairway', setLayout, moveTargets, setYards, setSpent, hitTarget, surprise, setOwner, setLive, burst, pick, plates,
     setAim(i) { aimI = i == null ? -1 : i; aimMark.visible = aimI >= 0; },
     animate(clock, dt) {
       flash = Math.max(0, flash - dt);
@@ -365,9 +392,12 @@ export function createGalleryScene(container, SC, opts) {
         // the dot breathes, so it reads as lit from far off
         if (P.dot) P.dot.material.opacity = 0.8 + 0.2 * Math.sin(clock * 2.4 + P.t.i);
         const A = P.anim, f = P.face, pg = P.prop ? P.prop.group : f, mv = P.prop ? P.prop.movers : [];
-        f.position.x = 0; f.rotation.set(0, 0, 0); pg.position.set(0, 0, 0); pg.rotation.set(0, 0, 0);
+        P.down += ((P.spent ? 1 : 0) - P.down) * Math.min(1, dt * 5);
+        f.position.x = 0; f.rotation.set(0, 0, 0);
+        // the prop stands forward of its plate (clear of the wall behind); a moving one leans with its track; a spent one has dropped back
+        if (P.prop) { pg.position.set(0, -P.h * 0.34 * P.down, P.pz); pg.rotation.set(-1.3 * P.down, 0, P.tilt); } else { pg.position.set(0, 0, 0); pg.rotation.set(0, 0, 0); }
         for (const m of mv) { m.g.rotation.set(0, 0, 0); m.g.position.set(m.home[0], m.home[1], m.home[2]); }
-        if (P.dot) P.dot.position.set(0, 0, 0.2);
+        if (P.dot) P.dot.position.set(0, 0, (P.fz || 0.1) + 0.1);
         if (!A) continue;
         A.t += dt; if (A.t < 0) continue;
         const T0 = lay ? lay.targets[P.t.i] : P.t, u = Math.min(1, A.t / A.len), e = Math.sin(u * Math.PI), h = T0.h, w = T0.w;
