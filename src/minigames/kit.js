@@ -32,6 +32,9 @@ import { clubTrust } from '../coach/trust.js';
 import { CLUB_DELIVERY } from '../range/shot-detail.js';
 import { profiles } from '../profiles.js';
 import { whosPlaying, needWhosPlaying, avatar, ensureStyles } from '../players-ui.js';
+import { createTurnLog } from '../online/game-room.js';
+import { seeded } from '../online/room.js';
+import { createGameRoomUI } from './online-ui.js';
 ensureStyles();
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -44,19 +47,19 @@ const fmt = n => Math.round(n).toLocaleString();
 const MAX_MULT = 4;
 
 /* ---------- sounds (synthesised; start after the first tap) ---------- */
-function createSfx() {
+function createSfx(muted = () => false) {
   let ctx = null, on = store.get('sound', true);
   const init = () => { if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; } try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ctx = null; } };
   addEventListener('pointerdown', init, { passive: true });
   function tone(freq, { t = 0, len = 0.35, vol = 0.25, type = 'sine', slide = 0 } = {}) {
-    if (!ctx || !on) return;
+    if (!ctx || !on || muted()) return;
     const t0 = ctx.currentTime + t, o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type; o.frequency.setValueAtTime(freq, t0); if (slide) o.frequency.exponentialRampToValueAtTime(freq * slide, t0 + len);
     g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
     o.connect(g).connect(ctx.destination); o.start(t0); o.stop(t0 + len + 0.05);
   }
   function noise(len, freq, vol, t = 0) {
-    if (!ctx || !on) return;
+    if (!ctx || !on || muted()) return;
     const n = ctx.sampleRate * len, buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
     const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
@@ -99,10 +102,11 @@ export function createKit(cfg) {
   // 'shots': N shots each, round robin · 'run': each player plays until their run ends ·
   // 'manual': the game decides who plays next (kit.turnTo) and when it ends (kit.finishGame)
   const RUN = mode === 'run', MANUAL = mode === 'manual';
+  let boardOn = board;      // an online game shows the room's column instead
   // cpu: { name, diff } adds a computer player when there aren't `minPlayers` people
   const handlers = {};
   const emit = (ev, d) => (handlers[ev] || []).forEach(f => f(d));
-  const sfx = createSfx();
+  const sfx = createSfx(() => S.replay);   // a replay (an online game loaded again) plays silently
   if (accent) document.documentElement.style.setProperty('--accent', accent);
 
   /* ---------- HUD markup ---------- */
@@ -151,6 +155,7 @@ export function createKit(cfg) {
   const S = {
     roster: names.map((name, i) => ({ name, diff: difficulties.some(d => d.id === savedDiffs[i]) ? savedDiffs[i] : lastDiff })),
     players: [], cur: 0, challenges: [], phase: 'setup', shotLabel: '',
+    turnNo: 0, turnAt: 0, replay: false,   // online: the turns begun (every device counts the same), when this one began, replaying the log
     opts: Object.fromEntries(options.map(o => [o.id, store.get(`mg.${id}.opt.${o.id}`, o.def)])),
   };
   const humans = () => S.roster.filter(r => !r.cpu).length;
@@ -302,7 +307,7 @@ export function createKit(cfg) {
     const m = mult(), bd = badge ? badge(p) : { text: '×' + m, level: m };
     R.mult.textContent = bd.text; R.mult.dataset.level = bd.level; R.mult.classList.toggle('live', bd.level > 1);
     R.stars.innerHTML = S.challenges.map((c, i) => `<i class="${p.done[i] ? 'on' : ''}" title="${esc(c.text)}">★</i>`).join('');
-    if (board && S.players.length > 1) {
+    if (boardOn && S.players.length > 1) {
       R.board.hidden = false;
       R.board.innerHTML = S.players.map((q, i) => `<li class="${i === S.cur ? 'cur' : ''}"><span>${esc(q.name)}</span><b class="num">${fmt(q.score)}</b></li>`).join('');
     } else R.board.hidden = true;
@@ -331,10 +336,10 @@ export function createKit(cfg) {
   keepAwake();
   function live(play, ok = () => true) {
     liveQ = createLiveQueue({
-      ready: () => S.phase === 'aim' && ok(), canHold: () => S.phase !== 'setup' && S.phase !== 'over',
+      ready: () => S.phase === 'aim' && ok(), canHold: () => S.phase !== 'setup' && S.phase !== 'over' && S.phase !== 'remote',
       play: shot => { picShot = { shot, club: recordClub && clubs[tool.club] ? clubs[tool.club].id : null, used: false }; noteShot(shot, picShot.club, true); play(shot); },
       onHold: () => toast('Swing received · it plays when the ball is ready', 2200),
-      onDrop: (s, why) => { if (why === 'too-early') toast('That swing came too early to count', 2200); },
+      onDrop: (s, why) => { if (why === 'too-early') toast('That swing came too early to count', 2200); else if (S.phase === 'remote') toast(ON && ON.log.isGone(ON.me, S.turnNo) ? 'You&rsquo;re sitting out: tap Rejoin to play again' : 'Not your turn yet', 2200); },
     });
     launchMonitor.addEventListener('shot', e => liveQ.push(e.detail));
   }
@@ -351,7 +356,7 @@ export function createKit(cfg) {
     const el = R.pics; if (!el) return;
     document.documentElement.classList.toggle('mg-pics-on', !!(pictures && picRec && S.phase !== 'setup' && S.phase !== 'over'));
     if (!pictures) { el.innerHTML = ''; return; }
-    if (S.phase === 'setup' || S.phase === 'over' || (player() && player().cpu && S.phase === 'aim')) { el.innerHTML = ''; return; }
+    if (S.phase === 'setup' || S.phase === 'over' || (player() && player().cpu && S.phase === 'aim') || S.phase === 'remote') { el.innerHTML = ''; return; }
     const W = el.clientWidth || innerWidth, H = el.clientHeight || innerHeight, det = picsDetail(), parts = { left: [], right: [], bottom: [] };
     if (picRec) {
       const id = picRec.club || '7i', kind = PIC.clubKind(id), opt = { clubDelivery: CLUB_DELIVERY[id] || { smash: 1.3, aoa: -4 }, trusted: clubTrust(picRec.shot).ok };
@@ -361,7 +366,7 @@ export function createKit(cfg) {
       parts.right.push(PIC.spinFigure(d, { detailed: det, lefty: lefty() }), PIC.flightFigure(picStage === 'land' ? { ...d, total: null } : d, { detailed: det }));
     }
     const c = clubs[tool.club];
-    if (c && clubLabel && S.phase !== 'between') parts.bottom.push(PIC.clubLabel(c.name || c.id, S.phase === 'aim' && (tool.on || launchMonitor.live) ? 'ready' : 'wait'));
+    if (c && clubLabel && S.phase !== 'between' && !(player() && player().remote)) parts.bottom.push(PIC.clubLabel(c.name || c.id, S.phase === 'aim' && (tool.on || launchMonitor.live) ? 'ready' : 'wait'));
     const out = PIC.compose(parts, W, H, { pad: PIC.safePad(), scrim: !!picRec });
     document.documentElement.style.setProperty('--pics-h', `${Math.round(112 * out.k)}px`); // the prompt stands above impact
     el.setAttribute('viewBox', out.viewBox); el.innerHTML = out.svg;
@@ -393,7 +398,7 @@ export function createKit(cfg) {
   let sugg = null, curShot = null, R0 = null;
   const STOCK = { source: 'stock', level: null, factor: 1 };
   function noteShot(shot, club, live) {
-    const p = player(); if (!p || p.cpu) return;
+    const p = player(); if (!p || p.cpu || p.remote || S.replay) return;
     curShot = { shot, club, live };
     if (R0) { R0.times.push(Date.now()); R0.shots++; if (live) R0.live = true; else R0.sim = true; }
   }
@@ -401,12 +406,12 @@ export function createKit(cfg) {
   // sizes that applied, `yd` the main distance in yards); outcome: hit or miss, points, the miss in yards (long,
   // right, high), the reason from a fixed list. The kit adds the clubs, the scale and the seat.
   function record(ask = {}, outcome = {}) {
-    const p = player(); if (!p || p.cpu || !curShot) return null;
+    const p = player(); if (!p || p.cpu || p.remote || S.replay || !curShot) return null;
     const a = { ...ask, clubSuggested: ask.clubSuggested !== undefined ? ask.clubSuggested : sugg, clubUsed: curShot.club, scale: ask.scale || STOCK };
     const o = { points: p.shotPts, ...outcome };
     const prev = R0 && R0.times.length > 1 ? R0.times[R0.times.length - 2] : null;
     if (prev) a.sinceLast = Math.round((R0.times[R0.times.length - 1] - prev) / 100) / 10;   // seconds since the last swing
-    const rid = recorder.game(curShot.shot, { game: id, difficulty: p.difficulty.id, seat: S.cur + 1, round: R0 ? R0.rid : null, tune, ask: a, outcome: o, fair: fairOn ? undefined : null });
+    const rid = recorder.game(curShot.shot, { game: id, difficulty: p.difficulty.id, seat: S.cur + 1, round: R0 ? R0.rid : null, tune, ask: a, outcome: o, fair: fairOn ? undefined : null, room: ON ? ON.roomId : null });
     curShot = null;
     return rid;
   }
@@ -417,13 +422,13 @@ export function createKit(cfg) {
     if (!R0 || !R0.shots || (!R0.live && !recorder.recordsSim)) return null;
     const gaps = R0.times.slice(1).map((t, i) => (t - R0.times[i]) / 1000);
     const seatPlayer = q => { const e = q.pidx != null && profiles.lineup ? profiles.lineup.entries[q.pidx] : null; return e && e.kind === 'profile' ? e.id : null; };
-    const seats = S.players.map((q, i) => ({ seat: i + 1, cpu: !!q.cpu, player: seatPlayer(q), difficulty: q.difficulty.id, score: q.score, shots: q.shots,
+    const seats = S.players.map((q, i) => ({ seat: i + 1, cpu: !!q.cpu, ...(q.remote ? { remote: true } : {}), player: q.remote ? null : seatPlayer(q), difficulty: q.difficulty.id, score: q.score, shots: q.shots,
       challenges: S.challenges.filter((c, k) => q.done[k]).map(c => c.id || c.key), ...(q.finished ? { runOver: true } : {}) }));
-    const people = S.players.filter(q => !q.cpu);
+    const people = S.players.filter(q => !q.cpu && !q.remote);   // online: this device's own player only
     const r = { kind: 'round', mode: 'game', rid: R0.rid, game: id, difficulty: people.length && people.every(q => q.difficulty.id === people[0].difficulty.id) ? people[0].difficulty.id : 'mixed',
       players: people.length, cpu: S.players.length - people.length, seats, score: people.length === 1 ? people[0].score : null, handicap: null,
       challenges: S.challenges.map(c => c.id || c.key), shots: R0.shots, duration: Math.round((Date.now() - R0.t0) / 1000), gapMedian: median(gaps),
-      finished, live: R0.live, sim: !!R0.sim, feel: R0.feel || null, tune, ...extra };   // sim: a simulated swing in it (never counts for boards)
+      finished, live: R0.live, sim: !!R0.sim, feel: R0.feel || null, tune, ...(ON ? { room: ON.roomId, roomPlayers: S.players.length } : {}), ...extra };   // sim: a simulated swing in it (never counts for boards)
     if (!finished) r.quit = { shot: R0.shots, at: S.shotLabel || null, phase: S.phase };
     recorder.round(r);
     return r;
@@ -434,17 +439,20 @@ export function createKit(cfg) {
   /* ---------- feedback ---------- */
   let splashT = 0, closeT = 0, toastT = 0;
   function splash(word, { gold = false, big = false, sub = '' } = {}) {
+    if (S.replay) return;
     R.splash.innerHTML = `<b>${esc(word)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}`;
     R.splash.className = 'mg-splash on' + (gold ? ' gold' : '') + (big ? ' big' : '');
     void R.splash.offsetWidth; R.splash.classList.add('pop');
     clearTimeout(splashT); splashT = setTimeout(() => { R.splash.className = 'mg-splash'; }, 1300);
   }
   function soClose(yd, what = '') {
+    if (S.replay) return;
     R.close.textContent = typeof yd === 'string' ? `So close · ${yd}` : `So close · ${yd < 10 ? yd.toFixed(1) : Math.round(yd)} yd${what ? ' ' + what : ''}`;
     R.close.className = 'mg-close on'; sfx.close();
     clearTimeout(closeT); closeT = setTimeout(() => { R.close.className = 'mg-close'; }, 1800);
   }
   function toast(html, ms = 2000) {
+    if (S.replay) return;
     R.toast.innerHTML = html; R.toast.classList.add('on');
     clearTimeout(toastT); toastT = setTimeout(() => R.toast.classList.remove('on'), ms);
   }
@@ -454,7 +462,7 @@ export function createKit(cfg) {
   function award(base, { to = S.cur } = {}) {
     const p = S.players[to], m = multiplier ? Math.min(MAX_MULT, 1 + p.streak) : 1, pts = Math.round(base * m);
     p.score += pts; p.stats.score = p.score;
-    if (to === S.cur) { p.shotPts += pts; countUpTo(p.score); }
+    if (to === S.cur) { p.shotPts += pts; if (S.replay) showScore(p.score); else countUpTo(p.score); }
     checkChallenges(to); renderHud();
     return pts;
   }
@@ -505,14 +513,19 @@ export function createKit(cfg) {
     // the last shot's result card goes and the prompt and the tool come back (Rhys, 12 December 2026: in test mode
     // the tool stayed hidden after the first shot, since only the phase setter brought it back and no game used it)
     R.result.hidden = true; R.play.style.visibility = '';
-    S.phase = p.cpu ? 'cpu' : 'aim'; tool.setEnabled(!p.cpu); renderHud(); flushLive();
-    if (announce) {
+    S.turnNo++; S.turnAt = Date.now();
+    // online: a friend's turn (or ours while we sit out) waits for the room; the tool and live swings are for our own
+    const away = ON && (p.remote || ON.log.isGone(p.account, S.turnNo));
+    S.phase = p.cpu ? 'cpu' : away ? 'remote' : 'aim'; tool.setEnabled(S.phase === 'aim'); renderHud(); flushLive();
+    document.documentElement.classList.toggle('mg-away', !!away);   // the tool and the club label step aside for a friend's turn
+    if (announce && !S.replay) {
       R.bannerName.textContent = `${p.name}`; R.bannerSub.textContent = sub != null ? sub : RUN ? `your run · ${p.difficulty.label}` : `your turn · shot ${p.shots + 1} of ${shotsPerPlayer}`;
       R.banner.hidden = false; R.banner.classList.remove('go'); void R.banner.offsetWidth; R.banner.classList.add('go');
       setTimeout(() => { R.banner.hidden = true; }, 1600);
     }
     emit('turn', { player: p, index: S.cur, shot: p.shots });
     refreshAim();
+    if (ON) { if (S.replay) pump(); else { setTimeout(pump, 0); ON.ui.draw(); } }
   }
   // manual mode: hand the next shot to player i
   function turnTo(i, { announce = S.players.length > 1, sub = null } = {}) {
@@ -521,11 +534,11 @@ export function createKit(cfg) {
 
   /* ---------- start screen ---------- */
   const usedDiffs = () => [...new Set(S.roster.map(r => r.diff))];
-  function pickChallenges() {
+  function pickChallenges(rand = Math.random) {
     const used = [...new Set(S.roster.filter(r => !r.cpu).map(r => r.diff))];
     const avail = pool.filter(c => !c.only || used.every(d => c.only.includes(d)));
     const pick = [], a = avail.slice();
-    while (pick.length < 3 && a.length) pick.push(a.splice(Math.floor(Math.random() * a.length), 1)[0]);
+    while (pick.length < 3 && a.length) pick.push(a.splice(Math.floor(rand() * a.length), 1)[0]);
     return pick;
   }
   function renderStart() {
@@ -605,14 +618,15 @@ export function createKit(cfg) {
     picRec = null; renderPics();
   }
   function beginGame() {
-    const people = S.roster.filter(r => !r.cpu), bot = S.roster.find(r => r.cpu);
-    store.set('players', people.map(r => r.name));
+    const people = S.roster.filter(r => !r.cpu && !r.remote), bot = S.roster.find(r => r.cpu);
+    if (!ON) store.set('players', people.map(r => r.name));
     store.set(`mg.${id}.diffs`, people.map(r => r.diff)); if (people[0]) store.set(`mg.${id}.diff`, people[0].diff);
     if (profiles.lineup) for (const r of people) if (r.pidx != null) store.set(diffKey(profiles.lineup.entries[r.pidx]), r.diff);
     if (bot) store.set(`mg.${id}.cpuDiff`, bot.diff);
-    S.players = S.roster.map(r => ({ name: r.name, difficulty: findDiff(r.diff), score: 0, shots: 0, streak: 0, stats: {}, done: [false, false, false], shotPts: 0, finished: false, cpu: !!r.cpu, pidx: r.pidx ?? null }));
-    S.cur = 0; showScore(0);
-    R0 = { rid: `${id}.${Date.now().toString(36)}`, t0: Date.now(), times: [], shots: 0, live: false, feel: null, closed: false };
+    S.players = S.roster.map(r => ({ name: r.name, difficulty: findDiff(r.diff), score: 0, shots: 0, streak: 0, stats: {}, done: [false, false, false], shotPts: 0, finished: false, cpu: !!r.cpu, pidx: r.pidx ?? null,
+      remote: !!r.remote, account: r.account || null, color: r.color || null }));
+    S.cur = 0; S.turnNo = 0; showScore(0);
+    R0 = { rid: ON ? `${id}.${ON.roomId}` : `${id}.${Date.now().toString(36)}`, t0: Date.now(), times: [], shots: 0, live: false, feel: null, closed: false };
     R.startScr.hidden = true; R.endScr.hidden = true; R.play.hidden = false; R.result.hidden = true;
     emit('start', { players: S.players, options: { ...S.opts } });
     if (MANUAL) return; // the game calls turnTo()
@@ -627,7 +641,7 @@ export function createKit(cfg) {
     const ranked = S.players.map((p, i) => ({ ...p, i, stars: p.done.filter(Boolean).length })).sort(rankBy || ((a, b) => b.score - a.score));
     // bests are kept per difficulty; each player can set one on their own level (not the computer)
     ranked.forEach(p => {
-      if (p.cpu) { p.newBest = false; return; }
+      if (p.cpu || p.remote) { p.newBest = false; return; }
       const key = `best.${id}.${p.difficulty.id}`, best = store.get(key, null);
       p.newBest = !best || p.score > best.score;
       p.prevBest = best;
@@ -644,27 +658,92 @@ export function createKit(cfg) {
       <ol class="mg-standings">${ranked.map((p, r) => `<li class="${r === 0 ? 'win' : ''}"><span class="pos">${r + 1}</span><span class="nm">${esc(p.name)}<small>${esc(p.difficulty.label)}${summary ? ' · ' + esc(summary(p)) : ''}</small></span><span class="st">${!solo && p.newBest ? '<em class="nb">NEW BEST</em>' : ''}${'<i class="on">★</i>'.repeat(p.stars)}${'<i>★</i>'.repeat(3 - p.stars)}</span><b class="num">${fmt(p.score)}</b></li>`).join('')}</ol>
       <ul class="mg-chal done">${S.challenges.map((c, i) => `<li class="${S.players.some(p => p.done[i]) ? 'got' : ''}"><i>★</i>${esc(c.text)}${!solo ? ` <small>${S.players.filter(p => p.done[i]).map(p => esc(p.name)).join(', ')}</small>` : ''}</li>`).join('')}</ul>
       ${rated ? `<div class="mg-feel" role="group" aria-label="How did that feel?"><span>How did that feel?</span>${FEEL.map(([k, t]) => `<button type="button" data-feel="${k}">${t}</button>`).join('')}</div>` : ''}
-      <div class="mg-sBtns"><a class="mg-ghost" href="games.html">Mini games</a><button class="mg-ghost" data-setup>Change setup</button><button class="mg-go" data-again>Play again</button></div>`;
-    R.endPanel.querySelector('[data-again]').onclick = () => { S.challenges = pickChallenges(); beginGame(); };
-    R.endPanel.querySelector('[data-setup]').onclick = showStart;
+      ${ON ? '<div class="mg-sBtns"><a class="mg-ghost" href="games.html">Mini games</a><a class="mg-go" href="online.html">Back to Online</a></div>'
+    : '<div class="mg-sBtns"><a class="mg-ghost" href="games.html">Mini games</a><button class="mg-ghost" data-setup>Change setup</button><button class="mg-go" data-again>Play again</button></div>'}`;
+    if (!ON) {
+      R.endPanel.querySelector('[data-again]').onclick = () => { S.challenges = pickChallenges(); beginGame(); };
+      R.endPanel.querySelector('[data-setup]').onclick = showStart;
+    }
     R.endPanel.querySelectorAll('[data-feel]').forEach(b => b.onclick = () => {
       R.endPanel.querySelectorAll('[data-feel]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
       if (rec) recorder.round({ ...rec, feel: b.dataset.feel });
       sfx.tick();
     });
     R.endScr.hidden = false;
+    if (ON) { document.documentElement.classList.remove('mg-away'); ON.ui.draw(); if (!S.replay && ON.onEnd) ON.onEnd(); }
     emit('end', { ranked });
   }
 
+  /* ---------- online (stage 3, part B): friends' seats, played from the room ---------- */
+  // kit.online({ link, me, roomId, seats: [{ account, name, diff, color }], options, seed, loaded: [events],
+  //   play(data, player), skip({ penalty }, player), status(player) → the column's line, onEnd(), rejoin() })
+  // Every device runs the same game: this device's own seat plays as usual and the game shares each shot (kit.share)
+  // with the outcome it decided; a friend's seat waits ('remote') for their shot from the room, which the game plays
+  // through `play` (the same code, so the same result). The room's log is played again from the start on a load
+  // (S.replay: no sounds, banners or waits; kit.later runs at once), so a reload lands on the same turn.
+  // Turn order and the rules for skips, drops and returns: src/online/game-room.js.
+  let ON = null;
+  function pump() {
+    if (!ON || S.phase === 'setup' || S.phase === 'over') return;
+    const p = player(); if (!p) return;
+    const r = ON.log.next({ turn: S.turnNo, up: p.account, ready: S.phase === 'remote' || S.phase === 'aim' });
+    if (ON.log.conflict) { location.reload(); return; }
+    if (!r) return;
+    if (r.act === 'shot') { tool.setEnabled(false); ON.play(r.e.data || {}, p); }
+    else { S.phase = 'between'; tool.setEnabled(false); refreshAim(); ON.skip({ penalty: r.penalty }, p); }
+  }
+  function online(cfg) {
+    const { me, seats, options: o = {}, seed = 1, loaded = [] } = cfg;
+    ON = { ...cfg, log: createTurnLog({ me }) };
+    boardOn = false; picked = true;
+    // this device hits as the account holder; friends' seats carry no player of ours
+    const hid = profiles.holderId ? profiles.holderId() : null;
+    if (hid && profiles.get(hid)) profiles.startLineup([{ kind: 'profile', id: hid }]);
+    const okDiff = d => difficulties.some(x => x.id === d);
+    const def = (difficulties[1] || difficulties[0]).id;
+    S.roster = seats.map(s => ({ name: s.name, diff: okDiff(s.diff) ? s.diff : def, remote: s.account !== me, account: s.account, color: s.color, pidx: s.account === me && hid && profiles.lineup ? 0 : null }));
+    S.opts = { ...S.opts, ...o };
+    S.challenges = pickChallenges(seeded(seed));
+    ON.ui = createGameRoomUI({
+      link: cfg.link, me, players: () => S.players, current: () => S.cur, phase: () => S.phase, turnAt: () => S.turnAt,
+      isGone: acc => ON.log.isGone(acc, S.turnNo + 1), status: p => (cfg.status ? cfg.status(p) : `${fmt(p.score)}`),
+      onReact: r => cfg.link.post('react', { r }),
+      onSkip: acc => cfg.link.post('skip', { account: acc, turn: S.turnNo }),
+      onDrop: acc => cfg.link.post('drop', { account: acc }),
+      onRejoin: () => (cfg.rejoin ? cfg.rejoin(ON.log.backFor(S.turnNo)) : null),
+      top: () => { const c = hud.querySelector('.mg-card'); return c ? c.getBoundingClientRect().bottom + 6 : 80; },
+    });
+    // play the log so far, then carry on live
+    S.replay = true;
+    for (const e of loaded) ON.log.push(e, { loaded: true });
+    R.startScr.hidden = true;
+    try { beginGame(); } finally { S.replay = false; }
+    if (S.phase !== 'over') { renderHud(); refreshAim(); renderPics(); }
+    ON.ui.draw();
+    setTimeout(pump, 0);
+    return {
+      event(e) { if (!e) return; if (['shot', 'skip', 'drop', 'leave', 'back'].includes(e.kind)) { ON.log.push(e); setTimeout(pump, 0); } ON.ui.draw(); },
+      change() { ON.ui.draw(); },
+    };
+  }
+  // this device's own shot, shared with the room (the game's data: the ball and what it decided); nothing offline
+  function share(data) {
+    if (!ON || S.replay) return;
+    const p = player(); if (!p || p.remote) return;
+    ON.log.played(S.turnNo);
+    ON.link.post('shot', { ...data, turn: S.turnNo });
+  }
+  const later = (f, ms) => (S.replay ? f() : setTimeout(f, ms));
+
   return {
     on(ev, f) { (handlers[ev] = handlers[ev] || []).push(f); return this; },
-    live, record, showStart, award, stat, statMax, splash, soClose, toast, endShot, next, showResult, setClub, suggest, mapSpot, drawSpot, finishRun, turnTo,
+    live, record, showStart, online, share, later, award, stat, statMax, splash, soClose, toast, endShot, next, showResult, setClub, suggest, mapSpot, drawSpot, finishRun, turnTo,
     aimLine, refreshAim, aimAt, get aimYaw() { return yaw; }, set aimYaw(v) { yaw = clampYaw(v); refreshAim(); },
     finishGame: () => finish(),
     setShotLabel(t) { S.shotLabel = t; if (RUN || MANUAL) R.shot.textContent = t; },
     setPrompt(html) { R.prompt.innerHTML = html; },
     get phase() { return S.phase; }, set phase(v) { S.phase = v; tool.setEnabled(v === 'aim'); refreshAim(); if (v === 'aim') { flushLive(); R.result.hidden = true; R.play.style.visibility = ''; } renderPics(); },
-    get current() { return S.cur; },
+    get current() { return S.cur; }, get replaying() { return S.replay; }, get isOnline() { return !!ON; }, get turnNo() { return S.turnNo; },
     get player() { return player(); }, get players() { return S.players; },
     get multiplier() { return mult(); }, get difficulty() { return diffObj(); },
     get club() { return tool.club; }, get spot() { return tool.settings.target; }, tool, sfx, els: R,

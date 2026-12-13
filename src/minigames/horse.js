@@ -10,6 +10,7 @@ import { createShotView } from '../world/shot-view.js';
 import { CLUBS } from './shape-it-logic.js';
 import * as H from './horse-logic.js';
 import * as PD from './play-data.js';
+import { playOnline } from './online.js';
 
 const { TARGETS, YD, FT, TEE_H } = H;
 const stage = document.getElementById('stage');
@@ -49,7 +50,7 @@ hb.innerHTML = `
   <div class="hb-players" data-b="players"></div>`;
 document.getElementById('mg').appendChild(hb);
 const HB = {}; hb.querySelectorAll('[data-b]').forEach(el => { HB[el.dataset.b] = el; });
-const canEdit = () => G.role === 'set' && kit.phase === 'aim' && kit.player && !kit.player.cpu;
+const canEdit = () => G.role === 'set' && kit.phase === 'aim' && kit.player && !kit.player.cpu && !kit.player.remote;
 const cycle = (arr, v, d = 1) => arr[(arr.indexOf(v) + d + arr.length) % arr.length];
 function changeCall(patch) { if (!canEdit()) return; Object.assign(G.call, patch); if (patch.ring != null) kit.aimAt(TARGETS[patch.ring].px, TARGETS[patch.ring].pz); kit.sfx.tick(); hb.classList.remove('flip'); void hb.offsetWidth; hb.classList.add('flip'); refresh(); }
 HB.prev.onclick = () => changeCall({ ring: (G.call.ring + TARGETS.length - 1) % TARGETS.length });
@@ -72,7 +73,7 @@ function renderBoard() {
   HB.height.textContent = H.HEIGHT_NAMES[G.call.height];
   const hl = H.heightLine(G.call.height, T, d);
   HB.heightLine.textContent = hl ? `APEX ${G.call.height === 'high' ? '≥' : '≤'} ${Math.round(hl / FT)} FT` : '';
-  HB.status.textContent = p.cpu && G.role === 'set' ? `${p.name} is calling…` : G.role === 'set' ? (canEdit() ? `${p.name}: call your shot` : `${p.name} calls it`) : `${p.name}: match ${setterName()}`;
+  HB.status.textContent = (p.cpu || p.remote) && G.role === 'set' ? `${p.name} is calling…` : G.role === 'set' ? (canEdit() ? `${p.name}: call your shot` : `${p.name} calls it`) : `${p.name}: match ${setterName()}`;
   const ps = kit.players;
   HB.players.className = 'hb-players' + (ps.length < 2 ? ' one' : ps.length > 2 ? ' many' : '');
   HB.players.innerHTML = ps.map((q, i) => `<div class="hb-p ${i === kit.current ? 'cur' : ''} ${i === G.setter ? 'set' : ''} ${H.isOut(q.letters || 0, G.word) ? 'out' : ''}" data-p="${i}"><span class="nm">${esc(q.name)}</span><span class="lt">${[...G.word].map((ch, k) => `<i class="${k < (q.letters || 0) ? 'on' : ''}">${ch}</i>`).join('')}</span></div>`).join('');
@@ -119,7 +120,7 @@ function drawMap() {
   if (kit.spot) { const [sx, sy] = mapXY(kit.spot.x, kit.spot.z, W, Hh); kit.drawSpot(g, sx, sy); }
 }
 mapCv.addEventListener('click', e => {
-  if (kit.phase !== 'aim' || kit.player.cpu) return;
+  if (kit.phase !== 'aim' || kit.player.cpu || kit.player.remote) return;
   const r = mapCv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
   let best = null, bd = Infinity;
   for (const T of TARGETS) { const [x, y] = mapXY(T.px, T.pz, r.width, r.height), dd = Math.hypot(x - px, y - py); if (dd < bd) { bd = dd; best = T; } }
@@ -153,13 +154,16 @@ function renderPrompt() {
   const p = kit.player; if (!p) return;
   G.sol = solveFor(G.call); kit.suggest({ club: G.sol.club, axis: G.sol.ball.SpinAxis || 0 });
   const T = TARGETS[G.call.ring];
-  const kick = p.cpu ? `${esc(p.name)} is up` : G.role === 'set' ? 'Call your shot' : `Match ${esc(setterName())}`;
-  const sub = p.cpu ? (G.role === 'set' ? 'Calling a shot…' : 'Watch and learn') : G.role === 'set' ? `Make it to set it · try <b>${CLUBS[G.sol.club].id}</b>${G.sol.k < 0.97 ? ` <small>${Math.round(G.sol.k * 100)}%</small>` : ''}` : `Miss and take a letter · try <b>${CLUBS[G.sol.club].id}</b>${G.sol.k < 0.97 ? ` <small>${Math.round(G.sol.k * 100)}%</small>` : ''}`;
+  const away = p.cpu || p.remote;
+  const kick = away ? `${esc(p.name)} is up` : G.role === 'set' ? 'Call your shot' : `Match ${esc(setterName())}`;
+  const sub = away ? (G.role === 'set' ? (p.remote ? 'Calling a shot: you see it when they hit' : 'Calling a shot…') : p.remote ? `Matching ${esc(setterName())}` : 'Watch and learn') : G.role === 'set' ? `Make it to set it · try <b>${CLUBS[G.sol.club].id}</b>${G.sol.k < 0.97 ? ` <small>${Math.round(G.sol.k * 100)}%</small>` : ''}` : `Miss and take a letter · try <b>${CLUBS[G.sol.club].id}</b>${G.sol.k < 0.97 ? ` <small>${Math.round(G.sol.k * 100)}%</small>` : ''}`;
   kit.setPrompt(`<span class="kick">${kick}</span><span class="big" style="color:${T.color}">${esc(callText())}</span><span class="sub">${sub}</span>`);
 }
 function refresh() { world.setCalled(G.call.ring); renderBoard(); renderPrompt(); drawMap(); kit.refreshAim(); }
 
 /* ===================== shots ===================== */
+// a ball for the room: the launch numbers only, to a hundredth (the friend's device flies it; the outcome is ours)
+const shareBall = b => Object.fromEntries(['Speed', 'VLA', 'HLA', 'TotalSpin', 'SpinAxis'].map(k => [k, Math.round((b[k] || 0) * 100) / 100]));
 function gauss() { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
 function attempt() { return amateurMiss(G.sol.ball); } // a decent amateur attempting the call (the CPU swings this)
 // simulated shots: the call's own shot, unless the tool's club / trajectory / shape / map spot says otherwise
@@ -174,19 +178,33 @@ kit.on('hit', s => { if (G.sol) launch(s.ball, 'Sim'); });
 kit.on('ideal', s => { if (G.sol) launch(s.ball, 'Ideal'); });
 kit.live(shot => launch(shot, 'R10'), () => !kit.player.cpu);
 
-function launch(ball, src) {
+// online (stage 3, part B): our own shot is judged here and shared with the room (the call, where it landed, the
+// judgment, a swish); a friend's arrives as that data (`remote`) and plays through the same resolve, so every device
+// takes the same letters and points. On a load the room's log is played again at once (kit.replaying: no flight).
+function launch(ball, src, remote = null) {
   kit.phase = 'flight'; renderBoard();
+  if (remote && remote.call) G.call = { ...remote.call };
   const r = simulate(ball, { groundAt: world.groundAt, surfaceAt: world.surfaceAt });
   G.shot = { r, ball, src, resolved: false };
+  const lp = (r.pts.find(q => q.phase !== 'flight') || r.pts[r.pts.length - 1]).p;
+  G.shot.land = remote && remote.land ? { ...remote.land } : { x: lp[0], z: lp[2] };
+  if (remote) { G.shot.j = remote.j; G.shot.swish = !!remote.swish; }
+  else {
+    G.shot.j = H.judge(G.call, { land: G.shot.land, axis: ball.SpinAxis || 0, apex: r.apexFt * FT }, kit.player.difficulty);
+    G.shot.swish = H.swish(r.pts);
+    kit.share({ ball: shareBall(ball), src, call: { ...G.call }, land: G.shot.land, j: G.shot.j, swish: G.shot.swish });
+  }
+  if (kit.replaying) { resolve(); return; }
+  if (remote) { refresh(); kit.phase = 'flight'; }
+  sv.tracerColor(remote && kit.player.color ? kit.player.color : '#fff3c4');   // a friend's ball flies in their colour
   const fl = sv.fly(r);
   kit.sfx.tone(160, { len: 0.08, vol: 0.25, type: 'triangle' }); kit.sfx.noise(0.08, 3000, 0.5);
-  const lp = (r.pts.find(q => q.phase !== 'flight') || r.pts[r.pts.length - 1]).p;
-  G.shot.land = { x: lp[0], z: lp[2] };
+  const land = G.shot.land;
   fl.onLand = () => {
     // Topgolf style: whatever ring the ball lands in lights up, called or not
-    const hit = H.ringAt(lp[0], lp[2], kit.player.difficulty);
+    const hit = H.ringAt(land.x, land.z, kit.player.difficulty);
     if (hit) { world.lightRing(hit.T.i, { bull: hit.d <= H.bullR(hit.T, kit.player.difficulty) }); kit.sfx.chime(hit.T.i === G.call.ring ? 3 : 1); }
-    world.markLanding(lp[0], lp[2], hit ? hit.T.color : 0xffffff);
+    world.markLanding(land.x, land.z, hit ? hit.T.color : 0xffffff);
     setTimeout(resolve, 1500);
   };
   fl.onDone = () => setTimeout(resolve, 300);
@@ -195,11 +213,11 @@ function launch(ball, src) {
 function resolve() {
   const S = G.shot; if (!S || S.resolved) return; S.resolved = true;
   const p = kit.player, i = kit.current, d = p.difficulty, r = S.r;
-  const j = H.judge(G.call, { land: S.land, axis: S.ball.SpinAxis || 0, apex: r.apexFt * FT }, d);
+  const j = S.j || H.judge(G.call, { land: S.land, axis: S.ball.SpinAxis || 0, apex: r.apexFt * FT }, d);
   G.landings.push({ ...S.land, made: j.made });
   G.track = r.pts.filter((_, k) => k % 6 === 0).map(q => q.p);
   const val = H.callValue(G.call), curve = G.call.shape === 'draw' || G.call.shape === 'fade', tall = G.call.height !== 'any';
-  if (H.swish(r.pts)) { world.swish(); kit.award(H.POINTS.swish); setTimeout(() => kit.splash('SWISH!', { gold: true, big: true, sub: 'Nothing but net' }), 900); kit.sfx.fanfare(); }
+  if (S.swish) { if (!kit.replaying) world.swish(); kit.award(H.POINTS.swish); kit.later(() => kit.splash('SWISH!', { gold: true, big: true, sub: 'Nothing but net' }), 900); kit.sfx.fanfare(); }
   const T = TARGETS[G.call.ring];
   if (j.made) {
     kit.award(val * (j.bull ? H.POINTS.perfect : 1));
@@ -215,13 +233,12 @@ function resolve() {
       j.bull ? kit.sfx.perfect() : kit.sfx.chime(2);
       kit.endShot(true); showResult(j);
       G.queue = H.matchQueue(i, letters(), G.word); G.matchers = G.queue.length; G.stumped = 0;
-      setTimeout(() => { G.role = 'match'; turn(G.queue[0], `match ${p.name}'s shot`); }, 2600);
+      kit.later(() => { G.role = 'match'; turn(G.queue[0], `match ${p.name}'s shot`); }, 2600);
     } else {
       missFeedback(j);
       kit.splash('NO GOOD', { sub: whyMissed(j) });
       kit.endShot(false); showResult(j);
-      const nx = H.nextActive(i, letters(), G.word);
-      setTimeout(() => { kit.toast(`The call passes to <b>${esc(kit.players[nx].name)}</b>`, 1800); G.setter = nx; G.role = 'set'; G.landings = []; world.clearMarks(); turn(nx, 'your call'); }, 2600);
+      passCall(i, 2600);
     }
     return;
   }
@@ -241,10 +258,19 @@ function resolve() {
     kit.award(H.POINTS.stump, { to: G.setter }); kit.stat('stumps', 1, G.setter); G.stumped++;
     if (out) p.outAt = G.calls;
     renderBoard(); stampLetter(i);
-    if (out) setTimeout(() => { kit.splash('OUT', { sub: `${p.name} spelled ${G.word}` }); kit.sfx.miss(); }, 1300);
+    if (out) kit.later(() => { kit.splash('OUT', { sub: `${p.name} spelled ${G.word}` }); kit.sfx.miss(); }, 1300);
   }
+  afterMatch(j.made ? 2200 : 3000);
+}
+// the call passes on from the setter at seat i (a miss, or a setter who wasn't there)
+function passCall(i, wait) {
+  const nx = H.nextActive(i, letters(), G.word);
+  kit.later(() => { kit.toast(`The call passes to <b>${esc(kit.players[nx].name)}</b>`, 1800); G.setter = nx; G.role = 'set'; G.landings = []; world.clearMarks(); turn(nx, 'your call'); }, wait);
+}
+// a matcher's turn is over: the next matcher, or the setter calls again (or the game ends)
+function afterMatch(wait) {
   G.queue.shift();
-  setTimeout(() => {
+  kit.later(() => {
     if (H.standing(letters(), G.word) <= 1) { endGame(); return; }
     if (G.queue.length) { turn(G.queue[0], `match ${setterName()}'s shot`); return; }
     if (G.matchers > 1 && G.stumped === G.matchers) { kit.stat('stumpAll', 1, G.setter); kit.toast(`<b>${esc(setterName())}</b> stumped everyone!`, 2200); }
@@ -252,7 +278,21 @@ function resolve() {
     if (G.calls >= H.MAX_CALLS) { endGame(); return; }
     G.role = 'set'; G.landings = []; world.clearMarks();
     turn(G.setter, 'made it · call again');
-  }, j.made ? 2200 : 3000);
+  }, wait);
+}
+// online: a turn passed over. The host's Skip (a player up for two minutes) counts as a miss: a setter's call passes,
+// a matcher takes a letter. A player the room is playing on without just loses the turn: no letter.
+function skipTurn({ penalty }, p) {
+  const i = kit.current;
+  kit.toast(`<b>${esc(p.name)}</b> ${penalty ? 'was skipped' : 'is sitting out'}`, 1800);
+  kit.endShot(false);
+  if (G.role === 'set') { passCall(i, 1200); return; }
+  if (penalty) {
+    p.letters = (p.letters || 0) + 1;
+    if (H.isOut(p.letters, G.word)) p.outAt = G.calls;
+    renderBoard(); stampLetter(i);
+  }
+  afterMatch(1600);
 }
 const letters = () => kit.players.map(q => q.letters || 0);
 function whyMissed(j) {
@@ -290,7 +330,7 @@ kit.on('turn', ({ player: p }) => {
   cpuT.forEach(clearTimeout); cpuT = [];
   sv.address(false); G.track = null;
   world.setRings(p.difficulty);
-  kit.setShotLabel(G.role === 'set' ? (p.cpu ? 'Calling' : 'Your call') : `Matching ${setterName()}`);
+  kit.setShotLabel(G.role === 'set' ? (p.cpu || p.remote ? 'Calling' : 'Your call') : `Matching ${setterName()}`);
   refresh();
   if (!p.cpu) return;
   // the computer: calls something, thinks about it, swings like a decent amateur
@@ -335,5 +375,13 @@ resize();
 sv.address(false);
 world.setRings(H.DIFFICULTIES[0]); world.setCalled(3);
 world.setBoard({ yd: 150, color: TARGETS[3].color, shape: 'Any', height: 'Any', status: 'Golf HORSE', rows: [] });
-kit.showStart();
 requestAnimationFrame(t => { last = t; frame(t); });
+// from a room (online.html, ?room=): friends' seats play from the room; otherwise the start screen as ever
+const online = await playOnline(kit, {
+  mode: 'horse',
+  play: (d, p) => launch(d.ball, d.src || 'Friend', d),
+  skip: skipTurn,
+  status: p => `${p.letters ? `<b>${G.word.slice(0, p.letters)}</b>${H.isOut(p.letters, G.word) ? ' out' : ''}` : 'No letters'} &middot; ${Math.round(p.score)}`,
+  options: R => ({ word: R.target === 'PIG' ? 'PIG' : 'HORSE' }),
+});
+if (!online) kit.showStart();

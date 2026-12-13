@@ -156,6 +156,7 @@ button { font: inherit; color: inherit; }
 .mg-snd input { accent-color: var(--gold); width: 16px; height: 16px; }
 .mg-go { appearance: none; border: 0; border-radius: 10px; background: var(--gold); color: var(--flag-ink); padding: 0 26px; min-height: 46px; cursor: pointer; font-family: var(--f-data); font-weight: 700; font-size: 17px; letter-spacing: 0.14em; text-transform: uppercase; }
 .mg-ghost { appearance: none; border: 1px solid var(--line); background: rgba(255,255,255,0.04); border-radius: 10px; padding: 0 14px; min-height: 46px; display: inline-flex; align-items: center; cursor: pointer; font-family: var(--f-data); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--bone); text-decoration: none; }
+a.mg-go { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }   /* the online end screen's Back to Online is a link */
 /* the one-tap feel rating on the end screen (play data): three buttons, skippable */
 .mg-feel { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .mg-feel span { font-family: var(--f-data); font-size: 13px; color: var(--mist); margin-right: 4px; }
@@ -239,3 +240,6 @@ html:not(.zg) .mg-prompt .kick { color: rgba(255,255,255,.75); }
 html:not(.zg) .mg-prompt button:not(.on) { background: rgba(10,14,18,.55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); text-shadow: none; }
 @media (min-width: 900px) and (min-height: 560px) { html:not(.zg) .mg-prompt .big { font-size: 20px; } }
 @media (max-width: 760px) and (orientation: landscape) { html:not(.zg) .mg-prompt .big { font-size: 15px; } }
+
+/* online (stage 3, part B): a friend's turn: the shot tool steps aside (src/minigames/kit.js, html.mg-away) */
+html.mg-away .mg-hitrow { visibility: hidden; }

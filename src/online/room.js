@@ -71,7 +71,7 @@ export function createRoom({ me = null, holes = 9 } = {}) {
     if (!e || !Number.isFinite(e.seq)) return 'bad';
     if (e.seq <= S.seq) return 'old';
     if (e.seq > S.seq + 1 && S.seq > 0) return 'gap';
-    S.seq = e.seq; S.events.push(e); if (S.events.length > 400) S.events.shift();
+    S.seq = e.seq; S.events.push(e); if (S.events.length > 4000) S.events.shift();   // a mini game replays its whole log on a load
     const d = e.data || {}, p = e.account ? P(e.account) : null, at = e.at || 0;
     if (S.room) S.room.seq = e.seq;
     switch (e.kind) {

@@ -294,6 +294,14 @@ for (const size of SIZES) {
     await pg.evaluate(() => document.querySelector('[data-tee="u-rhys"]').click()); await pg.waitForTimeout(500);
     await onl(); await shot(pg, 'room-lobby', size);
     console.log('  room:', await pg.evaluate(() => { const C = window.__online.S.link.core; return JSON.stringify({ state: C.room.state, target: C.room.target, players: [...C.S.players.values()].map(p => `${p.name}:${p.status}:${p.tee}`) }); }));
+    // the same room as a game: Golf HORSE to PIG, each player's difficulty; then Golf Bowling
+    await pg.evaluate(() => document.querySelector('[data-mode="horse"]').click()); await pg.waitForTimeout(500);
+    await pg.evaluate(() => document.querySelector('[data-word="PIG"]').click()); await pg.waitForTimeout(500);
+    await pg.evaluate(() => document.querySelector('[data-tee="u-rhys"]').click()); await pg.waitForTimeout(500);
+    await pg.evaluate(() => document.querySelector('[data-tee="11111111-1111-4111-8111-111111111111"]').click()); await pg.waitForTimeout(500);
+    await onl(); await shot(pg, 'room-horse', size);
+    await pg.evaluate(() => document.querySelector('[data-mode="bowling"]').click()); await pg.waitForTimeout(500); await onl(); await shot(pg, 'room-bowling', size);
+    console.log('  game room:', await pg.evaluate(() => { const C = window.__online.S.link.core; return JSON.stringify({ mode: C.room.mode, target: C.room.target, players: [...C.S.players.values()].map(p => `${p.name}:${p.tee}`) }); }));
     if (errs.length) console.log('  errors:', errs.filter(e => !/WebSocket/.test(e)).join(' | ')); await pg.close();
     RM.invite = true; RM.room = null;
     const h = await open('index.html', size, { gate: true, signedIn: true, invites: true }); await h.pg.waitForTimeout(2200);

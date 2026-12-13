@@ -8,6 +8,7 @@ import { createToyRoom } from './scenes/toy-room.js';
 import { createShotView } from '../world/shot-view.js';
 import * as BL from './bowling-logic.js';
 import * as PD from './play-data.js';
+import { playOnline } from './online.js';
 const { YD, CLUBS, DIFFICULTIES, CHALLENGES, ALL_PINS, SHAPES, FRAMES } = BL;
 
 const stage = document.getElementById('stage');
@@ -73,12 +74,19 @@ function aimFor(up, d, s = null) {
 }
 
 let sol = null;
-function refresh() {
-  const p = kit.player, d = p.difficulty, f = G.frame;
+// the turn's state: this frame's list, and a fresh rack when it starts one (a replay does only this)
+function prepTurn() {
+  const p = kit.player, f = G.frame;
   const fr = p.frames[f] || (p.frames[f] = []);
   if (BL.freshRack(fr, f)) p.up = ALL_PINS.slice();
+  return fr;
+}
+function refresh() {
+  const p = kit.player, d = p.difficulty, f = G.frame;
+  const fr = prepTurn();
   if (Math.abs(world.L - d.lane * YD) > 0.01) { world.setLane(d); shown = []; }
-  if (BL.pinList(shown) !== BL.pinList(p.up)) { world.setPins(p.up, { drop: true }); shown = p.up.slice(); rackSound(); }
+  if (BL.pinList(shown) !== BL.pinList(p.up) && !kit.replaying) { world.setPins(p.up, { drop: true }); shown = p.up.slice(); rackSound(); }
+  if (p.remote) { world.setGuide(null, 0); kit.setShotLabel(`Frame ${f + 1} · Ball ${fr.length + 1}`); kit.setPrompt(`<span class="kick">${esc(p.name)} is up</span><span class="bw-row"><span class="big">${p.up.length === 10 ? `${d.lane} <small>yd</small>` : `${p.up.length} <small>pin${p.up.length === 1 ? '' : 's'} left</small>`}</span>${pinDiag(p.up)}</span><span class="sub">Frame ${f + 1} &middot; ball ${fr.length + 1} &middot; watch their ball</span>`); renderSheet(); return; }
   sol = aimFor(p.up, d); kit.suggest({ club: sol.sugg, axis: SUGG_AXIS });
   world.setGuide(d.guide ? sol.x : null, sol.cross.slope); kit.refreshAim();
   kit.setShotLabel(`Frame ${f + 1} · Ball ${fr.length + 1}`);
@@ -100,11 +108,21 @@ kit.on('hit', s => launch(s.ball, 'Sim'));
 kit.on('ideal', s => launch(s.ball, 'Ideal'));
 kit.live(shot => launch(shot, 'R10'));
 
-function launch(ball, src) {
+// online (stage 3, part B): our own ball is bowled here and shared with the room with the pins' seed and what fell;
+// a friend's arrives as that data (`remote`): the same pin action is drawn from the seed and the pins they knocked
+// down are the ones that count, so every device keeps one score. On a load the room's log is played again at once
+// (kit.replaying: no flight, no pin action).
+const OUT_KEYS = ['down', 'standing', 'contact', 'reason', 'bumped', 'landing', 'contactT', 'endT'];
+const shareBall = b => Object.fromEntries(['Speed', 'VLA', 'HLA', 'TotalSpin', 'SpinAxis'].map(k => [k, Math.round((b[k] || 0) * 100) / 100]));
+function launch(ball, src, remote = null) {
   kit.phase = 'flight';
   const p = kit.player, d = p.difficulty, L = d.lane * YD;
+  if (kit.replaying && remote) { shot = { res: { ...remote.out, ballPts: [], tracks: {} }, src, before: p.up.slice(), done: false }; resolve(); return; }
   const r0 = simulate(ball, { groundAt, surfaceAt, flightOnly: true });
-  const res = BL.bowl(r0.pts, p.up, { L, pinMass: d.pinMass, bumpers: d.bumpers, seed: (Math.random() * 1e9) | 0 });
+  const seed = remote && Number.isFinite(remote.seed) ? remote.seed : (Math.random() * 1e9) | 0;
+  const res = BL.bowl(r0.pts, p.up, { L, pinMass: d.pinMass, bumpers: d.bumpers, seed });
+  if (remote && remote.out) { for (const k of OUT_KEYS) if (remote.out[k] !== undefined) res[k] = remote.out[k]; }
+  else if (!remote) kit.share({ ball: shareBall(ball), src, seed, out: Object.fromEntries(OUT_KEYS.map(k => [k, res[k] === undefined ? null : res[k]])) });
   // off the rug the ball rolls on the floorboards, a rug's thickness lower
   const pts = res.ballPts.map(q => ({ t: q.t, phase: q.phase, p: [q.p[0], q.p[1] + (q.phase === 'flight' ? 0 : groundAt(q.p[0], q.p[2])), q.p[2]] }));
   let apexI = 0; pts.forEach((q, i) => { if (q.phase === 'flight' && q.p[1] > pts[apexI].p[1]) apexI = i; });
@@ -113,6 +131,7 @@ function launch(ball, src) {
   const clacks = Object.values(res.tracks).map(tr => tr[0][0]).sort((a, b) => a - b);
   shot = { res, src, before: p.up.slice(), done: false, apexT, landT, dDur: Math.max(1.1, landT - apexT + 0.6), clacks, ci: 0, rolled: false, carryYd: res.landing ? Math.hypot(res.landing.x, res.landing.z) / YD : null };
   world.playPins(res.tracks);
+  sv.tracerColor(remote && p.color ? p.color : '#ffe39a');   // a friend's ball flies in their colour
   const fl = sv.fly({ pts });
   fl.onLand = () => { kit.sfx.noise(0.12, 380, 0.35); const rollLen = (res.contactT ?? res.endT) - landT; if (rollLen > 0.3) kit.sfx.noise(Math.min(3, rollLen), 150, 0.22, 0.08); };
   fl.onDone = () => setTimeout(resolve, 450);
@@ -132,39 +151,42 @@ function resolve() {
   if (strike) {
     p.strikeRun = (p.strikeRun || 0) + 1; kit.stat('strikes'); kit.statMax('strikeRun', p.strikeRun);
     const boom = res.contact && res.contact.speed * 2.237 >= 45;
-    kit.splash(BL.strikeWord(p.strikeRun), { gold: true, big: true, sub: boom ? 'Pins exploded!' : delta ? `+${delta}` : '' }); kit.sfx.perfect(); setTimeout(() => kit.sfx.fanfare(), 250);
+    kit.splash(BL.strikeWord(p.strikeRun), { gold: true, big: true, sub: boom ? 'Pins exploded!' : delta ? `+${delta}` : '' }); kit.sfx.perfect(); kit.later(() => kit.sfx.fanfare(), 250);
   } else {
     if (fresh) p.strikeRun = 0;
-    if (spare) { kit.stat('spares'); if (p.splitOpen) kit.stat('splitPicks'); kit.splash(p.splitOpen ? 'SPLIT CONVERTED' : 'SPARE', { gold: p.splitOpen, big: p.splitOpen, sub: `+${delta}` }); kit.sfx.chime(2); setTimeout(() => kit.sfx.chime(4), 120); }
+    if (spare) { kit.stat('spares'); if (p.splitOpen) kit.stat('splitPicks'); kit.splash(p.splitOpen ? 'SPLIT CONVERTED' : 'SPARE', { gold: p.splitOpen, big: p.splitOpen, sub: `+${delta}` }); kit.sfx.chime(2); kit.later(() => kit.sfx.chime(4), 120); }
     else if (split) { const nm = BL.splitName(res.standing); kit.splash(nm ? nm.toUpperCase() : 'SPLIT', { sub: pinNames(res.standing) + ' split' }); kit.sfx.close(); }
-    else if (!n) { kit.toast(res.reason === 'short' ? 'Stopped short of the pins' : 'Missed the pins', 1600); kit.sfx.miss(); }
+    else if (!n) { kit.toast(res.reason === 'skip' ? `${esc(p.name)} was skipped` : res.reason === 'away' ? `${esc(p.name)} is sitting out` : res.reason === 'short' ? 'Stopped short of the pins' : 'Missed the pins', 1600); kit.sfx.miss(); }
     else if (n >= 7 && fresh) kit.sfx.chime(1);
   }
   const done = BL.frameDone(fr, f);
   if (done) {
     const mark = fr[0] === 10 || fr[0] + (fr[1] || 0) >= 10;
     p.markRun = mark ? (p.markRun || 0) + 1 : 0; kit.statMax('markRun', p.markRun);
-    if (!mark && f < FRAMES - 1 && fr[0] + fr[1] === 9) setTimeout(() => kit.soClose('1 pin left'), strike || spare ? 0 : 500);
+    if (!mark && f < FRAMES - 1 && fr[0] + fr[1] === 9) kit.later(() => kit.soClose('1 pin left'), strike || spare ? 0 : 500);
   }
   kit.endShot(strike);
-  const pd = PD.bowling({ res, L: d.lane * YD, up: shot.before, frame: f + 1, ball: fr.length, aimX: sol ? sol.x : null, laneYd: d.lane, split });
-  kit.record({ ...pd.ask, clubSuggested: sol ? CLUBS[sol.club].id : undefined }, pd.outcome);
+  if (!kit.replaying && !p.remote && res.ballPts) {
+    const pd = PD.bowling({ res, L: d.lane * YD, up: shot.before, frame: f + 1, ball: fr.length, aimX: sol ? sol.x : null, laneYd: d.lane, split });
+    kit.record({ ...pd.ask, clubSuggested: sol ? CLUBS[sol.club].id : undefined }, pd.outcome);
+  }
   const left = res.standing.length;
   const ct = res.contact, mph = ct ? Math.round(ct.speed * 2.237) : 0, ang = ct ? Math.round(Math.abs(ct.angle)) : 0;
   const how = ct ? `${ct.y > 0.4 ? 'Flew in' : 'Rolled in'} at ${mph} mph${ang >= 1 ? ` · ${ang}° angle` : ''}${res.bumped ? ' · off the bumper' : ''}`
-    : res.reason === 'short' ? 'Stopped short' : res.reason === 'over' ? 'Flew over the pins' : 'Missed the pins';
+    : res.reason === 'skip' ? 'Skipped' : res.reason === 'away' ? 'Sitting out' : res.reason === 'short' ? 'Stopped short' : res.reason === 'over' ? 'Flew over the pins' : 'Missed the pins';
   kit.showResult(`
     <div class="top"><span class="lbl">${esc(p.name)} · ${shot.src}</span><span class="pts ${delta ? '' : 'zero'}">${delta ? '+' + delta : '0'}</span></div>
     <div class="items"><span><b>${n} pin${n === 1 ? '' : 's'}</b>${strike ? ' · strike' : spare ? ' · spare' : left && left < 10 ? ` · ${pinNames(res.standing)} left` : ''}</span>
       <span>${how}</span></div>
     <div class="meta"><span>Frame <b>${f + 1}</b></span><span>Total <b>${sc.total}</b></span></div>`);
   renderSheet();
-  if (!done && !BL.freshRack(fr, f)) setTimeout(() => { aimFor(p.up, d); aimFor(p.up, d, kit.tool.settings); }, 60); // work out the spare line while the result shows
+  if (!done && !BL.freshRack(fr, f) && !kit.replaying) setTimeout(() => { aimFor(p.up, d); aimFor(p.up, d, kit.tool.settings); }, 60); // work out the spare line while the result shows
   // sweep the deck, then the next ball (same frame) or the next frame
-  setTimeout(() => {
+  kit.later(() => {
     const rerack = !done && BL.freshRack(fr, f), keep = done || rerack ? [] : p.up;
-    world.sweep(keep); shown = keep.slice(); sweepSound();
-    const after = f => { const wait = () => (world.busy ? setTimeout(wait, 80) : f()); setTimeout(wait, 600); }; // once the sweep has finished
+    if (!kit.replaying) { world.sweep(keep); sweepSound(); }
+    shown = kit.replaying ? [] : keep.slice();
+    const after = f => { if (kit.replaying) { f(); return; } const wait = () => (world.busy ? setTimeout(wait, 80) : f()); setTimeout(wait, 600); }; // once the sweep has finished
     after(() => {
       shot = null; dollyOut = true;
       if (!done) { kit.turnTo(kit.current, { announce: false }); return; }
@@ -177,12 +199,18 @@ function resolve() {
 }
 
 /* ===================== turns ===================== */
+// online: a turn passed over (the host's Skip, or a player the room plays on without) bowls nothing
+function skipTurn({ penalty }, p) {
+  kit.phase = 'flight';
+  shot = { res: { down: [], standing: p.up.slice(), contact: null, reason: penalty ? 'skip' : 'away', bumped: false }, src: penalty ? 'Skipped' : 'Away', before: p.up.slice(), done: false };
+  resolve();
+}
 kit.on('start', ({ players }) => {
   players.forEach(p => Object.assign(p, { frames: [], splits: [], up: ALL_PINS.slice(), strikeRun: 0, markRun: 0, splitOpen: false }));
   G.frame = 0; shot = null; dollyOut = true;
   kit.turnTo(0, { announce: players.length > 1, sub: 'Frame 1' });
 });
-kit.on('turn', () => { sv.address(false); refresh(); });
+kit.on('turn', () => { if (kit.replaying) { prepTurn(); return; } sv.address(false); refresh(); });
 kit.on('end', () => { sheet.hidden = true; });
 
 /* ===================== sounds ===================== */
@@ -235,5 +263,12 @@ resize();
 sv.address(false);
 world.setLane(DIFFICULTIES[0]); world.setPins(ALL_PINS); shown = ALL_PINS.slice();
 sheet.hidden = true;
-kit.showStart();
 requestAnimationFrame(t => { last = t; frame(t); });
+// from a room (online.html, ?room=): friends' seats play from the room; otherwise the start screen as ever
+const online = await playOnline(kit, {
+  mode: 'bowling',
+  play: (d, p) => launch(d.ball, d.src || 'Friend', d),
+  skip: skipTurn,
+  status: p => `Frame ${Math.min(FRAMES, G.frame + 1)} &middot; <b>${BL.score(p.frames || []).total}</b>`,
+});
+if (online) { if (kit.phase !== 'over' && kit.player) refresh(); } else kit.showStart();

@@ -76,17 +76,21 @@ function roomMoved() {
 let going = false;
 function goPlay(R) {
   if (going) return; going = true; rooms.remember(R);
-  if (R.mode === 'course') location.href = `course.html?c=${encodeURIComponent(R.target || 'redmesa')}&room=${encodeURIComponent(R.id)}`;
-  else { going = false; toast('Online mini games come next.'); }
+  const page = R.mode === 'course' ? `course.html?c=${encodeURIComponent(R.target || 'redmesa')}&` : `${(gameById(ROOM_GAME[R.mode]) || {}).page || 'games.html'}?`;
+  location.href = `${page}room=${encodeURIComponent(R.id)}`;
 }
 async function openRoom(mode) {
   if (S.roomBusy) return; S.roomBusy = true; draw();
-  const r = await rooms.open(mode, mode === 'course' ? (prefs.roomCourse || 'redmesa') : (prefs.roomDiff || 'amateur'), prefs.roomPlay || 'turns');
+  const r = await rooms.open(mode, targetFor(mode), mode === 'course' ? (prefs.roomPlay || 'turns') : 'turns');
   S.roomBusy = false;
   if (!r.ok) { toast(r.why === 'offline' ? 'Starting a room needs the internet.' : 'The room didn\'t open. Try again in a minute.'); draw(); return; }
   attachRoom(r.data.room.id); draw();
 }
 const diffOf = g => S.board.diff[g] || (gameById(g) ? gameById(g).difficulties[1].id : 'amateur');
+// a room's mode and its game (the room's `target` is the course, HORSE's word, or the game's id; a game room's tee
+// column carries each player's difficulty)
+const ROOM_GAME = { horse: 'horse', bowling: 'golf-bowling' };
+const targetFor = mode => (mode === 'course' ? (prefs.roomCourse || 'redmesa') : mode === 'horse' ? (prefs.roomWord || 'HORSE') : ROOM_GAME[mode]);
 
 function note(why) {
   const n = $('note');
@@ -133,32 +137,39 @@ function drawPlay() {
     </section>
     ${R ? roomPanel(C, R) : `<section class="glass on-play"><span class="lbl">Play together</span><h2>Start a room</h2>
       <div class="on-modes">
-        <button type="button" class="on-mode" data-open="course"${S.roomBusy ? ' disabled' : ''}><b>Course round</b><small>Same course, your own sims. Take turns, or all hit at once. A friend's shot flies in their colour.</small></button>
-        <button type="button" class="on-mode" disabled><b>Golf HORSE &middot; Golf Bowling</b><small>Taking turns, one result for everyone. Coming next.</small></button>
+        <button type="button" class="on-mode wide" data-open="course"${S.roomBusy ? ' disabled' : ''}><b>Course round</b><small>Same course, your own sims. Take turns, or all hit at once. A friend's shot flies in their colour.</small></button>
+        <button type="button" class="on-mode" data-open="horse"${S.roomBusy ? ' disabled' : ''}><b>Golf HORSE</b><small>Call a shot and make them copy it. Each of you on your own rings.</small></button>
+        <button type="button" class="on-mode" data-open="bowling"${S.roomBusy ? ' disabled' : ''}><b>Golf Bowling</b><small>Ten frames, a frame each in turn, each on your own lane.</small></button>
       </div>
       <p class="note on-soon dim">Open a room, then invite friends who are online. They get the invite on whatever page they're on.</p>
     </section>`}</div>`;
 }
 function roomPanel(C, R) {
   const host = C.isHost && R.state === 'open', me = C.mine;
+  const isCourse = R.mode === 'course', g = isCourse ? null : gameById(ROOM_GAME[R.mode]);
   const c = courseById(R.target) || COURSES[0];
   const players = [...C.S.players.values()].filter(p => ['joined', 'invited'].includes(p.status)).sort((a, b) => (a.seat || 9) - (b.seat || 9));
   const teeOf = p => c.tees.find(t => t.id === p.tee);
+  const diffOfP = p => (g ? g.difficulties.find(d => d.id === p.tee) || g.difficulties[1] : null);
   const teeBtn = p => { const t = teeOf(p), can = R.state === 'open' && (host || p.account === me?.account);
+    if (g) return `<button type="button" class="on-teeBtn" data-tee="${esc(p.account)}"${can ? '' : ' disabled'}><span class="tee">${esc(diffOfP(p).label)}</span>${can ? ' &rsaquo;' : ''}</button>`;
     return `<button type="button" class="on-teeBtn" data-tee="${esc(p.account)}"${can ? '' : ' disabled'}>${t ? `<span class="tee"><i style="background:${t.color}"></i>${esc(t.name)}</span>` : '<span class="tee dim">Suggested</span>'}${can ? ' &rsaquo;' : ''}</button>`; };
   const prow = p => `<div class="on-row">${seatAv(p)}<span class="on-who"><b>${esc(p.name || 'Friend')}${p.account === R.host ? ' &middot; host' : ''}${p.account === me?.account ? ' (you)' : ''}</b><small>${p.status === 'joined' ? `<span style="color:var(--green)">${p.account === R.host ? 'Here' : 'Joined'}</span>` : 'Invited, waiting for them'}</small></span>${teeBtn(p)}</div>`;
   const joined = players.filter(p => p.status === 'joined').length;
   const hostName = (C.player(R.host) || {}).name || 'the host';
   return `<section class="glass on-play on-room">
     <div class="on-roomHead"><h2>${host ? 'Your room' : `${esc(hostName)}&rsquo;s room`}</h2>
-      <div class="on-seg" role="group" aria-label="Mode"><button type="button" aria-pressed="${R.mode === 'course'}" data-mode="course"${host ? '' : ' disabled'}>Course</button><button type="button" aria-pressed="false" disabled title="Coming next">HORSE</button><button type="button" aria-pressed="false" disabled title="Coming next">Bowling</button></div></div>
-    <div class="on-pick"><span class="lbl">Course</span><div class="on-chips">${host ? COURSES.map(x => `<button type="button" class="on-chip" data-rcourse="${x.id}" aria-pressed="${x.id === c.id}">${esc(x.name)}</button>`).join('') : `<span class="on-chip" aria-pressed="true">${esc(c.name)}</span>`}</div></div>
+      <div class="on-seg" role="group" aria-label="Mode">${[['course', 'Course'], ['horse', 'HORSE'], ['bowling', 'Bowling']].map(([m, t]) => `<button type="button" aria-pressed="${R.mode === m}" data-mode="${m}"${host ? '' : ' disabled'}>${t}</button>`).join('')}</div></div>
+    ${isCourse ? `<div class="on-pick"><span class="lbl">Course</span><div class="on-chips">${host ? COURSES.map(x => `<button type="button" class="on-chip" data-rcourse="${x.id}" aria-pressed="${x.id === c.id}">${esc(x.name)}</button>`).join('') : `<span class="on-chip" aria-pressed="true">${esc(c.name)}</span>`}</div></div>
     <div class="on-pick"><span class="lbl">Play</span><div class="on-seg" role="group" aria-label="How to play"><button type="button" data-play="turns" aria-pressed="${R.play === 'turns'}"${host ? '' : ' disabled'}>Take turns</button><button type="button" data-play="together" aria-pressed="${R.play === 'together'}"${host ? '' : ' disabled'}>All at once</button></div>
-      <span class="note dim on-playNote">${R.play === 'turns' ? 'Farthest from the hole first; you watch each shot from their ball.' : 'Everyone hits when ready; you wait at the next tee for the others.'}</span></div>
+      <span class="note dim on-playNote">${R.play === 'turns' ? 'Farthest from the hole first; you watch each shot from their ball.' : 'Everyone hits when ready; you wait at the next tee for the others.'}</span></div>`
+    : R.mode === 'horse' ? `<div class="on-pick"><span class="lbl">Play to</span><div class="on-seg" role="group" aria-label="Play to">${[['HORSE', 'HORSE'], ['PIG', 'PIG &middot; quick game']].map(([w, t]) => `<button type="button" data-word="${w}" aria-pressed="${(R.target === 'PIG' ? 'PIG' : 'HORSE') === w}"${host ? '' : ' disabled'}>${t}</button>`).join('')}</div>
+      <span class="note dim on-playNote">Taking turns as at home. Each of you plays your own difficulty: tap it beside your name.</span></div>`
+    : `<div class="on-pick"><span class="lbl">Ten frames</span><span class="note dim on-playNote">A frame each in turn; you watch each ball down the lane. Each of you bowls your own lane length: tap the difficulty beside your name.</span></div>`}
     <div class="on-players">${players.map(prow).join('')}</div>
-    <div class="on-roomFoot"><p class="note dim">${R.state === 'playing' ? 'The round is on.' : 'Everyone plays the course&rsquo;s own conditions, the same wind on each hole.'}</p>
+    <div class="on-roomFoot"><p class="note dim">${R.state === 'playing' ? (isCourse ? 'The round is on.' : 'The game is on.') : isCourse ? 'Everyone plays the course&rsquo;s own conditions, the same wind on each hole.' : 'Every shot plays out the same on every device.'}</p>
       <button type="button" class="btn" data-x="leave">Leave</button>
-      ${R.state === 'playing' ? '<button type="button" class="btn pri" data-x="back">Back to the round</button>' : ''}
+      ${R.state === 'playing' ? `<button type="button" class="btn pri" data-x="back">${isCourse ? 'Back to the round' : 'Back to the game'}</button>` : ''}
       ${R.state === 'playing' ? '' : host ? `<button type="button" class="btn pri" data-x="start"${joined < 2 ? ' disabled' : ''}>${joined < 2 ? 'Start' : `Start &middot; ${joined} here`}</button>` : `<span class="note">Waiting for ${esc(hostName)} to start</span>`}</div>
   </section>`;
 }
@@ -333,8 +344,16 @@ $('on').addEventListener('click', async e => {
     const R = S.link.core.room;
     if (rc) { prefs.roomCourse = rc.dataset.rcourse; keep(); for (const p of S.link.core.S.players.values()) p.tee = null; await S.link.set(R.mode, rc.dataset.rcourse, R.play); return; }
     if (pl) { prefs.roomPlay = pl.dataset.play; keep(); await S.link.set(R.mode, R.target, pl.dataset.play); return; }
-    if (md) { await S.link.set(md.dataset.mode, R.target, R.play); return; }
-    if (te) { const p = S.link.core.player(te.dataset.tee), c = courseById(R.target); if (!p || !c) return;
+    const wd = e.target.closest('[data-word]');
+    if (md) { if (md.dataset.mode !== R.mode) await S.link.set(md.dataset.mode, targetFor(md.dataset.mode), md.dataset.mode === 'course' ? (prefs.roomPlay || 'turns') : 'turns'); return; }
+    if (wd) { prefs.roomWord = wd.dataset.word; keep(); await S.link.set(R.mode, wd.dataset.word, 'turns'); return; }
+    if (te) { const p = S.link.core.player(te.dataset.tee); if (!p) return;
+      if (R.mode !== 'course') {   // a game: each player's difficulty, round the game's four
+        const ds = (gameById(ROOM_GAME[R.mode]) || { difficulties: [] }).difficulties.map(d => d.id); if (!ds.length) return;
+        const at = ds.indexOf(p.tee), nx = ds[((at < 0 ? 1 : at) + 1) % ds.length];
+        await S.link.tee(p.account, nx); return;
+      }
+      const c = courseById(R.target); if (!c) return;
       const ids = [null, ...c.tees.map(t => t.id)], nx = ids[(ids.indexOf(p.tee ?? null) + 1) % ids.length];
       await S.link.tee(p.account, nx); return; }
   }

@@ -128,7 +128,7 @@ export function createRecorder({ storage = null, now = () => Date.now(), recordS
   function game(shot, g = {}) {
     const rec = recOf(shot); if (!rec) return null;
     const ask = g.ask || {}, outcome = g.outcome || {};
-    rec.game = { game: g.game || null, difficulty: g.difficulty || null, seat: g.seat ?? null, round: g.round || null, ask, outcome };
+    rec.game = { game: g.game || null, difficulty: g.difficulty || null, seat: g.seat ?? null, round: g.round || null, ask, outcome, ...(g.room ? { room: g.room } : {}) };
     if (g.tune !== undefined && g.tune !== null) rec.tune = g.tune;
     if (g.fair === null) rec.fair = null;
     else if (rec.fair !== null && rec.club && isFinite(ask.yd)) { const band = bandOf(allShots(), rec.club, rec.player); if (isPartial(band, ask.yd)) { rec.fair = null; rec.fairWhy = 'partial'; } }

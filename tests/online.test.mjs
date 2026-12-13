@@ -151,7 +151,7 @@ test('the kit marks its rounds and seats for the boards', () => {
   const kit = read('src/minigames/kit.js');
   assert.match(kit, /else R0\.sim = true/);
   assert.match(kit, /sim: !!R0\.sim/);
-  assert.match(kit, /player: seatPlayer\(q\)/);
+  assert.match(kit, /player: q\.remote \? null : seatPlayer\(q\)/);   // online: a friend's seat carries no player of ours
 });
 
 test('problems: what, a short message, no player; the same one once, 20 a page, 100 a day', () => {
