@@ -1,5 +1,5 @@
 // Trouble Shooters: headless renders and a play check of each scene (no server needed; served from the repo).
-//   node tools/trouble/check.mjs [greenkeeper] [wildfire] [--w=844 --h=390] [--only=start,play,trouble,wide,shot]
+//   node tools/trouble/check.mjs [greenkeeper] [wildfire] [dam] [--w=844 --h=390] [--only=start,play,trouble,wide,shot]
 // Writes tools/review/out/trouble_<scene>_<view>.png and prints the draw cost, an Ideal shot at every spot
 // (it must land on it) and what a shot at a spot with trouble does.
 import { createRequire } from 'module';
@@ -9,7 +9,7 @@ import { REPO, OUT } from '../review/page.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
 const args = process.argv.slice(2), flag = k => (args.find(a => a.startsWith(`--${k}=`)) || '').split('=')[1];
-const scenes = args.filter(a => !a.startsWith('--')).length ? args.filter(a => !a.startsWith('--')) : ['greenkeeper', 'wildfire'];
+const scenes = args.filter(a => !a.startsWith('--')).length ? args.filter(a => !a.startsWith('--')) : ['greenkeeper', 'wildfire', 'dam'];
 const W = +(flag('w') || 844), H = +(flag('h') || 390), only = (flag('only') || 'start,play,trouble,wide,shot').split(',');
 fs.mkdirSync(OUT, { recursive: true });
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });

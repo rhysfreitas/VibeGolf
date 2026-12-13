@@ -42,7 +42,9 @@ export function makeBatch() {
 export const frame = (x, y, z, ry = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(1, 1, 1));
 
 // opts: { sky (createStage options), dome ([[height 0-1, hex]...] a painted sky inside the stage's), ground(x, d, y, mown) → hex,
-//         mown(x, d) → the grid's "mown" flag, water (hex), trail (hex), stance pitch is in the scene's data, build(ctx) }
+//         mown(x, d) → the grid's "mown" flag, water (hex), trail (hex), stance pitch is in the scene's data, build(ctx),
+//         drawHeight(x, d) (the ground as drawn, where the scene draws part of what a ball meets itself: the dam),
+//         under(x, d) (more slabs to keep the ground out of), fine ([x0, x1, d0, d1], the fine grid's reach) }
 export function createTroubleScene(container, SC, opts) {
   const st = createStage(container, opts.sky), { scene, camera } = st;
   const R = rng(opts.seed || 23), h = SC.heightAt, col = new THREE.Color(), N = SC.SPOTS.length;
@@ -52,11 +54,12 @@ export function createTroubleScene(container, SC, opts) {
   const SHELF = opts.shelfHalf || 10.5, groundAt = (x, z) => h(x, -z);
 
   /* ---------------- the ground ---------------- */
+  const hd = opts.drawHeight || h;
   function grid(X0, X1, D0, D1, step, sink, cast) {
     const nx = Math.round((X1 - X0) / step), nd = Math.round((D1 - D0) / step), pos = [], cl = [], idx = [];
     for (let j = 0; j <= nd; j++) for (let i = 0; i <= nx; i++) {
-      const x = X0 + i * step, d = D0 + j * step, y = h(x, d);
-      const under = Math.abs(x) <= SHELF + 0.01 && d <= 1.21 ? 0.4 : 0;   // the tee's slab is drawn over the shelf: keep the ground out of its top
+      const x = X0 + i * step, d = D0 + j * step, y = hd(x, d);
+      const under = (Math.abs(x) <= SHELF + 0.01 && d <= 1.21) || (opts.under && opts.under(x, d)) ? 0.4 : 0;   // the tee's slab is drawn over the shelf: keep the ground out of its top
       pos.push(x, y - sink - under, -d); col.set(opts.ground(x, d, y)); cl.push(col.r, col.g, col.b);
     }
     for (let j = 0; j < nd; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, e = c + 1; idx.push(a, b, c, b, e, c); }
@@ -64,7 +67,7 @@ export function createTroubleScene(container, SC, opts) {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); g.setIndex(idx); g.computeVertexNormals();
     const m = new THREE.Mesh(g, lit({ roughness: 1 })); m.receiveShadow = true; m.castShadow = cast; scene.add(m);
   }
-  grid(-171, 171, -30, 330, st.coarse ? 3 : 2.5, 0, true);          // where the play is
+  { const [x0, x1, d0, d1] = opts.fine || [-171, 171, -30, 330]; grid(x0, x1, d0, d1, st.coarse ? 3 : 2.5, 0, true); }   // where the play is
   grid(-480, 480, -120, 600, 15, 1.2, false);                       // the country beyond, tucked just under it
   if (SC.WATER != null) { const g = new THREE.PlaneGeometry(700, 700); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: opts.water || 0x6fb0d6, roughness: 0.25, metalness: 0 })); m.position.set(0, SC.WATER, -200); m.receiveShadow = true; scene.add(m); }
   if (opts.dome) { // a painted sky inside the stage's: [height, hex] stops from the horizon up

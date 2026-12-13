@@ -85,7 +85,7 @@ export function createKit(cfg) {
   const {
     id, title, blurb = '', shotsPerPlayer = 10, difficulties, challenges: pool = [], clubs = [],
     rules = [], accent, idealShot = false, mode = 'shots', summary = null,
-    minPlayers = 1, cpu = null, rankBy = null, options = [], board = true,
+    minPlayers = 1, maxPlayers = 4, cpu = null, rankBy = null, options = [], board = true,
     multiplier = true, badge = null, clubLabel = true, recordClub = true, pictures = true,
     tune = 1, logic = null, fair: fairOn = true,
   } = cfg;
@@ -97,6 +97,8 @@ export function createKit(cfg) {
   // see what each swing did); `html.mg-pics-on` marks while they show, so a game can step its controls aside;
   // clubLabel: false → no club label (or club strip) in the picture bar; recordClub: false → live shots go in the
   // session record with no club (a game where you switch clubs constantly, like the zombies game)
+  // maxPlayers: fewer than four people at this device (Trouble Shooters: one, since its clock runs in real time; the
+  // names remembered for the other games are kept as they were)
   // multiplier: false → award() adds points as given (e.g. bowling, whose scoring is its own
   // multiplier); badge(player) → { text, level } relabels the streak badge (e.g. strikes in a row)
   // 'shots': N shots each, round robin · 'run': each player plays until their run ends ·
@@ -153,7 +155,7 @@ export function createKit(cfg) {
   const lastDiff = store.get(`mg.${id}.diff`, difficulties[0].id);
   const savedDiffs = store.get(`mg.${id}.diffs`, []);
   const S = {
-    roster: names.map((name, i) => ({ name, diff: difficulties.some(d => d.id === savedDiffs[i]) ? savedDiffs[i] : lastDiff })),
+    roster: names.slice(0, maxPlayers).map((name, i) => ({ name, diff: difficulties.some(d => d.id === savedDiffs[i]) ? savedDiffs[i] : lastDiff })),
     players: [], cur: 0, challenges: [], phase: 'setup', shotLabel: '',
     turnNo: 0, turnAt: 0, replay: false,   // online: the turns begun (every device counts the same), when this one began, replaying the log
     opts: Object.fromEntries(options.map(o => [o.id, store.get(`mg.${id}.opt.${o.id}`, o.def)])),
@@ -552,7 +554,7 @@ export function createKit(cfg) {
           <div class="mg-players">${S.roster.map((r, i) => `<div class="mg-pl${r.cpu ? ' cpu' : ''}"${r.cpu ? ' data-cpu' : ''}${r.auto ? ' data-auto' : ''}${r.pidx != null ? ` data-pidx="${r.pidx}"` : ''}><input id="pl${i}" value="${esc(r.name)}" maxlength="14" aria-label="Player ${i + 1} name"${r.cpu ? ' readonly title="Computer player"' : r.pidx != null ? ' readonly title="A player profile"' : ''}>${r.cpu ? '<em class="mg-cpuTag">CPU</em>' : ''}
             <select id="pd${i}" aria-label="${esc(r.name)} difficulty">${difficulties.map(d => `<option value="${d.id}" ${d.id === r.diff ? 'selected' : ''}>${esc(d.label)}</option>`).join('')}</select>
             ${S.roster.length > 1 && !(r.cpu && humans() < minPlayers) ? `<button data-rm="${i}" aria-label="Remove player">×</button>` : ''}</div>`).join('')}
-          ${profiles.lineup ? '<button class="mg-add" data-who>Change players</button>' : S.roster.length < 4 ? '<button class="mg-add" data-add>+ Add player</button>' : ''}${cpu && S.roster.length < 4 && !S.roster.some(r => r.cpu) ? `<button class="mg-add" data-addcpu>+ Add ${esc(cpu.name)} (computer)</button>` : ''}</div>
+          ${profiles.lineup ? '<button class="mg-add" data-who>Change players</button>' : S.roster.length < maxPlayers ? '<button class="mg-add" data-add>+ Add player</button>' : ''}${cpu && S.roster.length < 4 && !S.roster.some(r => r.cpu) ? `<button class="mg-add" data-addcpu>+ Add ${esc(cpu.name)} (computer)</button>` : ''}</div>
           ${S.roster.length > 1 ? `<span class="lbl">Set everyone to</span><div class="mg-seg">${difficulties.map(d => `<button class="${d.id === all ? 'on' : ''}" data-diff="${d.id}">${esc(d.label)}</button>`).join('')}</div>` : ''}
           ${options.map(o => `<span class="lbl">${esc(o.label)}</span><div class="mg-seg">${o.choices.map(c => `<button class="${S.opts[o.id] === c.id ? 'on' : ''}" data-opt="${o.id}" data-val="${c.id}">${esc(c.label)}</button>`).join('')}</div>`).join('')}
           <div class="mg-notes">${used.map(d => `<p class="note"><b>${esc(findDiff(d).label)}:</b> ${esc(findDiff(d).note || '')}</p>`).join('')}</div>
@@ -602,7 +604,7 @@ export function createKit(cfg) {
     fillCpu();
   }
   function pickPlayers(again = false) {
-    whosPlaying({ sub: title, back: again ? 'Back' : 'Mini games', start: 'Next', handicap: true }).then(pick => {
+    whosPlaying({ sub: title, back: again ? 'Back' : 'Mini games', start: 'Next', handicap: maxPlayers > 1, max: maxPlayers }).then(pick => {
       if (!pick) { if (again) { renderStart(); return; } location.href = 'games.html'; return; }
       useLineup(pick.entries); S.handicap = !!pick.handicap; showStart();
     });
@@ -619,7 +621,7 @@ export function createKit(cfg) {
   }
   function beginGame() {
     const people = S.roster.filter(r => !r.cpu && !r.remote), bot = S.roster.find(r => r.cpu);
-    if (!ON) store.set('players', people.map(r => r.name));
+    if (!ON) store.set('players', maxPlayers < 4 ? [...people.map(r => r.name), ...names.slice(people.length)] : people.map(r => r.name));
     store.set(`mg.${id}.diffs`, people.map(r => r.diff)); if (people[0]) store.set(`mg.${id}.diff`, people[0].diff);
     if (profiles.lineup) for (const r of people) if (r.pidx != null) store.set(diffKey(profiles.lineup.entries[r.pidx]), r.diff);
     if (bot) store.set(`mg.${id}.cpuDiff`, bot.diff);

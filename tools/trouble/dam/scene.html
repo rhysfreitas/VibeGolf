@@ -1,0 +1,166 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#fff;overflow:hidden}</style></head><body>
+<script src="../../../vendor/three-r147/three.min.js"></script>
+<script src="course.js"></script>
+<script>
+// The Dam (Trouble Shooters scene 3), round 2: a mirrored canyon with two ledges. ?view=tee|tee2|over|aerial, ?num=1 for numbers.
+const Q=new URLSearchParams(location.search), VIEW=Q.get('view')||'tee', NUM=Q.get('num')==='1';
+const W=innerWidth,H=innerHeight,{Z,LINKS,BARGE,h,bare,WATER,DAM}=DM,{CREST,RES,THICK,TAN,TOE,KS,COLS,LEN,RAD,TH0}=DAM;
+const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setSize(W,H);R.setPixelRatio(1);R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.outputEncoding=THREE.sRGBEncoding;document.body.appendChild(R.domElement);
+const SKY=0xcfe3f2;const S=new THREE.Scene();S.background=new THREE.Color(SKY);S.fog=new THREE.Fog(0xcfe0ee,260,1500);
+let sd=41;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
+const L=(c,o={})=>new THREE.MeshLambertMaterial({color:c,flatShading:true,...o});
+const BM=(c,o={})=>new THREE.MeshBasicMaterial({color:c,...o});
+let PARENT=S;const CHA=Math.atan2(DAM.U[1],DAM.U[0]);
+function add(g,m,x,y,z,ry=0,cast=true){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.rotation.y=ry;o.castShadow=cast;o.receiveShadow=true;PARENT.add(o);return o;}
+const box=(w,hh,d,c,x,y,z,ry=0,cast=true)=>add(new THREE.BoxGeometry(w,hh,d),typeof c==='number'?L(c):c,x,y,z,ry,cast);
+const cam0=new THREE.Vector3(0,1.6,4.5);
+const byN=n=>Z.find(z=>z.n===n),bay=(c,t)=>Z.find(z=>z.col===c&&z.tier===t).n;
+const ACTIVE={[bay(0,1)]:2,[bay(1,0)]:1,[bay(5,0)]:3,[bay(5,1)]:2,[bay(4,1)]:1}, HOT=[[bay(5,0),bay(4,0)],[bay(5,1),bay(4,1)],[bay(0,1),bay(1,1)]];
+// a point on the dam's face: s along it, r metres out from the crest's edge in plan (0 = the top edge), lifted off the face
+const BETA=Math.atan(TAN),NS=Math.sin(BETA),NC=Math.cos(BETA);
+function F(s,r,lift=0,proud=true){const a=DAM.arc(s,-r),th=a.th;const cx=DAM.N[0]*Math.cos(th)-DAM.U[0]*Math.sin(th),cd=DAM.N[1]*Math.cos(th)-DAM.U[1]*Math.sin(th);   // unit vector pointing downstream there
+  const l=lift+(proud&&s>KS[0]&&s<KS[1]?1.1:0);return new THREE.Vector3(a.x+cx*NS*l,CREST-r*TAN+NC*l,-(a.d+cd*NS*l));}
+const RMAX=(CREST-TOE)/TAN;
+// ---- ground: grey rock where it is steep, alpine grass, gravel by the water, snow up high
+{const X0=-400,X1=480,D0=-190,D1=560,st=2.5,nx=Math.round((X1-X0)/st),nd=Math.round((D1-D0)/st);const pos=[],col=[],idx=[];const c=new THREE.Color();
+ for(let j=0;j<=nd;j++)for(let i=0;i<=nx;i++){const x=X0+i*st,d=D0+j*st,y=bare(x,d);pos.push(x,DAM.ledgeDist(x,d)<1.3?-0.45:y,-d);
+   const sl=Math.hypot(bare(x+2,d)-bare(x-2,d),bare(x,d+2)-bare(x,d-2))/4;const n=Math.sin(x*0.09+d*0.05)*Math.sin(x*0.031-d*0.07);
+   if(sl>0.55)c.setHex(0x7f7c76);else if(n>0.3)c.setHex(0x5f7a48);else c.setHex(0x7a9256);
+   c.offsetHSL(0,0,0.03*Math.sin(x*0.21)*Math.sin(d*0.17));
+   if(y>112+8*n)c.setHex(0xf2f5f8);else if(y<WATER+1.6)c.setHex(0xb5b0a4);col.push(c.r,c.g,c.b);}
+ for(let j=0;j<nd;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i,b=a+1,cc=a+nx+1,dd=cc+1;idx.push(a,b,cc,b,dd,cc);}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();
+ const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true}));m.receiveShadow=true;m.castShadow=true;S.add(m);}
+// the tailwater pool below the dam, and the lake behind it
+{const g=new THREE.PlaneGeometry(1400,1400);g.rotateX(-Math.PI/2);add(g,new THREE.MeshLambertMaterial({color:0x4f93b8}),0,WATER,-200,0,false);}
+{const pos=[],idx=[];const n=40;for(let i=0;i<=n;i++){const th=-1.15+2.3*i/n;for(const r of [RAD+THICK-0.5,RAD+900]){pos.push(DAM.C[0]+r*(-DAM.N[0]*Math.cos(th)+DAM.U[0]*Math.sin(th)),RES,-(DAM.C[1]+r*(-DAM.N[1]*Math.cos(th)+DAM.U[1]*Math.sin(th))));}}
+ for(let i=0;i<n;i++){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3);}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
+ const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:0x3f86b0,side:THREE.DoubleSide}));m.receiveShadow=true;S.add(m);}
+function label(n,x,y,z,txt){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle='#fff';g.strokeStyle='#111';g.lineWidth=9;g.beginPath();g.arc(64,64,54,0,7);g.fill();g.stroke();g.fillStyle='#111';g.font='bold '+(txt?58:70)+'px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(txt||String(n),64,70);
+  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,sizeAttenuation:false,depthTest:false,fog:false}));s.scale.set(0.05,0.05,1);s.position.set(x,y,z);s.renderOrder=9;S.add(s);}
+// ---- the dam: one painted face (lifts, block joints, old stains, the bays' frames), a crest road, the keystone block standing proud
+{const c=document.createElement('canvas');c.width=4096;c.height=640;const g=c.getContext('2d');const CW=c.width,CH=c.height;
+ g.fillStyle='#b9b6ad';g.fillRect(0,0,CW,CH);
+ for(let i=0;i<2600;i++){g.fillStyle=`rgba(${rnd()<0.5?'255,255,255':'70,70,66'},${0.03+rnd()*0.05})`;g.fillRect(rnd()*CW,rnd()*CH,10+rnd()*70,3+rnd()*14);}
+ for(let i=0;i<150;i++){const x=rnd()*CW,y0=rnd()*CH*0.7,l=60+rnd()*340,w=6+rnd()*22;const gr=g.createLinearGradient(0,y0,0,y0+l);gr.addColorStop(0,'rgba(60,62,60,0.26)');gr.addColorStop(1,'rgba(60,62,60,0)');g.fillStyle=gr;g.fillRect(x,y0,w,l);}
+ g.strokeStyle='rgba(60,60,58,0.38)';g.lineWidth=2;for(let k=1;k<12;k++){const y=k/12*CH;g.beginPath();g.moveTo(0,y);g.lineTo(CW,y);g.stroke();}          // lifts
+ const joints=[...COLS.flat(),...COLS.map(c=>(c[0]+c[1])/2)];g.strokeStyle='rgba(40,40,38,0.6)';g.lineWidth=5;for(const s of joints){g.beginPath();g.moveTo(s*CW,0);g.lineTo(s*CW,CH);g.stroke();}
+ // the keystone block: paler, hazard stripes down its edges, a big K plate
+ {const x0=KS[0]*CW,x1=KS[1]*CW;g.fillStyle='#e4e0d4';g.fillRect(x0,0,x1-x0,CH);for(const x of [x0,x1-26])for(let y=-26;y<CH;y+=52){g.fillStyle='#e8b923';g.fillRect(x,y,26,26);g.fillStyle='#22262a';g.fillRect(x,y+26,26,26);}
+  g.strokeStyle='#22262a';g.lineWidth=10;g.beginPath();g.moveTo(x0+70,60);g.lineTo(x1-70,60);g.lineTo(x1-120,300);g.lineTo(x0+120,300);g.closePath();g.stroke();g.fillStyle='#c8372d';g.fill();}
+ // the twelve bays: a pale survey frame each
+ for(const z of Z){const [s0,s1]=COLS[z.col],cx=(s0+s1)/2*CW,cy=(z.tier?0.685:0.23)*CH,rx=z.rx/LEN*CW,ry=z.rd/RMAX*CH;
+   g.fillStyle='rgba(250,238,170,0.36)';g.beginPath();g.ellipse(cx,cy,rx,ry,0,0,7);g.fill();g.strokeStyle='rgba(120,96,20,0.75)';g.lineWidth=6;g.setLineDash([26,16]);g.stroke();g.setLineDash([]);}
+ const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;
+ const ns=140,nr=12,pos=[],uv=[],idx=[];for(let i=0;i<=ns;i++)for(let j=0;j<=nr;j++){const s=i/ns,r=j/nr*RMAX,p=F(s,r,0);pos.push(p.x,p.y,p.z);uv.push(s,1-j/nr);}
+ for(let i=0;i<ns;i++)for(let j=0;j<nr;j++){const a=i*(nr+1)+j,b=a+nr+1;idx.push(a,b,a+1,a+1,b,b+1);}
+ const g2=new THREE.BufferGeometry();g2.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g2.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g2.setIndex(idx);g2.computeVertexNormals();
+ const m=new THREE.Mesh(g2,new THREE.MeshLambertMaterial({map:t,side:THREE.DoubleSide}));m.receiveShadow=true;m.castShadow=true;S.add(m);
+ // crest deck, upstream face, parapets, lamp posts
+ const strip=(r0,y0,r1,y1,col,n=80)=>{const pos=[],idx=[];for(let i=0;i<=n;i++){const s=i/n;for(const [r,y] of [[r0,y0],[r1,y1]]){const a=DAM.arc(s,-r);pos.push(a.x,y,-a.d);}}for(let i=0;i<n;i++){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2);}
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:col,side:THREE.DoubleSide}));m.castShadow=m.receiveShadow=true;S.add(m);};
+ strip(0,CREST,-THICK,CREST,0x8d8f92);strip(-THICK,CREST,-THICK,RES-6,0xbab7ae);strip(0.05,CREST,0.05,CREST+1.1,0xd9d6cd);strip(-THICK,CREST,-THICK,CREST+1.1,0xd9d6cd);
+ for(let i=0;i<=26;i++){const s=0.02+0.96*i/26;const a=DAM.arc(s,0.5);box(0.22,5,0.22,0x4a4f56,a.x,CREST+2.5,-a.d);add(new THREE.SphereGeometry(0.42,8,6),BM(0xfff3c4,{fog:false}),a.x,CREST+5.1,-a.d,0,false);}
+ // the control tower over the keystone, and two intake towers standing in the lake behind
+ {const a=DAM.arc((KS[0]+KS[1])/2,3.5),ry=CHA-a.th;box(9,13,6.4,0xe8e3d6,a.x,CREST+6.5,-a.d,ry);box(10.4,1.2,7.6,0x5d6670,a.x,CREST+13.6,-a.d,ry);box(7.6,2.6,0.3,0x2f4a60,a.x+DAM.N[0]*3.3,CREST+9.6,-(a.d+DAM.N[1]*3.3),ry);
+  box(0.25,7,0.25,0x4a4f56,a.x,CREST+17.5,-a.d);const f=box(3.4,1.9,0.12,0xd6281f,a.x+1.8,CREST+20,-a.d,0.5);}
+ for(const s of [0.27,0.73]){const a=DAM.arc(s,16);add(new THREE.CylinderGeometry(4.2,4.6,20,10),L(0xcfcbc0),a.x,RES+4,-a.d);add(new THREE.CylinderGeometry(5.2,5.2,1.2,10),L(0x6b7178),a.x,RES+14.6,-a.d);add(new THREE.CylinderGeometry(3.6,3.6,3,10),L(0xe8e3d6),a.x,RES+16.6,-a.d);}
+ // a rail crane on the crest over each wing, and a works truck
+ for(const sc of [0.24,0.76]){const a=DAM.arc(sc,3.5),ry=CHA-a.th;for(const o of [-3,3])for(const rr of [1.2,5.8]){const q=DAM.arc(sc+o/LEN,rr);box(0.5,8,0.5,0xe0a11b,q.x,CREST+4,-q.d);}
+  box(8,1,6,0xe0a11b,a.x,CREST+8.4,-a.d,ry);const c2=DAM.arc(sc,-5);box(1,1,13,0xe0a11b,c2.x,CREST+9.2,-c2.d,ry);}
+ {const t2=DAM.arc(0.4,3.5);box(5.5,2.2,2.3,0xe7e4dc,t2.x,CREST+1.6,-t2.d,CHA-t2.th);}
+}
+// a patch laid on the face: an ellipse rx along the dam, rr in plan up the slope
+function facePatch(sc,rc,rx,rr,mat,lift,f=1,wob=0){const N=26,pos=[],idx=[];const ph=rnd()*6;const P=(a,b)=>F(sc+a/LEN,Math.max(0.2,Math.min(RMAX-0.3,rc+b)),lift);const p0=P(0,0);pos.push(p0.x,p0.y,p0.z);
+  for(let i=0;i<N;i++){const an=i/N*6.283,k=f*(1+wob*Math.sin(an*3+ph)+wob*0.6*Math.sin(an*5+ph*2));const p=P(Math.cos(an)*rx*k,Math.sin(an)*rr*k);pos.push(p.x,p.y,p.z);}
+  for(let i=0;i<N;i++)idx.push(0,1+i,1+(i+1)%N);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();const m=new THREE.Mesh(g,mat);m.receiveShadow=true;S.add(m);return m;}
+// a ribbon down or across the face through (s, r) points
+function faceRibbon(pts,w,mat,lift){const pos=[],idx=[];pts.forEach(([s,r],i)=>{const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];const ds=(b[0]-a[0])*LEN,dr=b[1]-a[1],l=Math.hypot(ds,dr)||1;const ox=-dr/l*w/2,or=ds/l*w/2;
+    for(const q of [-1,1]){const p=F(s+q*ox/LEN,r+q*or,lift);pos.push(p.x,p.y,p.z);}});
+  for(let i=0;i<pts.length-1;i++){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2);}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();const m=new THREE.Mesh(g,mat);S.add(m);return m;}
+// ---- leaks: a weep, a jet, a gusher. Drawn bigger the further away they are.
+const WET=new THREE.MeshLambertMaterial({color:0x6f6d68,side:THREE.DoubleSide,transparent:true,opacity:0.8}),WHITE=BM(0xf4fbff,{fog:false,side:THREE.DoubleSide}),BLUE=BM(0xbfe4f7,{fog:false,side:THREE.DoubleSide});
+const MIST=new THREE.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:0.5,depthWrite:false});
+function jet(z,rc,v,rad,side=0,k=1){const a=DAM.arc(z.s+side*0.6*z.rx/LEN,-rc),th=a.th;const cx=DAM.N[0]*Math.cos(th)-DAM.U[0]*Math.sin(th),cd=DAM.N[1]*Math.cos(th)-DAM.U[1]*Math.sin(th),tx=DAM.U[0]*Math.cos(th)+DAM.N[0]*Math.sin(th),td=DAM.U[1]*Math.cos(th)+DAM.N[1]*Math.sin(th);
+  const y0=CREST-rc*TAN+0.6,pts=[];let end=null;for(let t=0;t<6;t+=0.12){const o=v*t,y=y0+v*0.25*t-4.9*t*t,x=a.x+cx*o+tx*side*o*0.25,d=a.d+cd*o+td*side*o*0.25;pts.push(new THREE.Vector3(x,y,-d));if(t>0.3&&y<Math.max(h(x,d),WATER)+0.3){end=[x,Math.max(h(x,d),WATER),d];break;}}
+  if(pts.length<3)return;const m=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),24,rad*k,7),WHITE);S.add(m);
+  const m2=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p=>p.clone().add(new THREE.Vector3(0,-rad*k*0.9,0)))),24,rad*k*0.8,7),BLUE);S.add(m2);
+  if(end)for(let i=0;i<5;i++){const r=rad*k*(2.2+rnd()*2.2);const o=new THREE.Mesh(new THREE.IcosahedronGeometry(r,1),MIST);o.position.set(end[0]+(rnd()-0.5)*r*2,end[1]+r*0.5+rnd()*r,-end[2]+(rnd()-0.5)*r*2);S.add(o);}}
+function leak(z,stage){const D=Math.hypot(z.x,z.d),k=Math.max(1,D/95),rc=(CREST-(z.tier?-8:8))/TAN;
+  const f=[0.4,0.7,1][stage-1];facePatch(z.s,rc+z.rd*f*0.5,z.rx*f*0.9,z.rd*f*1.5,WET,0.16,1,0.14);
+  facePatch(z.s,rc,1.5*k,1.1*k,L(0x24272b,{side:THREE.DoubleSide}),0.22,1,0.2);                     // the hole
+  faceRibbon([[z.s,rc],[z.s+0.6/LEN,rc+3],[z.s-0.5/LEN,rc+6],[z.s+0.4/LEN,Math.min(RMAX-0.5,rc+10+stage*2)]],[0.9,1.3,1.6][stage-1]*k,WHITE,0.3);
+  if(stage===2)jet(z,rc,7,0.5,0,k);
+  if(stage===3){jet(z,rc,10,0.85,0,k);jet(z,rc-1.5,7.5,0.5,-1,k);jet(z,rc+1.2,7,0.5,1,k);}
+  const pl=F(z.s,rc,6);for(let i=0;i<stage*2;i++){const r=k*(1.1+rnd()*1.3);const o=new THREE.Mesh(new THREE.IcosahedronGeometry(r,1),MIST);o.position.set(pl.x+(rnd()-0.5)*5*k,pl.y-2-rnd()*4*k,pl.z+(rnd()-0.5)*5*k);S.add(o);}}
+for(const z of Z){const st=ACTIVE[z.n];if(st)leak(z,st);
+  if(NUM){const rc=(CREST-(z.tier?-8:8))/TAN,p=F(z.s,rc,2);label(z.n,p.x,p.y,p.z);}}
+// a crack creeping to the next bay: a jagged dark line with a few spurts along it
+const CRACK=L(0x1d1f22,{side:THREE.DoubleSide});
+for(const [a,b] of HOT){const A=byN(a),B=byN(b),ra=(CREST-(A.tier?-8:8))/TAN,rb=(CREST-(B.tier?-8:8))/TAN;const pts=[];const n=12,frac=0.62;
+  for(let i=0;i<=n;i++){const t=i/n*frac;pts.push([A.s+(B.s-A.s)*t+(i&&i<n?(rnd()-0.5)*2.4/LEN:0),ra+(rb-ra)*t+(i&&i<n?(i%2?1:-1)*(0.8+rnd()*1.2):0)]);}
+  const k=Math.max(1,Math.hypot(A.x,A.d)/95);faceRibbon(pts,1.25*k,CRACK,0.2);
+  for(const i of [4,8,n]){const p=F(pts[i][0],pts[i][1],0.4);faceRibbon([[pts[i][0],pts[i][1]],[pts[i][0],pts[i][1]+3.5*k]],0.5*k,WHITE,0.3);}}
+if(NUM){const p=F((KS[0]+KS[1])/2,7,3);label(0,p.x,p.y,p.z,'K');}
+// ---- the cement barge on the pool: a hull, the open hopper you land in, a silo and pump, a grout line on floats to the dam's foot
+{const b=BARGE,y=WATER;const G=new THREE.Group();G.position.set(b.x,y,-b.d);G.rotation.y=b.rot;S.add(G);
+ const P=(geo,m,x,yy,z,ry=0)=>{const o=new THREE.Mesh(geo,typeof m==='number'?L(m):m);o.position.set(x,yy,z);o.rotation.y=ry;o.castShadow=o.receiveShadow=true;G.add(o);return o;};
+ P(new THREE.BoxGeometry(22,1.6,8.4),0x3b4652,0,0.6,0);P(new THREE.BoxGeometry(22.4,0.25,8.8),0xe0a11b,0,1.45,0);
+ // the hopper: a wide open funnel with a red and white ring round its mouth
+ P(new THREE.CylinderGeometry((b.r/1.45),1.3,1.5,20,1,true),new THREE.MeshLambertMaterial({color:0x8b9198,side:THREE.DoubleSide}),-3,2.3,0);
+ for(const [r0,r1,c] of [[(b.r/1.45)-0.55,(b.r/1.45)+0.25,0xd6281f],[0,(b.r/1.45)-0.55,0x9aa3ab]]){const m=new THREE.Mesh(new THREE.RingGeometry(r0,r1,32),BM(c,{side:THREE.DoubleSide,fog:false}));m.rotation.x=-Math.PI/2;m.position.set(-3,c===0xd6281f?3.08:2.2,0);G.add(m);}
+ for(let i=0;i<8;i++){const a=i/8*6.283;const m=new THREE.Mesh(new THREE.RingGeometry((b.r/1.45)-0.55,(b.r/1.45)+0.25,6,1,a,0.39),BM(0xffffff,{side:THREE.DoubleSide,fog:false}));m.rotation.x=-Math.PI/2;m.position.set(-3,3.1,0);G.add(m);}
+ P(new THREE.CylinderGeometry(1.9,1.9,6.5,12),0xe8e3d6,6,4.9,1.6);P(new THREE.ConeGeometry(1.9,1.6,12),0x8b9198,6,8.9,1.6);P(new THREE.BoxGeometry(3.2,2.4,2.6),0xd6281f,6.4,2.8,-2.2);P(new THREE.BoxGeometry(2.4,2.6,2.4),0xf0ede4,-9.2,2.9,-2.4);
+ const boom=P(new THREE.CylinderGeometry(0.22,0.22,8,6),0x55595e,2,5.2,0.6);boom.rotation.z=1.1;
+ // the grout line: floats up the pool to the foot of the dam
+ const e=DAM.arc(0.5,-(CREST-WATER)/TAN-11),sx=b.x-16*DAM.N[0],sdd=b.d-16*DAM.N[1];const n=11;for(let i=0;i<=n;i++){const t=i/n,x=sx+(e.x-sx)*t+Math.sin(t*6)*1.6,d=sdd+(e.d-sdd)*t;add(new THREE.CylinderGeometry(0.7,0.7,0.5,8),L(i%2?0xe0a11b:0xf4f4f0),x,WATER+0.2,-d,0,false);}
+ // mooring buoys either side
+ for(const sg of [-1,1])for(const o of [-14,14])add(new THREE.SphereGeometry(0.9,8,6),L(0xd6281f),b.x+DAM.U[0]*sg*11+DAM.N[0]*o,WATER+0.3,-(b.d+DAM.U[1]*sg*11+DAM.N[1]*o),0,false);
+ if(NUM)label(0,b.x,y+8.5,-b.d,'B');}
+// ---- a low powerhouse at the dam's foot under the keystone, and a spillway chute down the rock at each end
+{const a=DAM.arc(0.5,-(CREST-WATER)/TAN-4.5),ry=CHA;box(15,4.4,9,0xe3ded2,a.x,WATER+2.2,-a.d,ry);box(16,0.7,10,0x5d6670,a.x,WATER+4.7,-a.d,ry);
+ for(let i=-2;i<=2;i++){const q=DAM.arc(0.5+i*2.9/LEN,-(CREST-WATER)/TAN-9.2);box(1.6,1.6,0.4,0xf4fbff,q.x,WATER+0.9,-q.d,ry,false);}
+ for(const sg of [0,1]){const pts=[];for(let i=0;i<=8;i++){const s=1.04+0.004*i,q=DAM.arc(sg?s:1-s,-2-i*5.2);pts.push(new THREE.Vector3(q.x,Math.max(h(q.x,q.d),WATER)+0.8,-q.d));}
+  for(let i=0;i<pts.length-1;i++){const m=new THREE.Mesh(new THREE.BoxGeometry(4.5,0.6,pts[i].distanceTo(pts[i+1])+0.4),BM(0xf4fbff,{fog:false}));m.position.copy(pts[i]).lerp(pts[i+1],0.5);m.lookAt(pts[i+1]);S.add(m);}}}
+// ---- the cableway across the canyon, with a skip hanging from it
+{const e0=DAM.at(-48,42),e1=DAM.at(DAM.CH+48,42),ya=bare(e0[0],e0[1]),yb=bare(e1[0],e1[1]);const a=new THREE.Vector3(e0[0],ya+26,-e0[1]),b=new THREE.Vector3(e1[0],yb+26,-e1[1]);
+ for(const [p,y] of [[a,ya],[b,yb]])for(const sg of [-1,1]){const m=box(0.7,p.y-y+2,0.7,0x7b8088,p.x+sg*2.4,(p.y+y)/2,p.z);m.rotation.z=sg*0.07;}
+ const pts=[];for(let i=0;i<=30;i++){const t=i/30;const p=a.clone().lerp(b,t);p.y-=Math.sin(t*Math.PI)*10;pts.push(p);}S.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),40,0.3,5),BM(0x33373c)));
+ const p=pts[18];box(0.12,7,0.12,0x33373c,p.x,p.y-3.5,p.z);box(3.4,2.4,2.4,0xe0a11b,p.x,p.y-8,p.z,0.4);}
+// ---- trees and boulders: pines on the walls and rims, only scrub and rock on the slope you hit over
+const PINE=[0x2f5d3a,0x386b40,0x274f33];
+function pine(x,d,hh){const y=bare(x,d);add(new THREE.CylinderGeometry(hh*0.03,hh*0.045,hh*0.3,5),L(0x6b5440),x,y+hh*0.15,-d);const c=PINE[Math.floor(rnd()*3)];
+  for(const [oy,r,hc] of [[0.42,0.2,0.5],[0.62,0.15,0.42],[0.82,0.1,0.36]])add(new THREE.ConeGeometry(hh*r,hh*hc,7),L(c),x,y+oy*hh,-d,rnd()*3);}
+for(let i=0;i<4600;i++){const d=-170+rnd()*650,x=-380+rnd()*840,y=bare(x,d),k=DAM.onDam(x,d),{p,q}=DAM.pq(x,d);
+  if(y<WATER+1.5||y>74||(y<RES+1.5&&k.r<-THICK))continue;if(k.r>-THICK-2&&k.r<RMAX+4&&k.s>-0.03&&k.s<1.03)continue;
+  const sl=Math.hypot(bare(x+2,d)-bare(x-2,d),bare(x,d+2)-bare(x,d-2))/4;if(sl>0.9)continue;
+  const near=p>-12&&p<DAM.CH+12&&k.r>0&&q<200;                                          // the slope between you and the dam: keep it low
+  if(DAM.ledgeDist(x,d)<3)continue;if(near){if(DAM.ledgeDist(x,d)<30)continue;if(rnd()<0.3){const r=0.5+rnd()*0.9;const m=add(new THREE.IcosahedronGeometry(r,0),L(0x8f8d88),x,y+r*0.3,-d,rnd()*3);m.scale.y=0.7;}else if(rnd()<0.35){const r=0.7+rnd()*0.8;const m=add(new THREE.IcosahedronGeometry(r,1),L(rnd()<0.5?0x5f7f45:0x4f6f3c),x,y+r*0.4,-d,rnd()*3);m.scale.y=0.7;}continue;}
+  if(DAM.ledgeDist(x,d)>42&&rnd()<0.62)pine(x,d,9+rnd()*10);}
+// far peaks beyond the lake, snow on top
+for(const [r0,c,hs] of [[640,0x8fa3b5,1],[860,0xa9bccb,1.35]])for(let i=0;i<13;i++){const a=-1.25+2.5*i/12,r=r0+rnd()*90,sx=150+rnd()*90,sy=(120+rnd()*110)*hs;const x=Math.sin(a)*r+40,z=-Math.cos(a)*r-80;
+  const m=add(new THREE.ConeGeometry(1,1,7),L(c),x,sy/2-20,z,rnd()*3,false);m.scale.set(sx,sy,sx);const s2=add(new THREE.ConeGeometry(1,1,7),L(0xf5f8fb),x,sy-20-sy*0.16,z,m.rotation.y,false);s2.scale.set(sx*0.33,sy*0.33,sx*0.33);}
+function ledge(ox,od,fx,fd,m){const G=new THREE.Group();G.position.set(ox,0,-od);G.rotation.y=Math.atan2(-fx,fd);G.scale.x=m;S.add(G);PARENT=G;
+// ---- the survey ledge you hit from: a concrete pad cut into the canyon wall, a site hut and level on the left, grout bags and a floodlight on the right
+box(19,0.5,13,0x9a9892,0,-0.25,5.3);box(19,2.6,0.6,0x86847e,0,-1.5,-0.95);for(const sx of [-1,1])box(0.6,2.6,13,0x86847e,sx*9.2,-1.5,5.3);
+for(const sx of [-1,1]){for(let i=0;i<5;i++)box(0.1,1.1,0.1,0xe0a11b,sx*9.2,0.55,-0.9+i*2.4);box(0.08,0.08,9.8,0xe0a11b,sx*9.2,1.1,3.9);box(0.08,0.08,9.8,0xe0a11b,sx*9.2,0.6,3.9);}
+for(const [x0,x1] of [[-9.2,-3.2],[7.2,9.2]]){box(x1-x0,0.08,0.08,0xe0a11b,(x0+x1)/2,1.1,-0.9);box(x1-x0,0.08,0.08,0xe0a11b,(x0+x1)/2,0.6,-0.9);for(const x of [x0,x1])box(0.1,1.1,0.1,0xe0a11b,x,0.55,-0.9);}
+{box(3.4,2.6,5.2,0xe8742a,-6.9,1.3,1.6,0.12);box(3.7,0.18,5.6,0xf0ede4,-6.9,2.7,1.6,0.12);box(0.1,1.2,1.5,0x2f4a60,-5.2,1.6,1.2,0.12);
+ add(new THREE.SphereGeometry(0.17,10,8),L(0xf4f4f0),-3.3,0.14,-0.3).scale.y=0.75;box(0.7,0.3,0.34,0xd6281f,-4.2,0.15,-0.2,0.3);add(new THREE.ConeGeometry(0.2,0.55,8),L(0xe8742a),-2.5,0.28,-0.55);}
+{for(let i=0;i<3;i++)for(let j=0;j<2;j++)box(0.85,0.24,0.55,i%2?0xd9d2c0:0xcfc7b3,7.6+j*0.9,0.2+i*0.25,0.4,0.05*(i-1));box(1.9,0.12,1.3,0x9a7b56,8.05,0.06,0.4);
+ 
+ add(new THREE.CylinderGeometry(0.3,0.3,0.9,10),L(0x3c6f9a),5.6,0.45,-0.3);}
+add(new THREE.SphereGeometry(0.0214*3,12,10),new THREE.MeshLambertMaterial({color:0xffffff}),0,0.12,0,0,false);box(1.6,0.04,1.5,0x3f8a4b,0,0.03,0.3);
+PARENT=S;}
+ledge(0,0,0,1,1);{const l=DAM.LEDGE2;ledge(l.x,l.d,l.fx,l.fd,-1);}
+// light: a clear mountain morning, the sun high down the canyon so the face is lit the same from both ledges
+const KX=DAM.KEY.x,KD=DAM.KEY.d;S.add(new THREE.HemisphereLight(0xdcecff,0x7d8a6a,0.56));const sun=new THREE.DirectionalLight(0xfff1d6,0.8);sun.position.set(KX+DAM.N[0]*230,200,-(KD+DAM.N[1]*230));sun.target.position.set(KX,-8,-KD);S.add(sun,sun.target);
+sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);Object.assign(sun.shadow.camera,{left:-280,right:280,top:260,bottom:-260,near:10,far:900});sun.shadow.bias=-0.0008;sun.shadow.normalBias=0.4;
+if(NUM&&VIEW==='aerial'){label(0,0,9,0,'P1');label(0,DAM.LEDGE2.x,9,-DAM.LEDGE2.d,'P2');}
+let cam;const pitch=+(Q.get('pitch')||-0.03);
+if(VIEW==='aerial'){cam=new THREE.PerspectiveCamera(40,W/H,1,5000);const c0=DAM.at(DAM.CH/2,250),c1=DAM.at(DAM.CH/2,38);cam.position.set(c0[0],215,-c0[1]);cam.lookAt(c1[0],-14,-c1[1]);S.fog.near=1200;S.fog.far=4200;}
+else if(VIEW==='over'){cam=new THREE.PerspectiveCamera(48,W/H,1,5000);cam.position.set(-34,32,56);cam.lookAt(KX+16,-12,-KD+30);S.fog.near=400;S.fog.far=1800;}
+else if(VIEW==='tee2'){const l=DAM.LEDGE2;cam=new THREE.PerspectiveCamera(46,W/H,0.3,5000);cam.position.set(l.x-l.fx*4.5,1.6,-(l.d-l.fd*4.5));cam.lookAt(l.x+l.fx*95.5,1.6+100*pitch,-(l.d+l.fd*95.5));}
+else{cam=new THREE.PerspectiveCamera(46,W/H,0.3,5000);cam.position.copy(cam0);cam.lookAt(0,1.6+100*pitch,4.5-100);}
+R.render(S,cam);window.__done=true;
+</script></body></html>

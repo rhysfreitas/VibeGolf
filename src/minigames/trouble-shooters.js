@@ -1,12 +1,14 @@
 // Trouble Shooters: a co-op triage game with scenes to choose from on the start screen (?scene=<id> picks one, and
 // the pick is remembered). Greenkeeper's Nightmare: gophers tunnel green to green toward the championship green.
 // Wildfire: fire spreads sector to sector toward a canyon town, and a far bullseye calls in the tanker.
-// Trouble grows in real time while someone is over the ball; you land a ball on a spot to knock it down or clear it.
-// One shared field: alone it is your run, and two to four players in the same room take a swing each against the
-// same trouble. The run ends when trouble reaches what the scene protects. Online co-op comes with the rooms.
+// The Dam: leaks crack bay to bay toward the keystone, and the cement barge's hopper pumps grout into the wall.
+// Trouble grows in real time while you are over the ball; you land a ball on a spot to knock it down or clear it.
+// One player at this device (Rhys, 13 December 2026: the clock runs in real time, so taking turns in the same room
+// makes no sense); co-op with other people will be online, and computer partners are to come. The run ends when
+// trouble reaches what the scene protects.
 // Rules: trouble-logic.js. A scene's data: trouble/<id>.js; its drawing: scenes/<its file>. HUD, turns: the kit.
 // Design record: claude/status-greenkeepers-nightmare.md, claude/status-team-triage-wildfire.md and
-// claude/trouble-shooters-picks-2026-12-12.md in the project.
+// claude/trouble-shooters-picks-2026-12-12.md and claude/status-trouble-shooters-dam.md in the project.
 
 import { simulate } from '../physics.js';
 import { createKit } from './kit.js';
@@ -25,24 +27,27 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const SCENES = [
   { id: 'greenkeeper', label: "Greenkeeper's Nightmare", data: './trouble/greenkeeper.js', draw: './scenes/greenkeeper-course.js', make: 'createGreenkeeperCourse', ballAt: 0.86, wide: { pos: [-40, 30, 58], look: [10, -12, -120] } },
   { id: 'wildfire', label: 'Wildfire', data: './trouble/wildfire.js', draw: './scenes/wildfire-canyon.js', make: 'createWildfireCanyon', ballAt: 0.88, wide: { pos: [34, 26, 54], look: [-8, -10, -120] } },
+  { id: 'dam', label: 'The Dam', data: './trouble/dam.js', draw: './scenes/dam-canyon.js', make: 'createDamCanyon', ballAt: 0.88, wide: { pos: [-34, 32, 56], look: [36, -12, -104] } },
 ];
 const SCENE_KEY = 'vibegolf.mg.trouble-shooters.opt.scene';
 const stored = (() => { try { return JSON.parse(localStorage.getItem(SCENE_KEY)); } catch (e) { return null; } })();
 const sceneDef = SCENES.find(q => q.id === new URLSearchParams(location.search).get('scene')) || SCENES.find(q => q.id === stored) || SCENES[0];
 try { localStorage.setItem(SCENE_KEY, JSON.stringify(sceneDef.id)); } catch (e) { /* private mode */ }
 const SC = await import(sceneDef.data), W = SC.WORDS, N = SC.SPOTS.length;
+// the scene's special target, in its own words (the fire's tanker by default)
+const BW = { button: 'Tanker', ready: 'Ready: land on it to call the tanker', called: 'Tanker called', splash: 'TANKER INBOUND!', reloading: 'The tanker is still reloading', back: 'The tanker is ready again', ...(W.beacon || {}) };
 const stage = document.getElementById('stage');
 const world = (await import(sceneDef.draw))[sceneDef.make](stage, SC);
 const { renderer, scene, camera } = world;
 const sv = createShotView(world, { tracerColor: '#fff1c8', stance: { back: 4.5, up: 1.6, ballAt: sceneDef.ballAt, fov: 46 } });
 
 const kit = createKit({
-  id: 'trouble-shooters', title: 'Trouble Shooters', accent: '#ffd257', mode: 'manual', idealShot: true, clubs: CLUBS,
+  id: 'trouble-shooters', title: 'Trouble Shooters', accent: '#ffd257', mode: 'manual', idealShot: true, clubs: CLUBS, maxPlayers: 1,
   tune: TUNE_V, logic: new URL('./trouble-logic.js', import.meta.url),
   blurb: SC.BLURB,
   options: [{ id: 'scene', label: 'Scene', def: sceneDef.id, choices: SCENES.map(q => ({ id: q.id, label: q.label })) }],
-  rules: [...W.rules, 'Two to four players are one team, a swing each; the clock only runs while someone is over the ball.'],
-  difficulties: DIFFICULTIES, challenges: CHALLENGES,
+  rules: [...W.rules, 'The clock only runs while you are over the ball or it is in the air.'],
+  difficulties: DIFFICULTIES, challenges: CHALLENGES.filter(q => q.id !== 'far' || SC.SPOTS.some(g => Math.hypot(g.x, g.d) / YD >= 200)),   // the dam's farthest bay is 198 yd
   summary: p => `Wave ${G.st ? G.st.wave : 0} · ${(G.count[p.idx] || 0)} cleared`,
 });
 
@@ -81,7 +86,7 @@ function defaultTarget(keep = true) {
 const STAGE = ['', 'small', 'growing', 'big'];
 function statusOf(i) {
   const st = G.st;
-  if (i === N) return st.beacon.ready ? 'Ready: land on it to call the tanker' : `Reloading · ${clockText(st.beacon.t)}`;
+  if (i === N) return st.beacon.ready ? BW.ready : `Reloading · ${clockText(st.beacon.t)}`;
   const s = st.spots[i];
   if (s.stage) { const to = s.to === GOAL ? W.goal : s.to >= 0 ? SC.SPOTS[s.to].name : null; return `${W.thing[0].toUpperCase() + W.thing.slice(1)} · ${STAGE[s.stage]}${to ? ` · <span class="${s.to === GOAL ? 'ts-warn' : ''}">${W.heading} ${esc(to)}</span>` : ''}`; }
   const from = st.spots.findIndex(q => q.stage === 3 && (q.to === i || (q.to === GOAL && SC.GOAL.spot === i)));
@@ -94,7 +99,7 @@ function renderPrompt() {
   const calm = !G.st.spots.some(s => s.stage) && G.st.calm != null ? ` · next wave in ${Math.ceil(G.st.calm)} s` : '';
   const html = `<span class="kick">${esc(SC.NAME)} · wave ${G.st.wave}${calm}</span><span class="big">${esc(g.name)} <small>plays ${G.sol.plays} yd</small></span>
     <span class="sub">${statusOf(G.aim)} · try <b>${c.id}</b>${G.sol.k < 0.97 ? ` <small>${Math.round(G.sol.k * 100)}%</small>` : ''}</span>
-    <span class="ts-pick"><button data-step="-1" aria-label="Previous">‹</button><button data-step="1" aria-label="Next">›</button>${SC.BEACON ? '<button data-beacon="1">Tanker</button>' : ''}<span class="hint">or tap a ${W.spot}</span></span>`;
+    <span class="ts-pick"><button data-step="-1" aria-label="Previous">‹</button><button data-step="1" aria-label="Next">›</button>${SC.BEACON ? `<button data-beacon="1">${BW.button}</button>` : ''}<span class="hint">or tap a ${W.spot}</span></span>`;
   if (html === G.promptHtml) return;          // only touch the prompt when it changes, so its buttons stay tappable
   G.promptHtml = html; kit.setPrompt(html);
   kit.els.prompt.querySelectorAll('[data-step]').forEach(b => b.onclick = () => step(+b.dataset.step));
@@ -136,7 +141,7 @@ function drawMap() {
     g.strokeStyle = s.to === GOAL ? '#ff4a3a' : '#ffb44a'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f); g.stroke();
   });
   for (const q of SC.SPOTS) {
-    const [x, y, k] = P(q), s = st ? st.spots[q.i].stage : 0, r = Math.max(3.2, q.rx * k * 1.25);
+    const [x, y, k] = P(q), s = st ? st.spots[q.i].stage : 0, r = Math.max(3.2, Math.min(q.rx, q.rd * 1.6) * k * 1.25);   // the dam's bays are wide and touch: keep their dots apart
     g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = SC.GOAL.spot === q.i && !s ? '#ffffff' : STAGE_COL[s]; g.fill();
     if (SC.GOAL.spot === q.i) { g.lineWidth = 1.6; g.strokeStyle = '#ffd257'; g.stroke(); }
     if (q.i === G.aim) { g.lineWidth = 1.6; g.strokeStyle = '#fff'; g.beginPath(); g.arc(x, y, r + 2.4, 0, 7); g.stroke(); }
@@ -190,10 +195,10 @@ function finishShot() {
     G.cuts[pi] = (G.cuts[pi] || 0) + res.n; kit.statMax('cuts', G.cuts[pi]);
     what = `${g.name}: cut off`; world.ring(land.x, land.z, 0x8dc8ff); kit.sfx.perfect(); kit.splash(W.cutoff, { gold: true, sub: `${g.name} · +${pts}` });
   } else if (res.kind === 'beacon') {
-    what = `Tanker called: ${res.n} out`; world.ring(land.x, land.z, 0xff6a5a); world.airDrop(); kit.sfx.fanfare();
-    kit.splash('TANKER INBOUND!', { gold: true, big: true, sub: `${res.n} ${res.n === 1 ? W.thing : W.things} out · +${pts}` });
+    what = `${BW.called}: ${res.n} out`; world.ring(land.x, land.z, 0xff6a5a); world.airDrop(); kit.sfx.fanfare();
+    kit.splash(BW.splash, { gold: true, big: true, sub: `${res.n} ${res.n === 1 ? W.thing : W.things} out · +${pts}` });
   } else if (res.kind === 'reload') {
-    what = 'The tanker is still reloading'; kit.sfx.miss(); kit.splash('RELOADING', { sub: `Ready again in ${clockText(res.left)}` });
+    what = BW.reloading; kit.sfx.miss(); kit.splash('RELOADING', { sub: `Ready again in ${clockText(res.left)}` });
   } else {
     if (res.kind === 'quiet') what = `${g.name}: nothing there`;
     // how near the aimed spot's edge it landed
@@ -247,7 +252,7 @@ function onEvents(ev) {
     else if (e.type === 'calm') { kit.toast(`All clear. Next wave in ${TL.CALM_S} s`, 2200); }
     else if (e.type === 'spread') { kit.toast(`${W.spawn} ${esc(SC.SPOTS[e.to].name)}`, 1800); kit.sfx.tone(240, { len: 0.2, vol: 0.16, type: 'sawtooth' }); }
     else if (e.type === 'trail' && e.to === GOAL) { kit.splash(W.alarm, { big: true, sub: `${W.alarmSub} from ${SC.SPOTS[e.from].name}` }); kit.sfx.tone(520, { len: 0.5, vol: 0.25, type: 'sawtooth' }); retarget = true; }
-    else if (e.type === 'beacon') { kit.toast('The tanker is ready again', 2000); }
+    else if (e.type === 'beacon') { kit.toast(BW.back, 2000); }
     else if (e.type === 'over') { if (kit.phase === 'aim') endGame(); }
   }
   // move the aim for you only when what you were aiming at no longer matters

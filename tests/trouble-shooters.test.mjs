@@ -1,9 +1,10 @@
-// Trouble Shooters: the rules (src/minigames/trouble-logic.js) on both scenes' data (src/minigames/trouble/).
+// Trouble Shooters: the rules (src/minigames/trouble-logic.js) on every scene's data (src/minigames/trouble/).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as TL from '../src/minigames/trouble-logic.js';
 import * as GK from '../src/minigames/trouble/greenkeeper.js';
 import * as WF from '../src/minigames/trouble/wildfire.js';
+import * as DM from '../src/minigames/trouble/dam.js';
 import { local, worldOf, YD } from '../src/minigames/trouble/ground.js';
 import { simulate } from '../src/physics.js';
 import { CLUBS } from '../src/minigames/shape-it-logic.js';
@@ -13,7 +14,7 @@ const lcg = (s = 7) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 const run = (SC, st, sec, rnd) => { const ev = []; for (let t = 0; t < sec; t += 0.5) ev.push(...TL.step(SC, st, 0.5, rnd)); return ev; };
 const CAM = { y: 1.6, back: 4.5 }, EDGE = 1.2;   // the tee camera and the shelf's front edge
 
-for (const SC of [GK, WF]) {
+for (const SC of [GK, WF, DM]) {
   test(`${SC.ID}: twelve spots, each in view from the tee and clear of the others`, () => {
     assert.equal(SC.SPOTS.length, 12);
     for (const g of SC.SPOTS) {
@@ -21,7 +22,8 @@ for (const SC of [GK, WF]) {
       // nothing below the line from the camera through the shelf's edge is hidden: the spot's middle is above it
       const slope = -CAM.y / (CAM.back + EDGE), limit = CAM.y + slope * (g.d + CAM.back);
       assert.ok(g.y > limit, `${g.name}: in view over the shelf's edge (${g.y.toFixed(1)} > ${limit.toFixed(1)})`);
-      for (const o of SC.SPOTS) if (o !== g) assert.ok(Math.hypot(o.x - g.x, o.d - g.d) > (g.rx + g.rd + o.rx + o.rd) / 2, `${g.name} and ${o.name} don't overlap`);
+      // the dam's bays tile its face, so they are checked as the ovals they are; the others stand apart
+      for (const o of SC.SPOTS) if (o !== g) { if (SC === DM) { const L = local(g, o.x, o.d); assert.ok(Math.hypot(L.a / (g.rx + o.rx), L.b / (g.rd + o.rd)) > 0.99, `${g.name} and ${o.name} don't overlap`); } else assert.ok(Math.hypot(o.x - g.x, o.d - g.d) > (g.rx + g.rd + o.rx + o.rd) / 2, `${g.name} and ${o.name} don't overlap`); }
     }
     assert.equal(SC.groundAt(0, 0), 0); assert.ok(SC.groundAt(0, -3) < -1, 'the ground falls away in front of the shelf');
   });
@@ -45,7 +47,7 @@ for (const SC of [GK, WF]) {
     for (const e of ev.filter(q => q.type === 'spread')) assert.ok(TL.neighbours(SC, e.from).includes(e.to), 'a spread follows a link');
     const last = ev[ev.length - 1]; assert.equal(last.type, 'over');
     if (SC.GOAL.spot >= 0) { assert.ok(TL.neighbours(SC, SC.GOAL.spot).includes(last.from)); assert.equal(st.spots[SC.GOAL.spot].stage, 0, 'the goal green never holds a gopher'); }
-    else assert.ok(SC.GOAL.from.includes(last.from), 'the town is reached from an edge sector');
+    else assert.ok(SC.GOAL.from.includes(last.from), 'the town (or the keystone) is reached from a spot beside it');
   });
 
   test(`${SC.ID}: a ball on the heart clears, elsewhere on the spot knocks it down a stage, off it misses`, () => {
@@ -77,8 +79,9 @@ for (const SC of [GK, WF]) {
     const ev = run(SC, st, TL.CALM_S + 2, rnd);
     assert.ok(ev.some(e => e.type === 'calm')); assert.equal(st.wave, 2); assert.equal(st.spots.filter(s => s.stage).length, TL.waveSize(2));
     assert.ok(TL.waveSize(3, 2) > TL.waveSize(3, 1));
-    const g = SC.SPOTS[5], edge = worldOf(g, 1.15, 0);
-    assert.equal(TL.spotAt(SC, edge.x, edge.d, 1), -1); assert.equal(TL.spotAt(SC, edge.x, edge.d, 1.3), 5);
+    // just off a spot's edge (the dam's bays touch their neighbours, so step off the end of the dam)
+    const gi = SC === DM ? DM.bay(0, 1) : 5, g = SC.SPOTS[gi], edge = worldOf(g, SC === DM ? -1.15 : 1.15, 0);
+    assert.equal(TL.spotAt(SC, edge.x, edge.d, 1), -1); assert.equal(TL.spotAt(SC, edge.x, edge.d, 1.3), gi);
   });
 }
 
@@ -133,4 +136,39 @@ test('Wildfire: the tanker puts out small and medium fires, drops the biggest to
   assert.equal(st.beacon.ready, false); assert.equal(st.beacon.t, 180);
   assert.equal(TL.land(WF, st, WF.BEACON.x, WF.BEACON.d).kind, 'reload');
   const ev = run(WF, st, 181, rnd); assert.ok(ev.some(e => e.type === 'beacon')); assert.equal(st.beacon.ready, true);
+});
+
+test('The Dam: a mirrored canyon with a ledge each side; leaks start at the ends and crack inward to the keystone', () => {
+  // the ground is the same either side of the centre line, and ledge 2 is ledge 1's mirror image, 208 yd away
+  for (const [x, d] of [[-30, 60], [10, 40], [40, 120], [-60, 20], [5, 95]]) { const m = DM.mirror(x, d); assert.ok(Math.abs(DM.heightAt(x, d) - DM.heightAt(m[0], m[1])) < 1e-6); assert.ok(Math.abs(DM.bare(x, d) - DM.bare(m[0], m[1])) < 1e-6); }
+  assert.equal(Math.round(Math.hypot(DM.LEDGE2.x, DM.LEDGE2.d) / YD), 208); assert.equal(DM.heightAt(DM.LEDGE2.x, DM.LEDGE2.d), 0);
+  for (const g of DM.SPOTS) { const t = DM.SPOTS[g.twin], m = DM.mirror(g.x, g.d); assert.equal(t.twin, g.i); assert.ok(Math.hypot(m[0] - t.x, m[1] - t.d) < 1e-6, `${g.name}: its twin is its mirror image`); assert.equal(t.tier, g.tier); }
+  // the range Rhys asked for: about 90 to 200 yd, the near wing short and the far wing long
+  const yd = DM.SPOTS.map(g => Math.hypot(g.x, g.d) / YD); assert.ok(Math.min(...yd) > 90 && Math.min(...yd) < 100 && Math.max(...yd) > 190 && Math.max(...yd) < 200);
+  // the face slopes, so a ball lands on it: a bay's middle is on the dam, 8 m above or below the ledge
+  for (const g of DM.SPOTS) { assert.equal(Math.round(DM.heightAt(g.x, g.d)), DM.TIER_Y[g.tier]); const k = DM.onDam(g.x, g.d); assert.ok(k.r > 0 && k.r < DM.RMAX && Math.abs(k.s - g.s) < 1e-6); }
+  // leaks start in the outer columns, and only the four bays beside the keystone can reach it
+  const rnd = lcg(5), st = TL.createGame(DM, { rnd }); run(DM, st, 6, rnd);
+  st.spots.forEach((s, i) => { if (s.stage) assert.ok([0, 5].includes(DM.SPOTS[i].col), `${DM.SPOTS[i].name} is in an outer column`); });
+  assert.deepEqual(DM.GOAL.from.map(i => DM.SPOTS[i].col).sort(), [2, 2, 3, 3]);
+  for (const [a, b] of DM.LINKS) assert.equal(DM.SPOTS[a].col < 3, DM.SPOTS[b].col < 3, 'no crack crosses the keystone');
+  // a crack runs inward: from an outer bay to the next column, from an inner bay to the keystone
+  const s2 = TL.createGame(DM, { rnd }); s2.wave = 1; s2.calm = null;
+  assert.equal(DM.SPOTS[TL.nextFor(DM, s2, DM.bay(0, 0), () => 0)].col, 1); assert.equal(TL.nextFor(DM, s2, DM.bay(2, 1), () => 0), TL.GOAL);
+});
+
+test('The Dam: a ball on the keystone does nothing; the barge pumps grout like the tanker drops water', () => {
+  const rnd = lcg(4), st = TL.createGame(DM, { rnd }); st.wave = 1; st.calm = null;
+  // a crack on its way to the keystone is not stopped by a ball on the keystone (Rhys, 13 December 2026)
+  const from = DM.bay(2, 0); Object.assign(st.spots[from], { stage: 3, t: 0 }); TL.step(DM, st, 0.5, rnd); assert.equal(st.spots[from].to, TL.GOAL);
+  assert.equal(TL.spotAt(DM, DM.GOAL.x, DM.GOAL.d, 1.3), -1); assert.equal(TL.land(DM, st, DM.GOAL.x, DM.GOAL.d).kind, 'miss'); assert.equal(st.spots[from].to, TL.GOAL);
+  // the barge: mid-stream on the centre line, the hopper 9 m across, its deck above the pool
+  const p = DM.pq(DM.BARGE.x, DM.BARGE.d); assert.ok(Math.abs(p.p - DM.CH / 2) < 1e-6);
+  assert.equal(DM.BEACON.rx * 2, 9); const by = Math.hypot(DM.BEACON.x, DM.BEACON.d) / YD; assert.ok(by > 105 && by < 118, `the hopper is ${by.toFixed(0)} yd out`);
+  assert.equal(DM.heightAt(DM.BEACON.x, DM.BEACON.d), DM.WATER + DM.BARGE.deck); assert.equal(DM.heightAt(DM.BARGE.x + 30 * DM.U[0], DM.BARGE.d + 30 * DM.U[1]), DM.WATER, 'a ball in the pool stops on the water');
+  st.spots[from].stage = 3; st.spots[DM.bay(0, 1)].stage = 1; st.spots[DM.bay(5, 0)].stage = 2;
+  const r = TL.land(DM, st, DM.BEACON.x, DM.BEACON.d);
+  assert.equal(r.kind, 'beacon'); assert.equal(r.n, 2);
+  assert.deepEqual([st.spots[DM.bay(0, 1)].stage, st.spots[DM.bay(5, 0)].stage, st.spots[from].stage], [0, 0, 1]); assert.equal(st.spots[from].to, TL.NONE);
+  assert.equal(st.beacon.t, 180); assert.equal(TL.land(DM, st, DM.BEACON.x, DM.BEACON.d).kind, 'reload');
 });
