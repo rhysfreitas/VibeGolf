@@ -5,6 +5,8 @@ import { launchMonitor, mountLaunchMonitorUI } from '../launch-monitor.js';
 import { hash2, fbm, rng, sstep, islandF, edgeRadius, islandH, prepIsland, createTerrain } from './terrain.js';
 import { featureOutline } from './features.js';
 import { createTreeField } from './trees.js';
+import { habit as juniperHabit, bodyOf as juniperBody } from './juniper.js';
+import { planStones } from './mesa-stones.js';
 import { cloudDrop } from './relief.js';
 import { TIMES, WINDS, WEATHER, TEMPS, WIND_FROM, rollWind, holeWind, windVector, windInShot, skyAngles, suggestTee, teeYards } from './conditions.js';
 import { recentDrives, recordDrive } from '../drives.js';
@@ -68,7 +70,8 @@ const FIELD = CITY || ICE || EMBER || VALLEY || RING || KINGDOM || LINKS || GROV
 const MESA = COURSE.theme === 'mesa' || CAVE || FIELD;
 const DESERT = MESA && !FIELD; // the red-rock colours (fog, the ground shader's native earth)
 const REDROCK = DESERT && !CAVE; // Red Mesa itself: its art (junipers, talus, ragged far mesas)
-const LAYERS = REDROCK && (!!window.__layers || new URLSearchParams(location.search).get('layers') === '1');   // a trial: layered rock and distance on Red Mesa
+const LAYERS = REDROCK && !window.__nolayers && new URLSearchParams(location.search).get('layers') !== '0';   // Red Mesa's layered rock, distance and vegetation (mesa-layers.js; ?layers=0 shows it as it was)
+let layerPlan = null, layerNear = () => false;
 // a sky course drawn from shaped ground (features, a painted surface), like Red Mesa's playfield
 const SHAPED = !MESA && !!COURSE.shaped;
 const MW = MESA || SHAPED ? await import('./mesa-world.js') : null;
@@ -1207,7 +1210,7 @@ const inBox = (x, z) => playBox && x > playBox.x0 && x < playBox.x1 && z > playB
 const emberFarMat = EMBER ? (() => { const m = islandMat.clone(); m.vertexColors = true; m.onBeforeCompile = sh => { islandMat.onBeforeCompile(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', ''); }; m.customProgramCacheKey = () => 'emberFar'; return m; })() : null;
 const playMat = islandMat.clone(); playMat.onBeforeCompile = islandMat.onBeforeCompile; playMat.polygonOffset = true; playMat.polygonOffsetFactor = -1; playMat.polygonOffsetUnits = -2;
 function buildMesa(I, N, rings, group, trees) {
-  const K = LAYERS ? (coarse ? 14 : 18) : coarse ? 9 : 12, rows = rings.length + K;
+  const K = LAYERS ? (I.ragged ? (coarse ? 9 : 11) : coarse ? 14 : 18) : coarse ? 9 : 12, rows = rings.length + K;   // the hole's own walls get the fine rows
   const pos = new Float32Array((N + 1) * rows * 3), aW = new Float32Array((N + 1) * rows * 4), aD = new Float32Array((N + 1) * rows);
   const R = rng(I.seed * 977 + 13), RT = rng(I.seed * 131 + 7); // RT: talus only, so the trees (which play) keep their places
   let vi = 0;
@@ -1327,10 +1330,13 @@ function buildTrees(list, group) {
   const pines = list.filter(t => t.type === 'pine'), oaks = list.filter(t => t.type !== 'pine');
   const cones = new THREE.InstancedMesh(coneGeo, foliageMat, pines.length * (ICE ? 6 : 3));
   const LEAF = LAYERS ? ML.leafy() : null;   // the trial: lumpy sprays with a cut, ragged edge in place of faceted clumps
-  const NB = LEAF ? 11 : REDROCK ? 6 : 4, blobs = new THREE.InstancedMesh(LEAF ? LEAF.geo : REDROCK ? clumpGeo : blobGeo, LEAF ? LEAF.mat : REDROCK ? clumpMat : foliageMat, oaks.length * NB);
-  if (LEAF) blobs.customDepthMaterial = LEAF.depth;
+  // the full junipers (pads, a gnarled trunk) stand only within 170 m of the hole's line; the thousands scattered beyond keep the cheap clumps
+  const fine = t => !!LEAF && t.type !== 'cotton' && layerNear(t.x, t.z), nFine = LEAF ? oaks.filter(fine).length : 0;
+  const NB = REDROCK ? 6 : 4, NP = 8, blobs = new THREE.InstancedMesh(REDROCK ? clumpGeo : blobGeo, REDROCK ? clumpMat : foliageMat, oaks.length * NB);
+  const pads = LEAF ? new THREE.InstancedMesh(LEAF.geo, LEAF.mat, Math.max(1, nFine * NP)) : null; let kp = 0;
+  if (pads) { pads.customDepthMaterial = LEAF.depth; pads.count = 0; }
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, list.length);
-  const gnarl = LEAF ? LEAF.trunks.map(v => { const im = new THREE.InstancedMesh(v.geo, LEAF.bark, oaks.length); im.count = 0; return im; }) : [];
+  const gnarl = LEAF ? LEAF.trunks.map(v => { const im = new THREE.InstancedMesh(v.geo, LEAF.bark, Math.max(1, nFine)); im.count = 0; return im; }) : [];
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), c = new THREE.Color();
   const R = rng(list.length * 31 + 7);
   let k = 0, ti = 0;
@@ -1351,28 +1357,22 @@ function buildTrees(list, group) {
     const H = shape[0] * t.s, s = shape[1] * t.s;
     m.compose(ps.set(t.x, t.y - 0.3, t.z), q.identity(), sc.set(t.s * shape[2], H + 1.2, t.s * shape[2])); trunks.setMatrixAt(ti++, m);
     let crown = null;
-    if (LEAF && t.type !== 'cotton') {   // a juniper: one of five trunks, in one of four habits, so no two stand alike
-      const h1 = (t.r * 7) % 1, h2 = (t.r * 13) % 1, h3 = (t.r * 29) % 1, yaw = t.r * 6.28;
-      // habit: tall, the rim classic, low and spreading, or wind-thrown
-      const F = h2 < 0.2 ? { v: h3 < 0.7 ? 1 : 4, k: 0.85 + h1 * 0.35, ht: 1.55 + h1 * 0.7, sp: 0.7, up: 1.15, out: 0.2 }
-        : h2 < 0.52 ? { v: h3 < 0.55 ? 0 : h3 < 0.8 ? 4 : 1, k: 0.85 + h1 * 0.4, ht: 0.9 + h1 * 0.6, sp: 1, up: 1, out: 0.4 }
-        : h2 < 0.85 ? { v: h3 < 0.65 ? 3 : 0, k: 0.75 + h1 * 0.6, ht: 0.32 + h1 * 0.3, sp: 1.45, up: 0.75, out: 0.25 }
-        : { v: 2, k: 0.9 + h1 * 0.4, ht: 0.7 + h1 * 0.45, sp: 1.1, up: 0.7, out: 0.95 };
-      const S = s * F.k, Ht = S * F.ht, w = S * (F.v === 3 ? 0.75 : 0.5), [ux, , uz] = LEAF.trunks[F.v].top, im = gnarl[F.v];
-      m.compose(ps.set(t.x, t.y - 0.1, t.z), q.setFromEuler(new THREE.Euler(0, yaw, 0)), sc.set(w, Ht, w)); im.setMatrixAt(im.count++, m); q.identity();
+    if (fine(t)) {   // a juniper: one of five trunks, in one of four habits (juniper.js), so no two stand alike
+      const J = juniperHabit(t), im = gnarl[J.F.v];
+      m.compose(ps.set(t.x, t.y - 0.1, t.z), q.setFromEuler(new THREE.Euler(0, J.yaw, 0)), sc.set(J.w, J.Ht, J.w)); im.setMatrixAt(im.count++, m); q.identity();
       m.compose(ps.set(t.x, t.y - 50, t.z), q, sc.set(0.001, 0.001, 0.001)); trunks.setMatrixAt(ti - 1, m);   // the plain trunk steps aside
-      crown = { x: t.x + (ux * Math.cos(yaw) + uz * Math.sin(yaw)) * w, y: t.y + Ht, z: t.z + (-ux * Math.sin(yaw) + uz * Math.cos(yaw)) * w, cx: Math.cos(yaw), cz: -Math.sin(yaw), S, F };
+      crown = { x: t.x + J.ox, y: t.y + J.Ht, z: t.z + J.oz, cx: J.cx, cz: J.cz, S: J.S, F: J.F };
     }
     const pal = CITY ? [0x2f4a20, 0x3a5726, 0x46622c] : REDROCK && t.type !== 'cotton' ? [0x3e4c34, 0x4a5a3a, 0x3a4a33] : { juniper: [0x3a4a30, 0x445436, 0x34432e], pinyon: [0x3d5230, 0x48593a, 0x3a4c2c], cotton: [0x7c8c3a, 0x8f9a44, 0x6e8034] }[t.type] || [0x3f5a28, 0x4a6230, 0x56692f];
     const base = pal[Math.floor(R() * 3)];
     if (REDROCK) { // a juniper or pinyon: an irregular crown of small faceted clumps, lopsided
       const lean = R() * 6.28;
-      for (let b = 0; b < NB; b++) {
-        if (crown) {   // pads: a big one over the trunk's top, the rest piled round it and out along the lean, by habit
+      if (crown) { for (let b = 0; b < NP; b++) {   // pads: a big one over the trunk's top, the rest piled round it and out along the lean, by habit
           const { S, F } = crown, a = R() * 6.28, rr = b === 0 ? 0 : S * (0.2 + R() * 0.42) * F.sp, bs = S * (b === 0 ? 0.66 : 0.28 + R() * 0.28), out = (b === 0 ? 0.1 : R()) * F.out;
           m.compose(ps.set(crown.x + Math.cos(a) * rr + crown.cx * S * out, crown.y + S * (b === 0 ? 0.35 : R() * 0.7) * F.up, crown.z + Math.sin(a) * rr + crown.cz * S * out), q.setFromEuler(new THREE.Euler((R() - 0.5) * 0.5, R() * 6, (R() - 0.5) * 0.5)), sc.set(bs * 1.1, bs * (F.up > 1 ? 0.95 : 0.8), bs * 1.1));
-          blobs.setMatrixAt(k, m); c.set(base).offsetHSL((R() - 0.5) * 0.04, 0.08 + (R() - 0.5) * 0.1, 0.15 + (R() - 0.5) * 0.1); blobs.setColorAt(k, c); k++; continue;
-        }
+          pads.setMatrixAt(kp, m); c.set(base).offsetHSL((R() - 0.5) * 0.04, 0.08 + (R() - 0.5) * 0.1, 0.15 + (R() - 0.5) * 0.1); pads.setColorAt(kp, c); kp++;
+        } pads.count = kp; continue; }
+      for (let b = 0; b < NB; b++) {
         const a = R() * 6.28, rr = b === 0 ? 0 : s * (0.25 + R() * 0.45), bs = s * (b === 0 ? 0.7 : 0.38 + R() * 0.3);
         m.compose(ps.set(t.x + Math.cos(a) * rr + Math.cos(lean) * s * 0.15, t.y + H * (0.55 + R() * 0.6) + bs * 0.4, t.z + Math.sin(a) * rr + Math.sin(lean) * s * 0.15), q.setFromEuler(new THREE.Euler(R() * 0.8, R() * 6, R() * 0.5)), sc.set(bs, bs * (0.7 + R() * 0.4), bs));
         blobs.setMatrixAt(k, m); c.set(base).offsetHSL((R() - 0.5) * 0.03, (R() - 0.5) * 0.08, (R() - 0.5) * 0.07 + (LEAF ? 0.07 : 0)); blobs.setColorAt(k, c); k++;
@@ -1385,7 +1385,9 @@ function buildTrees(list, group) {
       blobs.setMatrixAt(k, m); c.set(base).offsetHSL((R() - 0.5) * 0.03, (R() - 0.5) * 0.08, (R() - 0.5) * 0.06); blobs.setColorAt(k, c); k++;
     }
   }
-  for (const im of [cones, blobs, trunks, ...gnarl]) { im.castShadow = true; im.receiveShadow = true; if (im.count) group.add(im); }
+  if (LEAF) blobs.count = k;   // the fine junipers left their places in the cheap clumps unused
+  if (pads && pads.instanceColor) pads.instanceColor.needsUpdate = true;
+  for (const im of [cones, blobs, trunks, ...gnarl, ...(pads ? [pads] : [])]) { im.castShadow = true; im.receiveShadow = true; if (im.count) group.add(im); }
 }
 
 /* ---------- cloud puffs ---------- */
@@ -1419,6 +1421,13 @@ function buildHole(h) {
   // today's pin: one of the green's pin positions, picked per round
   if (h.green && h.green.pins) h.pin = h.green.pins[(state.pinPick || [])[HOLES.indexOf(h)] ?? 0];
   T = createTerrain(h); ISL = T.ISL;
+  layerPlan = null;
+  if (LAYERS) {   // the stacked stone is planned on the hole's own ground, then the terrain is made again with each pile solid
+    layerPlan = planStones(h, T);
+    { const L = [...(h.line || [Object.values(h.tees)[0], h.pin]), h.pin];
+      layerNear = (x, z) => { for (let i = 1; i < L.length; i++) { const ex = L[i][0] - L[i - 1][0], ez = L[i][1] - L[i - 1][1], t = Math.max(0, Math.min(1, ((x - L[i - 1][0]) * ex + (z - L[i - 1][1]) * ez) / (ex * ex + ez * ez || 1))); if (Math.hypot(x - L[i - 1][0] - ex * t, z - L[i - 1][1] - ez * t) < 170) return true; } return false; }; }
+    T = createTerrain({ ...h, rocks: [...(h.rocks || []), ...layerPlan.stacks.map(k => ({ type: 'boulder', x: k.x, z: k.z, y: k.y, r: k.r, h: k.h, pe: 2.6, draw: false }))] }); ISL = T.ISL;
+  }
   h.tee = teeOf(h);
   const pin = h.pin || ISL.find(I => I.kind === 'green').pin;
   h.pinPos = new THREE.Vector3(pin[0], groundAt(pin[0], pin[1]), pin[1]);
@@ -1447,7 +1456,7 @@ function buildHole(h) {
   const segDist = (x, z) => { const ab = b.clone().sub(a), t = THREE.MathUtils.clamp(new THREE.Vector2(x, z).sub(a).dot(ab) / ab.lengthSq(), 0, 1); return new THREE.Vector2(x, z).distanceTo(a.clone().addScaledVector(ab, t)); };
   if (MESA) {
     if (!CAVE && !FIELD) { const decos = MW.decoMesas(h, T, h.pinPos, coarse);
-      for (const I of LAYERS ? decos.concat(ML.layerIslands(h, T, decos)) : decos) buildIsland(I, { seg: LAYERS ? Math.max(56, Math.min(150, Math.round(I.rx * 1.1))) : Math.max(40, Math.min(90, Math.round(I.rx * 0.6))), side: 10 }, holeGroup, trees); }
+      for (const I of LAYERS ? decos.concat(ML.layerIslands(h, T, decos)) : decos) buildIsland(I, { seg: I.layerSeg || (LAYERS ? Math.max(48, Math.min(120, Math.round(I.rx * 0.85))) : Math.max(40, Math.min(90, Math.round(I.rx * 0.6)))), side: 10 }, holeGroup, trees); }
     if (!FIELD) MW.buildFloor(T, box, islandMat, coarse, holeGroup, true, { gorgeEdge: CAVE });
     MW.buildPlayfield(GROVE ? GW.drawTerrain(T, h) : T, box, playMat, coarse, holeGroup, { steepFine: CAVE || FIELD, snapEdges: CAVE || FIELD, levels: LEVELS, keepSteep: FIELD, ...(BAY ? { steepStep: 2, deep: (Number.isFinite(h.sea) ? h.sea : 0) - 1.5 } : {}) });   // the Stair's decks are grown wood: the playfield draws the floor under them
     MW.buildWater(T, holeGroup);
@@ -1467,7 +1476,7 @@ function buildHole(h) {
     else if (CITY) { mesaCtx = CTW.buildCity(h, T, box, COURSE.city, HOLES.indexOf(h), { group: holeGroup, coarse, groundMat: playMat, sunDir, beams: cond.weather !== 'overcast' && cond.time !== 'night' }); trees.push(...mesaCtx.trees); }
     else {
       MW.talus(talusPts, coarse, holeGroup); talusPts = null;
-      if (LAYERS) { ML.buildLayers(h, T, { group: holeGroup, trees, coarse }); ML.buildPlants(h, T, box, { group: holeGroup, coarse }); }   // the layering trial (mesa-layers.js)
+      if (LAYERS) { ML.buildLayers(h, T, { group: holeGroup, trees, coarse, plan: layerPlan }); ML.buildPlants(h, T, box, { group: holeGroup, coarse }); }   // the layering trial (mesa-layers.js)
       MW.scatterShrubs(T, box, coarse, holeGroup, { red: true });
       trees.push(...MW.cottonwoodSpots(T, h));
       mesaCtx = MW.buildProps(h, T, h.tees ? Object.values(h.tees)[0] : h.tee, islandMat, holeGroup, { life: true });
@@ -1517,6 +1526,7 @@ function buildHole(h) {
   }
   trees.push(...T.trees);
   buildTrees(trees, holeGroup);
+  if (LAYERS) for (const t of trees) if ((t.type === 'juniper' || t.type === 'pinyon' || t.type === 'oak') && t.cr == null) Object.assign(t, juniperBody(t));   // the ball meets the tree as it is drawn
   treeField = createTreeField(trees); // every tree plays
   // pin, flag, cup, tee markers (every set, in its colour)
   const pp = h.pinPos;

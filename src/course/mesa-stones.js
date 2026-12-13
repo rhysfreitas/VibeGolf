@@ -1,0 +1,66 @@
+// Red Mesa's stacked stone, planned (pure: no THREE, so the terrain can make it solid and tools can read it).
+// planStones(hole, T) -> { stones: [x, y0, z, r, h, seed] to draw (mesa-layers.js), stacks: one body a pile
+// ({ x, z, y, r, h }: the game plays each as a boulder), junipers: the few trees set beside them }.
+// Blocks round the hole's outcrops, low ledges beside the hole on native ground and rough (13 m or more off
+// the fairway), and rock by the back tee. Seeded by the hole, so every device lays the same stones.
+import { edgeRadius } from './terrain.js';
+import { rng } from './noise.js';
+
+export function planStones(h, T) {
+  const stones = [], stacks = [], junipers = [], S = { stone: (x, y, z, r, hh, seed) => stones.push([x, y, z, r, hh, seed]) };
+  const R = rng(h.par * 211 + 9), fy = T.floor ? T.floor.y : -60;
+  const tees = Object.values(h.tees), tee = tees[0], pin = h.pin, line = h.line || [tee, pin];
+  const open = (x, z, off = 12) => { const s = T.surfaceAt(x, z); return (s === 'desert' || s === 'rough') && T.fairwayD(x, z) > off && !tees.some(t => Math.hypot(t[0] - x, t[1] - z) < 7) && Math.hypot(pin[0] - x, pin[1] - z) > 26; };
+  const low = (x, z) => T.groundAt(x, z) ?? (T.inGorge?.(x, z) ? null : T.floorShape ? T.floorShape(x, z) : fy);
+  let seed = 1;
+  const juniper = (x, z) => { const y = T.groundAt(x, z); if (y !== null && open(x, z, 14)) junipers.push({ x, y, z, s: 0.8 + R() * 0.8, type: R() < 0.7 ? 'juniper' : 'pinyon', r: R() }); };
+  // a stack: stones piled from the ground up to a height, each a little smaller and off-centre
+  const stack = (x, z, y0, top, r) => { let y = y0 - 0.6, rr = r, cx = x, cz = z; if (top - y0 > 0.7) stacks.push({ x, z, y: y0 - 0.5, r: r * 0.95, h: top - y0 + 0.5 });
+    for (let k = 0; k < 8 && y < top - 0.3; k++) { const hh = Math.max(0.5, Math.min(top - y, rr * (0.45 + R() * 0.35))); S.stone(cx, y, cz, rr, hh, seed++); y += Math.max(0.4, hh * 0.93); rr *= 0.86 + R() * 0.1; cx += (R() - 0.5) * rr * 0.3; cz += (R() - 0.5) * rr * 0.3; } };
+
+  // 1. rims: buttresses that step down from the lip to the canyon floor
+  // a budget: about 28 buttresses a hole however much wall it has, so a hole of slots and gullies isn't buried in stone
+  const wall = T.ISL.reduce((a, I) => a + (I.kind === 'rock' ? Math.PI * (I.rx + I.rz) : 0), 0), keep = Math.min(1, 28 * 40 / Math.max(1, wall));
+  for (const I of T.ISL) {
+    if (I.kind !== 'rock') continue;   // the mesas' own walls carry their relief now (wallRelief)
+    const per = Math.PI * (I.rx + I.rz), n = Math.max(6, Math.round(per / 40));
+    for (let j = 0; j < n; j++) {
+      const th = (j + R() * 0.6) / n * 6.2832, e = edgeRadius(I, th), ox = e.x - I.x, oz = e.z - I.z, ol = Math.hypot(ox, oz) || 1, nx = ox / ol, nz = oz / ol;
+      if (R() > keep) continue;
+      const rim = T.groundAt(e.x - nx * 1.5, e.z - nz * 1.5); if (rim === null) continue;
+      const g1 = low(e.x + nx * 9, e.z + nz * 9); if (g1 === null || rim - g1 < 7) continue;
+      if (I.kind === 'rock' && !open(e.x + nx * 6, e.z + nz * 6, 8)) continue;
+      const H = rim - g1, k = I.kind === 'rock' ? 0.55 : 1;
+      [[3.5, 0.7, 7], [9.5, 0.44, 8.5], [16.5, 0.2, 10]].forEach(([d, f, r], q) => {
+        const x = e.x + nx * d * k + (R() - 0.5) * 4, z = e.z + nz * d * k + (R() - 0.5) * 4, g = low(x, z);
+        if (g === null || (I.kind === 'rock' && !open(x, z, 6)) || R() < 0.12 * q) return;
+        stack(x, z, g, g + Math.min(6.5 - q * 1.6, (g1 - g) + H * (f + (R() - 0.5) * 0.14)), r * k * (0.75 + R() * 0.5));   // fallen blocks at the wall's foot, never a tower of discs up its face
+      });
+    }
+  }
+  // 2. ledges beside the hole: low slabs of slickrock on native ground and rough, a juniper by some
+  let len = 0; for (let i = 1; i < line.length; i++) len += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
+  const at = s => { let acc = 0; for (let i = 1; i < line.length; i++) { const l = Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]); if (s <= acc + l || i === line.length - 1) { const t = (s - acc) / l; return { x: line[i - 1][0] + (line[i][0] - line[i - 1][0]) * t, z: line[i - 1][1] + (line[i][1] - line[i - 1][1]) * t, ux: (line[i][0] - line[i - 1][0]) / l, uz: (line[i][1] - line[i - 1][1]) / l }; } acc += l; } };
+  for (let s = 24, side = 1; s < len + 40; s += 42 + R() * 30, side = -side) {
+    const P = at(Math.min(s, len));
+    for (let lat = 22 + R() * 10; lat < 95; lat += 6) {
+      const x = P.x - P.uz * lat * side + P.ux * (s - Math.min(s, len)), z = P.z + P.ux * lat * side + P.uz * (s - Math.min(s, len)), g = T.groundAt(x, z);
+      if (g === null) break; if (!open(x, z, 13)) continue;
+      const big = R() < 0.3, r = big ? 5 + R() * 4 : 2.6 + R() * 3, n = 2 + Math.floor(R() * 3);
+      for (let q = 0; q < n; q++) { const a = R() * 6.28, d = q ? r * (0.5 + R() * 0.9) : 0, sx = x + Math.cos(a) * d, sz = z + Math.sin(a) * d, sg = T.groundAt(sx, sz);
+        if (sg === null || !open(sx, sz, 11)) continue;
+        const rr = r * (q ? 0.45 + R() * 0.4 : 1); stack(sx, sz, sg, sg + rr * (big && !q ? 0.75 + R() * 0.6 : 0.28 + R() * 0.3), rr); }
+      if (R() < 0.3) juniper(x + (R() - 0.5) * r * 3, z + (R() - 0.5) * r * 3);
+      break;
+    }
+  }
+  // 3. by the back tee: rock and a juniper either side, close enough to frame the view
+  const P0 = at(0);
+  [[16, -14, 2.2, 2.4], [22, 17, 2.6, 2.0], [36, 23, 2.0, 3.2]].forEach(([f, l, r, top]) => {
+    const x = tee[0] + P0.ux * f - P0.uz * l, z = tee[1] + P0.uz * f + P0.ux * l, g = T.groundAt(x, z);
+    if (g === null || !open(x, z, 6)) return;
+    stack(x, z, g, g + top, r); S.stone(x + r * 0.9, g - 0.4, z + r * 0.5, r * 0.55, r * 0.5, seed++); S.stone(x - r * 0.8, g - 0.3, z - r * 0.7, r * 0.4, r * 0.35, seed++);
+    if (l < 0) juniper(x - P0.uz * Math.sign(l) * (r + 2.5), z + P0.ux * Math.sign(l) * (r + 2.5));   // one by the tee, not three
+  });
+  return { stones, stacks, junipers };
+}

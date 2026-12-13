@@ -7,19 +7,23 @@
 //                 the hole, clusters by the tee), junipers beside them, and two far ridgelines in the haze
 import { prepIsland, edgeRadius } from './terrain.js';
 import { rng, fbm } from './noise.js';
+import { TOPS } from './juniper.js';
 
 const THREE = window.THREE;
 
 export function layerIslands(h, T, decos) {
   const fy = T.floor ? T.floor.y : -60, out = [], R = rng(h.par * 53 + Math.round(h.heading) * 7 + 3);
   const tee = Object.values(h.tees)[0], pin = h.pin, dx = pin[0] - tee[0], dz = pin[1] - tee[1], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L;
-  const add = (o, seed) => out.push(prepIsland({ kind: 'rock', relief: 2, ragged: true, seed, ...o, depth: o.top - fy }));
+  // nothing new may stand over the hole: each keeps its own radius plus 70 m off the line of play and every tee
+  const pts = [...(h.line || [tee, pin]), pin, ...Object.values(h.tees), ...(h.tips ? [h.tips.tee] : [])], samples = [];
+  for (let i = 1; i < pts.length; i++) for (let k = 0; k <= 8; k++) samples.push([pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * k / 8, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * k / 8]);
+  const add = (o, seed) => { const r = Math.max(o.rx, o.rz) * 1.08 + 70; if (samples.some(p => Math.hypot(p[0] - o.x, p[1] - o.z) < r)) return; const I = prepIsland({ kind: 'rock', relief: 2, ragged: true, seed, ...o, depth: o.top - fy }); I.layerSeg = Math.max(28, Math.min(72, Math.round(Math.max(o.rx, o.rz) * (Math.hypot(o.x - tee[0], o.z - tee[1]) > 900 ? 0.3 : 0.5)))); out.push(I); };
   decos.forEach((D, i) => {
     const H = D.top - fy, far = Math.hypot(D.x - tee[0], D.z - tee[1]);
-    if (far > 2200) return;
+    if (far > 1500) return;
     // a bench of fallen rock and a lower shelf under each mesa, so its wall comes down in steps
     add({ x: D.x + (R() - 0.5) * D.rx * 0.2, z: D.z + (R() - 0.5) * D.rz * 0.2, rx: D.rx * (1.22 + R() * 0.2), rz: D.rz * (1.22 + R() * 0.2), rot: D.rot + (R() - 0.5) * 0.3, p: Math.max(2, D.p - 0.4), top: fy + H * (0.36 + R() * 0.14) }, 900 + i * 3);
-    add({ x: D.x + (R() - 0.5) * D.rx * 0.4, z: D.z + (R() - 0.5) * D.rz * 0.4, rx: D.rx * (1.5 + R() * 0.3), rz: D.rz * (1.5 + R() * 0.3), rot: D.rot + (R() - 0.5) * 0.6, p: 2, top: fy + H * (0.12 + R() * 0.08) }, 901 + i * 3);
+    if (far < 1000) add({ x: D.x + (R() - 0.5) * D.rx * 0.4, z: D.z + (R() - 0.5) * D.rz * 0.4, rx: D.rx * (1.5 + R() * 0.3), rz: D.rz * (1.5 + R() * 0.3), rot: D.rot + (R() - 0.5) * 0.6, p: 2, top: fy + H * (0.12 + R() * 0.08) }, 901 + i * 3);
     // and on the bigger ones a second storey set back from the rim
     if (D.rx > 70 && R() < 0.6) add({ x: D.x + (R() - 0.5) * D.rx * 0.7, z: D.z + (R() - 0.5) * D.rz * 0.7, rx: D.rx * (0.3 + R() * 0.2), rz: D.rz * (0.3 + R() * 0.25), rot: R() * 3, p: 2.6, top: D.top + H * (0.25 + R() * 0.3) }, 902 + i * 3);
   });
@@ -84,58 +88,10 @@ function stoneMaker() {
   return { stone, mesh, count: () => idx.length / 3 };
 }
 
-export function buildLayers(h, T, { group, trees, coarse }) {
-  const S = stoneMaker(), R = rng(h.par * 211 + 9), fy = T.floor ? T.floor.y : -60;
-  const tees = Object.values(h.tees), tee = tees[0], pin = h.pin, line = h.line || [tee, pin];
-  const open = (x, z, off = 12) => { const s = T.surfaceAt(x, z); return (s === 'desert' || s === 'rough') && T.fairwayD(x, z) > off && !tees.some(t => Math.hypot(t[0] - x, t[1] - z) < 7) && Math.hypot(pin[0] - x, pin[1] - z) > 26; };
-  const low = (x, z) => T.groundAt(x, z) ?? (T.inGorge?.(x, z) ? null : T.floorShape ? T.floorShape(x, z) : fy);
-  let seed = 1;
-  const juniper = (x, z) => { const y = T.groundAt(x, z); if (y !== null && open(x, z, 14)) trees.push({ x, y, z, s: 0.8 + R() * 0.8, type: R() < 0.7 ? 'juniper' : 'pinyon', r: R() }); };
-  // a stack: stones piled from the ground up to a height, each a little smaller and off-centre
-  const stack = (x, z, y0, top, r) => { let y = y0 - 0.6, rr = r, cx = x, cz = z;
-    for (let k = 0; k < 12 && y < top - 0.3; k++) { const hh = Math.max(0.5, Math.min(top - y, rr * (0.45 + R() * 0.35))); S.stone(cx, y, cz, rr, hh, seed++); y += Math.max(0.4, hh * 0.93); rr *= 0.86 + R() * 0.1; cx += (R() - 0.5) * rr * 0.3; cz += (R() - 0.5) * rr * 0.3; } };
-
-  // 1. rims: buttresses that step down from the lip to the canyon floor
-  for (const I of T.ISL) {
-    if (I.kind !== 'rock') continue;   // the mesas' own walls carry their relief now (wallRelief)
-    const per = Math.PI * (I.rx + I.rz), n = Math.max(6, Math.round(per / 40));
-    for (let j = 0; j < n; j++) {
-      const th = (j + R() * 0.6) / n * 6.2832, e = edgeRadius(I, th), ox = e.x - I.x, oz = e.z - I.z, ol = Math.hypot(ox, oz) || 1, nx = ox / ol, nz = oz / ol;
-      const rim = T.groundAt(e.x - nx * 1.5, e.z - nz * 1.5); if (rim === null) continue;
-      const g1 = low(e.x + nx * 9, e.z + nz * 9); if (g1 === null || rim - g1 < 7) continue;
-      if (I.kind === 'rock' && !open(e.x + nx * 6, e.z + nz * 6, 8)) continue;
-      const H = rim - g1, k = I.kind === 'rock' ? 0.55 : 1;
-      [[3.5, 0.7, 7], [9.5, 0.44, 8.5], [16.5, 0.2, 10]].forEach(([d, f, r], q) => {
-        const x = e.x + nx * d * k + (R() - 0.5) * 4, z = e.z + nz * d * k + (R() - 0.5) * 4, g = low(x, z);
-        if (g === null || (I.kind === 'rock' && !open(x, z, 6)) || R() < 0.12 * q) return;
-        stack(x, z, g, g1 + H * (f + (R() - 0.5) * 0.14), r * k * (0.75 + R() * 0.5));
-      });
-    }
-  }
-  // 2. ledges beside the hole: low slabs of slickrock on native ground and rough, a juniper by some
-  let len = 0; for (let i = 1; i < line.length; i++) len += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
-  const at = s => { let acc = 0; for (let i = 1; i < line.length; i++) { const l = Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]); if (s <= acc + l || i === line.length - 1) { const t = (s - acc) / l; return { x: line[i - 1][0] + (line[i][0] - line[i - 1][0]) * t, z: line[i - 1][1] + (line[i][1] - line[i - 1][1]) * t, ux: (line[i][0] - line[i - 1][0]) / l, uz: (line[i][1] - line[i - 1][1]) / l }; } acc += l; } };
-  for (let s = 24, side = 1; s < len + 40; s += 42 + R() * 30, side = -side) {
-    const P = at(Math.min(s, len));
-    for (let lat = 22 + R() * 10; lat < 95; lat += 6) {
-      const x = P.x - P.uz * lat * side + P.ux * (s - Math.min(s, len)), z = P.z + P.ux * lat * side + P.uz * (s - Math.min(s, len)), g = T.groundAt(x, z);
-      if (g === null) break; if (!open(x, z, 13)) continue;
-      const big = R() < 0.3, r = big ? 5 + R() * 4 : 2.6 + R() * 3, n = 2 + Math.floor(R() * 3);
-      for (let q = 0; q < n; q++) { const a = R() * 6.28, d = q ? r * (0.5 + R() * 0.9) : 0, sx = x + Math.cos(a) * d, sz = z + Math.sin(a) * d, sg = T.groundAt(sx, sz);
-        if (sg === null || !open(sx, sz, 11)) continue;
-        const rr = r * (q ? 0.45 + R() * 0.4 : 1); stack(sx, sz, sg, sg + rr * (big && !q ? 0.75 + R() * 0.6 : 0.28 + R() * 0.3), rr); }
-      if (R() < 0.7) juniper(x + (R() - 0.5) * r * 3, z + (R() - 0.5) * r * 3);
-      break;
-    }
-  }
-  // 3. by the back tee: rock and a juniper either side, close enough to frame the view
-  const P0 = at(0);
-  [[16, -14, 2.2, 2.4], [22, 17, 2.6, 2.0], [36, 23, 2.0, 3.2]].forEach(([f, l, r, top]) => {
-    const x = tee[0] + P0.ux * f - P0.uz * l, z = tee[1] + P0.uz * f + P0.ux * l, g = T.groundAt(x, z);
-    if (g === null || !open(x, z, 6)) return;
-    stack(x, z, g, g + top, r); S.stone(x + r * 0.9, g - 0.4, z + r * 0.5, r * 0.55, r * 0.5, seed++); S.stone(x - r * 0.8, g - 0.3, z - r * 0.7, r * 0.4, r * 0.35, seed++);
-    juniper(x - P0.uz * Math.sign(l) * (r + 2.5), z + P0.ux * Math.sign(l) * (r + 2.5));
-  });
+export function buildLayers(h, T, { group, trees, coarse, plan }) {
+  const S = stoneMaker(), fy = T.floor ? T.floor.y : -60, tees = Object.values(h.tees), tee = tees[0];
+  for (const st of plan.stones) S.stone(...st);
+  for (const j of plan.junipers) trees.push({ ...j });
   if (S.count()) group.add(S.mesh(coarse));
 
   // 4. two ridgelines far out in the haze, stepped like mesas, so the horizon is never a ruled line
@@ -147,7 +103,7 @@ export function buildLayers(h, T, { group, trees, coarse }) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix);
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c, fog: false, side: THREE.DoubleSide })); m.name = 'layers-ridge'; group.add(m);
   });
-  return { stones: seed - 1, tris: S.count() };
+  return { stones: plan.stones.length, tris: S.count() };
 }
 
 /* ---------- vegetation (round 3): foliage as sprays on cut cards, a gnarled trunk, bunchgrass, yucca ---------- */
@@ -175,7 +131,7 @@ export function leafy() {
   if (LEAF) return LEAF;
   // a pad of foliage: a lumpy, flattened ball in fine stipple, with small sprays standing off its surface
   const R = rng(5), P = [], U = [], N = [];
-  const ic = new THREE.IcosahedronGeometry(1, 3).toNonIndexed(), ip = ic.attributes.position;
+  const ic = new THREE.IcosahedronGeometry(1, 2).toNonIndexed(), ip = ic.attributes.position;   // 320 triangles a pad: a tree is about 3,000
   for (let i = 0; i < ip.count; i++) { const x = ip.getX(i), y = ip.getY(i), z = ip.getZ(i), k = 0.74 + fbm(x * 1.9 + 3, z * 1.9 + y * 2.3) * 0.42 + fbm(x * 5.5 + y * 3, z * 5.5 + 1) * 0.2;
     const nn = new THREE.Vector3(x, y + 0.25, z).normalize(); P.push(x * k, y * k, z * k); N.push(nn.x, nn.y, nn.z);
     U.push(Math.min(0.49, Math.max(0.01, (((x + z) * 0.6) * 0.5 + 0.5) * 0.5)), Math.min(0.99, Math.max(0.01, (y * 0.75 + (x - z) * 0.3) * 0.5 + 0.5))); }   // laid across the pad, no pole to pinch at
@@ -195,15 +151,15 @@ export function leafy() {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(tp, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(tn, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(tc, 3)); g.setIndex(ti); g.userData.keep = true; return { geo: g, top }; };
   const trunks = [
     // 0 the S: the classic rim juniper, one dead limb
-    mk([0.5, 1, 0.12], [[[[0, -0.05, 0], [0.22, 0.24, 0.1], [-0.1, 0.56, -0.08], [0.3, 0.84, 0.04], [0.5, 1, 0.12]], 0.5, 0.2], [[[0.3, 0.84, 0.04], [0.9, 1.05, 0.3], [1.35, 1.3, 0.5]], 0.16, 0.04], [[[0.5, 1, 0.12], [0.2, 1.25, -0.5], [0, 1.5, -1]], 0.15, 0.04], [[[0.5, 1, 0.12], [0.75, 1.35, 0.1], [0.85, 1.7, -0.2]], 0.15, 0.04], [[[-0.1, 0.56, -0.08], [-0.75, 0.8, -0.3], [-1.25, 1, -0.2], [-1.6, 1.32, -0.35]], 0.12, 0.025, 1]]),
+    mk(TOPS[0], [[[[0, -0.05, 0], [0.22, 0.24, 0.1], [-0.1, 0.56, -0.08], [0.3, 0.84, 0.04], [0.5, 1, 0.12]], 0.5, 0.2], [[[0.3, 0.84, 0.04], [0.9, 1.05, 0.3], [1.35, 1.3, 0.5]], 0.16, 0.04], [[[0.5, 1, 0.12], [0.2, 1.25, -0.5], [0, 1.5, -1]], 0.15, 0.04], [[[0.5, 1, 0.12], [0.75, 1.35, 0.1], [0.85, 1.7, -0.2]], 0.15, 0.04], [[[-0.1, 0.56, -0.08], [-0.75, 0.8, -0.3], [-1.25, 1, -0.2], [-1.6, 1.32, -0.35]], 0.12, 0.025, 1]]),
     // 1 upright: nearly straight, a slight kink, limbs high (the tall ones)
-    mk([0.12, 1, 0.05], [[[[0, -0.05, 0], [0.06, 0.3, -0.04], [-0.05, 0.62, 0.05], [0.12, 1, 0.05]], 0.4, 0.16], [[[-0.02, 0.7, 0.04], [-0.5, 0.92, 0.3], [-0.8, 1.2, 0.45]], 0.12, 0.03], [[[0.12, 1, 0.05], [0.5, 1.3, -0.2], [0.7, 1.65, -0.3]], 0.13, 0.03], [[[0.12, 1, 0.05], [-0.1, 1.35, -0.3], [-0.2, 1.7, -0.5]], 0.12, 0.03], [[[0.03, 0.42, 0], [0.5, 0.5, -0.4], [0.9, 0.62, -0.7]], 0.08, 0.02, 1]]),
+    mk(TOPS[1], [[[[0, -0.05, 0], [0.06, 0.3, -0.04], [-0.05, 0.62, 0.05], [0.12, 1, 0.05]], 0.4, 0.16], [[[-0.02, 0.7, 0.04], [-0.5, 0.92, 0.3], [-0.8, 1.2, 0.45]], 0.12, 0.03], [[[0.12, 1, 0.05], [0.5, 1.3, -0.2], [0.7, 1.65, -0.3]], 0.13, 0.03], [[[0.12, 1, 0.05], [-0.1, 1.35, -0.3], [-0.2, 1.7, -0.5]], 0.12, 0.03], [[[0.03, 0.42, 0], [0.5, 0.5, -0.4], [0.9, 0.62, -0.7]], 0.08, 0.02, 1]]),
     // 2 wind-thrown: leaning hard one way, the top far out past the foot
-    mk([1.05, 1, 0.15], [[[[0, -0.05, 0], [0.1, 0.22, 0.05], [0.45, 0.5, 0], [0.8, 0.78, 0.12], [1.05, 1, 0.15]], 0.5, 0.18], [[[0.8, 0.78, 0.12], [1.4, 0.95, 0.4], [1.9, 1.2, 0.5]], 0.14, 0.03], [[[1.05, 1, 0.15], [1.3, 1.3, -0.3], [1.7, 1.55, -0.5]], 0.13, 0.03], [[[0.45, 0.5, 0], [0.2, 0.85, -0.5], [0.1, 1.15, -0.9]], 0.1, 0.02, 1]]),
+    mk(TOPS[2], [[[[0, -0.05, 0], [0.1, 0.22, 0.05], [0.45, 0.5, 0], [0.8, 0.78, 0.12], [1.05, 1, 0.15]], 0.5, 0.18], [[[0.8, 0.78, 0.12], [1.4, 0.95, 0.4], [1.9, 1.2, 0.5]], 0.14, 0.03], [[[1.05, 1, 0.15], [1.3, 1.3, -0.3], [1.7, 1.55, -0.5]], 0.13, 0.03], [[[0.45, 0.5, 0], [0.2, 0.85, -0.5], [0.1, 1.15, -0.9]], 0.1, 0.02, 1]]),
     // 3 twin stems: forks at the ground, a wide low frame (the shrubby ones)
-    mk([0, 1, 0], [[[[0, -0.05, 0], [0.05, 0.12, 0], [0.5, 0.45, 0.15], [0.9, 0.95, 0.2]], 0.42, 0.12], [[[0, 0, 0], [-0.35, 0.3, -0.1], [-0.75, 0.6, -0.3], [-0.95, 1.05, -0.25]], 0.36, 0.1], [[[0.05, 0.1, 0], [0, 0.5, 0.5], [0.1, 0.95, 0.9]], 0.24, 0.06], [[[-0.35, 0.3, -0.1], [-0.4, 0.5, -0.8], [-0.7, 0.75, -1.3]], 0.1, 0.02, 1]]),
+    mk(TOPS[3], [[[[0, -0.05, 0], [0.05, 0.12, 0], [0.5, 0.45, 0.15], [0.9, 0.95, 0.2]], 0.42, 0.12], [[[0, 0, 0], [-0.35, 0.3, -0.1], [-0.75, 0.6, -0.3], [-0.95, 1.05, -0.25]], 0.36, 0.1], [[[0.05, 0.1, 0], [0, 0.5, 0.5], [0.1, 0.95, 0.9]], 0.24, 0.06], [[[-0.35, 0.3, -0.1], [-0.4, 0.5, -0.8], [-0.7, 0.75, -1.3]], 0.1, 0.02, 1]]),
     // 4 corkscrew: wound round on itself, half of it dead and bleached
-    mk([0.2, 1, -0.2], [[[[0, -0.05, 0], [0.3, 0.18, 0.2], [0.1, 0.4, -0.3], [-0.25, 0.6, 0.05], [0.05, 0.82, 0.2], [0.2, 1, -0.2]], 0.48, 0.17], [[[0.2, 1, -0.2], [0.7, 1.25, -0.4], [1.0, 1.5, -0.3]], 0.14, 0.03], [[[0.2, 1, -0.2], [-0.2, 1.3, -0.6], [-0.3, 1.6, -0.9]], 0.13, 0.03], [[[-0.25, 0.6, 0.05], [-0.8, 0.9, 0.3], [-1.1, 1.35, 0.5], [-1.05, 1.75, 0.9]], 0.14, 0.02, 1]]),
+    mk(TOPS[4], [[[[0, -0.05, 0], [0.3, 0.18, 0.2], [0.1, 0.4, -0.3], [-0.25, 0.6, 0.05], [0.05, 0.82, 0.2], [0.2, 1, -0.2]], 0.48, 0.17], [[[0.2, 1, -0.2], [0.7, 1.25, -0.4], [1.0, 1.5, -0.3]], 0.14, 0.03], [[[0.2, 1, -0.2], [-0.2, 1.3, -0.6], [-0.3, 1.6, -0.9]], 0.13, 0.03], [[[-0.25, 0.6, 0.05], [-0.8, 0.9, 0.3], [-1.1, 1.35, 0.5], [-1.05, 1.75, 0.9]], 0.14, 0.02, 1]]),
   ];
   const bark = new THREE.MeshStandardMaterial({ color: 0xb09a84, vertexColors: true, roughness: 1 });
   geo.userData.keep = true;

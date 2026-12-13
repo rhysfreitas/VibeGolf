@@ -43,7 +43,7 @@ export async function openCourse(course, { width = 844, height = 390, clean = fa
     catch (e) { return r.fulfill({ status: 404, body: '' }); }
   });
   await pg.addInitScript(k => { window.__lowq = true; window.__noVar = true; if (!k) try { localStorage.clear(); } catch (e) { /* storage off */ } }, keep);
-  if (process.env.LAYERS) await pg.addInitScript(() => { window.__layers = true; });
+  if (process.env.LAYERS === '0') await pg.addInitScript(() => { window.__nolayers = true; });
   if (init) await pg.addInitScript(init);
   await pg.goto(`http://vibegolf.local/course.html?c=${course}`); await pg.waitForTimeout(2500);
   if (start) { await pg.evaluate(() => document.querySelector('#suGo').click()); await pg.waitForTimeout(800); }
