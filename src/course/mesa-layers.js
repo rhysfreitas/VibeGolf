@@ -152,54 +152,53 @@ export function buildLayers(h, T, { group, trees, coarse }) {
 
 /* ---------- vegetation (round 3): foliage as sprays on cut cards, a gnarled trunk, bunchgrass, yucca ---------- */
 let LEAF = null;
-function sprayTexture() {
-  const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d'), R = rng(77);
-  // a juniper bough seen flat: a stem from the bottom, twigs off it, each twig thick with scale leaves
-  const leaf = (x, y, r) => { const l = 150 + R() * 100; g.fillStyle = `rgb(${l * 0.9 | 0},${l | 0},${l * 0.82 | 0})`; g.beginPath(); g.ellipse(x, y, r, r * (0.6 + R() * 0.4), R() * 3, 0, 6.3); g.fill(); };
-  const twig = (x, y, a, len, depth) => {
-    const x1 = x + Math.cos(a) * len, y1 = y + Math.sin(a) * len;
-    g.strokeStyle = 'rgb(96,84,70)'; g.lineWidth = 1 + depth * 1.3; g.beginPath(); g.moveTo(x, y); g.lineTo(x1, y1); g.stroke();
-    const n = Math.round(len / 5);
-    for (let i = 1; i <= n; i++) { const t = i / n, px = x + (x1 - x) * t, py = y + (y1 - y) * t;
-      if (depth > 0 && i % 2 === 0 && t > 0.15) twig(px, py, a + (i % 4 ? 1 : -1) * (0.5 + R() * 0.5), len * (0.5 - t * 0.22) + 8, depth - 1);
-      if (depth < 2) for (let q = 0; q < 5; q++) leaf(px + (R() - 0.5) * 20, py + (R() - 0.5) * 20, 4.5 + R() * 5); }
-    leaf(x1, y1, 6);
-  };
-  g.fillStyle = 'rgb(70,84,58)'; g.fillRect(0, 0, 14, 14);   // a plain patch: the clump's dark heart reads it
-  twig(S / 2, S, -Math.PI / 2, S * 0.8, 2); twig(S / 2, S, -Math.PI / 2 - 0.5, S * 0.55, 2); twig(S / 2, S, -Math.PI / 2 + 0.5, S * 0.55, 2);
+// one texture: the left half fine scale-leaf stipple (the pads), the right half a small spray with gaps (the ragged edge)
+function juniperTexture() {
+  const S = 256, cv = document.createElement('canvas'); cv.width = S * 2; cv.height = S; const g = cv.getContext('2d'), R = rng(77);
+  g.fillStyle = 'rgb(118,128,96)'; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 5200; i++) { const x = R() * S, y = R() * S, l = 95 + R() * 160, r = 1.2 + R() * 2.6; g.fillStyle = `rgb(${l * 0.9 | 0},${l | 0},${l * 0.76 | 0})`; g.beginPath(); g.ellipse(x, y, r, r * 0.6, R() * 3, 0, 6.3); g.fill(); }
+  for (let i = 0; i < 260; i++) { g.fillStyle = 'rgba(30,38,24,0.5)'; g.beginPath(); g.arc(R() * S, R() * S, 2 + R() * 5, 0, 6.3); g.fill(); }   // shadowed gaps between sprays
+  for (let i = 0; i < 520; i++) { const a = -Math.PI / 2 + (R() - 0.5) * 2.2, d = Math.pow(R(), 0.6) * S * 0.92, x = S * 1.5 + Math.cos(a) * d * 0.55, y = S + Math.sin(a) * d, l = 120 + R() * 130, r = 3 + R() * 5;
+    g.fillStyle = `rgb(${l * 0.9 | 0},${l | 0},${l * 0.76 | 0})`; g.beginPath(); g.ellipse(x, y, r, r * 0.7, R() * 3, 0, 6.3); g.fill(); }
   const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4; return tex;
 }
-function limb(pts, r0, r1, P, N, I) {   // a tapered tube through points, appended to P, N, I
-  const c = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), seg = 7, rad = 6, base = P.length / 3, fr = c.computeFrenetFrames(seg, false);
-  for (let i = 0; i <= seg; i++) { const t = i / seg, o = c.getPoint(t), r = r0 + (r1 - r0) * t;
-    for (let j = 0; j < rad; j++) { const a = j / rad * 6.2832 + t * 1.6, nx = Math.cos(a) * fr.normals[i].x + Math.sin(a) * fr.binormals[i].x, ny = Math.cos(a) * fr.normals[i].y + Math.sin(a) * fr.binormals[i].y, nz = Math.cos(a) * fr.normals[i].z + Math.sin(a) * fr.binormals[i].z, k = r * (1 + 0.22 * Math.sin(j * 2.1 + i));
-      P.push(o.x + nx * k, o.y + ny * k, o.z + nz * k); N.push(nx, ny, nz); } }
+function limb(pts, r0, r1, P, N, I, C, pale = 0) {   // a tapered, spiral-grained tube through points
+  const c = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), seg = 12, rad = 9, base = P.length / 3, fr = c.computeFrenetFrames(seg, false);
+  for (let i = 0; i <= seg; i++) { const t = i / seg, o = c.getPoint(t), r = r0 + (r1 - r0) * Math.pow(t, 0.8);
+    for (let j = 0; j < rad; j++) { const a = j / rad * 6.2832, tw = a * 3 + t * 7, ridge = 0.5 + 0.5 * Math.sin(tw), k = r * (0.82 + 0.3 * ridge);
+      const nx = Math.cos(a) * fr.normals[i].x + Math.sin(a) * fr.binormals[i].x, ny = Math.cos(a) * fr.normals[i].y + Math.sin(a) * fr.binormals[i].y, nz = Math.cos(a) * fr.normals[i].z + Math.sin(a) * fr.binormals[i].z;
+      P.push(o.x + nx * k, o.y + ny * k, o.z + nz * k); N.push(nx, ny, nz);
+      const l = (pale ? 0.8 : 0.5) + ridge * 0.34; C.push(l, l * 0.93, l * 0.84); } }   // pale weathered ridges, darker furrows
   for (let i = 0; i < seg; i++) for (let j = 0; j < rad; j++) { const a = base + i * rad + j, b = base + i * rad + (j + 1) % rad; I.push(a, b, a + rad, b, b + rad, a + rad); }
 }
+export const TRUNK_TOP = [0.5, 1, 0.12];   // where the trunk's S ends, in its unit frame: the crown sits here
 export function leafy() {
   if (LEAF) return LEAF;
-  // a clump: cards fanned out from a point, each a bough; normals pushed outward so the crown shades as one soft mass
-  const R = rng(5), P = [], U = [], N = [], n = 28;
-  for (let i = 0; i < n; i++) {
-    const y = 1 - (i + 0.5) / n * 1.7, rr = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996, d = new THREE.Vector3(Math.cos(a) * rr, y * 0.8 + 0.15, Math.sin(a) * rr).normalize();
-    const side = new THREE.Vector3(-d.z, (R() - 0.5) * 1.2, d.x).normalize().multiplyScalar(0.62), o = d.clone().multiplyScalar(-0.1), e = d.clone().multiplyScalar(1.05);
-    const q = [[o.x - side.x * 0.4, o.y - side.y * 0.4, o.z - side.z * 0.4, 0.3, 0], [o.x + side.x * 0.4, o.y + side.y * 0.4, o.z + side.z * 0.4, 0.7, 0], [e.x + side.x, e.y + side.y, e.z + side.z, 1, 1], [e.x - side.x, e.y - side.y, e.z - side.z, 0.08, 1]];
-    for (const k of [0, 1, 2, 0, 2, 3]) { const v = q[k]; P.push(v[0], v[1], v[2]); U.push(v[3], v[4]); const nn = new THREE.Vector3(v[0], v[1] + 0.35, v[2]).normalize(); N.push(nn.x, nn.y, nn.z); }
+  // a pad of foliage: a lumpy, flattened ball in fine stipple, with small sprays standing off its surface
+  const R = rng(5), P = [], U = [], N = [];
+  const ic = new THREE.IcosahedronGeometry(1, 3).toNonIndexed(), ip = ic.attributes.position;
+  for (let i = 0; i < ip.count; i++) { const x = ip.getX(i), y = ip.getY(i), z = ip.getZ(i), k = 0.74 + fbm(x * 1.9 + 3, z * 1.9 + y * 2.3) * 0.42 + fbm(x * 5.5 + y * 3, z * 5.5 + 1) * 0.2;
+    const nn = new THREE.Vector3(x, y + 0.25, z).normalize(); P.push(x * k, y * k, z * k); N.push(nn.x, nn.y, nn.z);
+    U.push(Math.min(0.49, Math.max(0.01, (((x + z) * 0.6) * 0.5 + 0.5) * 0.5)), Math.min(0.99, Math.max(0.01, (y * 0.75 + (x - z) * 0.3) * 0.5 + 0.5))); }   // laid across the pad, no pole to pinch at
+  for (let i = 0; i < 22; i++) {
+    const y = 1 - (i + 0.5) / 22 * 1.75, rr = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996, d = new THREE.Vector3(Math.cos(a) * rr, y, Math.sin(a) * rr).normalize();
+    const side = new THREE.Vector3(-d.z, (R() - 0.5) * 1.4, d.x).normalize().multiplyScalar(0.3), o = d.clone().multiplyScalar(0.72), e = d.clone().multiplyScalar(1.16);
+    const q = [[o.x - side.x, o.y - side.y, o.z - side.z, 0.5, 0], [o.x + side.x, o.y + side.y, o.z + side.z, 1, 0], [e.x + side.x, e.y + side.y, e.z + side.z, 1, 1], [e.x - side.x, e.y - side.y, e.z - side.z, 0.5, 1]];
+    for (const k of [0, 1, 2, 0, 2, 3]) { const v = q[k]; P.push(v[0], v[1], v[2]); U.push(v[3], v[4]); N.push(d.x, d.y * 0.7 + 0.3, d.z); }
   }
-  { const ic = new THREE.IcosahedronGeometry(0.62, 1).toNonIndexed(), ip = ic.attributes.position;   // the heart: a dark lump the boughs stand out from
-    for (let i = 0; i < ip.count; i++) { const x = ip.getX(i), y = ip.getY(i), z = ip.getZ(i), k = 0.8 + fbm(x * 2.3 + 1, z * 2.3 + y * 1.9) * 0.5, nn = new THREE.Vector3(x, y, z).normalize(); P.push(x * k, y * k * 0.85, z * k); U.push(0.02, 0.98); N.push(nn.x, nn.y, nn.z); } }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
-  const tex = sprayTexture();
+  const tex = juniperTexture();
   const mat = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.95 });
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: 0.4 });
-  // the trunk: short, thick, twisted, forking low into three limbs (a unit tall; the tree scales it)
-  const tp = [], tn = [], ti = [];
-  limb([[0, 0, 0], [0.12, 0.25, 0.05], [-0.05, 0.5, -0.08], [0.05, 0.72, 0]], 0.42, 0.26, tp, tn, ti);
-  limb([[0, 0.45, 0], [0.5, 0.7, 0.2], [1.2, 1.0, 0.3], [1.7, 1.25, 0.2]], 0.2, 0.05, tp, tn, ti);
-  limb([[0, 0.5, 0], [-0.5, 0.8, 0.35], [-1.0, 1.1, 0.9], [-1.2, 1.4, 1.4]], 0.19, 0.05, tp, tn, ti);
-  limb([[0.03, 0.6, 0], [-0.1, 0.95, -0.6], [0.3, 1.25, -1.2], [0.2, 1.55, -1.6]], 0.2, 0.05, tp, tn, ti);
-  const trunk = new THREE.BufferGeometry(); trunk.setAttribute('position', new THREE.Float32BufferAttribute(tp, 3)); trunk.setAttribute('normal', new THREE.Float32BufferAttribute(tn, 3)); trunk.setIndex(ti);
-  const bark = new THREE.MeshStandardMaterial({ color: 0x4e4036, roughness: 1 });
+  // the trunk (a unit tall): thick, flared at the foot, an S with spiral grain, forking into the crown, one dead limb
+  const tp = [], tn = [], ti = [], tc = [], T = TRUNK_TOP;
+  limb([[0, -0.05, 0], [0.22, 0.24, 0.1], [-0.1, 0.56, -0.08], [0.3, 0.84, 0.04], T], 0.5, 0.2, tp, tn, ti, tc);
+  limb([[0.3, 0.84, 0.04], [0.9, 1.05, 0.3], [1.35, 1.3, 0.5]], 0.16, 0.04, tp, tn, ti, tc);
+  limb([T, [0.2, 1.25, -0.5], [0.0, 1.5, -1.0]], 0.15, 0.04, tp, tn, ti, tc);
+  limb([T, [0.75, 1.35, 0.1], [0.85, 1.7, -0.2]], 0.15, 0.04, tp, tn, ti, tc);
+  limb([[-0.1, 0.56, -0.08], [-0.75, 0.8, -0.3], [-1.25, 1.0, -0.2], [-1.6, 1.32, -0.35]], 0.12, 0.025, tp, tn, ti, tc, 1);   // dead, bleached
+  const trunk = new THREE.BufferGeometry(); trunk.setAttribute('position', new THREE.Float32BufferAttribute(tp, 3)); trunk.setAttribute('normal', new THREE.Float32BufferAttribute(tn, 3)); trunk.setAttribute('color', new THREE.Float32BufferAttribute(tc, 3)); trunk.setIndex(ti);
+  const bark = new THREE.MeshStandardMaterial({ color: 0xb09a84, vertexColors: true, roughness: 1 });
   geo.userData.keep = trunk.userData.keep = true;
   return LEAF = { geo, mat, depth, trunk, bark };
 }

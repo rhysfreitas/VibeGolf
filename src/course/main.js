@@ -1349,13 +1349,23 @@ function buildTrees(list, group) {
     const shape = { oak: [2.5, 3, 1], juniper: [0.5, 1.5, 0.6], pinyon: [1.2, 1.9, 0.7], cotton: [4.5, 3.6, 1.4] }[t.type] || [2.5, 3, 1];
     const H = shape[0] * t.s, s = shape[1] * t.s;
     m.compose(ps.set(t.x, t.y - 0.3, t.z), q.identity(), sc.set(t.s * shape[2], H + 1.2, t.s * shape[2])); trunks.setMatrixAt(ti++, m);
-    if (LEAF) { m.compose(ps.set(t.x, t.y - 0.25, t.z), q.setFromEuler(new THREE.Euler(0, t.r * 6.28, 0)), sc.set(s * 0.36, H * 0.6 + s * 0.42, s * 0.36)); trunks.setMatrixAt(ti - 1, m); q.identity(); }   // the gnarled trunk: its limbs reach into the crown
+    let crown = null;
+    if (LEAF && t.type !== 'cotton') {   // a juniper as it stands on the rim: a bare twisted trunk, the crown in pads at its top, off to one side
+      const yaw = t.r * 6.28, Ht = s * (0.95 + ((t.r * 7) % 1) * 0.6), w = s * 0.5, [ux, , uz] = ML.TRUNK_TOP;
+      m.compose(ps.set(t.x, t.y - 0.1, t.z), q.setFromEuler(new THREE.Euler(0, yaw, 0)), sc.set(w, Ht, w)); trunks.setMatrixAt(ti - 1, m); q.identity();
+      crown = [t.x + (ux * Math.cos(yaw) + uz * Math.sin(yaw)) * w, t.y + Ht, t.z + (-ux * Math.sin(yaw) + uz * Math.cos(yaw)) * w, Math.cos(yaw), -Math.sin(yaw)];
+    }
     const pal = CITY ? [0x2f4a20, 0x3a5726, 0x46622c] : REDROCK && t.type !== 'cotton' ? [0x3e4c34, 0x4a5a3a, 0x3a4a33] : { juniper: [0x3a4a30, 0x445436, 0x34432e], pinyon: [0x3d5230, 0x48593a, 0x3a4c2c], cotton: [0x7c8c3a, 0x8f9a44, 0x6e8034] }[t.type] || [0x3f5a28, 0x4a6230, 0x56692f];
     const base = pal[Math.floor(R() * 3)];
     if (REDROCK) { // a juniper or pinyon: an irregular crown of small faceted clumps, lopsided
       const lean = R() * 6.28;
       for (let b = 0; b < NB; b++) {
-        const a = R() * 6.28, rr = b === 0 ? 0 : s * (0.25 + R() * (LEAF ? 0.62 : 0.45)), bs = s * (b === 0 ? 0.7 : LEAF ? 0.3 + R() * 0.3 : 0.38 + R() * 0.3);
+        if (crown) {   // pads: a big one over the trunk's top, the rest piled round it and out along the lean
+          const a = R() * 6.28, rr = b === 0 ? 0 : s * (0.2 + R() * 0.42), bs = s * (b === 0 ? 0.66 : 0.28 + R() * 0.28), out = b === 0 ? 0.1 : R() * 0.4;
+          m.compose(ps.set(crown[0] + Math.cos(a) * rr + crown[3] * s * out, crown[1] + s * (b === 0 ? 0.35 : 0.0 + R() * 0.7), crown[2] + Math.sin(a) * rr + crown[4] * s * out), q.setFromEuler(new THREE.Euler((R() - 0.5) * 0.5, R() * 6, (R() - 0.5) * 0.5)), sc.set(bs * 1.1, bs * 0.82, bs * 1.1));
+          blobs.setMatrixAt(k, m); c.set(base).offsetHSL((R() - 0.5) * 0.03, 0.08 + (R() - 0.5) * 0.08, 0.15 + (R() - 0.5) * 0.08); blobs.setColorAt(k, c); k++; continue;
+        }
+        const a = R() * 6.28, rr = b === 0 ? 0 : s * (0.25 + R() * 0.45), bs = s * (b === 0 ? 0.7 : 0.38 + R() * 0.3);
         m.compose(ps.set(t.x + Math.cos(a) * rr + Math.cos(lean) * s * 0.15, t.y + H * (0.55 + R() * 0.6) + bs * 0.4, t.z + Math.sin(a) * rr + Math.sin(lean) * s * 0.15), q.setFromEuler(new THREE.Euler(R() * 0.8, R() * 6, R() * 0.5)), sc.set(bs, bs * (0.7 + R() * 0.4), bs));
         blobs.setMatrixAt(k, m); c.set(base).offsetHSL((R() - 0.5) * 0.03, (R() - 0.5) * 0.08, (R() - 0.5) * 0.07 + (LEAF ? 0.07 : 0)); blobs.setColorAt(k, c); k++;
       }
