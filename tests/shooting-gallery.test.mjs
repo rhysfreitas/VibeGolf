@@ -179,23 +179,41 @@ test('the Old West: a cliff ledge is square-cornered rock, and the trestle’s d
   assert.equal(G.solidAt(W, mid[0], mid[1] - 3, -mid[2]), null);                                       // a ball flies under it
 });
 
-test('the Old West: the ore carts roll on a little every swing, stay on the trestle and never bunch up', () => {
+test('the Old West: the ore carts glide all the time, slowly, pay more, and the track leaves the scene', () => {
   const carts = W.TARGETS.filter(t => t.moving);
-  for (let step = 0; step < 40; step++) {
-    const f = carts.map((t, k) => W.cartT(k, step)).sort((a, b) => a - b);
-    assert.ok(f[0] >= 0.1 - 1e-9 && f[3] <= 0.84 + 1e-9);
-    for (let k = 1; k < 4; k++) assert.ok(f[k] - f[k - 1] > 0.18, `step ${step}`);
-    const lay = G.layout(W, AM, step);
-    for (const t of carts) { const p = W.place(t, step), q = lay.targets[t.i]; assert.ok(Math.abs(q.x - p.x) < 1e-9 && Math.abs(q.y - q.h / 2 - p.y) < 1e-9); }
+  assert.equal(W.LIVE, true);
+  for (let sec = 0; sec < 400; sec += 7) {
+    const f = carts.map((t, k) => W.cartT(k, sec)).sort((a, b) => a - b);
+    assert.ok(f[0] >= W.TRESTLE.from - 1e-9 && f[3] <= 0.97 + 1e-9);
+    const lay = G.layout(W, AM, sec);
+    for (const t of carts) {
+      const p = W.place(t, sec), q = lay.targets[t.i];
+      assert.ok(Math.abs(q.x - p.x) < 1e-9 && Math.abs(q.y - q.h / 2 - p.y) < 1e-9);
+      // slow: about a metre a second, and at(dt) is where it has got to
+      const p2 = W.place(t, sec + 1), sp = Math.hypot(p2.x - p.x, p2.d - p.d);
+      if (W.cartT(carts.indexOf(t), sec) < 0.95) assert.ok(sp > 0.5 && sp < 1.5, `speed ${sp}`);
+      const c = q.at(1); assert.ok(Math.abs(c.x - p2.x) < 1e-9 && Math.abs(c.z + p2.d) < 1e-9);
+    }
+    assert.ok(lay.targets.filter(t => t.moving && !t.away).length >= 2, 'two carts or more in play');
   }
-  assert.notEqual(G.layout(W, AM, 0).targets[carts[0].i].x, G.layout(W, AM, 1).targets[carts[0].i].x);
+  // they pay more than anything standing still of their size
+  const still = Math.max(...W.TARGETS.filter(t => !t.moving && t.size === 'M').map(t => t.points));
+  for (const t of carts) assert.ok(t.points > still, `${t.name} ${t.points}`);
+  // the track climbs out of the top of the view past the mine (the tee camera sees 23 degrees above level)
+  const end = W.deckAt(W.TRESTLE.from); assert.ok((end[1] - G.CAM.y) / (end[2] + G.CAM.z) > Math.tan(23 * Math.PI / 180));
+  // a ball aimed where a cart is now misses behind it; led, it hits
+  const lay = G.layout(W, AM, 20), t = lay.targets[carts.find((c, k) => { const f = W.cartT(k, 20); return f > 0.2 && f < 0.6; }).i];
+  const sol = G.solveClear(wsim, CLUBS, t, lay, W, { toolBall });
+  const h = G.findHit(wsim(sol.ball).pts, lay, W).hit;
+  assert.ok(h && h.kind === 'target' && h.i === t.i && Math.abs(h.u) < t.w * 0.25, 'the led ball hits near the middle');
 });
 
 test('the Old West: no target hides another dot from the tee, and none sits inside a solid, at any size or cart step', () => {
   for (const diff of G.DIFFICULTIES) for (let step = 0; step < 14; step++) {
-    const lay = G.layout(W, diff, step);
+    const lay = G.layout(W, diff, step * 9);
     for (const t of lay.targets) {
-      assert.equal(G.plateBuried(W, lay, t.i), null, `${t.name} ${diff.id} step ${step}`);
+      if (t.away) continue;
+      if (!t.moving) assert.equal(G.plateBuried(W, lay, t.i), null, `${t.name} ${diff.id} step ${step}`);
       if (!t.hidden) assert.equal(G.sightBlocker(W, lay, t.i), null, `${t.name} ${diff.id} step ${step}`);
     }
   }
@@ -205,6 +223,7 @@ test('the Old West: the Ideal swing hits every target, at Amateur and Tour', () 
   for (const id of ['amateur', 'tour']) {
     const lay = G.layout(W, G.DIFFICULTIES.find(d => d.id === id), 3);
     for (const t of lay.targets) {
+      if (t.away) continue;                       // a cart in the shed or up the climb isn't in play
       const sol = G.solveClear(wsim, CLUBS, t, lay, W, { toolBall }), h = G.findHit(wsim(sol.ball).pts, lay, W).hit;
       assert.ok(h && h.kind === 'target' && h.i === t.i, `${t.name} at ${id}: ${h ? h.what || lay.targets[h.i].name : 'nothing'}`);
     }

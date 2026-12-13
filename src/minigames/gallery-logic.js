@@ -11,7 +11,7 @@
 
 // The tuning version (play data, claude/brief-play-data.md): bump it whenever a tuning number in this game changes,
 // so a review never mixes results from before and after.
-export const TUNE_V = 2;   // 2: six more rocks in the camp, and the Old West scene (12 December 2026)
+export const TUNE_V = 3;   // 3: targets that keep moving (the ore carts glide all the time and pay more; 12 December 2026)
 export const YD = 0.9144;
 export const BULL = 0.35;           // the dot: a circle 35% of the plate's mean size across (Proposed, brief)
 export const BALL = 0.0214;
@@ -35,19 +35,23 @@ export const CHALLENGES = [
 /* ---------- the plates ---------- */
 // The targets at a difficulty: sizes scaled, each with its frame. n points from the plate toward the tee
 // (horizontally), r along the plate to the right as seen from the tee.
-// A scene may move some targets between swings (the Old West's ore carts): scene.place(t, step) gives { x, y (the
-// plate's foot), d } for the step-th swing of the game, and `step` is kept on the layout.
+// A scene may keep some targets moving, slowly, even while a ball flies (the Old West's ore carts, the carnival's
+// duck row; Rhys, 12 December 2026): scene.place(t, seconds) gives { x, y (the plate's foot), d, away (out of the
+// scene for now) } at a time on the game's clock. The layout is the scene at `step` seconds; a moving target also
+// carries at(dt), where its plate is dt seconds later, which findHit reads with the ball's own flight times.
 export function layout(scene, diff = DIFFICULTIES[1], step = 0) {
   const s = diff.s;
   return {
     s, step,
     targets: scene.TARGETS.map(t0 => {
-      const at = scene.place && t0.moving ? scene.place(t0, step) : null;
-      const t = at ? { ...t0, x: at.x, d: at.d, y: at.y + t0.h / 2 } : t0;
+      const live = scene.place && t0.moving, at = live ? scene.place(t0, step) : null;
+      const t = at ? { ...t0, x: at.x, d: at.d, y: at.y + t0.h / 2, away: !!at.away } : t0;
       const z = -t.d, L = Math.hypot(t.x, z) || 1, n = [-t.x / L, 0, -z / L], r = [-n[2], 0, n[0]];
       // a bigger or smaller cut-out stands on the same spot: sizes grow from the plate's foot, not its middle
       const w = t.w * s, h = t.h * s, y = t.y - t.h / 2 + h / 2;
-      return { ...t, z, y, w, h, n, r, bullR: BULL * (w + h) / 4 };
+      const out = { ...t, z, y, w, h, n, r, bullR: BULL * (w + h) / 4 };
+      if (live) out.at = dt => { const q = scene.place(t0, step + dt); return { x: q.x, y: q.y + h / 2, z: -q.d, away: !!q.away }; };
+      return out;
     }),
   };
 }
@@ -119,9 +123,11 @@ export function findHit(pts, lay, scene) {
     const at = f => [A[0] + dx * f, A[1] + dy * f, A[2] + dz * f], time = f => a.t + (b.t - a.t) * f;
     let best = null;
     for (const t of T) {
-      const sa = (A[0] - t.x) * t.n[0] + (A[2] - t.z) * t.n[2], sb = (P[0] - t.x) * t.n[0] + (P[2] - t.z) * t.n[2];
+      const c = t.at ? t.at(a.t) : t;                    // a moving plate is where it has got to by now
+      if (c.away) continue;
+      const sa = (A[0] - c.x) * t.n[0] + (A[2] - c.z) * t.n[2], sb = (P[0] - c.x) * t.n[0] + (P[2] - c.z) * t.n[2];
       if (!(sa > 0 && sb <= 0)) continue;
-      const f = sa / (sa - sb), q = at(f), u = (q[0] - t.x) * t.r[0] + (q[2] - t.z) * t.r[2], v = q[1] - t.y;
+      const f = sa / (sa - sb), q = at(f), u = (q[0] - c.x) * t.r[0] + (q[2] - c.z) * t.r[2], v = q[1] - c.y;
       if (Math.abs(u) <= t.w / 2 + BALL && Math.abs(v) <= t.h / 2 + BALL) {
         if (!best || f < best.f) best = { f, kind: 'target', i: t.i, p: q, bull: Math.hypot(u, v) <= t.bullR + BALL, u, v };
       } else {
@@ -216,10 +222,12 @@ export function solveAim(sim, clubs, aim, { club = null, traj = 'normal', axis =
 // The auto-aim ball for target t: solveAim with the shortest club, and if that flight meets another plate or rock
 // first, the next longer clubs (a flatter line) until one gets there. Returns solveAim's answer plus `clear`.
 export function solveClear(sim, clubs, t, lay, scene, o = {}) {
-  const aim = aimPoint(t), first = solveAim(sim, clubs, aim, o);
+  // a moving target is led: aim where it will be when the ball gets there
+  const lead = (o2) => { let sol = solveAim(sim, clubs, aimPoint(t), o2); if (t.at) for (let k = 0; k < 2; k++) { const p = t.at(sol.timeToTarget || 0); sol = solveAim(sim, clubs, { x: p.x, y: p.y, z: p.z }, o2); } return sol; };
+  const first = lead(o);
   const ok = sol => { const h = findHit(sim(sol.ball).pts, lay, scene).hit; return !!h && h.kind === 'target' && h.i === t.i; };
   if (o.club != null || ok(first)) return { ...first, clear: o.club == null || ok(first) };
-  for (let c = first.club - 1; c >= 0; c--) { const sol = solveAim(sim, clubs, aim, { ...o, club: c }); if (ok(sol)) return { ...sol, clear: true }; }
+  for (let c = first.club - 1; c >= 0; c--) { const sol = lead({ ...o, club: c }); if (ok(sol)) return { ...sol, clear: true }; }
   return { ...first, clear: false };
 }
 
@@ -231,7 +239,7 @@ export function sightBlocker(scene, lay, i) {
   const u = to.map(v => v / L);
   let best = null;
   for (const o of lay.targets) {
-    if (o.i === i) continue;
+    if (o.i === i || o.moving) continue;                 // a moving plate only passes in front for a moment
     const den = u[0] * o.n[0] + u[2] * o.n[2]; if (Math.abs(den) < 1e-6) continue;
     const s = ((o.x - C.x) * o.n[0] + (o.z - C.z) * o.n[2]) / den;
     if (s <= 0 || s >= L - 0.05) continue;

@@ -21,6 +21,7 @@ for (const id of diffs) {
   const diff = G.DIFFICULTIES.find(d => d.id === id), lay = G.layout(S, diff);
   let any = 0, aimed = 0, rock = 0, n = 0, bulls = 0; const idealMiss = [], bySet = {};
   for (const t of lay.targets) {
+    if (t.away) continue;                       // a moving target out of the scene for now
     const sol = G.solveClear(sim, CLUBS, t, lay, S, { toolBall });
     const ideal = G.findHit(sim(sol.ball).pts, lay, S).hit;
     if (!ideal || ideal.kind !== 'target' || ideal.i !== t.i) idealMiss.push(`${t.no} ${t.name} (${ideal ? ideal.kind === 'target' ? 'hit ' + lay.targets[ideal.i].name : ideal.what : 'nothing'})`);

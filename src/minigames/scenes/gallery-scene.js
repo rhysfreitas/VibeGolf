@@ -266,6 +266,15 @@ export function createGalleryScene(container, SC, opts) {
 
   // inside a building's footprint grown by pad (gallery-logic.js inBoxXZ's frame)
   const nearBox = (b, x, d, pad) => { const c = Math.cos(b.rot || 0), sn = Math.sin(b.rot || 0), dx = x - b.x, dd = d - b.d, u = dx * c + dd * sn, v = -dx * sn + dd * c; return Math.abs(u) <= b.hw + pad && Math.abs(v) <= b.hd + pad; };
+  // moving targets (a scene with place()): where each stands dt seconds after the layout was made
+  function moveTargets(L, dt) {
+    for (const t of L.targets) {
+      if (!t.at) continue;
+      const P = plates[t.i], c = t.at(dt);
+      P.g.position.set(c.x, 0, c.z); P.face.position.y = c.y; P.g.visible = !c.away;
+      P.mark.position.y = c.y + t.h / 2 + 1.6;
+    }
+  }
   function setLayout(L) {
     lay = L; if (own.setLayout) own.setLayout(L);
     L.targets.forEach((t, k) => {
@@ -345,7 +354,7 @@ export function createGalleryScene(container, SC, opts) {
   }
 
   const api = {
-    ...st, groundAt, surfaceAt: () => 'fairway', setLayout, hitTarget, surprise, setOwner, setLive, burst, pick, plates,
+    ...st, groundAt, surfaceAt: () => 'fairway', setLayout, moveTargets, hitTarget, surprise, setOwner, setLive, burst, pick, plates,
     setAim(i) { aimI = i == null ? -1 : i; aimMark.visible = aimI >= 0; },
     animate(clock, dt) {
       flash = Math.max(0, flash - dt);

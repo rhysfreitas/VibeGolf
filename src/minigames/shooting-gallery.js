@@ -66,7 +66,7 @@ function solveNow(s = null) { // s: the simulated-shot tool's settings
 }
 // a target worth aiming at: the next one not yet yours, nearest the middle of the view (never the hidden one)
 function defaultTarget(p) {
-  const L = G.lay.targets.filter(t => !t.hidden);
+  const L = G.lay.targets.filter(t => !t.hidden && !t.away);
   const mine = t => (G.mode === 'solo' ? (G.paid[p] || [])[t.i] : G.race.owner[t.i] === p || G.race.locked[t.i]);
   const open = L.filter(t => !mine(t));
   return (open.length ? open : L).sort((a, b) => Math.abs(a.x / a.d) + a.d / 400 - (Math.abs(b.x / b.d) + b.d / 400))[0].i;
@@ -100,7 +100,7 @@ function renderPrompt() {
 // ‹ › walk the targets left to right across the view
 function step(dir) {
   if (kit.phase !== 'aim') return;
-  const L = G.lay.targets.filter(t => !t.hidden).sort((a, b) => a.x / a.d - b.x / b.d || b.y - a.y);
+  const L = G.lay.targets.filter(t => !t.hidden && !t.away).sort((a, b) => a.x / a.d - b.x / b.d || b.y - a.y);
   const k = L.findIndex(t => t.i === G.aimI);
   pickTarget(L[(k + dir + L.length) % L.length].i);
 }
@@ -125,10 +125,10 @@ kit.live(shot => launch(shot, 'R10'));
 function launch(ball, src) {
   kit.phase = 'flight'; world.setAim(null);
   const r = simulate(ball, { groundAt: physGround });
+  if (SC.LIVE) relay();                         // moving targets: the scene as it stands at this instant; they glide on while it flies
   const { hit, near } = GL.findHit(r.pts, G.lay, SC);
   const shown = hit ? { ...r, pts: GL.dropAfter(r.pts, hit, SC) } : r;
   G.shot = { r, hit, near, ball, src, fired: false, pts: 0, aim: T(), claim: null };
-  G.swings++;                                   // a scene's moving targets (the ore carts) roll on for the next swing
   const fl = sv.fly(shown);
   fl.onDone = () => setTimeout(finishShot, hit && hit.kind === 'target' ? 1100 : 600);
   kit.sfx.tone(180, { len: 0.06, vol: 0.2, type: 'triangle' }); kit.sfx.noise(0.06, 3200, 0.4);
@@ -198,7 +198,7 @@ kit.on('advance', ({ index }) => {
 });
 function turn(i) {
   const p = G.players[i];
-  G.lay = GL.layout(SC, p.difficulty, G.swings); G.solKey = ''; world.setLayout(G.lay); world.setLive(SC.BOOTH.you);
+  G.diff = p.difficulty; relay(); world.setLive(SC.BOOTH.you);
   kit.turnTo(i, { sub: G.mode === 'room' ? `swing ${p.shots + 1} of ${ROOM_SHOTS} · ${p.difficulty.label}` : null });
   kit.setShotLabel(`Swing ${p.shots + 1} of ${shotsFor()}`);
   sv.address(false);
@@ -213,8 +213,17 @@ const refit = () => { fitToScreen(); requestAnimationFrame(fitToScreen); setTime
 addEventListener('resize', refit); addEventListener('orientationchange', refit);
 if (window.visualViewport) visualViewport.addEventListener('resize', refit);
 
+// the layout as the scene stands now (a scene with moving targets is laid out again twice a second while you aim)
+function relay() { const keep = G.lay && G.aimI; G.lay = GL.layout(SC, G.diff || DIFFICULTIES[1], clock); G.solKey = ''; world.setLayout(G.lay); if (keep != null && kit.phase === 'aim') world.setAim(G.aimI); }
 function stepSim(dt) {
   clock += dt;
+  if (SC.LIVE && G.lay) {
+    if (kit.phase === 'aim' && clock - G.lay.step > 0.5) {
+      relay();
+      if (T().away) pickTarget(defaultTarget(kit.current), { quiet: true }); else if (T().moving) refreshAim();
+    }
+    world.moveTargets(G.lay, clock - G.lay.step);
+  }
   if (G.shot && G.shot.hit && !G.shot.fired && sv.flight && sv.flight.t >= G.shot.hit.t) fireHit();
   sv.update(dt);
   world.animate(clock, dt);

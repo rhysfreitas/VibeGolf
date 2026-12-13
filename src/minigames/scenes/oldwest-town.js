@@ -68,17 +68,25 @@ function scenery({ scene, SC, GY, R, std, glow, shadowed, far, hides, smoke, flo
   box(4.4, 3.8, 3, 0x1d1b1a, -24.2, 21.2, -75.4, 0.9); box(4.2, 3.4, 2.4, 0x1d1b1a, -16.8, 2.7, -58, 0.3);   // the tunnel's mouth, the lower adit
 
   /* ---------------- the trestle from the tunnel away to the bank's mesa ---------------- */
-  const A = SC.TRESTLE.a, B = SC.TRESTLE.b, P = t => new THREE.Vector3(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, -(A[2] + (B[2] - A[2]) * t));
-  const dir = P(1).sub(P(0)), len = dir.length(), ux = dir.clone().normalize(), side = new THREE.Vector3(-ux.z, 0, ux.x).normalize();
-  const along = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), ux);
   {
-    const lay = (w, h, dp, c, t, dy, off = 0) => put(new THREE.BoxGeometry(w, h, dp), c, new THREE.Matrix4().compose(P(t).add(new THREE.Vector3(0, dy, 0)).addScaledVector(side, off), along, ONE));
-    lay(len, 0.9, 3.4, WOOD, 0.5, -0.45); for (const s of [-0.9, 0.9]) lay(len, 0.18, 0.18, 0x3a3a3a, 0.5, 0.1, s);
-    for (let t = 0.12; t < 0.93; t += 0.155) { // the bents: two splayed legs and two cross ties each, down to whatever is under them
-      const p = P(t), gy = levelAt(p.x, -p.z), sp = 1.6 + (p.y - gy) * 0.12;
-      for (const s of [-1, 1]) { const top = p.clone().addScaledVector(side, s * 1.2).add(new THREE.Vector3(0, -0.9, 0)), bot = p.clone().addScaledVector(side, s * sp); bot.y = gy; rod([top.x, top.y, top.z], [bot.x, bot.y, bot.z], 0.26, DARK); }
-      for (const f of [0.3, 0.62]) { const a1 = p.clone().addScaledVector(side, -(1.2 + (sp - 1.2) * f)), b1 = p.clone().addScaledVector(side, 1.2 + (sp - 1.2) * f); a1.y = b1.y = p.y - 0.9 - (p.y - 0.9 - gy) * f; rod([a1.x, a1.y, a1.z], [b1.x, b1.y, b1.z], 0.12, DARK); }
-    }
+    const F0 = SC.TRESTLE.from || 0, V = f => { const p = SC.deckAt(f); return new THREE.Vector3(p[0], p[1], -p[2]); };
+    // a stretch of deck with its rails and bents between two points of the line
+    const stretch = (f0, f1, bents) => {
+      const a = V(f0), b2 = V(f1), dir = b2.clone().sub(a), len = dir.length(), ux = dir.clone().normalize(), side = new THREE.Vector3(-ux.z, 0, ux.x).normalize();
+      const along = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), ux), P = t => a.clone().lerp(b2, t);
+      const lay = (w, h, dp, c, t, dy, off = 0) => put(new THREE.BoxGeometry(w, h, dp), c, new THREE.Matrix4().compose(P(t).add(new THREE.Vector3(0, dy, 0)).addScaledVector(side, off), along, ONE));
+      lay(len, 0.9, 3.4, WOOD, 0.5, -0.45); for (const s of [-0.9, 0.9]) lay(len, 0.18, 0.18, 0x3a3a3a, 0.5, 0.1, s);
+      for (const t of bents) { // two splayed legs and two cross ties each, down to whatever is under them
+        const p = P(t), gy = levelAt(p.x, -p.z), sp = 1.6 + (p.y - gy) * 0.12;
+        for (const s of [-1, 1]) { const top = p.clone().addScaledVector(side, s * 1.2).add(new THREE.Vector3(0, -0.9, 0)), bot = p.clone().addScaledVector(side, s * sp); bot.y = gy; rod([top.x, top.y, top.z], [bot.x, bot.y, bot.z], 0.26, DARK); }
+        for (const f of [0.3, 0.62]) { const a1 = p.clone().addScaledVector(side, -(1.2 + (sp - 1.2) * f)), b1 = p.clone().addScaledVector(side, 1.2 + (sp - 1.2) * f); a1.y = b1.y = p.y - 0.9 - (p.y - 0.9 - gy) * f; rod([a1.x, a1.y, a1.z], [b1.x, b1.y, b1.z], 0.12, DARK); }
+      }
+      return lay;
+    };
+    const lay = stretch(0, 1, [0.12, 0.275, 0.43, 0.585, 0.74, 0.895]);
+    if (F0 < 0) stretch(F0, 0, [0.12, 0.4, 0.68, 0.94]);         // the climb over the cliff and out of the view
+    // the ore shed on the mesa that swallows the carts
+    { const sh = SC.TRESTLE.shed || 0.93; lay(6.5, 0.4, 5.6, 0x7a3a2a, sh + 0.05, 5.7); for (const s of [-2.6, 2.6]) lay(6.5, 5.6, 0.35, WOOD, sh + 0.05, 2.8, s); lay(0.35, 5.6, 5.4, WOOD, sh + 0.09, 2.8); lay(0.3, 4.4, 3.4, 0x141210, sh + 0.012, 2.3); }
   }
   /* ---------------- the saloon on its bench, the street under the trestle ---------------- */
   {

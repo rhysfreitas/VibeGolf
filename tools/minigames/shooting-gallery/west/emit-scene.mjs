@@ -14,13 +14,15 @@ const gagOf = s => (GAG.find(([re]) => re.test(s)) || [0, 'pop'])[1];
 // n: { x?, y?, d? } moved from the grey-box (see the check below)
 // (a plate moves toward the tee along its own line of sight, so it stays where it was in the view: FIX[n] is metres nearer)
 // TRY[n] counts the tries: the first five lift it 0.3 m each (a foot just under its ledge), then it comes nearer a metre a try.
-const TRY = {}, MAN = { 30: { du: 0.02 }, 50: { dn: 29 } };   // the well 1.7 m right, clear of the cliff's foot; the church bell in with its church (below)
-const fixOf = n => { const k = TRY[n] || 0; return { dy: k <= 5 ? 0.3 * k : 0.6, dn: Math.max(0, k - 5) + ((MAN[n] || {}).dn || 0), du: (MAN[n] || {}).du || 0 }; };
+const TRY = {}, MAN = { 30: { du: 0.02 }, 50: { dn: 29 }, 18: { dy: -1.0 } };   // the vulture a metre lower, under the track's climb; the well 1.7 m right, clear of the cliff's foot; the church bell in with its church (below)
+const fixOf = n => { const k = TRY[n] || 0; return { dy: (k <= 5 ? 0.3 * k : 0.6) + ((MAN[n] || {}).dy || 0), dn: Math.max(0, k - 5) + ((MAN[n] || {}).dn || 0), du: (MAN[n] || {}).du || 0 }; };
 
 const build = () => { const rows = targets.map(t => {
   const f = fixOf(t.n), d = t.d - f.dn, Z = d + 4.5, x = +((t.u + f.du) * Z).toFixed(1), y = +(1.6 + t.v * Z + f.dy).toFixed(1);
   const sur = t.sur === 'Hidden target' ? 'hidden' : t.sur || '';
-  const a = [t.name, t.sz, SET(t.n), t.where.replace(' (moving)', ''), x, y, d, t.w, t.h, t.pts, gagOf(t.gag), t.gag];
+  // a target that keeps moving pays more (Rhys, 12 December 2026)
+  const pts = t.moving ? t.pts * 2 : t.pts;
+  const a = [t.name, t.sz, SET(t.n), t.where.replace(' (moving)', ''), x, y, d, t.w, t.h, pts, gagOf(t.gag), t.gag];
   if (sur || t.moving) a.push(sur); if (t.moving) a.push(1);
   return '  ' + JSON.stringify(a).replace(/","/g, '", "').replace(/,(-?[\d.]+)/g, ', $1') + ',';
 });
@@ -37,7 +39,7 @@ export const ID = 'oldwest';
 export const NAME = 'Old West town';
 export const GY = -6;
 export const BLURB = 'A mining town under a cliff, full of targets. Hit anything in the air to set off its gag; hit the glowing dot for the big points.';
-export const STOPS = 'Rock, the buildings and the trestle stop the ball. The ore carts roll on after every swing.';
+export const STOPS = 'Rock, the buildings and the trestle stop the ball. The ore carts keep rolling, slowly, and pay extra: aim a little ahead.';
 
 export const SETS = {
   mine: 'The mine', train: 'The ore train', front: 'The corral', street: 'The street',
@@ -62,17 +64,22 @@ export const SURPRISES = {
   'Church bell': { word: 'JACKPOT!', wakes: 'all' },
 };
 
-// The trestle: its deck from the mine tunnel to the bank's mesa, [x, y, d] at each end. The four ore carts stand on
-// it and roll on a little after every swing (never while a ball is in the air): place(t, step) is where cart t's
-// plate stands, its foot on the deck, for the step-th swing of the game.
-export const TRESTLE = { a: ${JSON.stringify(TRESTLE.a)}, b: ${JSON.stringify(TRESTLE.b)} };
-const CARTS = [0.14, 0.325, 0.51, 0.695], RUN = [0.1, 0.84], STEP = 0.053;   // where the grey-box drew them; the run they loop over; a swing's roll
-export function cartT(k, step) { const L = RUN[1] - RUN[0]; return RUN[0] + (((CARTS[k] - RUN[0] + STEP * step) % L) + L) % L; }
-export function place(t, step) {
-  const k = TARGETS.filter(q => q.moving).findIndex(q => q.i === t.i), f = cartT(k, step), A = TRESTLE.a, B = TRESTLE.b;
-  return { x: A[0] + (B[0] - A[0]) * f, y: A[1] + (B[1] - A[1]) * f + 0.35, d: A[2] + (B[2] - A[2]) * f, f };
+// The trestle: its deck [x, y, d] from a (over the mine) to b (the bank's mesa), carried on past a (from: -0.5 of
+// its length), climbing rise m over the cliff's ledges and out of the top left of the view, so the track leaves the scene
+// (Rhys, 12 December 2026: it ended at nowhere). The four ore carts glide down it all the time, slowly, even while a
+// ball flies: out of the near cliff, across the view, into the ore shed on the mesa, and round again.
+// place(t, seconds) is where cart t's plate stands, its foot on the deck; away while it is in the cliff or the shed.
+export const LIVE = true;
+export const TRESTLE = { a: ${JSON.stringify(TRESTLE.a)}, b: ${JSON.stringify(TRESTLE.b)}, from: -0.5, rise: 13, shed: 0.86 };
+// a point on the deck line at f (0 = a, 1 = b; under 0 is the climb out of the scene)
+export const deckAt = f => { const A = TRESTLE.a, B = TRESTLE.b; return [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f + (f < 0 ? TRESTLE.rise * f / TRESTLE.from : 0), A[2] + (B[2] - A[2]) * f]; };
+const CARTS = [0.14, 0.5075, 0.875, -0.2275], RUN = [-0.5, 0.97], SPEED = 1.0 / 77.2;   // evenly round the loop, so two or three are always in play; the loop; 1 m/s
+export function cartT(k, sec) { const L = RUN[1] - RUN[0]; return RUN[0] + (((CARTS[k] - RUN[0] + SPEED * sec) % L) + L) % L; }
+export function place(t, sec) {
+  const k = TARGETS.filter(q => q.moving).findIndex(q => q.i === t.i), f = cartT(k, sec), p = deckAt(f);
+  return { x: p[0], y: p[1] + 0.35, d: p[2], f, away: f < -0.08 || f > TRESTLE.shed };
 }
-export const BEAMS = [{ id: 'trestle', a: TRESTLE.a, b: TRESTLE.b, hw: 1.7, th: 0.9 }];
+export const BEAMS = [{ id: 'trestle', a: TRESTLE.a, b: TRESTLE.b, hw: 1.7, th: 0.9 }, { id: 'trestle', a: deckAt(TRESTLE.from), b: TRESTLE.a, hw: 1.7, th: 0.9 }];
 
 // Rock, as irregular drums: [x, d, radiusX, radiusZ, bottomY, topY, tone, p]. p > 2 squares a slab off (the cliff's
 // blocky ledges). The grey-box's slabs, in its order.
@@ -122,9 +129,10 @@ for (let pass = 0; pass < 30; pass++) {
   const S = await import(OUT.href + '?' + pass + '-' + Date.now());
   bad = [];
   for (const diff of G.DIFFICULTIES) for (let step = 0; step < 14; step++) {
-    const lay = G.layout(S, diff, step);
+    const lay = G.layout(S, diff, step * 9);
     for (const t of lay.targets) {
-      const b = G.plateBuried(S, lay, t.i), v = t.hidden ? null : G.sightBlocker(S, lay, t.i);
+      if (t.away) continue;
+      const b = t.moving ? null : G.plateBuried(S, lay, t.i), v = t.hidden ? null : G.sightBlocker(S, lay, t.i);
       if (b || v) bad.push({ no: t.no, name: t.name, moving: t.moving, why: (b ? 'in ' + b : '') + (v ? ' behind ' + v.what + (v.i != null ? ' ' + lay.targets[v.i].name : '') : ''), diff: diff.id, step });
     }
     if (!lay.targets.some(t => t.moving) && step === 0) break;

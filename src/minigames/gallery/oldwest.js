@@ -10,7 +10,7 @@ export const ID = 'oldwest';
 export const NAME = 'Old West town';
 export const GY = -6;
 export const BLURB = 'A mining town under a cliff, full of targets. Hit anything in the air to set off its gag; hit the glowing dot for the big points.';
-export const STOPS = 'Rock, the buildings and the trestle stop the ball. The ore carts roll on after every swing.';
+export const STOPS = 'Rock, the buildings and the trestle stop the ball. The ore carts keep rolling, slowly, and pay extra: aim a little ahead.';
 
 export const SETS = {
   mine: 'The mine', train: 'The ore train', front: 'The corral', street: 'The street',
@@ -36,12 +36,12 @@ const T = [
   ["Tunnel lantern", "S", "mine", "Cliff: the tunnel mouth", -21.8, 16.1, 68, 3.8, 3, 325,"pop", "Flares; the next cart rolls out"],
   ["Town flag", "S", "mine", "Cliff: the top", -47.5, 24.4, 74, 4.7, 3.7, 375,"pop", "Runs up the pole and snaps in the wind"],
   ["Headframe wheel", "L", "mine", "Cliff: the top", -39.3, 24.9, 74, 8.2, 6.4, 200,"spin", "Spins up; the cable runs"],
-  ["Vulture", "S", "mine", "Cliff: the top", -30.6, 24.4, 74, 4.3, 3.4, 350,"swing", "Flaps up, circles once, lands again"],
-  ["Stovepipe", "S", "mine", "Cliff: the top", -24.3, 24, 74, 4.2, 3.3, 350,"shake", "Puffs smoke rings"],
-  ["Ore cart 1", "M", "train", "The trestle", -7.9, 22.1, 76.7, 5.8, 4.5, 225,"flip", "Tips its load; nuggets rain down", "", 1],
-  ["Ore cart 2", "M", "train", "The trestle", 5.4, 21.6, 87.3, 6.5, 5.1, 250,"flip", "Tips its load; nuggets rain down", "", 1],
-  ["Ore cart 3", "M", "train", "The trestle", 18.1, 21.2, 97.4, 7.3, 5.7, 275,"flip", "Tips its load; nuggets rain down", "", 1],
-  ["Ore cart 4", "M", "train", "The trestle", 30.2, 20.8, 107, 8.1, 6.4, 300,"flip", "Tips its load; nuggets rain down", "", 1],
+  ["Vulture", "S", "mine", "Cliff: the top", -30.6, 23.4, 74, 4.3, 3.4, 350,"swing", "Flaps up, circles once, lands again"],
+  ["Stovepipe", "S", "mine", "Cliff: the top", -24.3, 25.5, 74, 4.2, 3.3, 350,"shake", "Puffs smoke rings"],
+  ["Ore cart 1", "M", "train", "The trestle", -7.9, 22.1, 76.7, 5.8, 4.5, 450,"flip", "Tips its load; nuggets rain down", "", 1],
+  ["Ore cart 2", "M", "train", "The trestle", 5.4, 21.6, 87.3, 6.5, 5.1, 500,"flip", "Tips its load; nuggets rain down", "", 1],
+  ["Ore cart 3", "M", "train", "The trestle", 18.1, 21.2, 97.4, 7.3, 5.7, 550,"flip", "Tips its load; nuggets rain down", "", 1],
+  ["Ore cart 4", "M", "train", "The trestle", 30.2, 20.8, 107, 8.1, 6.4, 600,"flip", "Tips its load; nuggets rain down", "", 1],
   ["Cactus", "S", "front", "Foreground", -6.9, -3.3, 33, 3.4, 2.7, 200,"pop", "Sprouts a flower; a wren pops out"],
   ["Rattlesnake", "S", "front", "The corral", -4.4, -3.5, 44, 3.4, 2.7, 225,"shake", "Coils up and rattles"],
   ["Stagecoach", "L", "front", "The corral", 1.6, -3.9, 50, 4.7, 3.7, 125,"rock", "Rocks on its springs", "The team bolts: the coach rattles up the street"],
@@ -84,17 +84,22 @@ export const SURPRISES = {
   'Church bell': { word: 'JACKPOT!', wakes: 'all' },
 };
 
-// The trestle: its deck from the mine tunnel to the bank's mesa, [x, y, d] at each end. The four ore carts stand on
-// it and roll on a little after every swing (never while a ball is in the air): place(t, step) is where cart t's
-// plate stands, its foot on the deck, for the step-th swing of the game.
-export const TRESTLE = { a: [-16.4,19.3,70], b: [44.1,17.2,118] };
-const CARTS = [0.14, 0.325, 0.51, 0.695], RUN = [0.1, 0.84], STEP = 0.053;   // where the grey-box drew them; the run they loop over; a swing's roll
-export function cartT(k, step) { const L = RUN[1] - RUN[0]; return RUN[0] + (((CARTS[k] - RUN[0] + STEP * step) % L) + L) % L; }
-export function place(t, step) {
-  const k = TARGETS.filter(q => q.moving).findIndex(q => q.i === t.i), f = cartT(k, step), A = TRESTLE.a, B = TRESTLE.b;
-  return { x: A[0] + (B[0] - A[0]) * f, y: A[1] + (B[1] - A[1]) * f + 0.35, d: A[2] + (B[2] - A[2]) * f, f };
+// The trestle: its deck [x, y, d] from a (over the mine) to b (the bank's mesa), carried on past a (from: -0.5 of
+// its length), climbing rise m over the cliff's ledges and out of the top left of the view, so the track leaves the scene
+// (Rhys, 12 December 2026: it ended at nowhere). The four ore carts glide down it all the time, slowly, even while a
+// ball flies: out of the near cliff, across the view, into the ore shed on the mesa, and round again.
+// place(t, seconds) is where cart t's plate stands, its foot on the deck; away while it is in the cliff or the shed.
+export const LIVE = true;
+export const TRESTLE = { a: [-16.4,19.3,70], b: [44.1,17.2,118], from: -0.5, rise: 13, shed: 0.86 };
+// a point on the deck line at f (0 = a, 1 = b; under 0 is the climb out of the scene)
+export const deckAt = f => { const A = TRESTLE.a, B = TRESTLE.b; return [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f + (f < 0 ? TRESTLE.rise * f / TRESTLE.from : 0), A[2] + (B[2] - A[2]) * f]; };
+const CARTS = [0.14, 0.5075, 0.875, -0.2275], RUN = [-0.5, 0.97], SPEED = 1.0 / 77.2;   // evenly round the loop, so two or three are always in play; the loop; 1 m/s
+export function cartT(k, sec) { const L = RUN[1] - RUN[0]; return RUN[0] + (((CARTS[k] - RUN[0] + SPEED * sec) % L) + L) % L; }
+export function place(t, sec) {
+  const k = TARGETS.filter(q => q.moving).findIndex(q => q.i === t.i), f = cartT(k, sec), p = deckAt(f);
+  return { x: p[0], y: p[1] + 0.35, d: p[2], f, away: f < -0.08 || f > TRESTLE.shed };
 }
-export const BEAMS = [{ id: 'trestle', a: TRESTLE.a, b: TRESTLE.b, hw: 1.7, th: 0.9 }];
+export const BEAMS = [{ id: 'trestle', a: TRESTLE.a, b: TRESTLE.b, hw: 1.7, th: 0.9 }, { id: 'trestle', a: deckAt(TRESTLE.from), b: TRESTLE.a, hw: 1.7, th: 0.9 }];
 
 // Rock, as irregular drums: [x, d, radiusX, radiusZ, bottomY, topY, tone, p]. p > 2 squares a slab off (the cliff's
 // blocky ledges). The grey-box's slabs, in its order.
