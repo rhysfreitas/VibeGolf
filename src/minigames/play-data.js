@@ -15,6 +15,7 @@ export const REASONS = {
   horse: ['short', 'long', 'left', 'right', 'shape', 'height'],
   'carnival-booth': ['short', 'left', 'right', 'high', 'low', 'wall'],
   'shooting-gallery': ['short', 'left', 'right', 'high', 'low', 'rock', 'other-target'],
+  'trouble-shooters': ['short', 'long', 'left', 'right', 'other-spot', 'quiet', 'reloading'],
   'island-hopper': ['short', 'long', 'left', 'right', 'rolled-off', 'stayed', 'other-island'],
   'zombie-siege': ['short', 'long', 'left', 'right', 'no-target'],
   zombies: ['short', 'long', 'left', 'right', 'no-target'],
@@ -157,6 +158,23 @@ export function gallery({ target, hit, near, pts, scene, mode, claim = null, nam
       heightFt: target ? r1(target.y / FT) : null, sizeYd: target ? { w: yd(target.w), h: yd(target.h) } : null },
     outcome: { hit: !!tgt, onTarget, what: tgt ? (names[hit.i] || hit.i) : null, bull: !!(tgt && hit.bull), stoppedBy: hit && hit.kind === 'solid' ? hit.what : null,
       atPlate: c ? { right: yd(c.right), high: yd(c.high) } : null, near: near ? { target: names[near.i] || near.i, yd: r1(near.yd) } : null, claim, reason },
+  };
+}
+
+// ---------- Trouble Shooters ----------
+// target: the spot aimed at (a scene's SPOTS entry, or its BEACON) with `beacon: true` for the beacon; res: land()'s
+// result; land: where the ball landed { x, z }; stage: the trouble's stage on the target when the ball was hit (0 quiet);
+// names: the spots' names; wave: the wave; scale: the player's landing-area scale
+export function trouble({ target, res, land, scene, stage = 0, wave = 0, names = [], scale = 1, heading = null }) {
+  const m = target ? missOf(land, { x: target.x, z: -target.d }) : { long: 0, right: 0 };
+  const did = res.kind === 'clear' || res.kind === 'knock' || res.kind === 'cutoff' || res.kind === 'beacon';
+  const onTarget = !!target && (target.beacon ? res.kind === 'beacon' || res.kind === 'reload' : res.i === target.i);
+  const reason = did ? null : res.kind === 'quiet' ? (onTarget ? 'quiet' : 'other-spot') : res.kind === 'reload' ? 'reloading' : dirOf(m.long, m.right);
+  return {
+    ask: { scene, target: target ? target.name : null, beacon: !!(target && target.beacon), yd: target ? r1(Math.hypot(target.x, target.d) / YD) : null, dropFt: target ? r1(-target.y / FT) : null,
+      sizeYd: target ? { w: yd(target.rx * 2 * scale), d: yd(target.rd * 2 * scale) } : null, stage, wave, heading },
+    outcome: { hit: did, onTarget, result: res.kind, what: res.i >= 0 ? (names[res.i] || res.i) : null, heart: !!res.heart, direct: !!res.direct, cleared: res.n || 0,
+      long: yd(m.long), right: yd(m.right), reason },
   };
 }
 

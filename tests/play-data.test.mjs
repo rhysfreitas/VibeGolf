@@ -19,6 +19,8 @@ import * as CB from '../src/minigames/carnival-logic.js';
 import * as GL from '../src/minigames/gallery-logic.js';
 import * as GS from '../src/minigames/gallery/backwoods.js';
 import { toolBall } from '../src/minigames/aim.js';
+import * as TR from '../src/minigames/trouble-logic.js';
+import * as TG from '../src/minigames/trouble/greenkeeper.js';
 import * as IH from '../src/minigames/island-logic.js';
 import { TARGETS, MIN_FAIR } from '../src/minigames/targets.js';
 import { createPlayLog, hazardOf } from '../src/course/play-log.js';
@@ -225,6 +227,14 @@ test('Wedge Ladder, Golf HORSE, Carnival Booth, Island Hopper, the zombie games:
     const r2 = gsim({ ...sol.ball, Speed: sol.ball.Speed * 0.6 }), fh2 = GL.findHit(r2.pts, lay, GS);
     const g2 = PD.gallery({ target: t, hit: fh2.hit, near: fh2.near, pts: r2.pts, scene: 'backwoods', mode: 'room', claim: null, names });
     checkRecord('shooting-gallery', g2); assert.ok(!g2.outcome.onTarget); assert.ok(g2.outcome.reason);
+  }
+  { // Trouble Shooters: a ball on the heart of a gopher's green, then one well short of it
+    const st = TR.createGame(TG, { rnd: () => 0.5 }); st.wave = 1; st.calm = null; Object.assign(st.spots[6], { stage: 2, hu: 0, hv: 0 });
+    const g = TG.SPOTS[6], names = TG.SPOTS.map(q => q.name);
+    const res = TR.land(TG, st, g.x, g.d), t = PD.trouble({ target: g, res, land: { x: g.x, z: -g.d }, scene: 'greenkeeper', stage: 2, wave: 1, names });
+    checkRecord('trouble-shooters', t); assert.equal(t.outcome.onTarget, true); assert.equal(t.outcome.result, 'clear'); assert.equal(t.outcome.what, 'The Oak');
+    const res2 = TR.land(TG, st, g.x, g.d - 40), t2 = PD.trouble({ target: g, res: res2, land: { x: g.x, z: -(g.d - 40) }, scene: 'greenkeeper', stage: 0, wave: 1, names });
+    checkRecord('trouble-shooters', t2); assert.equal(t2.outcome.hit, false); assert.equal(t2.outcome.reason, 'short');
   }
 
   const idf = IH.DIFFICULTIES[1], from = IH.startIsland(idf), opts = IH.makeOptions(from, 0, idf, () => 0.5), target = opts[0];

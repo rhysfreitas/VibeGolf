@@ -76,6 +76,9 @@ export function deps(name) {
     const scene = (read(mod).match(/scenes\/([\w-]+\.js)/) || [])[1];
     // a game whose scenes are data (the Shooting Gallery: src/minigames/gallery/<scene>.js) is drawn from that data too
     const data = [...read(mod).matchAll(/from '\.\/(gallery\/[\w-]+\.js)'/g)].map(x => 'src/minigames/' + x[1]);
+    // Trouble Shooters: its first scene's data (src/minigames/trouble/<scene>.js), the shared ground and the shared drawing
+    const tdata = (read(mod).match(/data: '\.\/(trouble\/[\w-]+\.js)'/) || [])[1];
+    if (tdata) data.push('src/minigames/' + tdata, 'src/minigames/trouble/ground.js', 'src/minigames/scenes/trouble-scene.js');
     return { files: [mod, ...(scene ? ['src/minigames/scenes/' + scene] : []), ...data], view: 'wide' };
   }
   const shot = name === 'my-game' ? MYGAME_SHOT : (PRACTICE_SHOTS[name] || [])[0];

@@ -191,6 +191,20 @@ const RECIPES = {
       booth: { pos: [-1.6, 2.4, 2.6], look: [A.x * 0.55, A.y * 0.55, A.z * 0.8], fov: 56 },
     }),
   },
+  // Trouble Shooters: a minute into Greenkeeper's Nightmare, gophers up on the greens and their trails creeping, a
+  // ball on its way down to the most urgent one, seen from inside the barn past its door post
+  'trouble-shooters': {
+    fire: pg => pg.evaluate(() => {
+      __advance(58); const { G, SC, TL, pickTarget } = __ts, i = TL.mostUrgent(SC, G.st); pickTarget(i, { quiet: true }); __advance(0.1);
+      document.querySelector('.st-ideal')?.click(); const g = SC.SPOTS[i];
+      return { x: g.x, y: g.y, z: -g.d };
+    }),
+    times: () => [1.6, 1.0],
+    poses: A => ({
+      barn: { pos: [0.8, 2.3, 3.2], look: [A.x * 0.3, -13, -105], fov: 60 },
+      over: { pos: [-40, 30, 58], look: [10, -12, -120], fov: 48 },
+    }),
+  },
   // Wedge Ladder: the lob wedge coming down into a zone on the runway at sunrise
   'wedge-ladder': {
     times: [3.77, 3.45],
