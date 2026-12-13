@@ -150,20 +150,90 @@ export function buildLayers(h, T, { group, trees, coarse }) {
   return { stones: seed - 1, tris: S.count() };
 }
 
-/* ---------- foliage: a lumpy spray with a ragged, cut edge (junipers and pinyons) ---------- */
+/* ---------- vegetation (round 3): foliage as sprays on cut cards, a gnarled trunk, bunchgrass, yucca ---------- */
 let LEAF = null;
+function sprayTexture() {
+  const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d'), R = rng(77);
+  // a juniper bough seen flat: a stem from the bottom, twigs off it, each twig thick with scale leaves
+  const leaf = (x, y, r) => { const l = 150 + R() * 100; g.fillStyle = `rgb(${l * 0.9 | 0},${l | 0},${l * 0.82 | 0})`; g.beginPath(); g.ellipse(x, y, r, r * (0.6 + R() * 0.4), R() * 3, 0, 6.3); g.fill(); };
+  const twig = (x, y, a, len, depth) => {
+    const x1 = x + Math.cos(a) * len, y1 = y + Math.sin(a) * len;
+    g.strokeStyle = 'rgb(96,84,70)'; g.lineWidth = 1 + depth * 1.3; g.beginPath(); g.moveTo(x, y); g.lineTo(x1, y1); g.stroke();
+    const n = Math.round(len / 5);
+    for (let i = 1; i <= n; i++) { const t = i / n, px = x + (x1 - x) * t, py = y + (y1 - y) * t;
+      if (depth > 0 && i % 2 === 0 && t > 0.15) twig(px, py, a + (i % 4 ? 1 : -1) * (0.5 + R() * 0.5), len * (0.5 - t * 0.22) + 8, depth - 1);
+      if (depth < 2) for (let q = 0; q < 5; q++) leaf(px + (R() - 0.5) * 20, py + (R() - 0.5) * 20, 4.5 + R() * 5); }
+    leaf(x1, y1, 6);
+  };
+  g.fillStyle = 'rgb(70,84,58)'; g.fillRect(0, 0, 14, 14);   // a plain patch: the clump's dark heart reads it
+  twig(S / 2, S, -Math.PI / 2, S * 0.8, 2); twig(S / 2, S, -Math.PI / 2 - 0.5, S * 0.55, 2); twig(S / 2, S, -Math.PI / 2 + 0.5, S * 0.55, 2);
+  const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4; return tex;
+}
+function limb(pts, r0, r1, P, N, I) {   // a tapered tube through points, appended to P, N, I
+  const c = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), seg = 7, rad = 6, base = P.length / 3, fr = c.computeFrenetFrames(seg, false);
+  for (let i = 0; i <= seg; i++) { const t = i / seg, o = c.getPoint(t), r = r0 + (r1 - r0) * t;
+    for (let j = 0; j < rad; j++) { const a = j / rad * 6.2832 + t * 1.6, nx = Math.cos(a) * fr.normals[i].x + Math.sin(a) * fr.binormals[i].x, ny = Math.cos(a) * fr.normals[i].y + Math.sin(a) * fr.binormals[i].y, nz = Math.cos(a) * fr.normals[i].z + Math.sin(a) * fr.binormals[i].z, k = r * (1 + 0.22 * Math.sin(j * 2.1 + i));
+      P.push(o.x + nx * k, o.y + ny * k, o.z + nz * k); N.push(nx, ny, nz); } }
+  for (let i = 0; i < seg; i++) for (let j = 0; j < rad; j++) { const a = base + i * rad + j, b = base + i * rad + (j + 1) % rad; I.push(a, b, a + rad, b, b + rad, a + rad); }
+}
 export function leafy() {
   if (LEAF) return LEAF;
-  const geo = new THREE.IcosahedronGeometry(1, 3), p = geo.attributes.position;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 0.78 + fbm(x * 1.7 + 3, z * 1.7 + y * 2.1) * 0.55 + fbm(x * 5 + y * 3, z * 5) * 0.16; p.setXYZ(i, x * k, y * k * 0.9, z * k); }
-  geo.computeVertexNormals();
-  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d'), R = rng(77);
-  // sprays of scale leaves: small soft tufts, lighter at their tips, with gaps between them
-  for (let i = 0; i < 820; i++) { const x = R() * 256, y = R() * 256, r = 4 + R() * 6, l = 150 + R() * 105, a = R() * 3.14;
-    for (const dx of [0, 256, -256]) { g.save(); g.translate(x + dx, y); g.rotate(a); g.fillStyle = `rgb(${l * 0.92 | 0},${l | 0},${l * 0.85 | 0})`; g.beginPath(); g.ellipse(0, 0, r, r * 0.45, 0, 0, 6.3); g.fill(); g.restore(); } }
-  const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(3, 2); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
-  const mat = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.92 });
-  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: 0.5 });
-  geo.userData.keep = true;
-  return LEAF = { geo, mat, depth };
+  // a clump: cards fanned out from a point, each a bough; normals pushed outward so the crown shades as one soft mass
+  const R = rng(5), P = [], U = [], N = [], n = 28;
+  for (let i = 0; i < n; i++) {
+    const y = 1 - (i + 0.5) / n * 1.7, rr = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996, d = new THREE.Vector3(Math.cos(a) * rr, y * 0.8 + 0.15, Math.sin(a) * rr).normalize();
+    const side = new THREE.Vector3(-d.z, (R() - 0.5) * 1.2, d.x).normalize().multiplyScalar(0.62), o = d.clone().multiplyScalar(-0.1), e = d.clone().multiplyScalar(1.05);
+    const q = [[o.x - side.x * 0.4, o.y - side.y * 0.4, o.z - side.z * 0.4, 0.3, 0], [o.x + side.x * 0.4, o.y + side.y * 0.4, o.z + side.z * 0.4, 0.7, 0], [e.x + side.x, e.y + side.y, e.z + side.z, 1, 1], [e.x - side.x, e.y - side.y, e.z - side.z, 0.08, 1]];
+    for (const k of [0, 1, 2, 0, 2, 3]) { const v = q[k]; P.push(v[0], v[1], v[2]); U.push(v[3], v[4]); const nn = new THREE.Vector3(v[0], v[1] + 0.35, v[2]).normalize(); N.push(nn.x, nn.y, nn.z); }
+  }
+  { const ic = new THREE.IcosahedronGeometry(0.62, 1).toNonIndexed(), ip = ic.attributes.position;   // the heart: a dark lump the boughs stand out from
+    for (let i = 0; i < ip.count; i++) { const x = ip.getX(i), y = ip.getY(i), z = ip.getZ(i), k = 0.8 + fbm(x * 2.3 + 1, z * 2.3 + y * 1.9) * 0.5, nn = new THREE.Vector3(x, y, z).normalize(); P.push(x * k, y * k * 0.85, z * k); U.push(0.02, 0.98); N.push(nn.x, nn.y, nn.z); } }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  const tex = sprayTexture();
+  const mat = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.95 });
+  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: 0.4 });
+  // the trunk: short, thick, twisted, forking low into three limbs (a unit tall; the tree scales it)
+  const tp = [], tn = [], ti = [];
+  limb([[0, 0, 0], [0.12, 0.25, 0.05], [-0.05, 0.5, -0.08], [0.05, 0.72, 0]], 0.42, 0.26, tp, tn, ti);
+  limb([[0, 0.45, 0], [0.5, 0.7, 0.2], [1.2, 1.0, 0.3], [1.7, 1.25, 0.2]], 0.2, 0.05, tp, tn, ti);
+  limb([[0, 0.5, 0], [-0.5, 0.8, 0.35], [-1.0, 1.1, 0.9], [-1.2, 1.4, 1.4]], 0.19, 0.05, tp, tn, ti);
+  limb([[0.03, 0.6, 0], [-0.1, 0.95, -0.6], [0.3, 1.25, -1.2], [0.2, 1.55, -1.6]], 0.2, 0.05, tp, tn, ti);
+  const trunk = new THREE.BufferGeometry(); trunk.setAttribute('position', new THREE.Float32BufferAttribute(tp, 3)); trunk.setAttribute('normal', new THREE.Float32BufferAttribute(tn, 3)); trunk.setIndex(ti);
+  const bark = new THREE.MeshStandardMaterial({ color: 0x4e4036, roughness: 1 });
+  geo.userData.keep = trunk.userData.keep = true;
+  return LEAF = { geo, mat, depth, trunk, bark };
+}
+
+/* bunchgrass and yucca on the native ground and in the rough, thickest near the hole */
+export function buildPlants(h, T, box, { group, coarse }) {
+  const R = rng(h.par * 71 + 5), tees = Object.values(h.tees), line = h.line || [tees[0], h.pin];
+  const dLine = (x, z) => { let d = 1e9; for (let i = 1; i < line.length; i++) { const [ax, az] = line[i - 1], [bx, bz] = line[i], ex = bx - ax, ez = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez))); d = Math.min(d, Math.hypot(x - ax - ex * t, z - az - ez * t)); } return d; };
+  const ok = (x, z, off) => { const s = T.surfaceAt(x, z); return (s === 'desert' || (s === 'rough' && T.fairwayD(x, z) > off)) && !tees.some(t => Math.hypot(t[0] - x, t[1] - z) < 5) && !T.features.greens.some(G => Math.hypot(x - G.x, z - G.z) < (G.reach || Math.max(G.rx, G.rz)) + G.apron + 6); };
+  // grass: three crossed cards of blades
+  const S = 128, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d');
+  for (let i = 0; i < 150; i++) { const x0 = S / 2 + (R() - 0.5) * 26, lean = (R() - 0.5) * 1.5, hh = 50 + R() * 76, l = 170 + R() * 85;
+    g.strokeStyle = `rgb(${l | 0},${l * 0.97 | 0},${l * 0.78 | 0})`; g.lineWidth = 0.8 + R() * 1.4; g.beginPath(); g.moveTo(x0, S); g.quadraticCurveTo(x0 + lean * 12, S - hh * 0.6, x0 + lean * 46, S - hh); g.stroke(); }
+  const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding;
+  const P = [], U = []; for (const r of [0, 1.05, 2.1]) { const c = Math.cos(r) * 0.5, s = Math.sin(r) * 0.5; P.push(-c, 0, -s, c, 0, s, c, 1, s, -c, 0, -s, c, 1, s, -c, 1, -s); U.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1); }
+  const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); gg.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  gg.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(18).fill(0).flatMap(() => [0, 1, 0]), 3));   // lit like the ground it stands on
+  const want = coarse ? 2600 : 4200, list = [];
+  for (let i = 0; i < want * 6 && list.length < want; i++) { const x = box.x0 + R() * (box.x1 - box.x0), z = box.z0 + R() * (box.z1 - box.z0), d = dLine(x, z);
+    if (d > 150 || R() > 1.15 - d / 150 || !ok(x, z, 5) || fbm(x / 22, z / 22) < 0.42) continue;
+    const y = T.groundAt(x, z); if (y !== null) list.push([x, y, z, 0.45 + R() * R() * 0.9, R()]); }
+  const im = new THREE.InstancedMesh(gg, new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 1 }), list.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
+  list.forEach(([x, y, z, s, r], i) => { m.compose(new THREE.Vector3(x, y - 0.03, z), q.setFromAxisAngle(up, r * 6.28), new THREE.Vector3(s * 1.5, s, s * 1.5)); im.setMatrixAt(i, m);
+    c.set(r < 0.5 ? 0xc9b06a : r < 0.8 ? 0xa9a468 : 0x8d9a5e).offsetHSL(0, 0, (r - 0.5) * 0.08); im.setColorAt(i, c); });
+  im.receiveShadow = true; im.name = 'layers-grass'; group.add(im);
+  // yucca: a rosette of stiff blades, a few with a dry bloom stalk
+  const yp = [], yi = [], NBL = 22;
+  for (let b = 0; b < NBL; b++) { const a = b * 2.39996, tilt = 0.25 + (b / NBL) * 1.05, len = 0.75 + (b % 5) * 0.07, dx = Math.cos(a), dz = Math.sin(a), sx = -dz * 0.045, sz = dx * 0.045, base = yp.length / 3;
+    const tx = dx * Math.sin(tilt) * len, ty = Math.cos(tilt) * len, tz = dz * Math.sin(tilt) * len;
+    yp.push(sx, 0.05, sz, -sx, 0.05, -sz, tx * 0.5 + sx * 0.8, ty * 0.5, tz * 0.5 + sz * 0.8, tx * 0.5 - sx * 0.8, ty * 0.5, tz * 0.5 - sz * 0.8, tx, ty, tz); yi.push(base, base + 1, base + 2, base + 1, base + 3, base + 2, base + 2, base + 3, base + 4); }
+  const yg = new THREE.BufferGeometry(); yg.setAttribute('position', new THREE.Float32BufferAttribute(yp, 3)); yg.setIndex(yi); yg.computeVertexNormals();
+  const ys = []; for (let i = 0; i < 4000 && ys.length < (coarse ? 70 : 110); i++) { const x = box.x0 + R() * (box.x1 - box.x0), z = box.z0 + R() * (box.z1 - box.z0); if (dLine(x, z) > 120 || !ok(x, z, 9)) continue; const y = T.groundAt(x, z); if (y !== null) ys.push([x, y, z, 0.7 + R() * 0.7, R()]); }
+  const ym = new THREE.InstancedMesh(yg, new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide }), ys.length);
+  ys.forEach(([x, y, z, s, r], i) => { m.compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(up, r * 6.28), new THREE.Vector3(s, s, s)); ym.setMatrixAt(i, m); c.set(r < 0.5 ? 0x7f9068 : 0x6f8460).offsetHSL(0, 0, (r - 0.5) * 0.06); ym.setColorAt(i, c); });
+  ym.castShadow = !coarse; ym.receiveShadow = true; ym.name = 'layers-yucca'; group.add(ym);
+  return { grass: list.length, yucca: ys.length };
 }

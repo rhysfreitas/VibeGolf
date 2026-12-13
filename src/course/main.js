@@ -1329,7 +1329,7 @@ function buildTrees(list, group) {
   const LEAF = LAYERS ? ML.leafy() : null;   // the trial: lumpy sprays with a cut, ragged edge in place of faceted clumps
   const NB = LEAF ? 11 : REDROCK ? 6 : 4, blobs = new THREE.InstancedMesh(LEAF ? LEAF.geo : REDROCK ? clumpGeo : blobGeo, LEAF ? LEAF.mat : REDROCK ? clumpMat : foliageMat, oaks.length * NB);
   if (LEAF) blobs.customDepthMaterial = LEAF.depth;
-  const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, list.length);
+  const trunks = new THREE.InstancedMesh(LEAF ? LEAF.trunk : trunkGeo, LEAF ? LEAF.bark : trunkMat, list.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), c = new THREE.Color();
   const R = rng(list.length * 31 + 7);
   let k = 0, ti = 0;
@@ -1349,6 +1349,7 @@ function buildTrees(list, group) {
     const shape = { oak: [2.5, 3, 1], juniper: [0.5, 1.5, 0.6], pinyon: [1.2, 1.9, 0.7], cotton: [4.5, 3.6, 1.4] }[t.type] || [2.5, 3, 1];
     const H = shape[0] * t.s, s = shape[1] * t.s;
     m.compose(ps.set(t.x, t.y - 0.3, t.z), q.identity(), sc.set(t.s * shape[2], H + 1.2, t.s * shape[2])); trunks.setMatrixAt(ti++, m);
+    if (LEAF) { m.compose(ps.set(t.x, t.y - 0.25, t.z), q.setFromEuler(new THREE.Euler(0, t.r * 6.28, 0)), sc.set(s * 0.36, H * 0.6 + s * 0.42, s * 0.36)); trunks.setMatrixAt(ti - 1, m); q.identity(); }   // the gnarled trunk: its limbs reach into the crown
     const pal = CITY ? [0x2f4a20, 0x3a5726, 0x46622c] : REDROCK && t.type !== 'cotton' ? [0x3e4c34, 0x4a5a3a, 0x3a4a33] : { juniper: [0x3a4a30, 0x445436, 0x34432e], pinyon: [0x3d5230, 0x48593a, 0x3a4c2c], cotton: [0x7c8c3a, 0x8f9a44, 0x6e8034] }[t.type] || [0x3f5a28, 0x4a6230, 0x56692f];
     const base = pal[Math.floor(R() * 3)];
     if (REDROCK) { // a juniper or pinyon: an irregular crown of small faceted clumps, lopsided
@@ -1356,7 +1357,7 @@ function buildTrees(list, group) {
       for (let b = 0; b < NB; b++) {
         const a = R() * 6.28, rr = b === 0 ? 0 : s * (0.25 + R() * (LEAF ? 0.62 : 0.45)), bs = s * (b === 0 ? 0.7 : LEAF ? 0.3 + R() * 0.3 : 0.38 + R() * 0.3);
         m.compose(ps.set(t.x + Math.cos(a) * rr + Math.cos(lean) * s * 0.15, t.y + H * (0.55 + R() * 0.6) + bs * 0.4, t.z + Math.sin(a) * rr + Math.sin(lean) * s * 0.15), q.setFromEuler(new THREE.Euler(R() * 0.8, R() * 6, R() * 0.5)), sc.set(bs, bs * (0.7 + R() * 0.4), bs));
-        blobs.setMatrixAt(k, m); c.set(base).offsetHSL((R() - 0.5) * 0.03, (R() - 0.5) * 0.08, (R() - 0.5) * 0.07 + (LEAF ? 0.03 : 0)); blobs.setColorAt(k, c); k++;
+        blobs.setMatrixAt(k, m); c.set(base).offsetHSL((R() - 0.5) * 0.03, (R() - 0.5) * 0.08, (R() - 0.5) * 0.07 + (LEAF ? 0.07 : 0)); blobs.setColorAt(k, c); k++;
       }
       continue;
     }
@@ -1448,7 +1449,7 @@ function buildHole(h) {
     else if (CITY) { mesaCtx = CTW.buildCity(h, T, box, COURSE.city, HOLES.indexOf(h), { group: holeGroup, coarse, groundMat: playMat, sunDir, beams: cond.weather !== 'overcast' && cond.time !== 'night' }); trees.push(...mesaCtx.trees); }
     else {
       MW.talus(talusPts, coarse, holeGroup); talusPts = null;
-      if (LAYERS) ML.buildLayers(h, T, { group: holeGroup, trees, coarse });   // the layering trial (mesa-layers.js)
+      if (LAYERS) { ML.buildLayers(h, T, { group: holeGroup, trees, coarse }); ML.buildPlants(h, T, box, { group: holeGroup, coarse }); }   // the layering trial (mesa-layers.js)
       MW.scatterShrubs(T, box, coarse, holeGroup, { red: true });
       trees.push(...MW.cottonwoodSpots(T, h));
       mesaCtx = MW.buildProps(h, T, h.tees ? Object.values(h.tees)[0] : h.tee, islandMat, holeGroup, { life: true });
