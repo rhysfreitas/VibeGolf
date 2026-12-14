@@ -3,7 +3,7 @@
 import json, math, os, sys, cairocffi as cairo
 SC=sys.argv[1]; PI=SC=='pirate'; K='p' if PI else 's'
 HERE=os.path.dirname(os.path.abspath(__file__)); os.chdir(HERE)
-W,H=792,612; TITLE='the pirate bay' if PI else 'space battleships'; OUT='out/Cannon-Duel-%s-grey-box-book-1.pdf'%('pirate-bay' if PI else 'space-battleships')
+W,H=792,612; TITLE='the pirate bay' if PI else 'space battleships'; BOOK=int(sys.argv[2]) if len(sys.argv)>2 else 1; OUT='out/Cannon-Duel-%s-grey-box-book-%d.pdf'%('pirate-bay' if PI else 'space-battleships',BOOK)
 O=json.load(open('odds-%s.json'%SC)); FL=json.load(open('out/%s-fort.json'%K))
 INK=(0.13,0.14,0.16); GREY=(0.45,0.47,0.5); LIGHT=(0.8,0.81,0.83); PALE=(0.94,0.94,0.95)
 RED=(0.71,0.20,0.16); BLUE=(0.17,0.39,0.69); GOLD=(0.80,0.62,0.15); STONE=(0.72,0.69,0.62); GRASS=(0.62,0.76,0.52)
@@ -40,7 +40,7 @@ def header(t,sub):
     PAGE[0]+=1; text(36,40,t,17,True); y=56
     for ln in wrap(sub,9.2,W-72): text(36,y,ln,9.2,color=GREY); y+=12
     line(36,y-4,W-36,y-4,LIGHT,0.8)
-    text(36,H-22,'VibeGolf · Cannon Duel · %s · grey-box book 1 · 14 December 2026'%TITLE,7,color=GREY); text(W-36,H-22,'page %d'%PAGE[0],7,color=GREY,align='r')
+    text(36,H-22,'VibeGolf · Cannon Duel · %s · grey-box book %d · 14 December 2026'%(TITLE,BOOK),7,color=GREY); text(W-36,H-22,'page %d'%PAGE[0],7,color=GREY,align='r')
 def cols3(y,items,cw=228,sz=8.6):
     for i,(t,b) in enumerate(items):
         x=36+i*(cw+18); text(x,y,t,10.5,True); para(x,y+14,b,sz,cw)
@@ -62,7 +62,7 @@ if PI:
      ('Six pieces, then the great gun','Bow, gun deck and stern castle low on the hull; three masts whose sails are the tall targets. Fly your ball into a standing piece and it comes down; when all six are gone the great gun stands in the open on her main deck.'),
      ('The twist: the swell','Her whole ship rides up and down on the swell, %d m either way every %d seconds, and rolls a little, so the sails sway. Your own deck stays still, so the view never moves. Page 3 shows what it does to the shot.'%(O['swell']['A'],O['swell']['T']))])
 else:
-    header('Cannon Duel, space battleships: the view from your gun gallery','A mock-up of the third scene. The same Classic rules as the hill forts, plus one twist: drifting asteroids. Nothing in the game has changed.')
+    header('Cannon Duel, space battleships: the view from your gun gallery',('Book 2: their ship redrawn darker and more detailed (layered decks, lit galleries, a stacked tower, a long prow). Sizes, rules and odds are unchanged. ' if BOOK>1 else '')+'The same Classic rules as the hill forts, plus one twist: drifting asteroids. Nothing in the game has changed.')
     h=image('out/s-tee.png',36,80,720)
     cols3(80+h+20,[('Two ships, low over a planet','You hit from an open gun gallery on your ship\'s flank (blue): a twin gun either side of the mat, a pillar at each edge of the view and a lit beam overhead, the force field between them. Their ship (red) lies at an angle, prow nearer on the right at %d yd, engines further on the left at %d.'%(lo,hi)),
      ('Six pieces, then the main gun','Prow, hangar bay and engines low on the hull; the forward turret, the bridge tower and the sensor mast standing up from it. Your ball is a blue bolt that flies as it does on Earth. When all six are gone the main gun runs out through her flank.'),
@@ -237,7 +237,7 @@ else:
      ('2','What happens to a rock you hit?','As drawn it shrugs the shot off. Options: as drawn; it breaks up and that lane is clear for a while; or it is knocked off course, which could also be done on purpose.'),
      ('3','Warning you','Should the game say a line is blocked? Options: the piece\'s mark turns amber while a rock is on its line (my pick); nothing, you judge it; or the corner map only.'),
      ('4','Clubs','As with the galleon the pieces sit low: a wedge, a 9 and a 7 iron. Options: as drawn; a taller bridge and mast to bring the 5 iron back; or the ship further out.'),
-     ('5','The look','Plain grey plating with red marks, the planet\'s edge low in the view, the sun on its rim. Does their ship read as a warship, and is the gallery\'s frame (pillars, beam, force field) the right amount in view?'),
+     ('5','The look',('Redrawn after your note: dark layered plating, lit decks and galleries, a stacked bridge tower, a long prow. Is this the direction, with the art pass taking it further? And is the gallery\'s frame (pillars, beam, force field) the right amount in view?' if BOOK>1 else 'Plain grey plating with red marks, the planet\'s edge low in the view, the sun on its rim. Does their ship read as a warship, and is the gallery\'s frame (pillars, beam, force field) the right amount in view?')),
      ('6','Earth flight','The bolt arcs as a golf ball does, falling toward the planet. Fine as it is, or should the tracer be drawn straighter while the result stays the same?')]
 for n,t,b in QS:
     text(x,y,n,10.5,True,RED); text(x+16,y,t,9.2,True); y=para(x+16,y+12,b,8.1,W-36-x-16)+6
