@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="src/gate.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7d1712">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="VibeGolf">
+<title>Carnival Derby · VibeGolf</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@400;500;600;700;800&family=Hanken+Grotesk:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="styles/minigame.css">
+<link rel="stylesheet" href="styles/shared.css">
+<style>
+/* Carnival Derby extras: the race board (top right, in the map's slot) */
+.cd-board { display: flex; flex-direction: column; justify-content: center; gap: 5px; padding: 7px 8px; font-family: "Saira Semi Condensed", "Arial Narrow", sans-serif; height: auto; min-height: 0; }
+.cd-board .hd { font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(255,255,255,0.72); display: flex; justify-content: space-between; }
+.cd-row { display: grid; grid-template-columns: 1fr; gap: 2px; }
+.cd-row .nm { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; color: #fff; line-height: 1.1; }
+.cd-row .nm small { font-weight: 600; color: rgba(255,255,255,0.75); font-size: 10px; }
+.cd-row .bar { height: 7px; border-radius: 4px; background: rgba(0,0,0,0.42); overflow: hidden; display: grid; grid-template-columns: repeat(12, 1fr); gap: 1px; }
+.cd-row .bar i { display: block; background: rgba(255,255,255,0.13); }
+.cd-row .bar i.on { background: var(--c); }
+.cd-row.me .nm { color: #ffe9a8; }
+.cd-row.done .nm::after { content: " \2713"; }
+.cd-pick { display: inline-flex; gap: 6px; margin-top: 4px; align-items: center; }
+@media (min-height: 560px) and (min-width: 900px) { .cd-row .nm { font-size: 13px; } .cd-row .bar { height: 9px; } }
+@media (max-width: 760px) and (orientation: landscape) { .cd-board { padding: 5px 6px; gap: 3px; } .cd-row .nm { font-size: 10px; } .cd-row .bar { height: 5px; } }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="vendor/three-r147/three.min.js"></script>
+<script src="vendor/three-r147/Sky.js"></script>
+<script src="vendor/three-r147/lines/LineSegmentsGeometry.js"></script>
+<script src="vendor/three-r147/lines/LineGeometry.js"></script>
+<script src="vendor/three-r147/lines/LineMaterial.js"></script>
+<script src="vendor/three-r147/lines/LineSegments2.js"></script>
+<script src="vendor/three-r147/lines/Line2.js"></script>
+<script type="module" src="src/minigames/derby.js"></script>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>

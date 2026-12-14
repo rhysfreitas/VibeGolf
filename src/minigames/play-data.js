@@ -15,6 +15,7 @@ export const REASONS = {
   horse: ['short', 'long', 'left', 'right', 'shape', 'height'],
   'carnival-booth': ['short', 'left', 'right', 'high', 'low', 'wall'],
   'shooting-gallery': ['short', 'left', 'right', 'high', 'low', 'rock', 'other-target'],
+  'carnival-derby': ['short', 'long', 'left', 'right', 'high', 'low', 'other-pad'],
   'trouble-shooters': ['short', 'long', 'left', 'right', 'other-spot', 'quiet', 'reloading'],
   'island-hopper': ['short', 'long', 'left', 'right', 'rolled-off', 'stayed', 'other-island'],
   'zombie-siege': ['short', 'long', 'left', 'right', 'no-target'],
@@ -175,6 +176,18 @@ export function trouble({ target, res, land, scene, stage = 0, wave = 0, names =
       sizeYd: target ? { w: yd(target.rx * 2 * scale), d: yd(target.rd * 2 * scale) } : null, stage, wave, heading },
     outcome: { hit: did, onTarget, result: res.kind, what: res.i >= 0 ? (names[res.i] || res.i) : null, heart: !!res.heart, direct: !!res.direct, cleared: res.n || 0,
       long: yd(m.long), right: yd(m.right), reason },
+  };
+}
+
+// ---------- Carnival Derby ----------
+// at: derby-logic's aimOf (the ring, the mouth or the lit pad); res: judge()'s result; gain: what the swing added to
+// the race; stage: the rocket's stage (0-2); streak: the clown's hits in a row before this swing; size: the player's
+// target scale; lead: spaces ahead of the best rival after the swing (negative when behind)
+export function derby({ scene, at, res, gain = 0, stage = 0, streak = 0, prog = 0, size = 1, rivals = 0, lead = 0 }) {
+  return {
+    ask: { scene, target: at.name, yd: r1(at.yd), stage, streak, size: Math.round(size * 100) / 100 },
+    outcome: { hit: !!res.hit, gain, best: !!res.best, face: !!res.face, long: yd(res.long || 0), right: yd(res.right || 0), high: yd(res.high || 0),
+      prog, rivals, lead, reason: res.hit ? null : res.why },
   };
 }
 

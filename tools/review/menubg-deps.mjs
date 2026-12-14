@@ -79,6 +79,8 @@ export function deps(name) {
     // Trouble Shooters: its first scene's data (src/minigames/trouble/<scene>.js), the shared ground and the shared drawing
     const tdata = (read(mod).match(/data: '\.\/(trouble\/[\w-]+\.js)'/) || [])[1];
     if (tdata) data.push('src/minigames/' + tdata, 'src/minigames/trouble/ground.js', 'src/minigames/scenes/trouble-scene.js');
+    // Carnival Derby: its first scene is built on the shared derby stage
+    if (/^derby-/.test(scene || '')) data.push('src/minigames/scenes/derby-stage.js', 'src/minigames/derby-logic.js');
     return { files: [mod, ...(scene ? ['src/minigames/scenes/' + scene] : []), ...data], view: 'wide' };
   }
   const shot = name === 'my-game' ? MYGAME_SHOT : (PRACTICE_SHOTS[name] || [])[0];

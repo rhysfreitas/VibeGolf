@@ -205,6 +205,19 @@ const RECIPES = {
       over: { pos: [-40, 30, 58], look: [10, -12, -120], fov: 48 },
     }),
   },
+  // Carnival Derby: the toy Derby mid-race, the horses strung out along the board, a ball coming down on the blue ring;
+  // the play view, since the board and the rings fill it
+  'carnival-derby': {
+    fire: pg => pg.evaluate(() => {
+      const { G, DL, launch, solveNow } = __cd, pr = [7, 9, 4]; G.race.racers.forEach((r, i) => { r.prog = pr[i] ?? 0; }); __world.show(G.race); G.rivals.forEach(v => { v.next = 99; });
+      launch(solveNow().ball, 'Ideal'); const T = G.S.targets[DL.SEATS[0]]; return { x: T.x, y: T.y, z: T.z };
+    }),
+    times: () => [3.0, 2.2],
+    poses: () => ({
+      game: { game: true },
+      bay: { pos: [-34, 7, 16], look: [22, -2, -150], fov: 44 },
+    }),
+  },
   // Wedge Ladder: the lob wedge coming down into a zone on the runway at sunrise
   'wedge-ladder': {
     times: [3.77, 3.45],

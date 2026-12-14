@@ -21,6 +21,7 @@ import * as GS from '../src/minigames/gallery/backwoods.js';
 import { toolBall } from '../src/minigames/aim.js';
 import * as TR from '../src/minigames/trouble-logic.js';
 import * as TG from '../src/minigames/trouble/greenkeeper.js';
+import * as DBY from '../src/minigames/derby-logic.js';
 import * as IH from '../src/minigames/island-logic.js';
 import { TARGETS, MIN_FAIR } from '../src/minigames/targets.js';
 import { createPlayLog, hazardOf } from '../src/course/play-log.js';
@@ -235,6 +236,14 @@ test('Wedge Ladder, Golf HORSE, Carnival Booth, Island Hopper, the zombie games:
     checkRecord('trouble-shooters', t); assert.equal(t.outcome.onTarget, true); assert.equal(t.outcome.result, 'clear'); assert.equal(t.outcome.what, 'The Oak');
     const res2 = TR.land(TG, st, g.x, g.d - 40), t2 = PD.trouble({ target: g, res: res2, land: { x: g.x, z: -(g.d - 40) }, scene: 'greenkeeper', stage: 0, wave: 1, names });
     checkRecord('trouble-shooters', t2); assert.equal(t2.outcome.hit, false); assert.equal(t2.outcome.reason, 'short');
+  }
+  { // Carnival Derby: a ball on the dot of the Derby's ring, and one over the clown's mouth
+    const S = DBY.createSetup('derby', {}), T = S.targets[1], pts = [{ t: 0, phase: 'flight', p: [0, 0, 0] }, { t: 2, phase: 'roll', p: [T.x, T.y, T.z] }];
+    const d = PD.derby({ scene: 'derby', at: DBY.aimOf(S, 1, 0), res: DBY.judge(S, 1, pts), gain: 3, prog: 3, rivals: 2, lead: 3 });
+    checkRecord('carnival-derby', d); assert.equal(d.outcome.hit, true); assert.equal(d.outcome.best, true); assert.equal(d.ask.yd, 140);
+    const C = DBY.createSetup('clown', {}), M = C.targets[1], over = [{ t: 0, phase: 'flight', p: [0, 0, 0] }, { t: 1, phase: 'flight', p: [M.x, M.y + M.h, M.z + 5] }, { t: 1.1, phase: 'flight', p: [M.x, M.y + M.h, M.z - 5] }];
+    const c = PD.derby({ scene: 'clown', at: DBY.aimOf(C, 1, 0), res: DBY.judge(C, 1, over), streak: 2 });
+    checkRecord('carnival-derby', c); assert.equal(c.outcome.hit, false); assert.equal(c.outcome.reason, 'high'); assert.equal(c.outcome.face, true);
   }
 
   const idf = IH.DIFFICULTIES[1], from = IH.startIsland(idf), opts = IH.makeOptions(from, 0, idf, () => 0.5), target = opts[0];
