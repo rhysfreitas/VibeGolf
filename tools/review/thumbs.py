@@ -17,7 +17,9 @@ GAP = 6
 # what each picture shows: courses chosen for contrast (golden sky, a glacier at night, the volcano at dusk, the ring,
 # the islands); the eight playable mini games (Golf Zombies first on the home card)
 GOLF = ['aerie', 'rimeholm', 'redmesa', 'emeraldbay', 'halcyon']
-GAMES = ['zombies', 'shape-it', 'zombie-siege', 'island-hopper', 'horse', 'carnival-booth', 'wedge-ladder', 'golf-bowling']
+# Since 15 December 2026 the mini games' tiles and the home card's Mini games picture are the toy-3D drawings from
+# tools/minigames/thumbs (install.py), not renders: this script leaves both alone.
+GAMES = ['zombies', 'shape-it', 'island-hopper', 'horse', 'shooting-gallery', 'trouble-shooters', 'cannon-duel', 'carnival-derby', 'wedge-ladder', 'golf-bowling']
 
 def cover(im, w, h, focus=(0.5, 0.5)):
   """scale and crop im to fill w x h, keeping the point focus (fractions) in view"""
@@ -87,9 +89,9 @@ def fan(names, n_show=5):
 
 LAYOUTS = {
   'golf': {'slices3': lambda: slices(GOLF[:3]), 'slices4': lambda: slices(GOLF[:4], 0.3), 'grid4': lambda: grid(GOLF[:4], 2, 2), 'fan3': lambda: fan(GOLF[:3], 3), 'grid6': lambda: grid(GOLF[:3] + ['halcyon', 'cloudrest', 'lostvalley'], 3, 2)},
-  'games': {'grid7': lambda: grid(GAMES, 4, 2, soon_tile), 'grid6': lambda: grid(GAMES[:6], 3, 2), 'fan5': lambda: fan(GAMES, 5), 'slices4': lambda: slices(['zombies', 'shape-it', 'carnival-booth', 'golf-bowling'], 0.3)},
+  'games': {'grid7': lambda: grid(GAMES, 4, 2, soon_tile), 'grid6': lambda: grid(GAMES[:6], 3, 2), 'fan5': lambda: fan(GAMES, 5), 'slices4': lambda: slices(['zombies', 'shape-it', 'cannon-duel', 'golf-bowling'], 0.3)},
 }
-PICK = {'golf': 'slices4', 'games': 'slices4'}
+PICK = {'golf': 'slices4'}
 
 # a gamma lift for a course whose tile reads too dark at menu size (its dusk is darker than the menu around it)
 LIFT = {'emberfell': 0.8}
@@ -98,7 +100,9 @@ if __name__ == '__main__':
   OUT = os.path.join(REPO, 'tools/review/out')
   for f in sorted(os.listdir(OUT)):
     if f.startswith('thumb_') and f.count('_') == 1 and f.endswith('.png'):
-      c = f[6:-4]; im = Image.open(os.path.join(OUT, f)).convert('RGB').resize((640, 360), Image.LANCZOS)
+      c = f[6:-4]
+      if c in GAMES or c in ('zombie-siege', 'carnival-booth'): continue  # game tiles are drawn, not rendered
+      im = Image.open(os.path.join(OUT, f)).convert('RGB').resize((640, 360), Image.LANCZOS)
       if c in LIFT: im = im.point([round(255 * (i / 255) ** LIFT[c]) for i in range(256)] * 3)
       im.save(A(c), quality=84, optimize=True)
       print('course', c)

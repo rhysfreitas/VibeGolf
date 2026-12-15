@@ -6,6 +6,8 @@ Eight mini games, all gamified at the **same level**. That level is a fun sweet 
 
 ---
 
+**On the menu (15 December 2026): ten games.** Golf Zombies, Shape It, Island Hopper, Golf HORSE, Shooting Gallery, Trouble Shooters, Cannon Duel, Photo Finish, Wedge Ladder and Golf Bowling. Rhys retired Zombie Siege (Golf Zombies replaced it) and Carnival Booth (the Shooting Gallery replaced it) and took the Glass Tower tile off; their pages and code are still in the repo until he says to delete them, and their sections below are kept as the record. Each tile is a toy-3D drawing of the game's essence with its name as a logo and only the best score under it (`tools/minigames/thumbs/`).
+
 ## Scenes: every game has its own world
 
 The scoring, feedback, players and end screen are shared, but each game has its **own scene** that fits it. All scenes keep the same camera ("standing over the ball", bottom centre) and HUD layout, and each scene sits on the shared base stage (`src/world/stage.js`: renderer, sky, sun, fog). Each scene has an art brief in `tools/minigames/` (palette, materials, light, references); the first art pass (November 2026) followed them.
@@ -81,7 +83,7 @@ Fly the ball through a set of rings tracing a shot shape.
 - **Map:** the flight-plan screen: top and side views showing the rings and your tracer.
 - **Challenges, e.g.:** thread a full shape · 2 perfects · reach ×4.
 
-## 2. Zombie Siege
+## 2. Zombie Siege (retired from the menu, 15 December 2026)
 Zombies walk toward your fence. Your ball explodes where it lands. The field funnels in toward the fence (full width out deep, narrowing to stay within 32° of straight ahead), and each zombie keeps its lane, so none ends up at an angle you can't hit.
 
 - **Difficulty = blast radius only:** Easy 20 yd · Normal 12 · Hard 7 · Nightmare 4. All zombies walk at a steady pace.
@@ -100,7 +102,7 @@ Zombies walk toward your fence. Your ball explodes where it lands. The field fun
 - **Power-ups:** supply crates only (repair, freeze for one shot, airstrike on one lane), grabbed by landing near one.
 - **Challenges, e.g.:** a MASSACRE · reach wave 5 · pop a bloater chain.
 
-## 3. Carnival Booth
+## 3. Carnival Booth (retired from the menu, 15 December 2026)
 An old-time shooting gallery downrange. *(Built: 4 cans, 2 boards in the gaps, 5 ducks gliding on a loop, the bell. Tickets are the score: small plush at 300, medium at 800, giant at 1,600. Knocking down every can scores a +200 row bonus.)*
 
 - **Rows:** tin cans at ~75 yd, bullseye boards at ~120, a row of ducks on a rail at ~150, and the prize bell at ~210.
@@ -211,7 +213,7 @@ Climb a ladder of carry distances with your wedges.
 - **Round:** 15 shots each. The score is your highest rung plus perfects, and the streak builds on consecutive climbs.
 - **Challenges, e.g.:** reach the top · 3 perfects · no drops.
 
-## 8. Glass Tower
+## 8. Glass Tower (not built; to become the Angry Birds-style game)
 Smash the windows of a glass skyscraper.
 
 - **The tower** stands about 160 yd out. Windows are lit, and higher floors are worth more. The ball has to still be in the air at the tower to hit a window, so club choice and height matter.

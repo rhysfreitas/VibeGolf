@@ -14,7 +14,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@400;500;600;700;800&family=Hanken+Grotesk:wght@400;500;600&family=Cormorant+SC:wght@600;700&display=swap">
 <style>
-/* Mini games menu: a grid of game tiles over the title backdrop. Playable games link; the rest show "Coming soon". */
+/* Mini games menu: a grid of game tiles over the title backdrop. A tile is its picture, which carries the game's name as a logo
+   (Rhys, 15 December 2026: no text labels on the tiles, only the best score), so each link names its game in aria-label. */
 :root {
   color-scheme: dark;
   --ink: #101c22; --glass: rgba(14, 26, 32, 0.74); --glass-hi: rgba(26, 42, 50, 0.9);
@@ -38,15 +39,7 @@ h1 { margin: 0; font-family: var(--f-title); font-weight: 700; font-size: clamp(
 .tile { display: flex; flex-direction: column; overflow: hidden; text-decoration: none; color: inherit; transition: transform .15s ease, border-color .15s ease, background .15s ease; }
 a.tile:hover { transform: translateY(-2px); border-color: rgba(245,197,66,0.55); background: var(--glass-hi); }
 .thumb { aspect-ratio: 16 / 9; max-width: 100%; background: center / cover no-repeat; position: relative; }
-.thumb.soon { background: linear-gradient(135deg, var(--a, #33424a), var(--b, #1b262c)); display: grid; place-items: center; }
-.thumb.soon span { font-family: var(--f-data); font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(255,255,255,0.7); border: 1px solid rgba(255,255,255,0.25); border-radius: 999px; padding: 3px 10px; }
-.body { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 3px; }
-.body h2 { margin: 0; font-family: var(--f-data); font-weight: 700; font-size: 17px; letter-spacing: 0.06em; text-transform: uppercase; }
-.body p { margin: 0; font-size: 12.5px; line-height: 1.35; color: #d3dde0; }
-.body .meta { font-family: var(--f-data); font-size: 11.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--flag); margin-top: 2px; }
-.tile.soon .meta { color: var(--mist); }
-.best { font-family: var(--f-data); font-size: 12px; color: var(--mist); }
-@media (max-width: 900px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .body p { display: none; } }
+.best { display: block; min-height: 26px; padding: 5px 10px 6px; font-family: var(--f-data); font-size: 12.5px; letter-spacing: 0.04em; color: var(--mist); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 560px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -55,56 +48,46 @@ a.tile:hover { transform: translateY(-2px); border-color: rgba(245,197,66,0.55);
 <main>
   <header><h1>Mini games</h1><a class="back glass" href="./">‹ Menu</a></header>
   <div class="grid">
-    <a class="tile glass" href="zombies.html">
-      <span class="thumb" style="background-image:url(assets/thumb-zombies.jpg)" role="img" aria-label="Zombies thrown up by a blast on a lit carnival midway at night, game booths either side and rides beyond"></span>
-      <span class="body"><h2>Golf Zombies</h2><p>Hold the old fairground's arcade through the night, window by window.</p><span class="meta">Play</span><span class="best" data-best="zombies"></span></span>
+    <a class="tile glass" href="zombies.html" aria-label="Golf Zombies">
+      <span class="thumb" style="background-image:url(assets/thumb-zombies.jpg)"></span>
+      <span class="best" data-best="zombies"></span>
     </a>
-    <a class="tile glass" href="shape-it.html">
-      <span class="thumb" style="background-image:url(assets/thumb-shape-it.jpg)" role="img" aria-label="A ball curving through glowing flight gates out of a spaceship hangar toward a ringed planet"></span>
-      <span class="body"><h2>Shape It</h2><p>Fly through rings that trace a shot shape.</p><span class="meta">Play</span><span class="best" data-best="shape-it"></span></span>
+    <a class="tile glass" href="shape-it.html" aria-label="Shape It">
+      <span class="thumb" style="background-image:url(assets/thumb-shape-it.jpg)"></span>
+      <span class="best" data-best="shape-it"></span>
     </a>
-    <a class="tile glass" href="zombie-siege.html">
-      <span class="thumb" style="background-image:url(assets/thumb-zombie-siege.jpg)" role="img" aria-label="A pack of zombies thrown into the air by an explosion on a moonlit farm, two more still shambling forward"></span>
-      <span class="body"><h2>Zombie Siege</h2><p>Bomb the horde before it reaches your fence.</p><span class="meta">Play</span><span class="best" data-best="zombie-siege"></span></span>
+    <a class="tile glass" href="island-hopper.html" aria-label="Island Hopper">
+      <span class="thumb" style="background-image:url(assets/thumb-island-hopper.jpg)"></span>
+      <span class="best" data-best="island-hopper"></span>
     </a>
-    <a class="tile glass" href="island-hopper.html">
-      <span class="thumb" style="background-image:url(assets/thumb-island-hopper.jpg)" role="img" aria-label="A ball arcing onto a glowing landing pad among floating islands above the clouds"></span>
-      <span class="body"><h2>Island Hopper</h2><p>Land island to island above the clouds.</p><span class="meta">Play</span><span class="best" data-best="island-hopper"></span></span>
+    <a class="tile glass" href="horse.html" aria-label="Golf HORSE">
+      <span class="thumb" style="background-image:url(assets/thumb-horse.jpg)"></span>
+      <span class="best" data-best="horse"></span>
     </a>
-    <a class="tile glass" href="horse.html">
-      <span class="thumb" style="background-image:url(assets/thumb-horse.jpg)" role="img" aria-label="A ball dropping into glowing target rings in a cul-de-sac at sunset, seen from above"></span>
-      <span class="body"><h2>Golf HORSE</h2><p>Call your shot. Make your friends copy it.</p><span class="meta">Play</span><span class="best" data-best="horse"></span></span>
+    <a class="tile glass" href="shooting-gallery.html" aria-label="Shooting Gallery">
+      <span class="thumb" style="background-image:url(assets/thumb-shooting-gallery.jpg)"></span>
+      <span class="best" data-best="shooting-gallery"></span>
     </a>
-    <a class="tile glass" href="shooting-gallery.html">
-      <span class="thumb" style="background-image:url(assets/thumb-shooting-gallery.jpg)" role="img" aria-label="A ball flying into a lit target on a stacked-stone bluff in a backwoods shooting gallery, seen from the booth"></span>
-      <span class="body"><h2>Shooting Gallery</h2><p>A backwoods camp full of targets. Race your friends for them.</p><span class="meta">New</span><span class="best" data-best="shooting-gallery"></span></span>
+    <a class="tile glass" href="trouble-shooters.html" aria-label="Trouble Shooters">
+      <span class="thumb" style="background-image:url(assets/thumb-trouble-shooters.jpg)"></span>
+      <span class="best" data-best="trouble-shooters"></span>
     </a>
-    <a class="tile glass" href="trouble-shooters.html">
-      <span class="thumb" style="background-image:url(assets/thumb-trouble-shooters.jpg)" role="img" aria-label="A golf course in a green valley seen through a barn doorway, gophers popping up on its greens"></span>
-      <span class="body"><h2>Trouble Shooters</h2><p>Gophers on the greens, fire round the town. Land it before trouble spreads.</p><span class="meta">New</span><span class="best" data-best="trouble-shooters"></span></span>
+    <a class="tile glass" href="cannon-duel.html" aria-label="Cannon Duel">
+      <span class="thumb" style="background-image:url(assets/thumb-cannon-duel.jpg)"></span>
+      <span class="best" data-best="cannon-duel"></span>
     </a>
-    <a class="tile glass" href="cannon-duel.html">
-      <span class="thumb" style="background-image:url(assets/thumb-cannon-duel.jpg)" role="img" aria-label="Two stone forts across a valley, a cannonball in the air between them and one tower already down"></span>
-      <span class="body"><h2>Cannon Duel</h2><p>Knock down their fort before they knock down yours: hill forts, pirate ships or space battleships.</p><span class="meta">New</span><span class="best" data-best="cannon-duel"></span></span>
+    <a class="tile glass" href="carnival-derby.html" aria-label="Photo Finish">
+      <span class="thumb" style="background-image:url(assets/thumb-carnival-derby.jpg)"></span>
+      <span class="best" data-best="carnival-derby"></span>
     </a>
-    <a class="tile glass" href="carnival-derby.html">
-      <span class="thumb" style="background-image:url(assets/thumb-carnival-derby.jpg)" role="img" aria-label="A giant tin derby game, four horses racing along its board above four ringed targets"></span>
-      <span class="body"><h2>Photo Finish</h2><p>A race to 12 against the computer: a toy derby, a clown booth, a rocket to fuel.</p><span class="meta">New</span><span class="best" data-best="carnival-derby"></span></span>
+    <a class="tile glass" href="wedge-ladder.html" aria-label="Wedge Ladder">
+      <span class="thumb" style="background-image:url(assets/thumb-wedge-ladder.jpg)"></span>
+      <span class="best" data-best="wedge-ladder"></span>
     </a>
-    <a class="tile glass" href="carnival-booth.html">
-      <span class="thumb" style="background-image:url(assets/thumb-carnival-booth.jpg)" role="img" aria-label="A giant tin can knocked tumbling off the shelf in a carnival shooting gallery"></span>
-      <span class="body"><h2>Carnival Booth</h2><p>Cans, boards, ducks and the prize bell.</p><span class="meta">Play</span><span class="best" data-best="carnival-booth"></span></span>
+    <a class="tile glass" href="golf-bowling.html" aria-label="Golf Bowling">
+      <span class="thumb" style="background-image:url(assets/thumb-golf-bowling.jpg)"></span>
+      <span class="best" data-best="golf-bowling"></span>
     </a>
-    <a class="tile glass" href="wedge-ladder.html">
-      <span class="thumb" style="background-image:url(assets/thumb-wedge-ladder.jpg)" role="img" aria-label="A wedge shot arcing down onto lit landing zones on a runway at sunrise, hot-air balloons beyond"></span>
-      <span class="body"><h2>Wedge Ladder</h2><p>Climb the carry ladder with your wedges.</p><span class="meta">Play</span><span class="best" data-best="wedge-ladder"></span></span>
-    </a>
-    <a class="tile glass" href="golf-bowling.html">
-      <span class="thumb" style="background-image:url(assets/thumb-golf-bowling.jpg)" role="img" aria-label="Giant toy bowling pins scattering at the end of a runner rug in a sunny kid's bedroom"></span>
-      <span class="body"><h2>Golf Bowling</h2><p>Ten frames down the rug of a giant toy room.</p><span class="meta">Play</span><span class="best" data-best="golf-bowling"></span></span>
-    </a>
-    <div class="tile glass soon" style="--a:#2f3c5a;--b:#10141f"><span class="thumb soon"><span>Coming soon</span></span>
-      <span class="body"><h2>Glass Tower</h2><p>Smash the lit windows of a skyscraper.</p><span class="meta">Next up</span></span></div>
   </div>
 </main>
 <script>
