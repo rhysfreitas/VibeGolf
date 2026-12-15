@@ -23,4 +23,6 @@ Rhys on round 2, with a casual mini-golf game's icon as reference (glossy toy 3D
 - `toy/scene.html` builds a small toy diorama per game in three.js (the repo's r147; glossy clearcoat materials, an environment made in the page, soft shadows, a dimpled ball, tapering swooshes, a toy blast, grass, clouds, low-poly trees, daisies): `?s=cannon|zombies|shape`.
 - `sh toy/render.sh [names]` renders them to `toy/out/` with headless Chrome on software WebGL (a few seconds each).
 
-Three of twelve drawn, as a look test. The vector rounds (`art.py`, `art2.py`) are superseded.
+- `toy/post.py` finishes each render (run by `render.sh`): a blur away from the subject from the depth pass (`?depth=1`), a little bloom and colour, and the game's name as a chunky logo (Lilita One, OFL; from npm's `@fontsource/lilita-one`, converted to TTF into `~/.fonts`, so the tool needs it installed). → `toy/out/<name>-final.jpg`.
+
+Rhys on the look test: right style, polish first; framed closer like his reference; the name as a chunky 3D logo in the picture, **and the names under the tiles on `games.html` go** (the picture carries the name). Three of twelve drawn. The vector rounds (`art.py`, `art2.py`) are superseded.

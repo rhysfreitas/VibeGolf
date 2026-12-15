@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Finishes a toy render: a soft blur away from the subject (from the depth pass), a little bloom and colour,
+and the game's name as a chunky logo. python3 post.py cannon zombies shape -> out/<name>-final.jpg"""
+import subprocess, sys, os
+import numpy as np, cv2
+D = os.path.dirname(os.path.abspath(__file__))
+# name: (focus near, focus far) as depth/60 kept sharp; logo lines [(text, size, face top, face bottom, edge)], centre x, top y, tilt
+G = {
+    'cannon': dict(focus=(.10, .28), logo=[('CANNON', 150, '#fffbe6', '#ffd23f', '#7a3a08'), ('DUEL', 132, '#ff9a5a', '#e8343f', '#5a0f14')], at=(350, 20), rot=-5),
+    'zombies': dict(focus=(.10, .27), logo=[('GOLF', 120, '#fffbe6', '#ffd23f', '#5a2a08'), ('ZOMBIES', 158, '#d8ff7a', '#5fc23a', '#1f4a14')], at=(640, 14), rot=-3),
+    'shape': dict(focus=(.06, .42), logo=[('SHAPE IT', 168, '#fffbe6', '#ffc21f', '#7a3a08')], at=(640, 16), rot=-3),
+}
+
+
+def logo(lines, cx, top, rot, W=1280, H=720):
+    y, body = top, ''
+    for text, size, c0, c1, edge in lines:
+        y += size * .86
+        gid = f'g{abs(hash(text)) % 9999}'
+        body += f'<linearGradient id="{gid}" x1="0" y1="0" x2="0" y2="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(0 {y - size * .8:.0f}) scale(1 {size * .85:.0f})"><stop offset="0" stop-color="{c0}"/><stop offset="1" stop-color="{c1}"/></linearGradient>'
+        t = f'x="{cx}" y="{y:.0f}" font-family="Lilita One" font-size="{size}" text-anchor="middle" letter-spacing="{size * .02:.1f}"'
+        sw = size * .17
+        body += f'<text {t} fill="#000" stroke="#000" stroke-width="{sw}" stroke-linejoin="round" opacity=".3" transform="translate(0 {size * .16:.0f})" filter="url(#b)">{text}</text>'
+        for k in range(int(size * .1), 0, -1):
+            body += f'<text {t} fill="{edge}" stroke="{edge}" stroke-width="{sw}" stroke-linejoin="round" transform="translate(0 {k})">{text}</text>'
+        body += f'<text {t} fill="{edge}" stroke="{edge}" stroke-width="{sw}" stroke-linejoin="round">{text}</text>'
+        body += f'<text {t} fill="#fff" stroke="#fff" stroke-width="{sw * .42}" stroke-linejoin="round">{text}</text>'
+        body += f'<text {t} fill="url(#{gid})">{text}</text>'
+        body += f'<text {t} fill="#fff" opacity=".55" clip-path="url(#h{gid})">{text}</text><clipPath id="h{gid}"><rect x="0" y="{y - size * .8:.0f}" width="{W}" height="{size * .3:.0f}"/></clipPath>'
+        y += size * .06
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}"><defs><filter id="b" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="7"/></filter></defs>'
+           f'<g transform="rotate({rot} {cx} {top + 100})">{body}</g></svg>')
+    open('/tmp/logo.svg', 'w').write(svg)
+    subprocess.run(['rsvg-convert', '/tmp/logo.svg', '-o', '/tmp/logo.png'], check=True)
+    return cv2.imread('/tmp/logo.png', cv2.IMREAD_UNCHANGED)
+
+
+for name in sys.argv[1:] or list(G):
+    g = G[name]
+    img = cv2.imread(f'{D}/out/{name}.png').astype(np.float32) / 255
+    dep = cv2.imread(f'{D}/out/{name}-depth.png', cv2.IMREAD_GRAYSCALE).astype(np.float32) / 255
+    n, f = g['focus']
+    a = np.clip(np.maximum((n - dep) / .05, (dep - f) / .3), 0, 1)
+    a = cv2.GaussianBlur(a, (0, 0), 5)[..., None]
+    b1, b2 = cv2.GaussianBlur(img, (0, 0), 5), cv2.GaussianBlur(img, (0, 0), 12)
+    out = img * (1 - np.clip(a * 2, 0, 1)) + b1 * np.clip(a * 2, 0, 1)
+    out = out * (1 - np.clip(a * 2 - 1, 0, 1)) + b2 * np.clip(a * 2 - 1, 0, 1)
+    lum = out.min(axis=2, keepdims=True)  # only near-white glows (a blue sky must not)
+    glow = cv2.GaussianBlur(out * np.clip((lum - .7) / .3, 0, 1), (0, 0), 12)
+    out = 1 - (1 - out) * (1 - glow * .3)
+    grey = out.mean(axis=2, keepdims=True)
+    out = np.clip((grey + (out - grey) * 1.16 - .5) * 1.05 + .5, 0, 1)
+    if '--nologo' not in sys.argv:
+        L = logo(g['logo'], g['at'][0], g['at'][1], g['rot']).astype(np.float32) / 255
+        out = out * (1 - L[..., 3:]) + L[..., :3] * L[..., 3:]
+    cv2.imwrite(f'{D}/out/{name}-final.jpg', (out * 255).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 92])
+    print(name)
