@@ -1,27 +1,49 @@
 // Shape It — fly the ball through three glowing rings that trace a shot shape.
 // Rules live in shape-it-logic.js; HUD, turns and scoring feedback come from the shared kit.
-// The scene is the Launch Bay (a spaceship's hangar, door open on space): the rings are flight
-// gates and the map is the bay's flight-plan screen, a monitor hanging top right.
+// Three scenes, look only (Rhys, 14-15 December 2026: the same game everywhere, so bests compare): the Launch Bay (a
+// spaceship's hangar, door open on space: the rings are flight gates and the map is the bay's flight-plan screen, a
+// monitor hanging top right), Cloud Fiesta (balloons above a canyon of cloud; the blimp is the map) and The Fountains
+// (a resort lake at blue hour; gates and hoops of water, a lit show board for the map). A scene may dress the gates
+// and rings itself (world.dress), set the map's body and words (world.mapBody, world.mapWords) and play its own payoff
+// on a full shape (world.payoff); with none of those it's the Launch Bay's look below.
 
 import { simulate } from '../physics.js';
 import { createKit } from './kit.js';
 import { makeToolShot, TRAJ_MUL } from './aim.js';
-import { createLaunchBay, createFlightPlanMonitor, BAY } from './scenes/launch-bay.js';
+import { createFlightPlanMonitor } from './scenes/launch-bay.js';
 import { createShotView } from '../world/shot-view.js';
 import { shotShape } from '../range/shot-detail.js';
 import { CLUBS, SHAPES, DIFFICULTIES, CHALLENGES, YD, clubIndex, pickShape, shapeBall, buildRings, testRings, scoreShot, TUNE_V } from './shape-it-logic.js';
 import * as PD from './play-data.js';
 
+// the scenes: the kit's start screen shows the choice; changing it reloads the page into that scene (?scene=<id>)
+const SCENES = [
+  { id: 'bay', label: 'Launch Bay', draw: './scenes/launch-bay.js', make: 'createLaunchBay', tracer: '#fff3c4',
+    blurb: 'Fly your ball through three glowing rings that trace a shot shape: straight, draw, fade, hook, slice, high or low.' },
+  { id: 'fiesta', label: 'Cloud Fiesta', draw: './scenes/cloud-fiesta.js', make: 'createCloudFiesta', tracer: '#fff6dc',
+    blurb: 'A balloon fiesta above the clouds. Fly your ball between the balloons\' streamers and through their hoops in a shot shape: straight, draw, fade, hook, slice, high or low.' },
+  { id: 'fountains', label: 'The Fountains', draw: './scenes/fountains.js', make: 'createFountains', tracer: '#fff3c4',
+    blurb: 'The lake show at blue hour. Fly your ball between the jets and through hoops of water in a shot shape: straight, draw, fade, hook, slice, high or low.' },
+];
+const SCENE_KEY = 'vibegolf.mg.shape-it.opt.scene';
+const storedScene = (() => { try { return JSON.parse(localStorage.getItem(SCENE_KEY)); } catch (e) { return null; } })();
+const sceneDef = SCENES.find(q => q.id === new URLSearchParams(location.search).get('scene')) || SCENES.find(q => q.id === storedScene) || SCENES[0];
+try { localStorage.setItem(SCENE_KEY, JSON.stringify(sceneDef.id)); } catch (e) { /* private mode */ }
+
 const stage = document.getElementById('stage');
-const world = createLaunchBay(stage);
+const world = (await import(sceneDef.draw))[sceneDef.make](stage);
 const { renderer, scene, camera, groundAt, surfaceAt } = world;
-const sv = createShotView({ ...world, groundAt: world.safeGround }, { tracerColor: '#fff3c4' });
-const VOID_Y = -60; // off the flight deck the ball drops away into space
+const sv = createShotView({ ...world, groundAt: world.safeGround }, { tracerColor: sceneDef.tracer });
+const VOID_Y = world.voidY ?? -60; // off the flight deck the ball drops away into space (the Fountains: into the lake)
 const flySim = b => simulate(b, { groundAt, surfaceAt, voidY: VOID_Y });
+// the flight-plan screen's words: the Launch Bay's unless the scene has its own
+const WORDS = { head: 'FLIGHT PLAN', short: 'PLAN', ready: 'CLEARED FOR LAUNCH', flight: 'IN FLIGHT', gate: 'GATE', clear: 'CLEAR', missed: 'MISSED',
+  perfectAll: 'PERFECT FLIGHT PLAN', all: 'ON PLAN · ALL GATES', some: 'OF 3 GATES', off: 'OFF PLAN', standby: 'STANDBY', ...(world.mapWords || {}) };
 
 const kit = createKit({
   id: 'shape-it', title: 'Shape It', accent: '#36e2ff', tune: TUNE_V, logic: new URL('./shape-it-logic.js', import.meta.url),
-  blurb: 'Fly your ball through three glowing rings that trace a shot shape: straight, draw, fade, hook, slice, high or low.',
+  blurb: sceneDef.blurb,
+  options: [{ id: 'scene', label: 'Scene', def: sceneDef.id, choices: SCENES.map(q => ({ id: q.id, label: q.label })) }],
   rules: [
     'Beginner and Amateur fly through tall <b>gates</b>: only left and right count, so start it on line and curve it through. Pro and Tour fly through <b>rings</b>, where height counts too.',
     'Each gate is <b>100</b>. Through the bright centre is <b>PERFECT</b>, worth double.',
@@ -31,6 +53,8 @@ const kit = createKit({
   ],
   shotsPerPlayer: 10, difficulties: DIFFICULTIES, challenges: CHALLENGES, clubs: CLUBS, idealShot: true,
 });
+
+if (world.useSfx) world.useSfx(kit.sfx); // a scene's own sounds (burners, the prop, the jets) go through the kit's
 
 /* ===================== rings ===================== */
 const ringMat = (color, base = 1) => new THREE.ShaderMaterial({
@@ -61,7 +85,11 @@ const CYAN = 0x36e2ff, GOLD = 0xffc23d, RED = 0xff5a4a;
 let rings = [], ringObjs = [], guide = null;
 const Z = new THREE.Vector3(0, 0, 1);
 function clearRings() {
-  for (const o of ringObjs) { scene.remove(o.group); o.group.traverse(m => { if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); }); }
+  for (const o of ringObjs) {
+    scene.remove(o.group);
+    if (o.custom) { if (o.dispose) o.dispose(); continue; } // a scene's dressing shares its geometry and materials: it tidies itself
+    o.group.traverse(m => { if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); });
+  }
   ringObjs = []; if (guide) guide.visible = false;
 }
 // Beginner and Amateur: a tall gate (two light posts and a faint curtain; only left and right count)
@@ -118,6 +146,8 @@ function makeGate(rg, i) {
 function makeRings(list) {
   clearRings();
   list.forEach((rg, i) => {
+    // a scene that dresses its own gates and rings: { group, hit(perfect, at), miss(), tick(dt, t, o), dispose(), burst }
+    if (world.dress) { const d = world.dress(rg, i); scene.add(d.group); ringObjs.push({ ...d, custom: true, ring: rg, gate: rg.kind === 'gate', phase: i * 1.7, flash: 0, pop: 0, state: 'live' }); return; }
     if (rg.kind === 'gate') { ringObjs.push(makeGate(rg, i)); return; }
     const group = new THREE.Group();
     const tube = Math.max(0.14, rg.r * 0.05);
@@ -139,15 +169,17 @@ function makeRings(list) {
 }
 function ringHit(o, perfect, at = null) {
   o.state = 'hit'; o.flash = 1; o.pop = 1;
+  if (o.custom) { o.hit(perfect, at); if (o.burst !== false) burst(o, perfect, at); return; }
   o.outer.material.uniforms.uFlashColor.value.set(perfect ? 0xfff2b0 : 0xffffff);
   o.outer.material.uniforms.uColor.value.set(GOLD);
   o.disc.material.uniforms.uColor.value.set(GOLD);
   if (o.strip) o.strip.material.uniforms.uColor.value.set(GOLD);
   burst(o, perfect, at);
 }
-function ringMiss(o) { o.state = 'miss'; o.flash = 0.8; o.outer.material.uniforms.uFlashColor.value.set(RED); }
+function ringMiss(o) { o.state = 'miss'; o.flash = 0.8; if (o.custom) { o.miss(); return; } o.outer.material.uniforms.uFlashColor.value.set(RED); }
 function animateRings(dt, t) {
   for (const o of ringObjs) {
+    if (o.custom) { o.flash = Math.max(0, o.flash - dt * 1.8); o.pop = Math.max(0, o.pop - dt * 2.4); o.tick(dt, t, o); continue; }
     o.flash = Math.max(0, o.flash - dt * 1.8); o.pop = Math.max(0, o.pop - dt * 2.4);
     const pulse = 1 + 0.025 * Math.sin(t * 2.2 + o.phase);
     const sc = pulse * (1 + 0.28 * Math.sin(o.pop * Math.PI));
@@ -171,7 +203,8 @@ function burst(o, perfect, at = null) {
   const C = o.gate && at ? at : rg.c, R0 = o.gate ? rg.r * 0.45 : rg.r; // a gate bursts where the ball went through
   const pos = new Float32Array(N * 3), col = new Float32Array(N * 3), vel = [];
   const n = new THREE.Vector3(...rg.n), u = new THREE.Vector3().crossVectors(n, Math.abs(n.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0)).normalize(), w = new THREE.Vector3().crossVectors(n, u);
-  const c1 = new THREE.Color(perfect ? GOLD : CYAN), c2 = new THREE.Color(perfect ? 0xffffff : GOLD), tc = new THREE.Color();
+  const bc = o.burst || {}; // a scene's dressing may colour its burst (confetti, spray)
+  const c1 = new THREE.Color(perfect ? GOLD : bc.c1 ?? CYAN), c2 = new THREE.Color(perfect ? 0xffffff : bc.c2 ?? GOLD), tc = new THREE.Color();
   for (let i = 0; i < N; i++) {
     const a = Math.random() * Math.PI * 2, onRing = i < N * 0.7;
     const rr = onRing ? R0 : rg.perfect * Math.random();
@@ -199,7 +232,8 @@ function animateBursts(dt) {
 }
 
 /* ===================== the flight plan (top + side) on the bay's monitor ===================== */
-const fp = createFlightPlanMonitor(world);
+const fp = createFlightPlanMonitor(world, { body: world.mapBody });
+const MT = { bg: '#03101b', grid: 'rgba(54,226,255,0.06)', band: 'rgba(54,226,255,0.14)', head: '#7fe9ff', accent: '#ffd257', line: '54,226,255', ...(world.mapTheme || {}) };
 let mapGeo = null, fpDirty = true;
 // where the screen sits: under the top-right tools, the size the corner map is in other games
 // the monitor stands in the map's slot, the same box as every mode's map (.vg-map in shared.css), read off a hidden probe
@@ -224,23 +258,23 @@ function drawMap(shot) {
   const g = fp.canvas.getContext('2d'), dpr = fp.canvas.width / W;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   // the screen: deep blue glass with a faint grid and scan lines
-  g.fillStyle = '#03101b'; g.fillRect(0, 0, W, H);
-  g.strokeStyle = 'rgba(54,226,255,0.06)'; g.lineWidth = 1;
+  g.fillStyle = MT.bg; g.fillRect(0, 0, W, H);
+  g.strokeStyle = MT.grid; g.lineWidth = 1;
   for (let x = 0; x < W; x += 12) { g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, H); g.stroke(); }
   for (let y = 0; y < H; y += 12) { g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(W, y + 0.5); g.stroke(); }
   const hh = 15, fh = 14, y0 = hh, y1 = H - fh;
-  g.fillStyle = 'rgba(54,226,255,0.14)'; g.fillRect(0, 0, W, hh);
+  g.fillStyle = MT.band; g.fillRect(0, 0, W, hh);
   // the monitor is the size of every mode's map now, so the header and footer shrink (or shorten) to fit its width
   const shapeTxt = cur.shape ? SHAPES[cur.shape].name.toUpperCase() : '';
-  let fs = 9, head = 'FLIGHT PLAN';
+  let fs = 9, head = WORDS.head;
   const fits = () => { g.font = `700 ${fs}px ${FONT}`; return g.measureText(head).width + g.measureText(shapeTxt).width + 14 <= W; };
   while (!fits() && fs > 7) fs -= 0.5;
-  if (!fits()) { head = 'PLAN'; fs = 8; fits(); }
-  g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#7fe9ff';
+  if (!fits()) { head = WORDS.short; fs = 8; fits(); }
+  g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = MT.head;
   g.fillText(head, 5, hh / 2 + 0.5);
-  g.textAlign = 'right'; g.fillStyle = '#ffd257'; g.fillText(shapeTxt, W - 5, hh / 2 + 0.5);
-  const st = cur.status || { text: 'STANDBY', color: '#7fe9ff' };
-  g.fillStyle = 'rgba(54,226,255,0.08)'; g.fillRect(0, y1, W, fh);
+  g.textAlign = 'right'; g.fillStyle = MT.accent; g.fillText(shapeTxt, W - 5, hh / 2 + 0.5);
+  const st = cur.status || { text: WORDS.standby, color: MT.head };
+  g.fillStyle = `rgba(${MT.line},0.08)`; g.fillRect(0, y1, W, fh);
   g.textAlign = 'center'; g.fillStyle = st.color; let ff = 8.5; g.font = `700 ${ff}px ${FONT}`; while (g.measureText(st.text).width > W - 6 && ff > 6) { ff -= 0.5; g.font = `700 ${ff}px ${FONT}`; } g.fillText(st.text, W / 2, y1 + fh / 2 + 0.5);
   mapGeo = null;
   if (rings.length) {
@@ -252,16 +286,16 @@ function drawMap(shot) {
     const tX = x => W / 2 + x / latMax * (W / 2 - pad), tY = d => topH - pad - d / maxD * (topH - y0 - pad * 2);
     mapGeo = { W, y0, topH, pad, latMax, maxD };
     const sX = d => pad + d / maxD * (W - pad * 2), sY = h => y1 - pad - h / hMax * (y1 - sideY0 - pad * 2);
-    g.strokeStyle = 'rgba(54,226,255,0.22)'; g.setLineDash([3, 4]);
+    g.strokeStyle = `rgba(${MT.line},0.22)`; g.setLineDash([3, 4]);
     g.beginPath(); g.moveTo(tX(0), tY(0)); g.lineTo(tX(0), tY(maxD)); g.stroke();
     g.beginPath(); g.moveTo(sX(0), sY(0)); g.lineTo(sX(maxD), sY(0)); g.stroke(); g.setLineDash([]);
-    g.strokeStyle = 'rgba(54,226,255,0.25)'; g.beginPath(); g.moveTo(0, sideY0 - 2); g.lineTo(W, sideY0 - 2); g.stroke();
+    g.strokeStyle = `rgba(${MT.line},0.25)`; g.beginPath(); g.moveTo(0, sideY0 - 2); g.lineTo(W, sideY0 - 2); g.stroke();
     const path = (pts, fx, fy, style, w, dash) => { g.beginPath(); pts.forEach((q, i) => { const x = fx(q), y = fy(q); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.strokeStyle = style; g.lineWidth = w; g.setLineDash(dash || []); g.stroke(); g.setLineDash([]); };
     const refF = ref.filter((q, i) => i % 4 === 0 && q.phase === 'flight');
-    path(refF, q => tX(q.p[0]), q => tY(flight(q.p)), 'rgba(54,226,255,0.55)', 1, [2, 3]);
-    path(refF, q => sX(flight(q.p)), q => sY(q.p[1]), 'rgba(54,226,255,0.55)', 1, [2, 3]);
+    path(refF, q => tX(q.p[0]), q => tY(flight(q.p)), `rgba(${MT.line},0.55)`, 1, [2, 3]);
+    path(refF, q => sX(flight(q.p)), q => sY(q.p[1]), `rgba(${MT.line},0.55)`, 1, [2, 3]);
     rings.forEach((r, i) => {
-      const o = ringObjs[i], c = o && o.state === 'hit' ? '#ffc23d' : o && o.state === 'miss' ? 'rgba(255,90,74,0.8)' : '#36e2ff';
+      const o = ringObjs[i], c = o && o.state === 'hit' ? '#ffc23d' : o && o.state === 'miss' ? 'rgba(255,90,74,0.8)' : (o && o.mapColor) || MT.gateColor || '#36e2ff';
       const hx = -r.n[2], hz = r.n[0], hl = Math.hypot(hx, hz) || 1;
       g.strokeStyle = c; g.lineWidth = 2.5; g.lineCap = 'round';
       g.beginPath(); g.moveTo(tX(r.c[0] - hx / hl * r.r), tY(flight(r.c) + hz / hl * r.r)); g.lineTo(tX(r.c[0] + hx / hl * r.r), tY(flight(r.c) - hz / hl * r.r)); g.stroke();
@@ -276,21 +310,21 @@ function drawMap(shot) {
     }
     g.fillStyle = '#ffffff'; g.beginPath(); g.arc(tX(0), tY(0), 2.4, 0, 7); g.fill();
     if (kit.spot) kit.drawSpot(g, tX(kit.spot.x), tY(-kit.spot.z));
-    g.fillStyle = 'rgba(127,233,255,0.75)'; g.font = `600 8px ${FONT}`; g.textAlign = 'right'; g.textBaseline = 'alphabetic';
+    g.fillStyle = MT.label || 'rgba(127,233,255,0.75)'; g.font = `600 8px ${FONT}`; g.textAlign = 'right'; g.textBaseline = 'alphabetic';
     g.fillText(`${Math.round(maxD / YD)} YD`, W - pad, y0 + 11); g.fillText('SIDE', W - pad, sideY0 + 10);
   }
   // scan lines
-  g.fillStyle = 'rgba(0,0,0,0.16)'; for (let y = 0; y < H; y += 3) g.fillRect(0, y, W, 1);
+  if (MT.scan !== false) { g.fillStyle = 'rgba(0,0,0,0.16)'; for (let y = 0; y < H; y += 3) g.fillRect(0, y, W, 1); }
   fp.update();
 }
-function setStatus(text, color = '#7fe9ff') { cur.status = { text, color }; drawMap(cur.mapShot); }
+function setStatus(text, color = MT.head) { cur.status = { text, color }; drawMap(cur.mapShot); }
 
 /* ===================== game flow ===================== */
 const cur = { shape: null, club: 0, ref: [], results: null, events: [], step: 0, lastShape: null, flight: null, live: false };
 let diff = DIFFICULTIES[0];
 
 kit.on('start', () => { cur.lastShape = null; sv.clearGhosts(); });
-kit.on('turn', () => { world.resetShips(); newShape(); });
+kit.on('turn', () => { if (world.resetShips) world.resetShips(); if (world.reset) world.reset(); newShape(); });
 // simulated shots (s.ball comes from the kit, aimed down the phantom line): Ideal is the exact
 // reference shot the rings were built from (it threads them dead centre with auto-aim on),
 // unless the tool's club / trajectory / shape / map spot says otherwise
@@ -306,11 +340,11 @@ function newShape() {
   const clubId = shape.clubs[Math.floor(Math.random() * shape.clubs.length)];
   const club = CLUBS[clubIndex(clubId)];
   const res = simulate(shapeBall(club, key), { groundAt: () => 0 });
-  cur.status = { text: 'CLEARED FOR LAUNCH', color: '#7dffa8' };
+  cur.status = { text: WORDS.ready, color: '#7dffa8' };
   cur.shape = key; cur.club = cur.refClub = clubIndex(clubId); cur.ref = res.pts; cur.refCarry = res.carry;
   rings = buildRings(res.pts, diff); makeRings(rings);
   // guide line through the rings (Beginner, Amateur)
-  if (!guide) { guide = sv.mkLine(1.4, 0.45); guide.material.color.set(CYAN); guide.material.dashed = true; guide.material.dashSize = 2.5; guide.material.gapSize = 2.5; guide.material.defines.USE_DASH = ''; }
+  if (!guide) { guide = sv.mkLine(1.4, 0.45); guide.material.color.set(world.guideColor ?? CYAN); guide.material.dashed = true; guide.material.dashSize = 2.5; guide.material.gapSize = 2.5; guide.material.defines.USE_DASH = ''; }
   if (diff.guide) {
     const arr = []; res.pts.forEach((q, i) => { if (i % 5 === 0 && q.phase === 'flight') arr.push(...q.p); });
     sv.setLine(guide, arr); guide.computeLineDistances(); guide.visible = true;
@@ -348,7 +382,7 @@ function launch(ball, live, ideal = false) {
   const fl = sv.fly(r);
   fl.onDone = () => setTimeout(finishShot, 700);
   kit.sfx.tone(160, { len: 0.08, vol: 0.25, type: 'triangle' }); kit.sfx.noise(0.08, 3000, 0.5);
-  cur.prevZ = 0; cur.gates = 0; setStatus('IN FLIGHT', '#ffd257');
+  cur.prevZ = 0; cur.gates = 0; cur.splashed = false; setStatus(WORDS.flight, '#ffd257');
 }
 
 function fireRingEvents() {
@@ -362,8 +396,8 @@ function fireRingEvents() {
       if (ev.res.perfect) { kit.sfx.perfect(); kit.splash('PERFECT', { gold: true }); kit.stat('perfects'); }
       kit.stat('rings');
       kit.award((ev.res.perfect ? 2 : 1) * 100);
-      cur.gates++; setStatus(`GATE ${ev.i + 1} ${ev.res.perfect ? 'PERFECT' : 'CLEAR'}`, ev.res.perfect ? '#ffd257' : '#7dffa8');
-    } else { ringMiss(o); setStatus(`GATE ${ev.i + 1} MISSED`, '#ff7a6a'); }
+      cur.gates++; setStatus(`${WORDS.gate} ${ev.i + 1} ${ev.res.perfect ? 'PERFECT' : WORDS.clear}`, ev.res.perfect ? '#ffd257' : '#7dffa8');
+    } else { ringMiss(o); setStatus(`${WORDS.gate} ${ev.i + 1} ${WORDS.missed}`, '#ff7a6a'); }
   }
 }
 
@@ -376,7 +410,8 @@ function finishShot() {
     kit.splash(s.allPerfect ? 'PERFECT SHAPE' : 'SHAPE!', { gold: s.allPerfect, big: true, sub: `+${pts}` });
     kit.sfx.fanfare(); kit.stat('fullShapes'); if (SHAPES[cur.shape].curve) kit.stat('curveShapes');
     ringObjs.forEach(o => { o.flash = 1; o.pop = 1; });
-    if (s.allPerfect) world.launchShip(); // a perfect flight plan: a ship takes off out of the bay
+    if (world.payoff) world.payoff({ allPerfect: s.allPerfect, pts: cur.r.pts, rings }); // the scene's own payoff on a full shape
+    else if (s.allPerfect) world.launchShip(); // a perfect flight plan: a ship takes off out of the bay
   } else if (!s.rings) {
     const near = cur.results.filter(r => r.near).sort((a, b) => a.missYd - b.missYd)[0];
     if (near) kit.soClose(Math.max(0.1, near.missYd)); else kit.sfx.miss();
@@ -385,13 +420,13 @@ function finishShot() {
   const shotPts = pl.shotPts;
   const end = kit.endShot(s.rings > 0);
   const hit = shotShape(cur.ball.HLA || 0, cur.ball.SpinAxis || 0);
-  const pd = PD.shapeIt({ asked: cur.shape, rings, results: cur.results, ball: cur.ball, r: cur.r, refCarryYd: cur.refCarry, read: hit });
+  const pd = PD.shapeIt({ asked: cur.shape, rings, results: cur.results, ball: cur.ball, r: cur.r, refCarryYd: cur.refCarry, read: hit, scene: sceneDef.id });
   kit.record({ ...pd.ask, clubSuggested: CLUBS[cur.refClub].id }, pd.outcome);
   kit.showResult(`
     <div class="top"><span class="lbl">${SHAPES[cur.shape].name} · ${pl.name}</span><span class="pts ${shotPts ? '' : 'zero'}">${shotPts ? '+' + shotPts : '0'}</span></div>
     <div class="items">${cur.results.map((r, i) => `<span>Gate ${i + 1} · ${r.hit ? `<b>${r.perfect ? 'Perfect' : 'Through'}</b>` : Number.isFinite(r.missYd) ? `missed by ${r.missYd < 10 ? r.missYd.toFixed(1) : Math.round(r.missYd)} yd` : 'not reached'}</span>`).join('')}</div>
     <div class="meta"><span>You hit <b>${hit}</b></span><span><b>${Math.round(cur.r.carry)}</b> yd ${cur.live ? '· R10' : cur.ideal ? '· Ideal' : '· Sim'}</span></div>`);
-  cur.status = s.all ? { text: s.allPerfect ? 'PERFECT FLIGHT PLAN' : 'ON PLAN · ALL GATES', color: '#ffd257' } : s.rings ? { text: `${s.rings} OF 3 GATES`, color: '#7fe9ff' } : { text: 'OFF PLAN', color: '#ff7a6a' };
+  cur.status = s.all ? { text: s.allPerfect ? WORDS.perfectAll : WORDS.all, color: '#ffd257' } : s.rings ? { text: `${s.rings} ${WORDS.some}`, color: MT.head } : { text: WORDS.off, color: '#ff7a6a' };
   drawMap(cur.r.pts);
   setTimeout(() => kit.next(), end.last ? 1600 : 2200);
 }
@@ -408,17 +443,26 @@ function step(dt) {
   clock += dt;
   fireRingEvents();
   animateRings(dt, clock); animateBursts(dt);
-  sv.update(dt); world.animate(clock); placeMonitor();
-  // the ball pops through the door's force field
-  if (sv.flight && !sv.flight.done) { const b = sv.ball.position; if (cur.prevZ > BAY.door && b.z <= BAY.door && b.y < BAY.doorTop) world.fieldRipple(b.x, b.y); cur.prevZ = b.z; }
+  sv.update(dt); world.animate(clock); placeMonitor(); fp.tick(clock);
+  // the ball pops through the door's force field (the Launch Bay)
+  if (world.BAY && sv.flight && !sv.flight.done) { const b = sv.ball.position, D = world.BAY; if (cur.prevZ > D.door && b.z <= D.door && b.y < D.doorTop) world.fieldRipple(b.x, b.y); cur.prevZ = b.z; }
+  // a ball that comes down into the scene's water splashes (the Fountains)
+  if (world.splash && sv.flight && !cur.splashed) { const b = sv.ball.position; if (b.y <= (world.splashY ?? -1e9) + 0.05 && sv.flight.t > 0.3) { cur.splashed = true; world.splash(b.x, b.z); } }
   if (sv.flight && !sv.flight.done && Math.floor(clock * 15) !== Math.floor((clock - dt) * 15)) drawMap(sv.flight.pts.slice(0, Math.max(2, sv.flight.pts.findIndex(q => q.t > sv.flight.t))));
 }
 function frame(now) { const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; fitToScreen(); step(dt); renderer.render(scene, camera); requestAnimationFrame(frame); }
 window.__advance = (sec, n) => { for (let i = 0; i < sec * 30; i++) { step(1 / 30); if (n && i % n === 0) renderer.render(scene, camera); } renderer.render(scene, camera); };
-window.__shape = cur; window.__kit = kit; window.__fp = fp; window.__world = world;
+window.__shape = cur; window.__kit = kit; window.__fp = fp; window.__world = world; window.__scene = sceneDef.id;
 
 resize();
 sv.address(false);
 document.fonts && document.fonts.ready.then(() => { fpDirty = true; });
 kit.showStart();
 requestAnimationFrame(t => { last = t; frame(t); });
+
+// a tap on another scene on the start screen: remember it and reload into it
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-opt="scene"]'); if (!b || b.dataset.val === sceneDef.id) return;
+  try { localStorage.setItem(SCENE_KEY, JSON.stringify(b.dataset.val)); } catch (err) { /* private mode */ }
+  const u = new URL(location.href); u.searchParams.set('scene', b.dataset.val); location.replace(u);
+}, true);

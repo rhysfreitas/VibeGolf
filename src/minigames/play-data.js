@@ -51,8 +51,9 @@ export function shapeRead(ball, carryYd, landRightYd) {
 }
 
 // ---------- Shape It ----------
-// rings: buildRings(); results: testRings(); ball; r: the flight; asked: the shape key; shapeName(hla, axis): the read
-export function shapeIt({ asked, rings, results, ball, r, refCarryYd, read = null }) {
+// rings: buildRings(); results: testRings(); ball; r: the flight; asked: the shape key; shapeName(hla, axis): the read;
+// scene: which scene the round was played in (bay, fiesta, fountains; look only, the same game in each)
+export function shapeIt({ asked, rings, results, ball, r, refCarryYd, read = null, scene = null }) {
   const land = landOf(r.pts), carry = Math.hypot(land[0], land[2]) / YD;
   const gates = rings.map((g, i) => {
     const res = results[i], reached = res.t !== null && res.t !== undefined;
@@ -67,7 +68,7 @@ export function shapeIt({ asked, rings, results, ball, r, refCarryYd, read = nul
   const sr = shapeRead(ball, carry, land[0] / YD);
   const curveShapes = ['straight', 'draw', 'fade', 'hook', 'slice'];
   return {
-    ask: { shape: asked, kind: rings[0] ? rings[0].kind : null, yd: r1(refCarryYd),
+    ask: { shape: asked, kind: rings[0] ? rings[0].kind : null, yd: r1(refCarryYd), ...(scene ? { scene } : {}),
       gates: rings.map(g => ({ yd: yd(g.dist), width: yd(2 * g.r), ...(g.kind === 'ring' ? { heightFt: r1(g.c[1] / FT) } : {}) })) },   // width: a gate's posts apart, a ring across
     outcome: { hit: results.every(x => x.hit), gates: results.filter(x => x.hit).length, perfects: results.filter(x => x.perfect).length, perGate: gates,
       reason: gates.find(g => g.reason) ? gates.find(g => g.reason).reason : null, carry: r1(carry),

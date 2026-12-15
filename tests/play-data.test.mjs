@@ -189,6 +189,10 @@ test('Shape It: per gate through, offset, reached; a short miss on the last gate
   // pushed right: wide right
   const push = { ...good, HLA: 9 }, rp = flat(push), p = PD.shapeIt({ asked: 'draw', rings, results: SI.testRings(rp.pts, rings), ball: push, r: rp, refCarryYd: ref.carry, read: 'Push' });
   assert.ok(p.outcome.perGate.some(g => g.reason === 'wide-right'));
+  // the scene a shot was played in (look only: claude/brief-shape-it-scenes.md), so a review can tell them apart
+  assert.equal(rec.ask.scene, undefined);
+  const fz = PD.shapeIt({ asked: 'draw', rings, results: SI.testRings(r.pts, rings), ball: good, r, refCarryYd: ref.carry, read: 'Draw', scene: 'fountains' });
+  checkRecord('shape-it', fz); assert.equal(fz.ask.scene, 'fountains'); assert.deepEqual(fz.outcome, rec.outcome);
 });
 
 test('Golf Bowling: landing against the head pin, entry, pocket, pins', () => {

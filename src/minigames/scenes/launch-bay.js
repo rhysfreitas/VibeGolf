@@ -488,7 +488,10 @@ for (int i = 0; i < 8; i++){ vec3 dl = vWPos - uLamp[i]; dl.y *= dl.y < 0.0 ? 0.
 //   const fp = createFlightPlanMonitor(world)
 //   fp.layout({ left, top, w, h })  css px of the screen area, every frame
 //   fp.canvas (sized w×h at device pixels by layout) · fp.update() after drawing · fp.hit(e) → { x, y } css px | null
-export function createFlightPlanMonitor({ renderer, camera }) {
+// opts.body: another body round the same screen, for another scene (Cloud Fiesta's blimp, the Fountains' show board):
+//   { yaw, build(group, { top }) → { layout({ sw, sh, pad, wpp }), tick?(t) } }; the screen, its glare, the slot and the
+//   tap test stay as they are. With none, the bay's monitor on its boom arm.
+export function createFlightPlanMonitor({ renderer, camera }, opts = {}) {
   const el = renderer.domElement, grp = new THREE.Group(); camera.add(grp);
   const cv = document.createElement('canvas'); cv.width = cv.height = 2;
   const mkTex = () => { const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; return t; };
@@ -504,7 +507,8 @@ export function createFlightPlanMonitor({ renderer, camera }) {
     vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: 'varying vec2 vU; void main(){ float g = smoothstep(0.0, 0.25, vU.x + vU.y - 0.9) * smoothstep(0.75, 0.35, vU.x + vU.y - 0.9); gl_FragColor = vec4(vec3(0.07, 0.09, 0.11) * g, 1.0); }' }));
   const glare = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), glareMat);
-  for (const [m, o] of [[arm, 19], [knuckle, 19], [bezel, 20], [lip, 21], [screen, 22], [glare, 23]]) { m.renderOrder = o; m.frustumCulled = false; grp.add(m); }
+  const body = opts.body ? opts.body.build(grp, { top }) : null;
+  for (const [m, o] of (body ? [[screen, 22], [glare, 23]] : [[arm, 19], [knuckle, 19], [bezel, 20], [lip, 21], [screen, 22], [glare, 23]])) { m.renderOrder = o; m.frustumCulled = false; grp.add(m); }
   let W = 0, Hh = 0;
   const ray = new THREE.Raycaster();
   return {
@@ -516,17 +520,19 @@ export function createFlightPlanMonitor({ renderer, camera }) {
       W = w; Hh = h;
       const vh = el.clientHeight || innerHeight, vw = el.clientWidth || innerWidth, D = 1;
       const wpp = 2 * D * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / vh;
-      const cx = left + w / 2, cy = tp + h / 2, yaw = -0.16;
+      const cx = left + w / 2, cy = tp + h / 2, yaw = body ? opts.body.yaw ?? -0.16 : -0.16;
       grp.position.set((cx - vw / 2) * wpp, (vh / 2 - cy) * wpp, -D);
       grp.rotation.set(0.03, yaw, 0);
       const sw = w * wpp / Math.cos(yaw), sh = h * wpp, pad = 6 * wpp;
       screen.scale.set(sw, sh, 1); glare.scale.set(sw, sh, 1); glare.position.z = 0.0005;
+      if (body) { body.layout({ sw, sh, pad, wpp }); return; }
       bezel.scale.set(sw + pad * 2 / Math.cos(yaw), sh + pad * 2 + 4 * wpp, 0.03); bezel.position.set(0, -2 * wpp, -0.016);
       lip.scale.set(sw * 0.3, 1.2 * wpp, 0.004); lip.position.set(0, -sh / 2 - pad - 0.6 * wpp, 0.0);
       arm.scale.set(2.2 * wpp, 0.6, 2.2 * wpp); arm.position.set(sw * 0.18, sh / 2 + pad + 0.3, -0.02);
       knuckle.scale.setScalar(4.2 * wpp); knuckle.position.set(sw * 0.18, sh / 2 + pad + 1.5 * wpp, -0.02);
     },
     update() { tex.needsUpdate = true; },
+    tick(t) { if (body && body.tick) body.tick(t); },
     hit(e) {
       if (!W) return null;
       const r = el.getBoundingClientRect();
