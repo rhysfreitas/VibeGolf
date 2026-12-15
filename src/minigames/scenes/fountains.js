@@ -15,11 +15,11 @@
 // payoff(), reset(), useSfx(sfx).
 
 import { createStage, rng, GLSL_NOISE } from '../../world/stage.js';
-import { mergeGeos, tint, place, between, glowTex, glowPoints, sizePoints } from './scene-bits.js';
+import { mergeGeos, tint, place, between, glowTex, glowPoints, sizePoints, hittingMat } from './scene-bits.js';
 
 const WY = -4;                       // the lake's surface, 4 m under the terrace
 const LAKE = { x: 300, z: -565 };    // half-width and far shore
-const TERR = { x: 34, z0: -1.8, z1: 22 };
+const TERR = { x: 30, z0: -4.4, z1: 22 };   // the grey-box's terrace: 60 m wide, its balustrade 4.2 m in front of the ball
 const SHOW = [[0.54, 0.36, 1.0], [1.0, 0.31, 0.72], [0.18, 0.89, 0.84]]; // violet, magenta, teal (sRGB)
 const GATE_COLS = ['#2fe3d6', '#9a6cff', '#ff5fc0'];
 const GOLD = '#ffc23d';
@@ -29,7 +29,7 @@ export function createFountains(container) {
   const st = createStage(container, {
     elev: -3, az: 196, turbidity: 2, rayleigh: 1, mie: 0.003, mieG: 0.8,
     sunColor: 0xffa070, sunInt: 0.25, exposure: 0.95, hemiSky: 0x3a4a8a, hemiGround: 0x3a2a30, hemiInt: 0.7,
-    fogColor: 0x1d2550, fogNear: 260, fogFar: 4200, shadowBox: 30,
+    fogColor: 0x4a5a8c, fogNear: 500, fogFar: 2400, shadowBox: 30,
   });
   const { scene, renderer, sun, sunDir, camera } = st;
   st.sky.visible = false; sun.castShadow = false;
@@ -50,12 +50,12 @@ export function createFountains(container) {
   const SKY_GLSL = `
     vec3 skyCol(vec3 d){
       float e = d.y;
-      vec3 zen = vec3(0.012, 0.022, 0.075), mid = vec3(0.04, 0.06, 0.2), hor = vec3(0.13, 0.15, 0.34);
-      vec3 c = mix(hor, mid, smoothstep(0.0, 0.18, e)); c = mix(c, zen, smoothstep(0.18, 0.75, e));
+      vec3 zen = vec3(0.012, 0.023, 0.084), mid = vec3(0.047, 0.085, 0.26), hor = vec3(0.27, 0.24, 0.39); // #1d2a52, #3d528c, #8f86a8
+      vec3 c = mix(hor, mid, smoothstep(0.0, 0.2, e)); c = mix(c, zen, smoothstep(0.2, 0.62, e));
       float az = max(0.0, dot(normalize(vec3(d.x, 0.0, d.z)), uGlow));
-      float band = exp(-max(e, 0.0) * 16.0) * (0.25 + 0.75 * pow(az, 3.0));
-      c += vec3(0.95, 0.38, 0.16) * band * 0.75 + vec3(0.55, 0.18, 0.4) * exp(-max(e, 0.0) * 6.0) * pow(az, 2.0) * 0.28;
-      c += vec3(1.0, 0.62, 0.3) * exp(-max(e, 0.0) * 45.0) * pow(az, 6.0) * 0.6;
+      c += vec3(0.76, 0.37, 0.22) * exp(-max(e, 0.0) * 28.0) * (0.45 + 0.55 * pow(az, 2.0)) * 0.75;   // the peach afterglow all round the horizon (#e2a383)
+      c += vec3(0.55, 0.18, 0.4) * exp(-max(e, 0.0) * 6.0) * pow(az, 2.0) * 0.14;
+      c += vec3(1.0, 0.62, 0.3) * exp(-max(e, 0.0) * 45.0) * pow(az, 6.0) * 0.4;
       if (e < 0.0) c = mix(c, vec3(0.03, 0.035, 0.07), smoothstep(0.0, -0.04, e));
       return c;
     }`;
@@ -69,7 +69,7 @@ export function createFountains(container) {
       void main(){
         vec3 d = normalize(vD); vec3 c = skyCol(d);
         vec3 g = floor(d * 420.0); float s = h31(g);
-        float star = step(0.9965, s) * smoothstep(0.12, 0.5, d.y) * (0.5 + 0.5 * h31(g + 3.0));
+        float star = step(0.998, s) * smoothstep(0.35, 0.7, d.y) * (0.5 + 0.5 * h31(g + 3.0));
         c += vec3(0.85, 0.9, 1.0) * star * 0.7 * step(${WY.toFixed(1)}, cameraPosition.y);
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
@@ -108,7 +108,7 @@ float podium = step(yy, 13.0);
 float topY = vB.x - ${WY.toFixed(1)};
 float corn = side * (smoothstep(0.9, 1.0, fract(yy / 28.0)) * 0.5 + step(abs(yy - topY + 4.0), 0.9));
 vec3 wall = diffuseColor.rgb * vColor * (0.9 + 0.2 * h21(vec2(id.x, floor(yy / 28.0))));
-float far = smoothstep(500.0, 1700.0, camD);
+float far = smoothstep(1300.0, 2800.0, camD);
 float winM = mix(win, 0.35 * side, far);
 diffuseColor.rgb = mix(wall, vec3(0.05, 0.06, 0.09), winM * 0.85) * (1.0 + corn * 0.25);
 if (an.y > 0.5) diffuseColor.rgb = vColor * 0.18;`)
@@ -123,9 +123,9 @@ if (an.y > 0.5) diffuseColor.rgb = vColor * 0.18;`)
     vec2 a = vec2(fract(hz / 7.0) - 0.5, yy); float arch = step(abs(a.x), 0.34) * step(a.y, 9.0 + 2.0 * sqrt(max(0.0, 0.1156 - a.x * a.x))) * step(1.0, a.y) * side;
     winE = arch * 1.4; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.08, 0.05, 0.03), arch);
   }
-  totalEmissiveRadiance += wc * winE * 1.15;
+  totalEmissiveRadiance += wc * winE * 0.95;
   // uplight washing the stone from the foot, and the crown
-  float up = exp(-yy / 34.0) * 0.7 + 0.16 + smoothstep(topY - 26.0, topY - 2.0, yy) * 0.6;
+  float up = exp(-yy / 16.0) * 0.55 + 0.03 + smoothstep(topY - 18.0, topY - 2.0, yy) * 0.45;
   vec3 crownC = vB.z < 0.5 ? vec3(0.0) : vB.z < 1.5 ? vec3(1.0, 0.78, 0.4) : vB.z < 2.5 ? vec3(0.75, 0.85, 1.0) : vB.z < 3.5 ? vec3(1.0, 0.3, 0.75) : vec3(0.3, 0.9, 1.0);
   totalEmissiveRadiance += vColor * vec3(1.0, 0.8, 0.55) * up * side * 0.6 * (1.0 - winM * 0.8);
   totalEmissiveRadiance += crownC * step(abs(yy - topY + 4.0), 0.9) * side * 2.2;
@@ -137,37 +137,36 @@ if (an.y > 0.5) diffuseColor.rgb = vColor * 0.18;`)
   // the hotel: a centre block in a shallow curve, concave to the lake, stepping back at the top, and two wings
   // angled back either side; a podium with its arcade along the water; the bell tower to the left
   {
-    const HZ = -690, HC = 0, cream = 0xdcc9a6;
+    const HZ = -690, HC = 0, cream = 0xd0c4b2; // pale stone: it takes the blue hour, warm only where it's lit
     const segs = 11, arc = 0.72, Rc = 520;
     for (let i = 0; i < segs; i++) {
       const a = (i / (segs - 1) - 0.5) * arc, x = HC + Math.sin(a) * Rc, z = HZ + (1 - Math.cos(a)) * Rc; // concave to the lake: its ends come forward
       const w = 2 * Rc * Math.sin(arc / (segs - 1) / 2) + 1.5;
-      box({ x, z: z, w, d: 24, h: 150 - 12, rot: -a, color: cream, lit: 0.42, crown: 0 });
-      box({ x: x + Math.sin(a) * 4, z: z - Math.cos(a) * 4, w: w - 0.5, d: 16, h: 150, rot: -a, color: cream, lit: 0.38, crown: 1 });
+      box({ x, z: z, w, d: 24, h: 150 - 12, rot: -a, color: cream, lit: 0.34, crown: 0 });
+      box({ x: x + Math.sin(a) * 4, z: z - Math.cos(a) * 4, w: w - 0.5, d: 16, h: 150, rot: -a, color: cream, lit: 0.3, crown: 1 });
     }
     for (const s of [-1, 1]) { // the wings run outward and back from the block's ends, stepping down
       const a0 = s * arc / 2, x0 = HC + Math.sin(a0) * Rc, z0 = HZ + (1 - Math.cos(a0)) * Rc;
       for (let k = 0; k < 5; k++) {
         const d = 14 + k * 21, x = x0 + s * d * Math.cos(0.55), z = z0 - d * Math.sin(0.55);
-        box({ x, z, w: 22, d: 22, h: 128 - k * 4 - (k === 4 ? 10 : 0), rot: -s * 0.55, color: cream, lit: 0.42, crown: 1 });
+        box({ x, z, w: 22, d: 22, h: 128 - k * 4 - (k === 4 ? 10 : 0), rot: -s * 0.55, color: cream, lit: 0.34, crown: 1 });
       }
     }
     // the podium along the water with its lit arcade (two storeys of arches)
     box({ x: 0, z: -605, w: 430, d: 28, h: 22, color: 0xe2d2b2, lit: 0.5, style: 1 });
     box({ x: -265, z: -640, w: 100, d: 60, h: 30, rot: 0.5, color: 0xe2d2b2, lit: 0.5, style: 1 });
     box({ x: 265, z: -640, w: 100, d: 60, h: 30, rot: -0.5, color: 0xe2d2b2, lit: 0.5, style: 1 });
-    // the bell tower
-    box({ x: -214, z: -596, w: 15, d: 15, h: 74, color: 0xd6c19c, lit: 0.15, crown: 1 });
+    box({ x: 0, z: HZ - 4, w: 60, d: 40, h: 26, y0: WY + 150, color: cream, lit: 0.25, crown: 1 }); // the crown (the grey-box's block and dome)
+    // the bell tower by the lake, left of the hotel (the grey-box's)
+    box({ x: -372, z: -508, w: 13, d: 13, h: 100, y0: WY + 1, color: 0xd6c19c, lit: 0.08, crown: 0 });
   }
   // the town round the shore: lower Italianate blocks behind the side promenades, casino podiums, then the Strip's
   // towers further back, lit in their own colours, and a dim skyline beyond
   {
-    for (const s of [-1, 1]) {
-      for (let z = -40; z > -560; z -= 46 + R() * 30) box({ x: s * (345 + R() * 30), z, w: 40 + R() * 25, d: 38, h: 16 + R() * 34, color: [0xd8c4a0, 0xcfae8c, 0xe6d8bd, 0xbfa07e][Math.floor(R() * 4)], lit: 0.5 + R() * 0.3, crown: R() < 0.3 ? 1 : 0 });
-      for (let z = -120; z > -900; z -= 110 + R() * 80) box({ x: s * (470 + R() * 180), z, w: 46 + R() * 40, d: 40, h: 60 + R() * 120, color: [0xc9d3e0, 0x9fb0c8, 0xd8c8a8, 0xb9a07e, 0xe8e4dc][Math.floor(R() * 5)], lit: 0.45 + R() * 0.35, crown: [0, 2, 3, 4, 1][Math.floor(R() * 5)] });
-    }
-    for (let i = 0; i < 34; i++) { const x = (R() - 0.5) * 2600, z = -1000 - R() * 2200; if (Math.abs(x) < 300 && z > -1300) continue; box({ x, z, w: 40 + R() * 60, d: 40, h: 50 + R() * 230, color: [0xbfc8d8, 0xd8c8a8, 0x8f9fb8][Math.floor(R() * 3)], lit: 0.35 + R() * 0.3, crown: [0, 2, 3, 4, 1, 0][Math.floor(R() * 6)] }); }
-    for (let i = 0; i < 60; i++) { const x = (R() - 0.5) * 7000, z = -3400 - R() * 1800; box({ x, z, w: 60 + R() * 90, d: 50, h: 20 + R() * 80, color: 0x6f7890, lit: 0.25, crown: 0 }); }
+    for (const [w, h, x, z] of [[46, 44, -385, -300], [60, 30, -390, -190], [34, 70, -372, -420], [70, 38, 395, -260], [44, 56, 380, -400], [54, 28, 392, -130]])
+      box({ x, z, w, d: 40, h, rot: x < 0 ? Math.PI / 2 : -Math.PI / 2, y0: WY + 1, color: [0x5b648a, 0x66698c, 0x565f84][Math.floor(R() * 3)], lit: 0.62, crown: 0 });
+    for (let i = 0; i < 26; i++) { const w = 40 + R() * 50, h = 60 + R() * 200, x = (R() * 2 - 1) * 900, z = -900 - R() * 600; box({ x, z, w, d: w, h, color: 0x2c3354, lit: 0.55, crown: [0, 0, 2, 3, 4, 1][Math.floor(R() * 6)] }); }
+    for (let i = 0; i < 60; i++) { const x = (R() - 0.5) * 7000, z = -3400 - R() * 1800; box({ x, z, w: 60 + R() * 90, d: 50, h: 20 + R() * 80, color: 0x39426a, lit: 0.2, crown: 0 }); }
   }
   {
     const geos = [];
@@ -188,11 +187,12 @@ if (an.y > 0.5) diffuseColor.rgb = vColor * 0.18;`)
   }
   // the bell tower's belfry and pyramid roof, flags on the hotel's roof
   {
-    const parts = [tint(place(new THREE.ConeGeometry(11.5, 16, 4), { p: [-214, WY + 74 + 8, -596], r: [0, Math.PI / 4, 0] }), 0x8a4a34), tint(place(new THREE.BoxGeometry(17, 1.2, 17), { p: [-214, WY + 74, -596] }), 0xe8dcc4)];
-    for (let i = -3; i <= 3; i++) parts.push(tint(between([i * 26, WY + 150, -688 - Math.abs(i) * 4], [i * 26, WY + 160, -688 - Math.abs(i) * 4], 0.25), 0xdddddd), tint(place(new THREE.BoxGeometry(3.5, 2.2, 0.1), { p: [i * 26 + 1.75, WY + 158.8, -688 - Math.abs(i) * 4] }), ['#c9342a', '#2a6fc9', '#f2f2f2', '#2fae6a'][(i + 4) % 4]));
+    const parts = [tint(place(new THREE.ConeGeometry(10, 15, 4), { p: [-372, WY + 101 + 7.5, -508], r: [0, Math.PI / 4, 0] }), 0x8a4a34), tint(place(new THREE.BoxGeometry(15, 1.2, 15), { p: [-372, WY + 101, -508] }), 0xe8dcc4),
+      tint(place(new THREE.CylinderGeometry(6, 20, 18, 24), { p: [0, WY + 176 + 9, -694] }), 0x9fb0c8)];
+    for (const i of [-3, -2, 2, 3]) parts.push(tint(between([i * 26, WY + 150, -688 - Math.abs(i) * 4], [i * 26, WY + 160, -688 - Math.abs(i) * 4], 0.25), 0xdddddd), tint(place(new THREE.BoxGeometry(3.5, 2.2, 0.1), { p: [i * 26 + 1.75, WY + 158.8, -688 - Math.abs(i) * 4] }), ['#c9342a', '#2a6fc9', '#f2f2f2', '#2fae6a'][(i + 4) % 4]));
     const m = new THREE.Mesh(mergeGeos(parts, { color: true }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, emissive: 0x332211, emissiveIntensity: 0.3 }));
     scene.add(refl(m));
-    const bell = glowPoints([{ p: [-214, WY + 66, -588.4], c: 0xffc070, s: 9, k: 1.1 }, { p: [-221.6, WY + 66, -596], c: 0xffc070, s: 7, k: 0.9 }], { size: 1 });
+    const bell = glowPoints([{ p: [-372, WY + 92, -501.4], c: 0xffc070, s: 8, k: 1.1 }, { p: [-365.4, WY + 92, -508], c: 0xffc070, s: 6, k: 0.9 }], { size: 1 });
     scene.add(refl(bell)); anims.push(() => sizePoints(bell, camera, renderer));
   }
 
@@ -250,8 +250,7 @@ if (an.y > 0.5) diffuseColor.rgb = vColor * 0.18;`)
   const PALMS = [];
   for (const s of [-1, 1]) for (let z = -35; z > -560; z -= 44) PALMS.push([s * (LAKE.x + 9), WY + 1, z, 1 + R() * 0.25, R() * 6]);
   for (let x = -260; x <= 260; x += 44) PALMS.push([x + 11, WY + 1, LAKE.z - 9, 1 + R() * 0.25, R() * 6]);
-  // the terrace's own: big palms framing the view, leaning out
-  const NEAR_PALMS = [[-7.2, 0, -9, 1.35, 2.8], [7.6, 0, -9.5, 1.4, 0.2], [-13, 0, -4, 1.25, 3.4], [13.5, 0, -3.5, 1.3, -0.3]];
+  const NEAR_PALMS = [[-15, 0, -2.5, 1.0, Math.PI], [15, 0, -2.5, 1.0, 0], [-26, 0, 1, 1.1, Math.PI + 0.3], [26, 0, 1, 1.1, -0.3]]; // the grey-box's: ±15 m and ±26 m, leaning out
   for (const p of NEAR_PALMS) PALMS.push(p);
   {
     const tri = new THREE.InstancedMesh(palmGeo.trunk, palmMats.trunk, PALMS.length), cro = new THREE.InstancedMesh(palmGeo.crown, palmMats.crown, PALMS.length);
@@ -277,7 +276,7 @@ if (an.y > 0.5) diffuseColor.rgb = vColor * 0.18;`)
   });
 
   /* ---------- the terrace: travertine paving, a balustrade with a gap in front of the ball, urns, lamps ---------- */
-  const TLAMPS = [[-2.25, 2.05, -1.7], [2.25, 2.05, -1.7], [-10.65, 4.4, -2.1], [10.65, 4.4, -2.1], [-6, 4.4, 9], [6, 4.4, 9]];
+  const TLAMPS = [[-27.5, 4.4, -3.6], [27.5, 4.4, -3.6], [-17, 4.4, 6], [17, 4.4, 6], [-6, 4.4, 9], [6, 4.4, 9]]; // the grey-box's lamps at the terrace's ends, and pools behind you
   const pooled = m => { // warm lamp pools baked into the terrace's stone
     m.onBeforeCompile = sh => {
       sh.uniforms.uL = { value: TLAMPS.map(p => new THREE.Vector3(...p)) };
@@ -288,7 +287,7 @@ vec2 tile = vWPos.xz / vec2(0.9, 0.6); vec2 tf = abs(fract(tile) - 0.5);
 float joint = smoothstep(0.46, 0.5, max(tf.x, tf.y)) * step(abs(vWPos.y), 0.05);
 diffuseColor.rgb *= (0.86 + 0.22 * h21(floor(tile))) * (0.92 + 0.12 * fb(vWPos.xz * 3.0)) * (1.0 - 0.45 * joint);`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-for (int i = 0; i < 6; i++) { vec3 d = vWPos - uL[i]; float r2 = dot(d, d); totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.62, 0.32) * 2.4 / (r2 + 5.0); }`);
+for (int i = 0; i < 6; i++) { vec3 d = vWPos - uL[i]; float r2 = dot(d, d); totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.62, 0.32) * 1.5 / (r2 + 5.0); }`);
     };
     return m;
   };
@@ -297,27 +296,21 @@ for (int i = 0; i < 6; i++) { vec3 d = vWPos - uL[i]; float r2 = dot(d, d); tota
     const floor = new THREE.Mesh(place(new THREE.BoxGeometry(TERR.x * 2, 0.5, TERR.z1 - TERR.z0), { p: [0, -0.25, (TERR.z0 + TERR.z1) / 2] }), terraceMat);
     const wall = new THREE.Mesh(place(new THREE.BoxGeometry(TERR.x * 2, 4.2, 1.2), { p: [0, WY / 2 - 0.2, TERR.z0 - 0.3] }), terraceMat);
     scene.add(refl(floor), refl(wall));
+    { const m = hittingMat(1.6); m.position.z = 0.15; scene.add(m); } // the grey-box's green square, 1.6 m
     // the balustrade: piers, a top rail and turned balusters, with the gap in front of the ball
-    const gap = 2.25, parts = [], bal = [];
+    const gap = 5, parts = [], bal = [], RAIL = 1.05;
     for (const s of [-1, 1]) {
       const x0 = s * gap, x1 = s * TERR.x;
-      parts.push(place(new THREE.BoxGeometry(Math.abs(x1 - x0), 0.14, 0.42), { p: [(x0 + x1) / 2, 0.8, TERR.z0 + 0.1] }), place(new THREE.BoxGeometry(Math.abs(x1 - x0), 0.12, 0.38), { p: [(x0 + x1) / 2, 0.06, TERR.z0 + 0.1] }));
-      for (let x = x0; Math.abs(x) <= TERR.x; x += s * 4.2) parts.push(place(new THREE.BoxGeometry(0.5, 0.95, 0.5), { p: [x, 0.475, TERR.z0 + 0.1] }));
+      parts.push(place(new THREE.BoxGeometry(Math.abs(x1 - x0), 0.14, 0.42), { p: [(x0 + x1) / 2, RAIL, TERR.z0 + 0.2] }), place(new THREE.BoxGeometry(Math.abs(x1 - x0), 0.12, 0.38), { p: [(x0 + x1) / 2, 0.06, TERR.z0 + 0.2] }));
+      for (let x = x0; Math.abs(x) <= TERR.x; x += s * 4.2) parts.push(place(new THREE.BoxGeometry(0.5, RAIL + 0.12, 0.5), { p: [x, (RAIL + 0.12) / 2, TERR.z0 + 0.2] }));
       for (let x = x0 + s * 0.4; Math.abs(x) < TERR.x - 0.3; x += s * 0.28) bal.push(x);
     }
     const prof = [[0.05, 0], [0.075, 0.06], [0.055, 0.14], [0.1, 0.33], [0.055, 0.53], [0.065, 0.6], [0.05, 0.67]].map(([r, y]) => new THREE.Vector2(r, y));
     const bg = new THREE.LatheGeometry(prof, 8);
     const bim = new THREE.InstancedMesh(bg, terraceMat, bal.length);
-    bal.forEach((x, i) => { m4.compose(ps.set(x, 0.12, TERR.z0 + 0.1), q.identity(), sc.set(1, 1, 1)); bim.setMatrixAt(i, m4); });
-    // urns with flowers on the two piers by the gap
-    const urnP = [[0.12, 0], [0.32, 0.08], [0.24, 0.3], [0.38, 0.62], [0.42, 0.7], [0.3, 0.72]].map(([r, y]) => new THREE.Vector2(r, y));
-    for (const s of [-1, 1]) parts.push(place(new THREE.LatheGeometry(urnP, 14), { p: [s * (gap + 4.2), 0.95, TERR.z0 + 0.1] }));
+    bal.forEach((x, i) => { m4.compose(ps.set(x, 0.12, TERR.z0 + 0.2), q.identity(), sc.set(1, (RAIL - 0.12) / 0.67, 1)); bim.setMatrixAt(i, m4); });
     const stone = new THREE.Mesh(mergeGeos(parts), terraceMat);
     scene.add(refl(stone), refl(bim));
-    const fl = [];
-    for (const s of [-1, 1]) for (let k = 0; k < 16; k++) { const a = k * 2.4, r = 0.12 + 0.2 * Math.sqrt(k / 16); fl.push(tint(place(new THREE.SphereGeometry(0.11, 6, 5), { p: [s * (gap + 4.2) + Math.cos(a) * r, 1.73 + Math.sin(k) * 0.06, TERR.z0 + 0.1 + Math.sin(a) * r] }), k % 3 ? '#c8326a' : '#f0d8e8')); }
-    for (const s of [-1, 1]) fl.push(tint(place(new THREE.SphereGeometry(0.36, 8, 6), { p: [s * (gap + 4.2), 1.65, TERR.z0 + 0.1], s: [1, 0.55, 1] }), '#2c4a24'));
-    scene.add(refl(new THREE.Mesh(mergeGeos(fl, { color: true }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, emissive: 0x331018, emissiveIntensity: 0.6 }))));
     // cast-iron lamp posts with two globes, at the gap and along the terrace
     const lp = [];
     for (const [x, y, z] of TLAMPS) {
@@ -354,8 +347,8 @@ for (int i = 0; i < 6; i++) { vec3 d = vWPos - uL[i]; float r2 = dot(d, d); tota
         r += (texture2D(uRef, uv + vec2(0.0, sp)).rgb + texture2D(uRef, uv - vec2(0.0, sp)).rgb) * 0.12;
         r += (texture2D(uRef, uv + vec2(0.0, sp * 1.8)).rgb + texture2D(uRef, uv - vec2(0.0, sp * 1.8)).rgb) * 0.1;
         float fres = 0.1 + 0.9 * pow(1.0 - max(V.y, 0.0), 5.0);
-        vec3 base = vec3(0.004, 0.008, 0.022);
-        vec3 c = base + r * (0.18 + 0.62 * fres);
+        vec3 base = vec3(0.012, 0.03, 0.075);
+        vec3 c = base + r * (0.24 + 0.66 * fres);
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <encodings_fragment>
@@ -393,8 +386,8 @@ for (int i = 0; i < 6; i++) { vec3 d = vWPos - uL[i]; float r2 = dot(d, d); tota
   const jetMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
     uniforms: { uT: { value: 0 }, uFin: { value: 0 }, uShow: { value: 0 } },
-    vertexShader: `attribute vec4 aJ; attribute vec3 aC; attribute vec2 aK; uniform float uT, uFin, uShow;
-      varying vec2 vU; varying vec3 vC; varying float vH; varying float vSeed; varying float vA;
+    vertexShader: `attribute vec4 aJ; attribute vec3 aC; attribute vec2 aK; attribute vec2 aL; uniform float uT, uFin, uShow;
+      varying vec2 vU; varying vec3 vC; varying float vH; varying float vSeed; varying float vA; varying float vK;
       void main(){
         vec3 base = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
         float k = aJ.w, seed = aJ.z;
@@ -405,52 +398,58 @@ for (int i = 0; i < 6; i++) { vec3 d = vWPos - uL[i]; float r2 = dot(d, d); tota
         float w = aJ.y * (1.0 + 0.3 * aK.x);
         vec3 toC = cameraPosition - base; toC.y = 0.0; vec3 right = normalize(vec3(-toC.z, 0.0, toC.x));
         float v = position.y, u = position.x;
-        float spread = mix(0.35, 1.0, smoothstep(0.6, 1.0, v)) + 0.25 * (1.0 - smoothstep(0.0, 0.08, v));
-        vec3 p = base + right * u * w * spread + vec3(0.0, v * h * 1.08, 0.0);
-        vU = vec2(u, v); vH = h; vSeed = seed;
+        float spread = k > 0.5 && k < 1.5 ? mix(0.6, 0.38, v) + 0.55 * smoothstep(0.9, 1.0, v) + 0.25 * (1.0 - smoothstep(0.0, 0.05, v)) : mix(0.35, 1.0, smoothstep(0.6, 1.0, v)) + 0.25 * (1.0 - smoothstep(0.0, 0.08, v));
+        vec3 p = base + right * u * w * spread + vec3(aL.x * uFin * v * h, v * h * 1.08, aL.y * uFin * v * h); // the finale leans the rings' jets out and the crown's in
+        vU = vec2(u, v); vH = h; vSeed = seed; vK = k;
         vec3 show = mix(mix(vec3(${SHOW[0].join(',')}), vec3(${SHOW[1].join(',')}), 0.5 + 0.5 * sin(uT * 0.21 + seed * 6.0 + base.x * 0.01)), vec3(${SHOW[2].join(',')}), 0.5 + 0.5 * sin(uT * 0.13 + 2.0 + base.z * 0.01));
         vC = k < 0.5 ? show : aC;
         vA = (k < 0.5 ? mix(0.75, 1.25, uFin) : 1.0) * (1.0 + 0.8 * aK.x);
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
       }`,
-    fragmentShader: `uniform float uT; varying vec2 vU; varying vec3 vC; varying float vH; varying float vSeed; varying float vA;
+    fragmentShader: `uniform float uT; varying vec2 vU; varying vec3 vC; varying float vH; varying float vSeed; varying float vA; varying float vK;
       ${GLSL_NOISE}
       void main(){
         float x = abs(vU.x), v = vU.y;
         float core = exp(-x * x * 7.0), mist = exp(-x * x * 1.6);
         float flow = fb(vec2(vU.x * 3.0 + vSeed * 9.0, v * vH * 0.18 - uT * 2.6));
-        float body = core * (0.55 + 0.6 * flow) + mist * 0.22 * flow;
+        float body = vK > 0.5 && vK < 1.5 ? core * (0.95 + 0.3 * flow) + mist * 0.1 * flow : core * (0.55 + 0.6 * flow) + mist * 0.22 * flow;
         float top = smoothstep(0.62, 0.92, v) * (1.0 - smoothstep(0.92, 1.0, v));
-        body = mix(body, mist * flow * 0.9, smoothstep(0.7, 0.95, v));
+        body = mix(body, mist * flow * 0.9, vK > 0.5 && vK < 1.5 ? smoothstep(0.9, 0.99, v) : smoothstep(0.7, 0.95, v));
         float fade = smoothstep(0.0, 0.03, v) * (1.0 - smoothstep(0.88, 1.0, v));
         float lit = mix(1.0, 0.55, v);  // lit from below
         vec3 c = mix(vC * 1.3, vec3(1.0), core * 0.5 * (1.0 - v)) * lit;
+        if (vK > 0.5) c = mix(vC * 1.4, vec3(0.92, 0.96, 1.0), smoothstep(0.02, 0.3, v) * 0.85) * mix(1.0, 0.8, v); // white water, coloured by the light below it // white water, its colour from the light below
         gl_FragColor = vec4(c * body * fade * vA * 1.5, 1.0);
       }`,
   });
   function jets(list) { // list: [{ x, z, h, w, seed, kind, c: [r,g,b], fin }]
     const im = new THREE.InstancedMesh(jetGeo, jetMat, list.length);
     const aJ = new Float32Array(list.length * 4), aC = new Float32Array(list.length * 3), aK = new Float32Array(list.length * 2);
-    list.forEach((j, i) => { m4.makeTranslation(j.x, j.y ?? WY, j.z); im.setMatrixAt(i, m4); aJ.set([j.h, j.w, j.seed ?? R(), j.kind ?? 0], i * 4); aC.set(j.c || [1, 1, 1], i * 3); aK.set([0, j.fin ?? j.h], i * 2); });
+    const aL = new Float32Array(list.length * 2);
+    list.forEach((j, i) => { m4.makeTranslation(j.x, j.y ?? WY, j.z); im.setMatrixAt(i, m4); aJ.set([j.h, j.w, j.seed ?? R(), j.kind ?? 0], i * 4); aC.set(j.c || [1, 1, 1], i * 3); aK.set([0, j.fin ?? j.h], i * 2); aL.set(j.lean || [0, 0], i * 2); });
     const g = jetGeo.clone();
-    g.setAttribute('aJ', new THREE.InstancedBufferAttribute(aJ, 4)); g.setAttribute('aC', new THREE.InstancedBufferAttribute(aC, 3));
+    g.setAttribute('aJ', new THREE.InstancedBufferAttribute(aJ, 4)); g.setAttribute('aC', new THREE.InstancedBufferAttribute(aC, 3)); g.setAttribute('aL', new THREE.InstancedBufferAttribute(aL, 2));
     const k = new THREE.InstancedBufferAttribute(aK, 2); k.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aK', k);
     im.geometry = g; im.frustumCulled = false; im.renderOrder = 3; im.userData.kick = k;
     return im;
   }
-  // the show: an arc of 57 across the lake about 330 m out (bowed), two rings of 22 about 215 m out to either side,
-  // a ring of 26 about 430 m out; idle 7-17 m; nothing idles on the line
+  // the show, jet for jet as the grey-box lays it out (fountains.html): an arc of 57 across the lake 330 m out, its ends
+  // bowing toward you; two rings of 22, 26 m in radius, 215 m out either side; a ring of 26 round the centre jet
+  // 430 m out. Idle 7 to 17 m. The finale: the arc 62 to 96 m, the rings 40 m leaning out, the crown 46 m leaning in,
+  // the centre jet 128 m, and four more (86 m in the rings' middles, 104 m either side of the crown)
   const SHOWJ = [];
   {
-    for (let i = 0; i < 57; i++) { const f = i / 56 - 0.5, x = f * 470, z = -330 + 60 * (1 - 4 * f * f) - 30; SHOWJ.push({ x, z, h: 7 + 10 * (0.5 + 0.5 * Math.cos(f * 12)), w: 2.6, fin: 60 + 35 * (1 - Math.abs(f * 2)), grp: 0 }); }
-    for (const s of [-1, 1]) for (let i = 0; i < 22; i++) { const a = i / 22 * Math.PI * 2, x = s * 150 + Math.cos(a) * 42, z = -215 + Math.sin(a) * 42; SHOWJ.push({ x, z, h: 8 + R() * 6, w: 2.3, fin: 40 + R() * 6, grp: 1 }); }
-    for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, x = Math.cos(a) * 70, z = -430 + Math.sin(a) * 40; SHOWJ.push({ x, z, h: 8 + R() * 8, w: 2.6, fin: 46, grp: 2 }); }
+    for (let i = 0, x = -196; x <= 196; x += 7, i++) SHOWJ.push({ x, z: -330 + 0.0022 * x * x, h: 9 + 8 * Math.sin(i * 0.5) ** 2, w: 2.6, fin: 62 + 34 * Math.abs(Math.sin(i * 0.42)), grp: 0 });
+    for (const cx of [-118, 118]) for (let i = 0; i < 22; i++) { const a = i * 0.2856, x = cx + Math.cos(a) * 26, z = -215 + Math.sin(a) * 26; SHOWJ.push({ x, z, h: 7, w: 2.3, fin: 40, lean: [(x - cx) / 60, (z + 215) / 60], grp: 1 }); }
+    for (let i = 0; i < 26; i++) { const a = i * 0.2417, x = Math.cos(a) * 34, z = -430 + Math.sin(a) * 34; SHOWJ.push({ x, z, h: 9, w: 2.6, fin: 46, lean: [-x / 90, -(z + 430) / 90], grp: 2 }); }
     SHOWJ.push({ x: 0, z: -430, h: 0.01, w: 3.2, fin: 128, grp: 3 }); // the centre jet: only in the finale
+    for (const x of [-118, 118]) SHOWJ.push({ x, z: -215, h: 0.01, w: 2.8, fin: 86, grp: 3 });
+    for (const x of [-60, 60]) SHOWJ.push({ x, z: -372, h: 0.01, w: 3, fin: 104, grp: 3 });
     for (const j of SHOWJ) if (Math.abs(j.x) < 20 && j.z > -200) j.h = 0.01; // never idle on the line
   }
-  const showJets = jets(SHOWJ); scene.add(refl(showJets)); window.__jets = showJets;
+  const showJets = jets(SHOWJ); scene.add(refl(showJets));
   // foam where each jet meets the water (a soft glow pool in its colour)
-  const foam = glowPoints(SHOWJ.map(j => ({ p: [j.x, WY + 0.3, j.z], c: 0x9fb8ff, s: 7, k: 0.35 })), { size: 1 });
+  const foam = glowPoints(SHOWJ.filter(j => j.h > 1).map(j => ({ p: [j.x, WY + 0.3, j.z], c: 0x9fb8ff, s: 7, k: 0.35 })), { size: 1 });
   scene.add(refl(foam)); anims.push(() => sizePoints(foam, camera, renderer));
 
   /* ---------- the gates and hoops, all water ---------- */
@@ -465,13 +464,13 @@ for (int i = 0; i < 6; i++) { vec3 d = vWPos - uL[i]; float r2 = dot(d, d); tota
         float flow = fb(vec2(vUv.x * 60.0 - uT * 6.0, vUv.y * 4.0));
         float edge = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 1.4);
         float a = (0.35 + 0.9 * flow) * (0.4 + 0.9 * edge);
-        vec3 c = mix(uC * 1.4, vec3(1.0), 0.35 * flow * (1.0 - edge));
+        vec3 c = mix(uC * 1.3, vec3(0.93, 0.96, 1.0), 0.5 + 0.25 * flow * (1.0 - edge));
         gl_FragColor = vec4(c * a * uA, 1.0);
       }`,
   });
   let gates = [];
   function dress(rg, i) {
-    const group = new THREE.Group(), colour = GATE_COLS[i % 3], C = col3(colour), G = col3(GOLD);
+    const group = new THREE.Group(), colour = GATE_COLS[i % 3], C = col3(colour), G = col3(GOLD), W = col3('#ffe2a8');
     const disp = [], mats = [];
     let kickT = -1, kickK = 0, miss = false;
     const o = { group, mapColor: colour, burst: { c1: 0xffffff, c2: new THREE.Color(colour).getHex() } };
@@ -480,7 +479,7 @@ for (int i = 0; i < 6; i++) { vec3 d = vWPos - uL[i]; float r2 = dot(d, d); tota
       const Hs = Math.max(38, Math.min(52, rg.top + 6 - WY));
       const sw = 2.6 + rg.dist * 0.016, list = [{ x: -rg.r, z: 0, h: Hs, w: sw, kind: 1, c: C, y: WY }, { x: rg.r, z: 0, h: Hs, w: sw, kind: 1, c: C, y: WY }];
       const n = Math.max(7, Math.round(rg.r * 2 / 1.1));
-      for (let k = 0; k <= n; k++) { const x = -rg.r + (k / n) * 2 * rg.r; list.push({ x, z: 0, h: 3.2, w: 0.9, kind: 2, c: Math.abs(x) <= rg.perfect + 0.01 ? G : C, y: WY }); }
+      for (let k = 0; k <= n; k++) { const x = -rg.r + (k / n) * 2 * rg.r; const gold = Math.abs(x) <= rg.perfect + 0.01; list.push({ x, z: 0, h: gold ? 3.4 : 1.7, w: gold ? 1.0 : 0.8, kind: 2, c: gold ? G : W, y: WY }); }
       const im = jets(list); group.add(im); disp.push(im.geometry); o.im = im; o.n = list.length;
       // the streams' foam on the water
       const fp = glowPoints([{ p: [-rg.r, WY + 0.4, 0], c: colour, s: 9, k: 0.55 }, { p: [rg.r, WY + 0.4, 0], c: colour, s: 9, k: 0.55 }], { size: 1 });
@@ -569,7 +568,9 @@ for (int i = 0; i < 6; i++) { vec3 d = vWPos - uL[i]; float r2 = dot(d, d); tota
       const head = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), top(new THREE.MeshBasicMaterial({ map: ht, toneMapped: false })));
       const NB = 30, bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), top(new THREE.MeshBasicMaterial({ toneMapped: false })), NB);
       bulbs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      [[board, 19], [trim, 18], [head, 21], [bulbs, 21]].forEach(([m, o]) => { m.renderOrder = o; m.frustumCulled = false; grp.add(m); });
+      const cables = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), top(new THREE.MeshStandardMaterial({ color: 0x1c1a1e, roughness: 0.6, metalness: 0.6 })));
+      const cables2 = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), cables.material);
+      [[board, 19], [trim, 18], [head, 21], [bulbs, 21], [cables, 18], [cables2, 18]].forEach(([m, o]) => { m.renderOrder = o; m.frustumCulled = false; grp.add(m); });
       const c = new THREE.Color(); let layout = null;
       return {
         layout({ sw, sh, pad }) {
@@ -578,6 +579,7 @@ for (int i = 0; i < 6; i++) { vec3 d = vWPos - uL[i]; float r2 = dot(d, d); tota
           trim.scale.set(W + pad * 0.8, H + pad * 0.8 + hh * 1.1, 0.003); trim.position.set(0, hh * 0.55, -0.006);
           head.scale.set(W * 0.8, hh, 1); head.position.set(0, H / 2 + hh * 0.5, -0.001);
           const r = pad * 0.32; layout = { W, H, r };
+          for (const [m, sx] of [[cables, -1], [cables2, 1]]) { m.scale.set(pad * 0.12, H * 3, pad * 0.12); m.position.set(sx * W * 0.34, H / 2 + hh * 1.1 + H * 1.5, -0.006); }
           for (let i = 0; i < NB; i++) { const f = i / NB, per = 2 * (W + H), d = f * per; let x, y; if (d < W) { x = -W / 2 + d; y = H / 2; } else if (d < W + H) { x = W / 2; y = H / 2 - (d - W); } else if (d < 2 * W + H) { x = W / 2 - (d - W - H); y = -H / 2; } else { x = -W / 2; y = -H / 2 + (d - 2 * W - H); }
             m4.compose(ps.set(x, y, 0.001), q.identity(), sc.set(r, r, r * 0.3)); bulbs.setMatrixAt(i, m4); }
           bulbs.instanceMatrix.needsUpdate = true;

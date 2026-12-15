@@ -13,7 +13,7 @@
 // safeGround, voidY, dress(ring, i), mapBody, mapTheme, mapWords, payoff({ pts }), reset(), useSfx(sfx).
 
 import { createStage, rng, GLSL_NOISE } from '../../world/stage.js';
-import { mergeGeos, tint, place, between, glowTex, glowPoints, sizePoints } from './scene-bits.js';
+import { mergeGeos, tint, place, between, glowTex, glowPoints, sizePoints, hittingMat } from './scene-bits.js';
 
 const SEA_Y = -105;            // the cloud sea's tops, metres below the deck
 const DECK = { x: 10, z0: -2, z1: 13 };
@@ -22,8 +22,8 @@ const GOLD = 0xffc23d;
 
 export function createCloudFiesta(container) {
   const st = createStage(container, {
-    elev: 32, az: 292, turbidity: 2.4, rayleigh: 1.25, mie: 0.004, mieG: 0.8,
-    sunColor: 0xfff3e0, sunInt: 2.5, exposure: 0.64, hemiSky: 0xbdd5f2, hemiGround: 0xdfe7f1, hemiInt: 0.62,
+    elev: 51, az: 302, turbidity: 2.4, rayleigh: 1.25, mie: 0.004, mieG: 0.8,
+    sunColor: 0xfff3e0, sunInt: 2.5, exposure: 0.74, hemiSky: 0xbdd5f2, hemiGround: 0xdfe7f1, hemiInt: 0.62,
     fogColor: 0xc9dcef, fogNear: 700, fogFar: 11000, shadowBox: 24,
   });
   const { scene, renderer, sun, sunDir, camera } = st;
@@ -40,7 +40,7 @@ export function createCloudFiesta(container) {
   const safeGround = (x, z) => groundAt(x, z) ?? -400;
 
   /* ---------- the clouds: one shader for every puff (towers and the sea's lumps) ---------- */
-  const HAZE = lin(0xd6e4f3), TOP = lin(0xfff8ec).multiplyScalar(2.0), SHADE = lin(0xa9bcd8).multiplyScalar(1.1), SKY = lin(0x9cc0ea);
+  const HAZE = lin(0xd6e4f3), TOP = lin(0xfff8ec).multiplyScalar(2.0), SHADE = lin(0xd3ddec).multiplyScalar(1.14), SKY = lin(0x9cc0ea);
   const puffMat = new THREE.ShaderMaterial({
     uniforms: { uSun: { value: sunDir.clone() }, uHaze: { value: HAZE }, uTop: { value: TOP }, uShade: { value: SHADE }, uSky: { value: SKY }, uT: { value: 0 } },
     vertexShader: `attribute float aSun; attribute float aAO; attribute float aSeed;
@@ -71,7 +71,7 @@ export function createCloudFiesta(container) {
         float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0);
         c += uTop * rim * 0.22 * (0.4 + 0.6 * vSun);
         float d = length(vW - cameraPosition);
-        c = mix(c, uHaze * 1.12, 0.9 * (1.0 - exp(-d / 2600.0)));
+        c = mix(c, uHaze * 1.12, 0.9 * (1.0 - exp(-d / 3400.0)));
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <encodings_fragment>
@@ -98,66 +98,61 @@ export function createCloudFiesta(container) {
       (set || puffs.near).push(a);
     }
   }
-  // a tower of cumulus: a main column and a few turrets, puffs on their surfaces, a cauliflower cap
-  function tower(cx, cz, R0, H, seed) {
-    const r = rng(seed), list = [], top = SEA_Y + H;
+  // a tower of cumulus in the grey-box's shape (clouds.html tower(): wide where it rises out of the sea, narrowing to
+  // a cauliflower top at `top` metres above the deck), sculpted with a few turrets; puffs only on the side you see
+  function tower(cx, cz, R0, top, seed) {
+    const r = rng(seed), list = [], H = top - SEA_Y;
     const cols = [{ x: cx, z: cz, r: R0, h: H }];
-    const k = 2 + Math.floor(r() * 3);
-    for (let i = 0; i < k; i++) { const a = r() * 6.28, d = R0 * (0.45 + r() * 0.4); cols.push({ x: cx + Math.cos(a) * d, z: cz + Math.sin(a) * d, r: R0 * (0.45 + r() * 0.3), h: H * (0.5 + r() * 0.42) }); }
+    const k = 2 + Math.floor(r() * 2);
+    for (let i = 0; i < k; i++) { const a = r() * 6.28, d = R0 * (0.4 + r() * 0.35); cols.push({ x: cx + Math.cos(a) * d, z: cz + Math.sin(a) * d, r: R0 * (0.5 + r() * 0.25), h: H * (0.55 + r() * 0.35) }); }
     const view = Math.atan2(-cz, -cx); // the side of the tower that faces the tee
     for (const c of cols) {
-      const pr0 = c.r * 0.9;
-      for (let y = SEA_Y + pr0 * 0.1; y < SEA_Y + c.h - pr0 * 0.55; y += pr0 * 0.8) {
-        const f = (y - SEA_Y) / c.h, rr = c.r * (1.08 - 0.22 * f + 0.1 * Math.sin(f * 9 + seed));
-        const n = Math.max(4, Math.ceil(2 * Math.PI * rr / (pr0 * 1.15)));
+      const pr0 = c.r * 0.82;
+      for (let y = SEA_Y + 15; y < SEA_Y + c.h - pr0 * 0.4; y += pr0 * 0.74) {
+        const f = (y - SEA_Y) / c.h, rr = c.r * (0.45 + 0.75 * Math.sqrt(Math.max(1 - f, 0.02))) * (1 + 0.08 * Math.sin(f * 9 + seed));
+        const pr1 = Math.max(pr0 * 0.55, rr * 0.62);
+        const n = Math.max(4, Math.ceil(2 * Math.PI * rr / (pr1 * 1.2)));
         const off = r() * 6.28;
         for (let i = 0; i < n; i++) {
-          const a = off + i / n * 6.28 + (r() - 0.5) * 0.3, pr = pr0 * (0.8 + r() * 0.45);
+          const a = off + i / n * 6.28 + (r() - 0.5) * 0.3, pr = pr1 * (0.8 + r() * 0.45);
           if (Math.cos(a - view) < -0.35) continue; // its back: never seen
-          list.push({ x: c.x + Math.cos(a) * (rr - pr * 0.45), y: y + (r() - 0.5) * pr0 * 0.3, z: c.z + Math.sin(a) * (rr - pr * 0.45), r: pr, top, seed: r() });
+          list.push({ x: c.x + Math.cos(a) * (rr - pr * 0.5), y: y + (r() - 0.5) * pr1 * 0.3, z: c.z + Math.sin(a) * (rr - pr * 0.5), r: pr, top: SEA_Y + H, seed: r() });
         }
       }
       // the cap: domes of shrinking puffs
       const ty = SEA_Y + c.h;
       for (let i = 0; i < 6; i++) {
-        const a = r() * 6.28, d = r() * c.r * 0.6, pr = c.r * (0.36 + r() * 0.3);
-        list.push({ x: c.x + Math.cos(a) * d, y: ty - pr * (0.3 + r() * 0.5) - d * 0.35, z: c.z + Math.sin(a) * d, r: pr, top, seed: r() });
+        const a = r() * 6.28, d = r() * c.r * 0.5, pr = c.r * (0.3 + r() * 0.22);
+        list.push({ x: c.x + Math.cos(a) * d, y: ty - pr * (0.3 + r() * 0.4) - d * 0.3, z: c.z + Math.sin(a) * d, r: pr, top: SEA_Y + H, seed: r() });
       }
     }
     return list;
   }
-  // the canyon: rows of towers either side of the lane (none within 200 yd of the line), the great tower at its end
+  // the canyon, tower for tower as the grey-box lays it out (clouds.html: [x, z, top above the deck, radius]): towers
+  // 70 to 700 m tall either side of a clear lane, none within 200 yd of the line, the great tower 2.7 km out
   {
-    const T = [];
-    for (const side of [-1, 1]) {
-      let z = -300 - R() * 120;
-      while (z > -2400) {
-        const x = side * (250 + R() * 120 + (-z) * 0.06), R0 = 60 + R() * 45, H = 150 + R() * 170 + (-z) * 0.08;
-        T.push([x, z, R0, H]); z -= 190 + R() * 160;
-      }
-      z = -500 - R() * 200;
-      while (z > -2600) {
-        const x = side * (560 + R() * 380 + (-z) * 0.12), R0 = 100 + R() * 80, H = 260 + R() * 320;
-        T.push([x, z, R0, H]); z -= 300 + R() * 280;
-      }
-      for (let i = 0; i < 3; i++) T.push([side * (1400 + R() * 1400), -1800 - R() * 2400, 180 + R() * 160, 360 + R() * 300]); // far banks
-    }
-    T.push([40, -2700, 360, 760, 0.25]);                // the great tower at the far end, the tallest thing in view
-    T.push([-340, -2950, 260, 520]); T.push([420, -3050, 240, 480]);
-    T.forEach(([x, z, R0, H, cap], i) => {
-      const dist = Math.hypot(x, z), far = dist > 1400, mid = dist > 760;
-      H = Math.min(H, -SEA_Y + dist * (cap || 0.11 + 0.08 * ((i * 0.618) % 1))); // tops stay low in the frame: sky above the canyon
-      const list = tower(x, z, R0 * (lowq && far ? 1.15 : 1), H, 101 + i * 17);
+    const GREY = [[-400, -200, 90, 90], [-430, -520, 250, 130], [-300, -860, 170, 105], [-480, -1050, 470, 190], [-300, -1500, 300, 150], [-700, -500, 380, 170], [-820, -1700, 620, 260],
+      [420, -300, 70, 85], [470, -640, 220, 135], [310, -1000, 150, 100], [520, -1250, 430, 185], [330, -1750, 280, 150], [760, -700, 360, 170], [900, -1900, 560, 250],
+      [-60, -2700, 700, 330], [260, -3100, 520, 260], [-460, -3000, 480, 240], [-200, 130, 40, 60], [230, 110, 30, 55]];
+    const T = GREY.map(([x, z, top, r0]) => [x, z, r0, top]);
+    for (const side of [-1, 1]) for (let i = 0; i < 3; i++) T.push([side * (1500 + R() * 1300), -1900 - R() * 2300, 200 + R() * 140, 380 + R() * 300]); // far banks out past the canyon
+    T.forEach(([x, z, R0, top], i) => {
+      const dist = Math.hypot(x, z), far = dist > 1400 || z > 0, mid = dist > 760;
+      const list = tower(x, z, R0 * (lowq && far ? 1.15 : 1), top, 101 + i * 17);
       cloud(list, far ? puffs.far : mid ? puffs.mid : puffs.near);
     });
-    // the sea's lumps: flattened puffs on the cloud sea, thicker toward the canyon walls
-    const lumps = [];
-    for (let i = 0; i < (lowq ? 300 : 420); i++) {
-      const d = 380 + R() ** 0.7 * 2600, a = (R() - 0.5) * 1.7;
-      const x = Math.sin(a) * d * 1.3, z = -Math.cos(a) * d, r = 45 + R() * 70;
-      lumps.push({ x, y: SEA_Y - r * 0.12, z, r, top: SEA_Y + 20, seed: R(), flat: 0.24 });
+    // the cloud sea as the grey-box builds it: a floor of flattened puffs about 105 m down (their tops 35 to 75 m
+    // under the deck), every 95 m near the canyon and every 190 m (bigger) further out, to the horizon
+    const lump = (x, z, r, set) => set.push({ x, y: SEA_Y + (R() - 0.47) * 30, z, r, top: SEA_Y + 60, seed: R(), flat: 0.42, sun: 1.55 + R() * 0.15, ao: 0.9 + R() * 0.1 });
+    const NEAR = { x: 1300, z0: 450, z1: -1650 };
+    for (let x = -NEAR.x; x <= NEAR.x; x += 95) for (let z = NEAR.z0; z >= NEAR.z1; z -= 95) {
+      const X = x + (R() - 0.5) * 90, Z = z + (R() - 0.5) * 90, d = Math.hypot(X, Z);
+      lump(X, Z, 85 + R() * 50, d < 420 && Z < 60 ? puffs.near : puffs.mid);
     }
-    for (const a of lumps) { a.sun = 1.55 + R() * 0.15; a.ao = 0.9 + R() * 0.1; puffs.far.push(a); }
+    for (let x = -2700; x <= 2700; x += 190) for (let z = 500; z >= -4400; z -= 190) {
+      if (Math.abs(x) < NEAR.x - 60 && z < NEAR.z0 && z > NEAR.z1 + 60) continue;
+      lump(x + (R() - 0.5) * 170, z + (R() - 0.5) * 170, 170 + R() * 100, puffs.far);
+    }
   }
   function puffMesh(list, detail) {
     const geo = new THREE.IcosahedronGeometry(1, detail);
@@ -195,7 +190,7 @@ export function createCloudFiesta(container) {
           #include <tonemapping_fragment>
           #include <encodings_fragment>
         }` }));
-    sea.position.y = SEA_Y + 2; scene.add(sea);
+    sea.position.y = SEA_Y - 10; scene.add(sea);
     anims.push(t => { sea.material.uniforms.uT.value = t; });
   }
   // wisps drifting past below and beside the deck (soft sheets, kept off the line)
@@ -233,6 +228,7 @@ diffuseColor.rgb *= c;`);
   };
   const deckG = new THREE.BoxGeometry(DECK.x * 2, 0.36, DECK.z1 - DECK.z0); deckG.translate(0, -0.18, (DECK.z0 + DECK.z1) / 2);
   const deck = new THREE.Mesh(deckG, timber); deck.receiveShadow = true; scene.add(deck);
+  { const m = hittingMat(1.6); m.position.z = 0.15; scene.add(m); } // the grey-box's green square: a 1.6 m mat (3.2 m filled the game's closer view)
   {
     const wood = [], steel = [], rope = [];
     // the toe board across the open front, and the deck's framing under its edges
@@ -244,10 +240,11 @@ diffuseColor.rgb *= c;`);
     for (let z = DECK.z0 + 0.15; z <= DECK.z1; z += 2.5) for (const x of [-DECK.x + 0.12, DECK.x - 0.12]) posts.push([x, z]);
     for (let x = -DECK.x + 2.5; x < DECK.x; x += 2.5) posts.push([x, DECK.z1 - 0.12]);
     for (const [x, z] of posts) wood.push(tint(place(new THREE.BoxGeometry(0.16, 1.15, 0.16), { p: [x, 0.57, z] }), 0x6f4f32));
-    for (const y of [1.1, 0.6]) {
-      for (const x of [-DECK.x + 0.12, DECK.x - 0.12]) rope.push(between([x, y, DECK.z0 + 0.15], [x, y, DECK.z1 - 0.12], 0.035));
-      rope.push(between([-DECK.x + 0.12, y, DECK.z1 - 0.12], [DECK.x - 0.12, y, DECK.z1 - 0.12], 0.035));
-    }
+    // a timber top rail (the grey-box's), a rope rail under it
+    for (const x of [-DECK.x + 0.12, DECK.x - 0.12]) wood.push(tint(place(new THREE.BoxGeometry(0.24, 0.2, DECK.z1 - DECK.z0), { p: [x, 1.15, (DECK.z0 + DECK.z1) / 2] }), 0x7b5a3a));
+    wood.push(tint(place(new THREE.BoxGeometry(DECK.x * 2, 0.2, 0.24), { p: [0, 1.15, DECK.z1 - 0.12] }), 0x7b5a3a));
+    for (const x of [-DECK.x + 0.12, DECK.x - 0.12]) rope.push(between([x, 0.6, DECK.z0 + 0.15], [x, 0.6, DECK.z1 - 0.12], 0.035));
+    rope.push(between([-DECK.x + 0.12, 0.6, DECK.z1 - 0.12], [DECK.x - 0.12, 0.6, DECK.z1 - 0.12], 0.035));
     // the cables: from the deck's corners and sides up to the load ring under the giant balloon
     const ring = [0, 34, 5.5];
     for (const [x, z] of [[-DECK.x, DECK.z0], [DECK.x, DECK.z0], [-DECK.x, DECK.z1], [DECK.x, DECK.z1], [-DECK.x, 5.5], [DECK.x, 5.5]]) steel.push(between([x * 0.98, 1.15, z], ring, 0.03, 0.03, 5));
@@ -342,6 +339,19 @@ diffuseColor.rgb *= c;`);
     g.userData = { env, flame, burn: 0, D, Hh };
     return g;
   }
+  // the giant balloon the deck hangs from: 62 m across, its throat over the load ring 34 m up, its crown about 105 m
+  // above the deck (the grey-box's); its burner flares now and then
+  const giant = (() => {
+    const env = new THREE.Mesh(envGeo, designMat(0)); const Hh = 62 / 0.84 * 0.95; env.scale.set(62 / 0.84, Hh, 62 / 0.84); env.position.set(0, 36, 5.5); scene.add(env);
+    const burner = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 1.2, 14), new THREE.MeshStandardMaterial({ color: 0x6f7783, metalness: 0.7, roughness: 0.35 })); burner.position.set(0, 34, 5.5); scene.add(burner);
+    const flame = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0xffa040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0 }));
+    flame.position.set(0, 37, 5.5); flame.scale.set(4, 8, 1); scene.add(flame);
+    return { env, flame, burn: 0, next: 9 };
+  })();
+  anims.push((t, dt) => {
+    giant.next -= dt; if (giant.next <= 0) { giant.burn = 1; giant.next = 12 + R() * 14; if (sfx) sfx.noise(1.2, 300, 0.05); }
+    giant.burn = Math.max(0, giant.burn - dt * 0.6); giant.flame.material.opacity = Math.min(1, giant.burn * 1.5) * (0.8 + 0.2 * Math.sin(t * 40));
+  });
   const burnBalloon = (b, k = 1) => { b.userData.burn = Math.max(b.userData.burn, k); };
   const tickBalloon = (b, dt) => { const u = b.userData; u.burn = Math.max(0, u.burn - dt * 0.9); u.flame.material.opacity = Math.min(1, u.burn * 1.4) * (0.75 + 0.25 * Math.sin(performance.now() * 0.05)); u.env.material.emissiveIntensity = 0.1; };
 
@@ -349,16 +359,17 @@ diffuseColor.rgb *= c;`);
   // four drifting close beside the deck; burners flare now and then
   const fleet = [];
   {
-    const near = [[-44, 4, -78, 19, 0], [52, -10, -96, 20, 3], [-74, 22, -150, 18, 5], [88, 14, -128, 18, 1]];
+    // as the grey-box places them (clouds.html): four crews drifting close alongside the deck, about 13 m across and
+    // mostly a little below it; about 70 out from 150 yd to over a mile, and nine just breaking the cloud tops
+    const near = [[-46, -16, -30, 13, 2], [48, -20, -26, 13, 5], [-70, 4, -8, 13, 6], [74, -2, 2, 13, 7]];
     for (const [x, y, z, D, k] of near) fleet.push({ x, y, z, D, k, near: true });
     let n = 0;
-    while (n < 64) {
-      const d = 230 + R() ** 1.15 * 1700, a = (R() - 0.5) * 1.5;
-      const x = Math.sin(a) * d * 1.15, z = -Math.cos(a) * d;
-      if (Math.abs(x) < 40 + d * 0.06 && z > -420) continue; // keep the line of play clear
-      const y = R() < 0.25 ? SEA_Y + 10 + R() * 30 : -40 + R() * 220;
-      fleet.push({ x, y, z, D: 15 + R() * 7, k: Math.floor(R() * 8) }); n++;
+    while (n < 70) {
+      const z = -150 - R() * 2450, x = (R() * 2 - 1) * (120 + -z * 0.42), y = -70 + R() * 310 + -z * 0.03;
+      if (Math.abs(x) < 70 && z > -600) continue; // keep the line of play clear
+      fleet.push({ x, y, z, D: 18 + R() * 8, k: n % 8 }); n++;
     }
+    for (let i = 0; i < 9; i++) fleet.push({ x: (R() * 2 - 1) * 520, y: SEA_Y + 38 + R() * 14, z: -250 - R() * 1050, D: 22, k: (i + 3) % 8 });
     fleet.forEach(b => { b.ph = R() * 6.28; b.vx = (R() - 0.5) * 0.8; b.burn = 0; b.next = 2 + R() * 20; });
     const env = new THREE.InstancedMesh(envGeo, envMat, fleet.length), bsk = new THREE.InstancedMesh(basketGeo, basketMat, fleet.length);
     const aD = new Float32Array(fleet.length), aB = new Float32Array(fleet.length);
@@ -435,65 +446,71 @@ diffuseColor.rgb *= c;`);
 
   /* ---------- the gates and rings, dressed ---------- */
   const confetti = { c1: 0xe0412f, c2: 0x2e7fd8 };
-  const ribbonTex = (() => { const cv = document.createElement('canvas'); cv.width = 16; cv.height = 64; const g = cv.getContext('2d'); for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#f4f1ea' : '#e0412f'; g.fillRect(0, i * 8, 16, 8); } const t = new THREE.CanvasTexture(cv); t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; return t; })();
-  const ribbonMat = new THREE.MeshStandardMaterial({ map: ribbonTex, side: THREE.DoubleSide, roughness: 0.6, emissive: 0xffffff, emissiveMap: ribbonTex, emissiveIntensity: 0.25 });
   const weightMat = new THREE.MeshStandardMaterial({ color: 0xb9a27a, roughness: 0.9 });
   const ropeMat = new THREE.MeshStandardMaterial({ color: 0x5a4a36, roughness: 0.9 });
-  const hoopTex = (() => { const cv = document.createElement('canvas'); cv.width = 128; cv.height = 8; const g = cv.getContext('2d'); for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? '#f4f1ea' : '#2e7fd8'; g.fillRect(i * 8, 0, 8, 8); } const t = new THREE.CanvasTexture(cv); t.wrapS = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; t.repeat.set(6, 1); return t; })();
+  const hoopTex = (() => { const cv = document.createElement('canvas'); cv.width = 128; cv.height = 8; const g = cv.getContext('2d'); for (let i = 0; i < 16; i++) { g.fillStyle = i % 4 === 3 ? '#e0412f' : '#f4f1ea'; g.fillRect(i * 8, 0, 8, 8); } const t = new THREE.CanvasTexture(cv); t.wrapS = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; t.repeat.set(6, 1); return t; })();
   const hoopMat = new THREE.MeshStandardMaterial({ map: hoopTex, roughness: 0.5, emissive: 0xffffff, emissiveMap: hoopTex, emissiveIntensity: 0.2 });
   const goldMat = () => new THREE.MeshStandardMaterial({ color: GOLD, roughness: 0.35, metalness: 0.5, emissive: GOLD, emissiveIntensity: 0.55 });
 
-  // a streamer: a ribbon hanging from (x, top) down to (x, bot), facing the tee, a weight at its foot
-  function streamer(x, top, bot, w) {
-    const L = top - bot, g = new THREE.PlaneGeometry(w, L, 1, 16); g.translate(0, -L / 2, 0);
-    const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * L / (w * 4));
-    const m = new THREE.Mesh(g, ribbonMat); m.position.set(x, top, 0); m.castShadow = true;
-    const wt = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), weightMat); wt.scale.set(w * 0.7, w * 1.0, w * 0.7); wt.position.set(0, -L - w * 0.6, 0); m.add(wt);
-    return m;
+  // a streamer as the grey-box hangs it: a cream cord from the rope down to a weight, with a column of pennant flags
+  // down it in the gate's colour and cream, square to the tee
+  function streamer(x, top, bot, colour) {
+    const L = top - bot, parts = [tint(between([0, 0, 0], [0, -L + 0.6, 0], 0.2, 0.2, 6), '#f4f1ea')];
+    for (let k = 0, y = -2.2; y > -L + 2 && k < 7; k++, y -= 3.1) parts.push(tint(place(new THREE.BoxGeometry(1.7, 1.5, 0.08), { p: [0, y, 0] }), k % 2 ? '#f4f1ea' : colour));
+    parts.push(tint(place(new THREE.BoxGeometry(1.0, 1.2, 1.0), { p: [0, -L, 0] }), 0x8a6a45));
+    const m = new THREE.Mesh(mergeGeos(parts, { color: true }), pennantMat()); m.position.set(x, top, 0); m.castShadow = true;
+    return m; // it hangs from (x, top): its sway turns about that point
   }
-  function pennantString(xa, xb, y, sag, r, perfect, n) {
-    const pts = [], parts = [];
+  const pennantMat = () => new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.6, emissive: 0xffffff, emissiveIntensity: 0.12 });
+  // the rope from balloon to balloon (xa..xb), the pennants only between the streamers (-r..r), gold across the perfect band
+  function pennantString(xa, xb, y, sag, r, perfect) {
+    const pts = [];
     for (let i = 0; i <= 24; i++) { const f = i / 24, x = xa + (xb - xa) * f; pts.push(new THREE.Vector3(x, y - sag * 4 * f * (1 - f), 0)); }
     const curve = new THREE.CatmullRomCurve3(pts);
-    const rope = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, Math.max(0.06, r * 0.012), 5, false), ropeMat);
-    const size = Math.max(0.55, r * 0.14);
-    for (let i = 0; i < n; i++) {
-      const f = (i + 0.5) / n, p = curve.getPoint(f), dx = (xb - xa) / n * 0.4;
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([p.x - dx, p.y, 0, p.x + dx, p.y, 0, p.x, p.y - size * 1.3, 0]), 3)); g.computeVertexNormals();
-      parts.push(tint(g, Math.abs(p.x) <= perfect ? '#ffc23d' : FIESTA[i % 4 === 3 ? 5 : [0, 2, 1][i % 3]]));
+    const rope = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.2, 5, false), ropeMat);
+    const ropeY = x => { const f = (x - xa) / (xb - xa); return y - sag * 4 * f * (1 - f); };
+    const n = Math.max(6, Math.round(r * 2 / 1.6)), parts = [];
+    for (let i = 0; i <= n; i++) {
+      const x = -r + i * 2 * r / n, py = ropeY(x) - 0.25;
+      parts.push(tint(place(new THREE.BoxGeometry(0.9, 1.3, 0.06), { p: [x, py - 0.65, 0] }), Math.abs(x) <= perfect ? '#ffc23d' : FIESTA[[0, 2, 1, 4, 3, 7][i % 6]]));
     }
-    const pm = new THREE.Mesh(mergeGeos(parts, { color: true }), new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.6, emissive: 0xffffff, emissiveIntensity: 0.12 }));
+    parts.push(tint(between([-perfect, ropeY(0) + 0.05, 0], [perfect, ropeY(0) + 0.05, 0], 0.42, 0.42, 8), '#ffc23d')); // the gold bar on the rope over the perfect band
+    const pm = new THREE.Mesh(mergeGeos(parts, { color: true }), pennantMat());
     return { rope, pens: pm };
   }
+  const GATE_DESIGN = [0, 5, 6], GATE_COLOUR = ['#e0412f', '#2e7fd8', '#f2843a']; // red, blue, orange, as the grey-box's pairs
   function dress(rg, i) {
-    const group = new THREE.Group(), dist = rg.dist, D = Math.max(10, Math.min(22, 10 + dist * 0.055));
+    // the grey-box's sizes (clouds.html): balloons 10 to 22 m across, bigger further out; a gate's pair one colour
+    const group = new THREE.Group(), dist = rg.dist, Rb = Math.max(5, Math.min(11, dist * 0.085)), D = Rb * 2;
+    const design = GATE_DESIGN[i % 3], colour = GATE_COLOUR[i % 3];
     const parts = { balloons: [], disposables: [] };
     let mapColor = '#8fe3ff';
     if (rg.kind === 'gate') {
       group.position.set(rg.c[0], 0, rg.c[2]); group.rotation.y = Math.atan2(rg.n[0], rg.n[2]);
-      const ropeY = rg.c[1] + 7.5, bot = Math.max(rg.c[1] - 14, rg.c[1] * 0.3 - 4), w = Math.max(0.8, dist * 0.012);
-      const xb = rg.r + D * 0.55 + 1.5;
-      const { rope, pens } = pennantString(-xb, xb, ropeY, 1.2 + xb * 0.04, rg.r, rg.perfect, Math.max(9, Math.round(xb * 2 / 1.1)));
+      // the rope 6 m over the flight (9 m past 80 m), a balloon at each end outside the streamers
+      const ropeY = rg.c[1] + 6 + (dist > 80 ? 3 : 0), bot = rg.c[1] - 13.6, xb = rg.r + Rb + 2.5, sag = 0.6 + xb * 0.03;
+      const { rope, pens } = pennantString(-xb, xb, ropeY, sag, rg.r, rg.perfect);
       group.add(rope, pens); parts.disposables.push(rope.geometry, pens.geometry, pens.material);
-      const streams = [-1, 1].map(s => { const m = streamer(s * rg.r, ropeY - (1.2 + xb * 0.04) * 4 * ((s * rg.r + xb) / (2 * xb)) * (1 - (s * rg.r + xb) / (2 * xb)), bot, w); group.add(m); parts.disposables.push(m.geometry); return m; });
-      for (const s of [-1, 1]) { const b = balloon(D, [0, 2, 3, 7, 1, 5][(i * 2 + (s > 0 ? 1 : 0)) % 6]); b.position.set(s * xb, ropeY + 0.4, 0); group.add(b); parts.balloons.push(b); }
+      const sagAt = x => { const f = (x + xb) / (2 * xb); return ropeY - sag * 4 * f * (1 - f); };
+      const streams = [-1, 1].map(sx => { const m = streamer(sx * rg.r, sagAt(sx * rg.r), bot, colour); group.add(m); parts.disposables.push(m.geometry, m.material); return m; });
+      for (const sx of [-1, 1]) { const b = balloon(D, design); b.position.set(sx * xb, ropeY, 0); group.add(b); parts.balloons.push(b); }
       parts.streams = streams; parts.pens = pens;
     } else {
       group.position.set(...rg.c);
       const hoop = new THREE.Group(); hoop.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...rg.n)); group.add(hoop);
-      const tube = Math.max(0.16, rg.r * 0.055);
+      const tube = Math.max(0.3, rg.r * 0.055);
       const outer = new THREE.Mesh(new THREE.TorusGeometry(rg.r, tube, 10, 72), hoopMat); outer.castShadow = true;
-      const gm = goldMat(), inner = new THREE.Mesh(new THREE.TorusGeometry(rg.perfect, tube * 0.55, 8, 48), gm);
+      const gm = goldMat(), inner = new THREE.Mesh(new THREE.TorusGeometry(rg.perfect, tube * 0.65, 8, 48), gm);
       hoop.add(outer, inner); parts.disposables.push(outer.geometry, inner.geometry, gm);
       // four cords from the outer hoop to the gold one, so it hangs in the middle
       const cords = []; for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; cords.push(between([Math.cos(a) * rg.perfect, Math.sin(a) * rg.perfect, 0], [Math.cos(a) * rg.r, Math.sin(a) * rg.r, 0], 0.03)); }
       const cm = new THREE.Mesh(mergeGeos(cords), ropeMat); hoop.add(cm); parts.disposables.push(cm.geometry);
-      // the balloon above on lines down to the hoop's top, a weight hanging below
-      const by = rg.r + 7 + D * 0.05; const b = balloon(D, [4, 6, 2][i % 3]); b.position.set(0, by, 0); group.add(b); parts.balloons.push(b);
-      const lines = []; for (const sx of [-1, 1]) lines.push(between([sx * rg.r * 0.7, rg.r * 0.7, 0], [sx * 0.4, by - 0.2, 0], 0.035));
-      lines.push(between([0, -rg.r, 0], [0, -rg.r - 3.5, 0], 0.035));
+      // the balloon's basket 3.5 m over the hoop on two lines; a line down 9 m from the hoop to a weight
+      const by = rg.r + 3.5; const b = balloon(D, design); b.position.set(0, by, 0); group.add(b); parts.balloons.push(b);
+      const lines = []; for (const sx of [-1, 1]) lines.push(between([Math.sin(sx * 0.5) * rg.r, Math.cos(0.5) * rg.r, 0], [sx * 0.6, by, 0], 0.08));
+      lines.push(between([0, -rg.r, 0], [0, -rg.r - 9, 0], 0.1));
       const lm = new THREE.Mesh(mergeGeos(lines), ropeMat); group.add(lm); parts.disposables.push(lm.geometry);
-      const wt = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), weightMat); wt.scale.set(0.7, 1, 0.7).multiplyScalar(Math.max(1, rg.r * 0.12)); wt.position.set(0, -rg.r - 4.2, 0); group.add(wt); parts.disposables.push(wt.geometry);
+      const wt = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.1, 0.9), weightMat); wt.position.set(0, -rg.r - 9.5, 0); group.add(wt); parts.disposables.push(wt.geometry);
       parts.outer = outer; parts.inner = inner; parts.gold = gm;
     }
     let climb = 0;
@@ -592,10 +609,11 @@ diffuseColor.rgb *= c;`);
       [[envM, 19], [fins, 19], [gond, 19], [frame, 21], [nav, 21]].forEach(([m, o]) => { m.renderOrder = o; m.frustumCulled = false; grp.add(m); });
       return {
         layout({ sw, sh, pad }) {
-          const L = sw * 3.3, H = sh * 1.2, cx = sw * 0.95;
+          // the grey-box's blimp: 72 m long and 20 m through, the screen on its flank a little toward the nose
+          const H = sh * 1.06, L = H * 3.6, cx = L * 0.07;
           envM.scale.set(L / 2, H / 2, H * 0.5); envM.position.set(cx, sh * 0.03, -H * 0.5 - 0.004);
           fins.scale.set(H * 0.9, H * 0.9, H * 0.9); fins.position.set(cx + L * 0.42, sh * 0.03, -H * 0.5);
-          gond.scale.setScalar(sh * 0.1); gond.position.set(cx - L * 0.12, -H * 0.47, -H * 0.5);
+          gond.scale.setScalar(sh * 0.12); gond.position.set(cx - L * 0.03, -H * 0.5, -H * 0.5);
           frame.scale.set(sw + pad * 1.4, sh + pad * 1.4, 1); frame.position.set(0, 0, -0.001);
           nav.scale.setScalar(sh * 0.025); nav.position.set(cx - L / 2 + sh * 0.04, sh * 0.03, -H * 0.42);
         },
@@ -610,7 +628,7 @@ diffuseColor.rgb *= c;`);
 
   let lastT = 0;
   return {
-    ...st, groundAt, surfaceAt, safeGround, aimShadows, voidY: SEA_Y + 1, guideColor: 0xffffff,
+    ...st, groundAt, surfaceAt, safeGround, aimShadows, voidY: SEA_Y + 40, guideColor: 0xffffff,
     dress, mapBody, payoff,
     mapTheme: { bg: '#0a1424', grid: 'rgba(255,220,140,0.07)', band: 'rgba(255,196,80,0.18)', head: '#ffe2a0', accent: '#ffd257', line: '255,214,140', gateColor: '#8fe3ff', label: 'rgba(255,226,170,0.85)' },
     mapWords: { head: 'FIESTA FLIGHT', short: 'PLAN', ready: 'READY TO FLY', flight: 'AIRBORNE', perfectAll: 'PERFECT FLIGHT', all: 'ON COURSE · ALL GATES', some: 'OF 3 GATES', off: 'OFF COURSE' },
