@@ -205,6 +205,19 @@ const RECIPES = {
       over: { pos: [-40, 30, 58], look: [10, -12, -120], fov: 48 },
     }),
   },
+  // Cannon Duel: the hill forts mid-duel from over your own battery, two of their pieces down and one of yours, a ball
+  // on its way to their gatehouse
+  'cannon-duel': {
+    fire: pg => pg.evaluate(() => {
+      const { G, CD, launch, pick, solveFor } = __cdu, d = G.duel; d.sides[1].mask = CD.FULL & ~1 & ~(1 << 3); d.sides[0].mask = CD.FULL & ~1; __world.show(d); G.cpu.next = 99;
+      pick(1); launch(solveFor(1).ball, 'Ideal'); const p = G.S.pieces[1]; return { x: p.x, y: p.y, z: -p.d };
+    }),
+    times: () => [2.4, 1.8],
+    poses: () => ({
+      over: { pos: [-34, 22, 30], look: [8, 4, -120], fov: 46 },
+      game: { game: true },
+    }),
+  },
   // Carnival Derby: the toy Derby mid-race, the horses strung out along the board, a ball coming down on the blue ring;
   // the play view, since the board and the rings fill it
   'carnival-derby': {

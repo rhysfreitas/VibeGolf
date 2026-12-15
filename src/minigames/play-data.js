@@ -16,6 +16,7 @@ export const REASONS = {
   'carnival-booth': ['short', 'left', 'right', 'high', 'low', 'wall'],
   'shooting-gallery': ['short', 'left', 'right', 'high', 'low', 'rock', 'other-target'],
   'carnival-derby': ['short', 'long', 'left', 'right', 'high', 'low', 'other-pad'],
+  'cannon-duel': ['short', 'left', 'right', 'high', 'low', 'other-piece', 'asteroid'],
   'trouble-shooters': ['short', 'long', 'left', 'right', 'other-spot', 'quiet', 'reloading'],
   'island-hopper': ['short', 'long', 'left', 'right', 'rolled-off', 'stayed', 'other-island'],
   'zombie-siege': ['short', 'long', 'left', 'right', 'no-target'],
@@ -213,5 +214,17 @@ export function blast({ target, threatYd, land, from = { x: 0, z: 0 }, kills, wo
   return {
     ask: { yd: target ? r1(Math.hypot(target.x - from.x, target.z - from.z) / YD) : null, threatYd: r1(threatYd), ball, ...(up ? { upgraded: true } : {}), blastYd: r1(blastYd) },
     outcome: { hit: kills > 0 || wounded > 0, kills, wounded, chain, direct: !!direct, long: m ? yd(m.long) : null, right: m ? yd(m.right) : null, missYd: r1(missYd), ...extra, reason },
+  };
+}
+
+// Cannon Duel. piece: the piece aimed at (at the player's size); plays: its flat-yard number; hit: findHit()'s result;
+// near: nearOf() for the piece aimed at; out: apply()'s result. Yards, + right / high.
+export function duel({ scene, i, piece, plays, hit, near, out, size = 1, theirs = 0, mine = 0 }) {
+  const got = out.piece >= 0, aimed = got && hit.i === i;
+  const reason = aimed ? null : got ? 'other-piece' : hit.kind === 'rock' ? 'asteroid' : (near.why === 'ok' ? null : near.why);
+  return {
+    ask: { scene, target: piece.id, yd: plays, w: r1(piece.w / YD), h: r1(piece.h / YD), up: r1(piece.y / YD), size },
+    outcome: { hit: got, reason: got && aimed ? null : reason || 'short', right: r1(near.right / YD), high: r1(near.high / YD), by: r1(near.by / YD),
+      aimed, gun: !!(got && out.piece === 6), opened: !!out.opened, win: !!out.win, theirs, mine },
   };
 }

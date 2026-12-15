@@ -81,6 +81,8 @@ export function deps(name) {
     if (tdata) data.push('src/minigames/' + tdata, 'src/minigames/trouble/ground.js', 'src/minigames/scenes/trouble-scene.js');
     // Carnival Derby: its first scene is built on the shared derby stage
     if (/^derby-/.test(scene || '')) data.push('src/minigames/scenes/derby-stage.js', 'src/minigames/derby-logic.js');
+    // Cannon Duel: its first scene is built on the shared duel stage, from the scenes' data
+    if (/^duel-/.test(scene || '')) data.push('src/minigames/scenes/duel-stage.js', 'src/minigames/duel/scenes.js', 'src/minigames/cannon-duel-logic.js');
     return { files: [mod, ...(scene ? ['src/minigames/scenes/' + scene] : []), ...data], view: 'wide' };
   }
   const shot = name === 'my-game' ? MYGAME_SHOT : (PRACTICE_SHOTS[name] || [])[0];
