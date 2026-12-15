@@ -9,6 +9,13 @@ G = {
     'cannon': dict(focus=(.10, .28), logo=[('CANNON', 150, '#fffbe6', '#ffd23f', '#7a3a08'), ('DUEL', 132, '#ff9a5a', '#e8343f', '#5a0f14')], at=(350, 20), rot=-5),
     'zombies': dict(focus=(.10, .27), logo=[('GOLF', 120, '#fffbe6', '#ffd23f', '#5a2a08'), ('ZOMBIES', 158, '#d8ff7a', '#5fc23a', '#1f4a14')], at=(640, 14), rot=-3),
     'shape': dict(focus=(.06, .42), logo=[('SHAPE IT', 168, '#fffbe6', '#ffc21f', '#7a3a08')], at=(640, 16), rot=-3),
+    'island': dict(focus=(.09, .36), logo=[('ISLAND', 150, '#fffbe6', '#ffd23f', '#7a3a08'), ('HOPPER', 150, '#bff3ff', '#2fa8f0', '#0f3a7a')], at=(860, 8), rot=4),
+    'horse': dict(focus=(.10, .30), logo=[('GOLF', 120, '#fffbe6', '#ffd23f', '#7a3a08'), ('HORSE', 176, '#ffb07a', '#ff5a1f', '#6a1a08')], at=(350, 14), rot=-5),
+    'gallery': dict(focus=(.09, .30), logo=[('SHOOTING', 132, '#fffbe6', '#ffd23f', '#7a3a08'), ('GALLERY', 142, '#ff9a8a', '#e8343f', '#5a0f14')], at=(640, 10), rot=-3),
+    'trouble': dict(focus=(.08, .30), logo=[('TROUBLE', 150, '#fff6a8', '#ffc21f', '#7a3a08'), ('SHOOTERS', 126, '#ff9a8a', '#e8343f', '#5a0f14')], at=(820, 12), rot=3),
+    'derby': dict(focus=(.10, .30), logo=[('CARNIVAL', 126, '#fffbe6', '#ffd23f', '#7a3a08'), ('DERBY', 168, '#ffa0d0', '#e8348f', '#5a0f3a')], at=(430, 10), rot=-4),
+    'ladder': dict(focus=(.09, .34), logo=[('WEDGE', 156, '#fffbe6', '#ffd23f', '#7a3a08'), ('LADDER', 150, '#c8ffb0', '#4fc23a', '#1f4a14')], at=(400, 14), rot=-5),
+    'bowling': dict(focus=(.08, .30), logo=[('GOLF', 120, '#fffbe6', '#ffd23f', '#7a3a08'), ('BOWLING', 160, '#bfe0ff', '#2f7fd0', '#0f2a6a')], at=(640, 10), rot=-3),
 }
 
 
@@ -41,13 +48,14 @@ for name in sys.argv[1:] or list(G):
     dep = cv2.imread(f'{D}/out/{name}-depth.png', cv2.IMREAD_GRAYSCALE).astype(np.float32) / 255
     n, f = g['focus']
     a = np.clip(np.maximum((n - dep) / .05, (dep - f) / .3), 0, 1)
-    a = cv2.GaussianBlur(a, (0, 0), 5)[..., None]
+    a = cv2.erode(a, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (19, 19)))  # keep thin things in focus sharp against the sky
+    a = cv2.GaussianBlur(a, (0, 0), 3)[..., None]
     b1, b2 = cv2.GaussianBlur(img, (0, 0), 5), cv2.GaussianBlur(img, (0, 0), 12)
     out = img * (1 - np.clip(a * 2, 0, 1)) + b1 * np.clip(a * 2, 0, 1)
     out = out * (1 - np.clip(a * 2 - 1, 0, 1)) + b2 * np.clip(a * 2 - 1, 0, 1)
     lum = out.min(axis=2, keepdims=True)  # only near-white glows (a blue sky must not)
-    glow = cv2.GaussianBlur(out * np.clip((lum - .7) / .3, 0, 1), (0, 0), 12)
-    out = 1 - (1 - out) * (1 - glow * .3)
+    glow = cv2.GaussianBlur(out * np.clip((lum - .82) / .18, 0, 1), (0, 0), 12)
+    out = 1 - (1 - out) * (1 - glow * .2)
     grey = out.mean(axis=2, keepdims=True)
     out = np.clip((grey + (out - grey) * 1.16 - .5) * 1.05 + .5, 0, 1)
     if '--nologo' not in sys.argv:
