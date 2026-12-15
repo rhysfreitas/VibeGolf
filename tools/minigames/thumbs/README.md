@@ -15,3 +15,12 @@ Rhys on round 1: not what he meant. His reference was painted gaming thumbnails 
 - `build2.py` makes the paper → `out2/minigame-thumbnails-keyart-r2.pdf`.
 
 Still a proposal: nothing in the game uses these.
+
+## Round 3: toy 3D look test (15 December 2026)
+
+Rhys on round 2, with a casual mini-golf game's icon as reference (glossy toy 3D, bright, one simple action): "definitely more the style that I had envisioned"; each picture is the game's essence said plainly (two cannons shooting at each other, a ball exploding some zombies, a ball curving through some gates).
+
+- `toy/scene.html` builds a small toy diorama per game in three.js (the repo's r147; glossy clearcoat materials, an environment made in the page, soft shadows, a dimpled ball, tapering swooshes, a toy blast, grass, clouds, low-poly trees, daisies): `?s=cannon|zombies|shape`.
+- `sh toy/render.sh [names]` renders them to `toy/out/` with headless Chrome on software WebGL (a few seconds each).
+
+Three of twelve drawn, as a look test. The vector rounds (`art.py`, `art2.py`) are superseded.
