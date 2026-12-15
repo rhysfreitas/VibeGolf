@@ -1,0 +1,84 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#fff;overflow:hidden}</style></head><body>
+<script src="../../../../vendor/three-r147/three.min.js"></script><script src="flights.js"></script><script src="lib.js"></script>
+<script>
+// Shape It: Cloud Fiesta grey-box. Its own cloudscape: a canyon of towering cumulus over a cloud sea, balloons at every depth.
+skyGradient([[0, '#7fb0e6'], [.45, '#b9d6f2'], [.72, '#e6eef6'], [1, '#f4f1ea']]);
+S.fog = new THREE.Fog(0xd3e1f0, 600, 4600);
+S.add(new THREE.HemisphereLight(0xf4f8ff, 0x7f93b8, .66)); const sun = new THREE.DirectionalLight(0xfff0d8, .42); sun.position.set(-.55, .8, .35); S.add(sun);
+// --- clouds ---
+const puffs = [];
+const puff = (x, y, z, r, fy = .7) => puffs.push([x, y, z, r, fy]);
+for (let x = -2600; x <= 2600; x += 95) for (let z = 500; z >= -4200; z -= 95) puff(x + rnd(-45, 45), -105 + rnd(-14, 16), z + rnd(-45, 45), rnd(85, 135), .42);
+function tower(x, z, ht, r0) { let y = -90; while (y < ht) { const k = 1 - (y + 90) / (ht + 90), r = r0 * (.45 + .75 * Math.sqrt(Math.max(k, .02))) * rnd(.8, 1.2); for (let i = 0; i < 3; i++) puff(x + rnd(-r0, r0) * .55 * (k + .25), y + rnd(-8, 8), z + rnd(-r0, r0) * .55 * (k + .25), r * rnd(.55, 1), rnd(.7, .95)); y += r * .42; } for (let i = 0; i < 5; i++) puff(x + rnd(-r0, r0) * .5, ht + rnd(-10, 12), z + rnd(-r0, r0) * .5, r0 * rnd(.3, .5), .75); }
+[[-400, -200, 90, 90], [-430, -520, 250, 130], [-300, -860, 170, 105], [-480, -1050, 470, 190], [-300, -1500, 300, 150], [-700, -500, 380, 170], [-820, -1700, 620, 260],
+ [420, -300, 70, 85], [470, -640, 220, 135], [310, -1000, 150, 100], [520, -1250, 430, 185], [330, -1750, 280, 150], [760, -700, 360, 170], [900, -1900, 560, 250],
+ [-60, -2700, 700, 330], [260, -3100, 520, 260], [-460, -3000, 480, 240], [-200, 130, 40, 60], [230, 110, 30, 55]].forEach(t => tower(...t));
+{ const im = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), L(0xffffff), puffs.length), m = new THREE.Matrix4(); puffs.forEach(([x, y, z, r, fy], i) => { m.makeScale(r, r * fy, r).setPosition(x, y, z); im.setMatrixAt(i, m); }); S.add(im); }
+// --- balloons ---
+const PAL = [0xd8574a, 0xe7a23a, 0x4f86c6, 0x5aa56b, 0x9a6bc0, 0xe8d36a, 0xd9708f, 0x46a7a7];
+const PROF = [[.13, -1.25], [.2, -1.1], [.5, -.72], [.84, -.25], [1, .2], [.92, .58], [.66, .86], [.3, 1.01], [0, 1.05]].map(([a, b]) => new THREE.Vector2(a, b));
+const ENV = new THREE.LatheGeometry(PROF, 18);
+// y = the basket's floor. Returns the group.
+function balloon(x, y, z, Rb, col, { burn = false, parent = S } = {}) {
+  const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); const bh = Rb * .24, ey = bh + Rb * .28 + Rb * 1.25;
+  const e = new THREE.Mesh(ENV, L(col)); e.scale.setScalar(Rb); e.position.y = ey; g.add(e);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(Rb * 1.005, Rb * .93, Rb * .34, 18, 1, true), L(0xf6f1e4)); band.position.y = ey + Rb * .32; g.add(band);
+  box(Rb * .26, bh, Rb * .26, 0x8a6a45, 0, bh / 2, 0, g); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) bar([a * Rb * .12, bh, b * Rb * .12], [a * Rb * .13, ey - Rb * 1.22, b * Rb * .13], Rb * .012, 0x5b4a3a, g);
+  if (burn) { const f = new THREE.Mesh(new THREE.ConeGeometry(Rb * .1, Rb * .5, 10), B(0xffb347)); f.position.y = bh + Rb * .32; g.add(f); }
+  return g;
+}
+for (let i = 0; i < 70; i++) { const z = rnd(-150, -2600), x = rnd(-1, 1) * (120 + -z * .42), y = rnd(-70, 240) + -z * .03; if (Math.abs(x) < 70 && z > -600) continue; balloon(x, y, z, rnd(9, 13), PAL[i % PAL.length]); }
+for (let i = 0; i < 9; i++) balloon(rnd(-520, 520), -112 + rnd(0, 18), rnd(-250, -1300), 11, PAL[(i + 3) % PAL.length]);   // just breaking the cloud tops
+// --- the tee: a wooden launch deck slung under one giant balloon, nothing but sky below ---
+{ const DW = 20, DD = 15, DZ = 4.5, EY = 74, ER = 31;
+  box(DW, .5, DD, 0xa98f6b, 0, -.25, DZ); for (let x = -DW / 2 + 1; x < DW / 2; x += 1) box(.05, .52, DD, 0x8a7352, x, -.25, DZ);
+  for (const sx of [-1, 1]) { box(.25, .25, DD, 0x7b6548, sx * DW / 2, 1.1, DZ); for (let z = DZ - DD / 2; z <= DZ + DD / 2; z += 2.5) cyl(.09, 1.1, 0x7b6548, sx * DW / 2, .55, z, 6); }
+  box(DW, .25, .25, 0x7b6548, 0, 1.1, DZ + DD / 2); for (let x = -DW / 2; x <= DW / 2; x += 2.5) cyl(.09, 1.1, 0x7b6548, x, .55, DZ + DD / 2, 6);
+  box(DW, .18, .3, 0x7b6548, 0, .09, DZ - DD / 2);                                                                  // a toe board; the front is open
+  box(3.2, .1, 3.2, 0x3f7a4c, 0, .05, .2); sph(.12, B(0xffffff), 0, .17, 0);
+  const e = new THREE.Mesh(ENV, L(PAL[0])); e.scale.setScalar(ER); e.position.set(0, EY, DZ); S.add(e);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(ER * 1.005, ER * .93, ER * .34, 24, 1, true), L(0xf6f1e4)); band.position.set(0, EY + ER * .32, DZ); S.add(band);
+  cyl(2.2, 1.2, 0x6f7783, 0, EY - ER * 1.3, DZ, 12); add(new THREE.ConeGeometry(1.2, 4, 10), B(0xffb347), 0, EY - ER * 1.3 + 2.4, DZ);
+  for (const sx of [-1, 1]) for (const sz of [-1, 0, 1]) bar([sx * DW / 2, 1.1, DZ + sz * DD / 2], [sx * 2.2, EY - ER * 1.3, DZ + sz * 1.5], .07, 0x4b4038);
+  for (const sx of [-1, 1]) for (let k = 0; k < 4; k++) box(.9, .55, .04, PAL[(k + (sx > 0 ? 4 : 0)) % 8], sx * (DW / 2 + .55), 1.9, DZ - DD / 2 + 1 + k * 2.5), cyl(.05, 1.6, 0x6b6b6b, sx * DW / 2, 1.6, DZ - DD / 2 + 1 + k * 2.5, 6);
+  for (const [x, y, z, c] of [[-46, -16, -30, 2], [48, -20, -26, 5], [-70, 4, -8, 6], [74, -2, 2, 7]]) balloon(x, y, z, 6.5, PAL[c]); }   // other crews drifting alongside
+// --- the gates and rings, carried by balloons ---
+const GOLD = 0xf2c230, FULL = STATE === 'full';
+F.rings.forEach((g, i) => {
+  const { nv, side } = basis(g.n), c = new THREE.Vector3(...g.c), Rb = Math.min(11, Math.max(5, g.dist * .085)), col = PAL[[0, 2, 1][i]];
+  const P = (s, y) => c.clone().addScaledVector(side, s).setY(y).toArray();
+  const lift = FULL ? 0 : 0;
+  if (g.kind === 'gate') {
+    const rope = g.c[1] + 6 + (g.dist > 80 ? 3 : 0) + lift, off = g.r + Rb + 2.5;
+    for (const s of [-1, 1]) { const p = P(s * off, rope); balloon(p[0], p[1], p[2], Rb, col, { burn: FULL }); bar(P(s * g.r, rope), P(s * g.r, g.c[1] - 13), .22, 0xf6f1e4); const w = P(s * g.r, g.c[1] - 13.6); box(1, 1.2, 1, 0x8a6a45, ...w);
+      for (let k = 0; k < 7; k++) { const q = P(s * g.r, rope - 2.2 - k * 3.1); box(1.7, 1.5, .08, k % 2 ? col : 0xf6f1e4, q[0], q[1], q[2]).lookAt(0, q[1], 0); } }
+    bar(P(-off, rope), P(off, rope), .2, 0xf6f1e4); bar(P(-g.r * .2, rope), P(g.r * .2, rope), .42, B(GOLD));
+    const n = Math.round(g.r * 2 / 1.6); for (let k = 0; k <= n; k++) { const q = P(-g.r + k * g.r * 2 / n, rope - .9); const m = Math.abs(-g.r + k * g.r * 2 / n) < g.r * .2; box(.9, 1.3, .06, m ? B(GOLD) : PAL[k % 8], q[0], q[1], q[2]).lookAt(0, q[1], 0); }
+  } else {
+    const by = g.c[1] + g.r + 3.5 + lift, p = P(0, by); balloon(p[0], p[1], p[2], Rb, col, { burn: FULL });
+    for (const [rr, m, tr] of [[g.r, L(0xf6f1e4), .3], [g.r * .25, B(GOLD), .2]]) { const t = new THREE.Mesh(new THREE.TorusGeometry(rr, tr, 8, 44), m); t.position.copy(c); t.lookAt(c.clone().add(nv)); S.add(t); }
+    for (const a of [-.5, .5]) bar(P(Math.sin(a) * g.r, g.c[1] + Math.cos(a) * g.r), P(a * 1.2, by), .08, 0x5b4a3a);
+    bar(P(0, g.c[1] - g.r), P(0, g.c[1] - g.r - 9), .1, 0x5b4a3a); box(.9, 1.1, .9, 0x8a6a45, ...P(0, g.c[1] - g.r - 9.5));   // a weight keeps the hoop square to you
+  }
+});
+// the called line (guide) or, on a full shape, your tracer and the biplane's smoke
+if (FULL) {
+  tube(F.pts.slice(4), .09, 0xffffff);
+  const n = F.pts.length, i0 = Math.round(n * .1), i1 = Math.round(n * .86), lift = p => [p[0], p[1] + 4.5, p[2]];
+  for (let i = i0; i < i1; i++) { const p = lift(F.pts[i]); sph(1.1 + (i1 - i) * .02, L(0xe9edf2, { transparent: true, opacity: .9 }), p[0] + rnd(-.4, .4), p[1] + rnd(-.4, .4), p[2]); }
+  const e = lift(F.pts[i1]), e2 = lift(F.pts[i1 + 2]), pl = new THREE.Group(); pl.position.set(...e); S.add(pl);
+  box(1.5, 1.6, 8, 0xc8372d, 0, 0, 0, pl); box(11, .25, 1.8, 0xe7a23a, 0, 1.5, -1.6, pl); box(10, .25, 1.6, 0xe7a23a, 0, -.6, -1.4, pl); box(3.6, .2, 1.1, 0xe7a23a, 0, .3, 3.6, pl); box(.2, 1.6, 1.1, 0xc8372d, 0, 1, 3.7, pl); cyl(1.6, .15, 0xdddddd, 0, 0, -4.1, 14, 1.6, pl).rotation.x = Math.PI / 2;
+  pl.lookAt(...e2); pl.rotateY(Math.PI); pl.rotateZ(.3);
+} else if (MODE === 'gate') { const pts = F.pts.filter((_, i) => i % 2 === 0); for (let i = 2; i < pts.length - 1; i += 2) bar(pts[i], pts[i + 1], .1, B(0xffffff, { transparent: true, opacity: .75 })); }
+// --- the blimp holds station up and to the right, carrying the flight map on its side screen ---
+const TEE = { p: [0, 2.2, 7], t: [0, 12.4, -90] };
+if (VIEW !== 'pay') { const rig = new THREE.PerspectiveCamera(); rig.position.set(...TEE.p); rig.lookAt(...TEE.t); S.add(rig);
+  const b = new THREE.Group(); b.position.set(62, 27.5, -92); b.rotation.set(.05, -.34, -.03); rig.add(b);
+  const hull = new THREE.Mesh(new THREE.SphereGeometry(1, 30, 18), L(0xc9d3df)); hull.scale.set(36, 10, 10); b.add(hull);
+  box(10, 3, 4, 0x6f7783, -2, -11.4, 0, b); for (const [y, z, w, h] of [[7.5, 0, .6, 10], [-7.5, 0, .6, 10], [0, 7.5, 10, .6], [0, -7.5, 10, .6]]) box(10, w === .6 ? h : .6, w === .6 ? .6 : 10, 0xc8372d, 30, y, z, b);
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(31, 13.9), B(0xffffff, { map: mapTexture({ bg: '#10202e', ink: '#eaf4ff', line: '#63d2ff', gold: '#f2c230', title: F.shape.toUpperCase() }) })); scr.position.set(-5, .2, 10.1); b.add(scr);
+  const fr = new THREE.Mesh(new THREE.PlaneGeometry(32.4, 15.3), B(0x2a2f36)); fr.position.set(-5, .2, 10.05); b.add(fr);
+}
+setView({ tee: TEE, over: { p: [-150, 62, 95], t: [10, 22, -70], fov: 50 }, pay: { p: [62, 30, 22], t: [-4, 20, -100], fov: 48 }, side: { p: [330, 60, -40], t: [0, 42, -50], fov: 40 }, wide: { p: [0, 2.2, 7], t: [0, 30, -90], fov: 75 } });
+shoot();
+</script></body></html>
