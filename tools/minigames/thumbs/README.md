@@ -26,3 +26,8 @@ Rhys on round 2, with a casual mini-golf game's icon as reference (glossy toy 3D
 - `toy/post.py` finishes each render (run by `render.sh`): a blur away from the subject from the depth pass (`?depth=1`), a little bloom and colour, and the game's name as a chunky logo (Lilita One, OFL; from npm's `@fontsource/lilita-one`, converted to TTF into `~/.fonts`, so the tool needs it installed). → `toy/out/<name>-final.jpg`.
 
 Rhys on the look test: right style, polish first; framed closer like his reference; the name as a chunky 3D logo in the picture, **and the names under the tiles on `games.html` go** (the picture carries the name). Rhys on the polished three: "This looks amazing!"; Zombie Siege and Carnival Booth are being retired, so they get no picture; build the rest. **All ten are drawn** (`?s=cannon|zombies|shape|island|horse|gallery|trouble|derby|ladder|bowling`); `python3 build3.py` makes the paper (`toy/out/minigame-thumbnails-toy-r3.pdf`). `render.sh` leaves the raw and depth PNGs in `toy/out/` (not committed; only the finished JPEGs are). The vector rounds (`art.py`, `art2.py`) are superseded.
+
+
+## The home card and calmer colours (15 December 2026)
+
+Rhys asked for the home screen's Mini games card to be one picture in the same style that suggests several games, and for the colours of all the pictures to come down a little to match the menus. `scene.html?s=home` is that picture (a cannon firing a ball through a Shape It gate past a zombie, a target and bowling pins, under a dusk sky; 1400x900, no logo; `sh toy/render.sh home`), and `post.py` now grades every tile with `SAT` .92 (was 1.16) and `DIM` (a touch darker), the logos a little calmer too. `install.py` writes the card from `toy/out/home-final.jpg`.

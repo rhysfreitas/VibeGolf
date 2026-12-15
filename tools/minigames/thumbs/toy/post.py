@@ -6,6 +6,7 @@ import numpy as np, cv2
 D = os.path.dirname(os.path.abspath(__file__))
 # name: (focus near, focus far) as depth/60 kept sharp; logo lines [(text, size, face top, face bottom, edge)], centre x, top y, tilt
 G = {
+    'home': dict(focus=(.10, .40), logo=None, sat=1.06),  # the home screen's Mini games card: no logo, calmer colour
     'cannon': dict(focus=(.10, .28), logo=[('CANNON', 150, '#fffbe6', '#ffd23f', '#7a3a08'), ('DUEL', 132, '#ff9a5a', '#e8343f', '#5a0f14')], at=(350, 20), rot=-5),
     'zombies': dict(focus=(.10, .27), logo=[('GOLF', 120, '#fffbe6', '#ffd23f', '#5a2a08'), ('ZOMBIES', 158, '#d8ff7a', '#5fc23a', '#1f4a14')], at=(640, 14), rot=-3),
     'shape': dict(focus=(.06, .42), logo=[('SHAPE IT', 168, '#fffbe6', '#ffc21f', '#7a3a08')], at=(640, 16), rot=-3),
@@ -17,6 +18,9 @@ G = {
     'ladder': dict(focus=(.09, .34), logo=[('WEDGE', 156, '#fffbe6', '#ffd23f', '#7a3a08'), ('LADDER', 150, '#c8ffb0', '#4fc23a', '#1f4a14')], at=(400, 14), rot=-5),
     'bowling': dict(focus=(.08, .30), logo=[('GOLF', 120, '#fffbe6', '#ffd23f', '#7a3a08'), ('BOWLING', 160, '#bfe0ff', '#2f7fd0', '#0f2a6a')], at=(640, 10), rot=-3),
 }
+
+# Rhys, 15 December 2026: the colours toned down a little so the tiles match the rest of the menus (SAT was 1.16, DIM 1)
+SAT, DIM = .92, np.array([.93, .93, .95], np.float32)
 
 
 def logo(lines, cx, top, rot, W=1280, H=720):
@@ -57,9 +61,11 @@ for name in sys.argv[1:] or list(G):
     glow = cv2.GaussianBlur(out * np.clip((lum - .82) / .18, 0, 1), (0, 0), 12)
     out = 1 - (1 - out) * (1 - glow * .2)
     grey = out.mean(axis=2, keepdims=True)
-    out = np.clip((grey + (out - grey) * 1.16 - .5) * 1.05 + .5, 0, 1)
-    if '--nologo' not in sys.argv:
+    out = np.clip((grey + (out - grey) * g.get('sat', SAT) - .5) * 1.05 + .5, 0, 1)
+    if 'sat' not in g: out = out * DIM  # the game tiles a touch darker, to sit on the menu's dark glass
+    if g['logo'] and '--nologo' not in sys.argv:
         L = logo(g['logo'], g['at'][0], g['at'][1], g['rot']).astype(np.float32) / 255
+        lg = L[..., :3].mean(axis=2, keepdims=True); L[..., :3] = lg + (L[..., :3] - lg) * .86  # the logo a little calmer too
         out = out * (1 - L[..., 3:]) + L[..., :3] * L[..., 3:]
     cv2.imwrite(f'{D}/out/{name}-final.jpg', (out * 255).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 92])
     print(name)
