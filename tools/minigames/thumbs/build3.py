@@ -3,8 +3,8 @@ import subprocess, os, html
 D=os.path.dirname(os.path.abspath(__file__)); R=os.path.join(D,'../../../assets'); T=os.path.join(D,'toy/out')
 G=[("zombies","zombies","Golf Zombies","A ball blowing up zombies."),("shape","shape-it","Shape It","A ball curving through hoops."),
 ("island","island-hopper","Island Hopper","A ball hopping from island to island."),("horse","horse","Golf HORSE","The shot dropping through the hoop, and the copy coming behind it."),
-("gallery","shooting-gallery","Shooting Gallery","A bullseye struck dead centre, more targets behind."),("trouble","trouble-shooters","Trouble Shooters","The ball in a hard hat, heading for a fire, a leak and a gopher."),
-("cannon","cannon-duel","Cannon Duel","Two cannons firing at each other."),("derby","carnival-derby","Carnival Derby","Three horses racing for the chequered line."),
+("gallery","shooting-gallery","Shooting Gallery","A bullseye struck dead centre through an aiming reticle, more targets behind."),("trouble","trouble-shooters","Trouble Shooters","The ball in a hard hat, heading for a fire, a leak and a gopher."),
+("cannon","cannon-duel","Cannon Duel","Two cannons firing at each other."),("derby","carnival-derby","Photo Finish","Three balls neck and neck at the chequered line, and the target that moves you up."),
 ("ladder","wedge-ladder","Wedge Ladder","A wedge shot landing on a rung of the ladder."),("bowling","golf-bowling","Golf Bowling","The ball scattering the pins.")]
 OLD=["zombies","shape-it","zombie-siege","island-hopper","horse","shooting-gallery","trouble-shooters","cannon-duel","carnival-derby","carnival-booth","wedge-ladder","golf-bowling"]
 lines=lambda n:''.join('<div class="rule"></div>' for _ in range(n))
@@ -24,7 +24,7 @@ P.append(f'''<h2>When these go in</h2><p class="sub">What I'd change on the Mini
 <div class="q"><h3>2. The names under the tiles come off</h3><p>The one-line description and your best score stay under each picture, unless you'd rather the tile be the picture alone.</p></div>
 <div class="q"><h3>3. Zombie Siege and Carnival Booth</h3><p>Take both tiles off the menu in the same change (their pages and code stay in the repo until you say to delete them), or leave them on with their old pictures for now?</p></div>
 <div class="q"><h3>4. Glass Tower</h3><p>Keep its plain "coming soon" tile, or draw it a picture in this style too?</p></div>
-<div class="q"><h3>5. The ones I'd still push</h3><p>Island Hopper (the near island is pale and cropped), Wedge Ladder (the wedge is small), Carnival Derby (the ball is easy to miss). Tick any you agree with, add your own.</p></div>
+<div class="q"><h3>5. The ones I'd still push</h3><p>Island Hopper (the near island is pale and cropped), Wedge Ladder (the wedge is small), Golf HORSE (the hoop sits far right). Tick any you agree with, add your own.</p></div>
 <h3>Anything else</h3>{lines(6)}''')
 css='''@page{size:11in 8.5in;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Inter,Arial,sans-serif;color:#1a1c3a;background:#fff}
 section{width:11in;height:8.5in;padding:.5in .6in;page-break-after:always;overflow:hidden}

@@ -230,7 +230,12 @@ function sceneGallery() {
   day([9, 15, 10]); ground(); backdrop();
   target([-4.4, 1.5, -2.5], 1.05, 0, .3); target([4.9, 1.7, -3.2], 1.15, 0, -.3); target([-1.6, 1.3, -6.5], .95); target([3.0, 1.2, -8], .95, 0, -.2); target([-6.2, 1.2, -7], .9, 0, .3);
   target([.7, 2.3, 1.2], 2.0, -.2, -.14);
-  const b = [.62, 2.42, 1.9]; ticks([.62, 2.42, 1.75], 1.25, 11); streaks([[-10, 4.2, 1.5], [-4.6, 3.3, 2.2], b], .5, 2, 0xffffff, .8); golfBall(b, .6);
+  const b = [.62, 2.42, 1.9]; ticks([.62, 2.42, 1.75], 1.25, 11);
+  { const rt = group([.62, 2.42, 2.7], [0, -.05, 0], .8), ink = new THREE.MeshBasicMaterial({ color: 0x14162e, depthTest: false, transparent: true }), lit = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true });
+    const add = (g, m, p, r, o) => { const k = M(g, m, p, r, 1, rt); k.castShadow = k.receiveShadow = false; k.renderOrder = o; };
+    for (const [m, w, o] of [[lit, .17, 8], [ink, .09, 9]]) { add(new THREE.TorusGeometry(2.55, w, 10, 72), m, [0, 0, 0], [0, 0, 0], o); add(new THREE.TorusGeometry(1.2, w * .8, 10, 56), m, [0, 0, 0], [0, 0, 0], o);
+      for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; add(new THREE.BoxGeometry(1.5, w * 1.9, .02), m, [Math.cos(a) * 2.75, Math.sin(a) * 2.75, 0], [0, 0, a], o); add(new THREE.BoxGeometry(.5, w * 1.9, .02), m, [Math.cos(a) * 1.2, Math.sin(a) * 1.2, 0], [0, 0, a], o); }
+      for (let i = 0; i < 12; i++) if (i % 3) { const a = i * Math.PI / 6; add(new THREE.BoxGeometry(.3, w * 1.5, .02), m, [Math.cos(a) * 2.55, Math.sin(a) * 2.55, 0], [0, 0, a], o); } } } streaks([[-10, 4.2, 1.5], [-4.6, 3.3, 2.2], b], .5, 2, 0xffffff, .8); golfBall(b, .6);
   for (let i = 0; i < 9; i++) { const a = rnd(0, 6.283), q = rnd(2.0, 3.0); M(rbox(.34, .26, .1, .04), toy(i % 2 ? 0xe8343f : 0xfaf6ea), [.7 + Math.cos(a) * q * 1.15, 2.4 + Math.sin(a) * q * .8, rnd(1.6, 2.6)], [rnd(0, 3), rnd(0, 3), rnd(0, 3)]); }
   front(); stdCam(.3, 2.3, 12.2, 3.5, -.05);
 }
@@ -273,14 +278,21 @@ function nag(p, coat, mane, cloth, sc = 1) { const g = group(p, [0, 0, .06], sc)
   M(rbox(.9, .1, 1.22, .05), toy(cloth), [0, 2.34, 0], [0, 0, 0], 1, g); M(rbox(.7, .5, 1.24, .1), toy(cloth), [0, 2.1, 0], [0, 0, 0], 1, g); return g; }
 function sceneDerby() {
   day(); ground(); backdrop();
-  const sq = (x, y, z, on) => M(new THREE.BoxGeometry(.46, .46, .08), toy(on ? 0x15151f : 0xffffff, { roughness: .4 }), [x, y, z]);
-  for (let i = 0; i < 22; i++) for (let j = 0; j < 2; j++) { const z = -5 + i * .46, x = 4.4 + j * .46, m = M(new THREE.BoxGeometry(.46, .06, .46), toy((i + j) % 2 ? 0x15151f : 0xffffff, { roughness: .4 }), [x, .04 - z * z / 180 - x * x / 180, z]); }
-  for (const z of [-5.2, 5.0]) { M(new THREE.CylinderGeometry(.1, .12, 4.0, 12), toy(0xf4f6ff), [4.6, 1.8, z]); for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) sq(4.95 + i * .46, 3.6 - j * .46, z, (i + j) % 2); }
-  [-4.6, -1.6, 1.5, 4.6].forEach(z => M(new THREE.BoxGeometry(24, .04, .12), matte(0xffffff), [-4, -.04 - z * z / 180, z]));
-  nag([-3.6, -.3, -3.1], 0x3a2e30, 0x16101a, 0x2fae6a, .78); nag([-.9, -.2, 0], 0xf0e9d8, 0x9aa0b8, 0x2f7fd0, .8); nag([1.7, -.25, 3.1], 0xb5713a, 0x4a2610, 0xe8343f, .82);
-  [[-5.6, .3, -3.1], [-2.9, .3, 0], [-.3, .3, 3.1]].forEach(([x, y, z]) => { for (let i = 0; i < 6; i++) M(sph(rnd(.22, .46), 14, 10), matte(0xf4e2c0, { roughness: 1 }), [x - rnd(0, 1.8), y + rnd(0, .5), z + rnd(-.3, .3)]); });
-  const b = [3.3, .9, 5.0]; streaks([[-3, 7.5, -6], [1.6, 4.8, .5], b], .36, 2, 0xffffff, .7); golfBall(b, .5); ticks(b, .7, 7);
-  front([[-6.4, 0, 7.4, 1.4], [6.0, -.2, 7.6, 1.4]]); stdCam(.4, 5.0, 12.8, 2.3);
+  const gy = (x, z) => Math.sqrt(8100 - x * x - z * z) - 90;
+  for (let i = 0; i < 26; i++) for (let j = 0; j < 2; j++) { const z = -6 + i * .46, x = 4.3 + j * .46; M(new THREE.BoxGeometry(.46, .06, .46), toy((i + j) % 2 ? 0x15151f : 0xffffff, { roughness: .4 }), [x, gy(x, z) + .03, z]); }
+  for (const z of [-6.2, 5.9]) { M(new THREE.CylinderGeometry(.1, .12, 4.0, 12), toy(0xf4f6ff), [4.55, gy(4.55, z) + 2, z]); for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) M(new THREE.BoxGeometry(.46, .46, .08), toy((i + j) % 2 ? 0x15151f : 0xffffff, { roughness: .4 }), [4.9 + i * .46, gy(4.55, z) + 3.8 - j * .46, z]); }
+  [-4.2, -1.4, 1.4, 4.2].forEach(z => M(new THREE.BoxGeometry(26, .04, .13), matte(0xffffff), [-5, gy(-3, z) - .0, z], [0, 0, -.03]));
+  [[3.3, -2.8, 0x1f6fd8, 0x7fc0ff], [4.1, 0, 0xffb400, 0xffe070], [3.6, 2.8, 0xe02030, 0xff8a80]].forEach(([x, z, c, tc], i) => { const r = .78, y = gy(x, z) + r;
+    swoosh([[x - 9, y + .1, z], [x - 4, y + .15, z], [x - .2, y, z]], r * .8, tc, .6); swoosh([[x - 7, y + .5, z + .2], [x - 3, y + .5, z + .2], [x - .3, y + .3, z + .1]], .12, 0xffffff, .9); swoosh([[x - 6, y - .3, z + .3], [x - 3, y - .3, z + .3], [x - .3, y - .25, z + .2]], .1, 0xffffff, .9);
+    M(sph(r, 64, 40), toy(c, { roughness: .3, clearcoat: .8, envMapIntensity: .12, bumpMap: dimples, bumpScale: r * .03 }), [x, y, z], [0, i, 1.35]);
+    for (let k = 0; k < 4; k++) M(sph(rnd(.16, .3), 12, 10), matte(0xf4e2c0, { roughness: 1 }), [x - 1.2 - rnd(0, 1.4), gy(x, z) + rnd(.1, .4), z + rnd(-.3, .3)]); });
+  // the target that moves you up: a bullseye on the grass, the shot landing in it
+  const T = [-3.9, gy(-3.9, 2.4), 2.4];
+  [[2.1, 0xfaf6ea], [1.6, 0xe8343f], [1.1, 0xfaf6ea], [.6, 0xe8343f]].forEach(([r, c], i) => M(new THREE.CylinderGeometry(r, r, .08 + i * .03, 48), toy(c, { roughness: .3, clearcoat: .8 }), [T[0], T[1] + .05, T[2]]));
+  const b = [T[0], T[1] + .75, T[2]]; streaks([[-10, 7, -6], [-7, 4.4, -1], b], .42, 2, 0xffffff, .8); golfBall(b, .6);
+  for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, k = M(new THREE.ConeGeometry(.09, .6, 6), toy(0xffd23f, { emissive: 0xffc21f, emissiveIntensity: .7 }), [T[0] + Math.cos(a) * 1.25, T[1] + .8 + Math.sin(a) * 1.0, T[2] + .2], [0, 0, a - Math.PI / 2]); k.castShadow = false; }
+  tufts([[6.2, -.2, 7.6, 1.4], [1.8, -.2, 8.6, 1.2]]); daisy(5.2, .4, 7.2, 1.2); daisy(.6, .3, 8.2, 1.1, 0xc58aff);
+  stdCam(.4, 5.0, 12.8, 2.3);
 }
 
 function sceneLadder() {

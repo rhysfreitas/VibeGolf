@@ -48,7 +48,7 @@ const { renderer, scene, camera } = world;
 const sv = createShotView(world, { tracerColor: SC.id === 'clown' ? '#d9f1ff' : '#fff1c8', stance: SC.stance });
 
 const kit = createKit({
-  id: 'carnival-derby', title: 'Carnival Derby', accent: '#ffd257', mode: 'manual', idealShot: true, clubs: CLUBS, maxPlayers: 1,
+  id: 'carnival-derby', title: 'Photo Finish', accent: '#ffd257', mode: 'manual', idealShot: true, clubs: CLUBS, maxPlayers: 1,
   tune: TUNE_V, logic: new URL('./derby-logic.js', import.meta.url),
   blurb: sceneDef.blurb,
   options: [

@@ -19,7 +19,7 @@ export const TARGETS = {
   horse: null, 'carnival-booth': null, 'shooting-gallery': null, 'trouble-shooters': null, 'cannon-duel': null, 'carnival-derby': null, 'island-hopper': null, 'zombie-siege': null, zombies: null,
 };
 export const GAME_NAMES = { 'shape-it': 'Shape It', 'golf-bowling': 'Golf Bowling', 'wedge-ladder': 'Wedge Ladder', horse: 'Golf HORSE',
-  'carnival-booth': 'Carnival Booth', 'shooting-gallery': 'Shooting Gallery', 'trouble-shooters': 'Trouble Shooters', 'cannon-duel': 'Cannon Duel', 'carnival-derby': 'Carnival Derby', 'island-hopper': 'Island Hopper', 'zombie-siege': 'Zombie Siege', zombies: 'Golf Zombies' };
+  'carnival-booth': 'Carnival Booth', 'shooting-gallery': 'Shooting Gallery', 'trouble-shooters': 'Trouble Shooters', 'cannon-duel': 'Cannon Duel', 'carnival-derby': 'Photo Finish', 'island-hopper': 'Island Hopper', 'zombie-siege': 'Zombie Siege', zombies: 'Golf Zombies' };
 export const MIN_FAIR = 30;   // under this many fair swings a game and level shows "not enough data yet"
 
 // the table for docs/MINIGAMES.md
