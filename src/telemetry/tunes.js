@@ -6,7 +6,7 @@
 // Bump the course's number in the same commit as the change. A course missing here is version 1.
 
 export const COURSE_TUNES = {
-  aerie: 1, redmesa: 5, hollowmere: 1, reclaim: 1, rimeholm: 1, emberfell: 1, lostvalley: 1,
+  aerie: 1, redmesa: 6, hollowmere: 1, reclaim: 1, rimeholm: 1, emberfell: 1, lostvalley: 1,
   halcyon: 1, buriedkingdom: 1, wreckersreach: 1, eldergrove: 1, cloudrest: 1, emeraldbay: 1,
 };
 export const courseTune = id => COURSE_TUNES[id] || 1;
