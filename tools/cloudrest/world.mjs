@@ -43,7 +43,17 @@ export const WEST_EDGE = [[-520, 1150], [-508, 900], [-516, 780], [-482, 690], [
   [-160, -660], [-130, -950]];
 export const EAST_EDGE = [[350, 1150], [348, 950], [318, 820], [305, 700], [292, 600], [300, 520], [345, 420], [380, 320], [372, 220], [345, 120], [318, 0],
   [312, -120], [300, -240], [292, -300], [285, -360], [230, -520], [150, -760], [120, -950]];
-const edgeX = (E, n) => { if (n >= E[0][1]) return E[0][0]; for (let i = 0; i < E.length - 1; i++) if (n >= E[i + 1][1]) return lerp(E[i + 1][0], E[i][0], (n - E[i + 1][1]) / (E[i][1] - E[i + 1][1])); return E.at(-1)[0]; };
+const edgeX0 = (E, n) => { if (n >= E[0][1]) return E[0][0]; for (let i = 0; i < E.length - 1; i++) if (n >= E[i + 1][1]) return lerp(E[i + 1][0], E[i][0], (n - E[i + 1][1]) / (E[i][1] - E[i + 1][1])); return E.at(-1)[0]; };
+// The rim is ragged (15 December 2026, Rhys: the cliff tops were one clean, level line): away from the play the edge
+// runs in and out in headlands and coves about 35 m and 12 m across, and here and there a gully bites back into the
+// land. Nothing moves within 50 m of a hole's line, and the full amount only from 95 m (the ridge, the cleft and the
+// Needle are their own shapes and are untouched). + = the land draws back
+const ragAt = (E, n, sd) => {
+  const amp = 15 * clamp((lineD(edgeX0(E, n), -n) - 50) / 45, 0, 1); if (amp <= 0) return 0;
+  const u1 = noise1(n / 34, sd), u2 = noise1(n / 12, sd + 1), g = Math.max(0, Math.abs(noise1(n / 23, sd + 2)) - 0.62) / 0.38;
+  return amp * (0.9 * u1 + 0.42 * u2 + 1.5 * g * g);
+};
+const edgeX = (E, n) => edgeX0(E, n) + (E === WEST_EDGE ? -1 : E === EAST_EDGE ? 1 : 0) * ragAt(E, n, E === WEST_EDGE ? 91 : 95);
 const WEW = W(WEST_EDGE), EEW = W(EAST_EDGE);
 export const inGorge = (X, Z) => { const n = -Z; return X > edgeX(WEST_EDGE, n) && X < edgeX(EAST_EDGE, n); };
 
@@ -67,6 +77,9 @@ export const PINNACLES = [
   [80, -120, 26, 228], [230, -150, 22, 212], [-60, 480, 30, 270], [70, 360, 22, 236], [-90, 640, 26, 250], [200, 980, 34, 280], [-300, 1000, 30, 258],
   [-200, -620, 22, 214], [120, -760, 30, 240], [260, 40, 20, 208],
 ];
+// stacks (15 December 2026): slim pillars and flakes standing 14-34 m off the rim where it is far from the play, their
+// tops below it: scenery, though they are ground like the pinnacles (a ball can come to rest on one)
+export const STACKS = [];
 function pillar(X, Z, x, n, r, top, seed) {
   const dx = X - x, dz = Z + n, d = Math.hypot(dx, dz); if (d > r * 1.6 + 12) return null;
   const a = Math.atan2(dz, dx), rr = r * (1 + 0.16 * noise1(a * 2.2 + seed, seed) + 0.07 * noise1(a * 7 + seed * 3, seed + 1));
@@ -225,6 +238,16 @@ export function V(X, Z) {
   return y;
 }
 export const voidAt = (X, Z) => V(X, Z) === null;
+{ for (const [E, sg, sd] of [[WEST_EDGE, 1, 71], [EAST_EDGE, -1, 77]]) for (let n = 1100; n > -900; n -= 46) {
+    const nn = n + 30 * noise1(n / 17, sd), x0 = edgeX(E, nn); if (lineD(x0, -nn) < 80 || Math.abs(noise1(nn / 61, sd + 1)) < 0.18) continue;
+    const u = 0.5 + 0.5 * noise1(nn / 9, sd + 2), out = 14 + 20 * u, r = 5 + 7 * (0.5 + 0.5 * noise1(nn / 13, sd + 3)), x = x0 + sg * (out + r), rim = massif(x0 - sg * 4, -nn);
+    if (lineD(x, -nn) < 80) continue;
+    let clash = false; for (const p of PINNACLES) if (Math.hypot(p[0] - x, p[1] - nn) < p[2] + r + 30) clash = true;
+    if (Math.hypot(NEEDLE.c[0] - x, NEEDLE.c[1] - nn) < 120 || ridgeAt(x, -nn) || inCleft(x, -nn) || !inGorge(x, -nn) || clash) continue;
+    const top = Math.round(rim - 5 - 20 * (0.5 + 0.5 * noise1(nn / 7, sd + 4))); if (top < MIST + 25) continue;
+    const st = [Math.round(x), Math.round(nn), Math.round(r), top]; STACKS.push(st); PINNACLES.push(st);
+  } }
+
 
 // ---- walls: cliff faces rising from the shelves (the wall gives: a ball into one drops at its foot 45% of the
 // time, otherwise it comes back). Each is a polyline in world space with the high side to its right, a height and a
@@ -279,8 +302,9 @@ export function wallLift(X, Z) {
 export function kerbAt(X, Z) {
   let d = Infinity;
   const n = -Z, ex = X - edgeX(WEST_EDGE, n), ee = edgeX(EAST_EDGE, n) - X;
-  if (ex < 0 && ex > -12) d = Math.min(d, project(WEW, X, Z).d);
-  if (ee < 0 && ee > -12) d = Math.min(d, project(EEW, X, Z).d);
+  const across = (E, v) => { const sl = (edgeX(E, n + 2) - edgeX(E, n - 2)) / 4; return Math.abs(v) / Math.sqrt(1 + sl * sl); };   // the distance to the (ragged) edge
+  if (ex < 0 && ex > -12) d = Math.min(d, across(WEST_EDGE, ex));
+  if (ee < 0 && ee > -12) d = Math.min(d, across(EAST_EDGE, ee));
   if (Math.abs(X - CLEFT_HEAD[0]) < 200 && Math.abs(Z + CLEFT_HEAD[1]) < 200 && !inCleft(X, Z)) d = Math.min(d, project([...CLEFTW, CLEFTW[0]], X, Z).d);
   if (d > 3.2) return 0;
   for (const k of [1, 3]) if (project(WLINES[k], X, Z).d < 16) return 0;   // none across a par 3's carry (it hid the green)

@@ -211,7 +211,7 @@ function lightPreset() {
   if (GROVE && t !== 'night') Object.assign(P, t === 'morning' ? { sun: 0xffd9a8, si: 3.6, hs: 0x93aaa2, hg: 0x34402a, hi: 0.4, exp: 0.74, turb: 7, ray: 1.4, mie: 0.012 } : {}, { fog: 0xa4ae9f, near: w === 'haze' ? 40 : 100, far: w === 'haze' ? 1150 : 2400 });
   // the gorge late in the afternoon: a warm low sun from the west on the far wall, cool blue shade, the mist lifting
   // out of the gorge, the air clear above it with a pale haze low down
-  if (CLOUD && t !== 'night') Object.assign(P, t === 'golden' ? { sun: 0xffc690, si: 3.0, hs: 0xa9bfd6, hg: 0x5a6a44, hi: 0.6, exp: 0.62, turb: 3.2, ray: 2.2, mie: 0.006 } : {}, { fog: w === 'overcast' ? 0xb9bdbd : 0xdcd6cb, near: w === 'haze' ? 260 : 500, far: w === 'haze' ? 3200 : 5200 });
+  if (CLOUD && t !== 'night') Object.assign(P, t === 'golden' ? { sun: 0xffc690, si: 3.0, hs: 0xcfc9ba, hg: 0x9a8d6c, hi: 1.0, exp: 0.62, turb: 3.2, ray: 2.2, mie: 0.006 } : {}, { fog: w === 'overcast' ? 0xb9bdbd : 0xdcd6cb, near: w === 'haze' ? 260 : 500, far: w === 'haze' ? 3200 : 5200 });
   // the bay in a bright late morning: a high white sun, hard shade under the cliffs, a blue fill off the sky and a
   // warm bounce off the sand, clear salt air with a pale haze far out
   if (BAY && t !== 'night') Object.assign(P, t === 'midday' ? { sun: 0xfff1dc, si: 3.3, hs: 0x9fc4e6, hg: 0x8c9a6a, hi: 0.62, exp: 0.6, turb: 1.4, ray: 2.6, mie: 0.003 } : {}, { fog: w === 'overcast' ? 0xb5bcc0 : 0xc4dcec, near: w === 'haze' ? 400 : 1100, far: w === 'haze' ? 3600 : 9000 });
@@ -409,23 +409,48 @@ float strataLine(float y){ return smoothstep(0.0, 0.25, abs(fract(y*0.11) - 0.5)
 // coordinate) out for the moss. Read twice (along x and along z) and blended by the wall's facing, so a curved wall
 // keeps its scale (u from the normal's tangent swings by hundreds of metres round a bend: hairline stripes)
 vec3 cloudStone(float uC, vec3 p, float camD, out float lyO){
+// art pass 2 (Rhys, 15 December 2026: the walls read as brickwork; his cliff-temple pictures): weathered grey-khaki
+// stone split by vertical crevices and cracks that wander and come and go at three scales, bedding only as short broken
+// breaks, each buttress a tone of its own, ochre stains, lichen and dark water streaks hanging down. No grid anywhere
+float nearC = 1.0 - smoothstep(160.0, 700.0, camD);
 float fn = mix(fb(vec2(uC, p.y)*1.3), 0.5, smoothstep(20.0, 80.0, camD));
-vec3 rock;
-float nearC = 1.0 - smoothstep(220.0, 900.0, camD);
-float jx = uC*0.15 + fb(vec2(p.y*0.018, uC*0.012))*1.7;
-float slab = h21(vec2(floor(jx), 3.0));
-float jl = 1.0 - smoothstep(0.0, 0.035, abs(fract(jx) - 0.5) - 0.465);
-float ly = p.y/15.0 + fb(vec2(uC*0.012, p.y*0.002))*0.9 + slab*0.25;
-float fl = fract(ly), below = 1.0 - fl;
-rock = mix(lin(vec3(0.6,0.56,0.47)), lin(vec3(0.71,0.67,0.57)), vn(vec2(uC*0.02, p.y*0.03)) * 0.7 + slab * 0.3) * (0.86 + 0.2*fn);
-rock = mix(rock, lin(vec3(0.66,0.66,0.55)), smoothstep(0.66, 0.84, fb(vec2(uC*0.09, p.y*0.08) + 5.0)) * 0.5);                       // lichen
-rock *= 0.78 + 0.36 * vn(vec2(uC*0.011, p.y*0.003 + 7.0));                                                                                // big bays and buttresses, so a long wall isn't one tone
-rock = mix(rock, lin(vec3(0.33,0.31,0.26)), smoothstep(0.72, 0.9, vn(vec2(uC*0.028, 2.0 + p.y*0.0015))) * 0.55);                          // dark gullies down the walls
-float streak = smoothstep(0.55, 0.85, vn(vec2(uC*0.55, floor(ly)*3.7))) * exp(-below*2.2) + jl * 0.35 * smoothstep(0.4, 0.7, vn(vec2(uC*0.15, p.y*0.04)));
-rock = mix(rock, lin(vec3(0.27,0.26,0.22)), clamp(streak, 0.0, 1.0) * 0.62);
-rock *= 1.0 - 0.32 * jl * nearC;                                                                                                           // the joints
-rock *= 1.0 - 0.45 * smoothstep(0.86, 0.97, below) * (0.5 + 0.5*nearC);                                                                     // under each ledge's lip
-lyO = (1.0 - smoothstep(0.0, 0.075, fl)) * smoothstep(0.3, 0.55, vn(vec2(uC*0.08, floor(ly)*1.3))); return rock; }   // lyO: the moss on the ledges
+float wu = uC + (fb(vec2(uC*0.02, p.y*0.035)) - 0.5) * 11.0 + (vn(vec2(uC*0.13, p.y*0.11)) - 0.5) * 2.4;
+float r1 = abs(vn(vec2(wu*0.15, p.y*0.006 + 3.0))*2.0 - 1.0);
+float crev = (1.0 - smoothstep(0.0, 0.13, r1)) * smoothstep(0.2, 0.5, vn(vec2(wu*0.04 + 2.0, p.y*0.012)));
+float r2 = abs(vn(vec2(wu*0.55 + 7.0, p.y*0.02))*2.0 - 1.0);
+float crack = (1.0 - smoothstep(0.0, 0.07, r2)) * smoothstep(0.25, 0.5, vn(vec2(wu*0.05, p.y*0.03 + 9.0))) * (0.45 + 0.55*nearC);
+float r3 = abs(vn(vec2(wu*1.6, p.y*0.07 + 5.0))*2.0 - 1.0);
+float hair = (1.0 - smoothstep(0.0, 0.1, r3)) * (1.0 - smoothstep(90.0, 380.0, camD));
+float by = p.y + (vn(vec2(uC*0.03, p.y*0.02) + 2.0) - 0.5) * 6.0;
+float r4 = abs(vn(vec2(uC*0.035, by*0.16))*2.0 - 1.0);
+float bed = (1.0 - smoothstep(0.0, 0.08, r4)) * smoothstep(0.4, 0.65, vn(vec2(uC*0.02 + 4.0, p.y*0.05))) * (0.5 + 0.5*nearC);
+float tone = vn(vec2(wu*0.15 + 0.5, p.y*0.004));
+vec3 rock = mix(lin(vec3(0.33,0.33,0.3)), lin(vec3(0.56,0.56,0.51)), clamp(tone*0.6 + fn*0.2 + vn(vec2(uC*0.06, p.y*0.09))*0.4, 0.0, 1.0));
+rock = mix(rock, lin(vec3(0.47,0.42,0.33)), smoothstep(0.55, 0.8, vn(vec2(uC*0.024, p.y*0.04) + 11.0)) * 0.45);
+rock = mix(rock, lin(vec3(0.62,0.62,0.55)), smoothstep(0.66, 0.86, fb(vec2(uC*0.11, p.y*0.1) + 5.0)) * 0.4);
+rock *= 0.84 + 0.24*fn;
+rock *= mix(1.0, 0.7 + 0.55*vn(vec2(wu*0.9, p.y*0.03 + 21.0)) * (0.6 + 0.4*vn(vec2(wu*3.1, p.y*0.05))), 0.08 + 0.6*smoothstep(0.4, 0.75, vn(vec2(uC*0.05, p.y*0.06) + 17.0)));
+rock *= 0.62 + 0.5*smoothstep(0.25, 0.6, vn(vec2(uC*0.028, p.y*0.044) + 23.0));   // big darker bays of damp, shadowed stone   // vertical grain: the face is striated top to bottom
+float st = smoothstep(0.5, 0.82, vn(vec2(wu*0.42, p.y*0.012 + 1.0))) * smoothstep(0.3, 0.7, vn(vec2(uC*0.04, p.y*0.02) + 6.0));
+rock = mix(rock, lin(vec3(0.2,0.2,0.17)), st*0.55);
+float r1b = abs(vn(vec2((wu + 0.5)*0.15, p.y*0.006 + 3.0))*2.0 - 1.0);
+rock *= 1.0 + 0.2*clamp((r1b - r1)*7.0, -1.0, 1.0)*(1.0 - smoothstep(0.0, 0.55, r1));
+rock = mix(rock, lin(vec3(0.07,0.07,0.06)), crev*0.88);
+rock *= 1.0 - 0.62*crack - 0.4*hair - 0.55*bed;
+{ float r4u = abs(vn(vec2(uC*0.035, (by + 0.9)*0.16))*2.0 - 1.0); rock *= 1.0 - 0.3*(1.0 - smoothstep(0.0, 0.3, r4u))*smoothstep(0.4, 0.65, vn(vec2(uC*0.02 + 4.0, p.y*0.05)))*step(r4, r4u); }   // shade under each break
+// strata: broad bands, some warmer, some greyer, their edges wandering (art pass 3)
+{ float sy = p.y*0.035 + vn(vec2(uC*0.006, p.y*0.01) + 31.0)*1.6; float sb = vn(vec2(floor(sy)*7.3, 2.0)); float se = smoothstep(0.0, 0.12, fract(sy)) * (1.0 - smoothstep(0.88, 1.0, fract(sy)));
+rock = mix(rock, rock * mix(vec3(1.12,1.02,0.86), vec3(0.86,0.9,0.94), sb), 0.55); rock *= 0.8 + 0.2*se; }
+// hollows: here and there a dark recess weathered into the face, its sill catching the light
+{ vec2 cg = vec2(uC/46.0, p.y/30.0), ci = floor(cg), cf = fract(cg); float ch = h21(ci + 3.7);
+if (ch > 0.62) { vec2 cc = vec2(0.3 + 0.4*h21(ci + 9.1), 0.3 + 0.4*h21(ci + 5.3)), cd = (cf - cc) / vec2(0.16 + 0.14*h21(ci + 1.9), 0.035 + 0.035*h21(ci + 6.6));   // wide and low: the shadow under an overhang
+float cr = dot(cd, cd) + (vn(vec2(uC, p.y)*0.5) - 0.5)*0.5; float hol = 1.0 - smoothstep(0.6, 1.0, cr);
+rock = mix(rock, lin(vec3(0.07,0.07,0.06)), hol * (0.3 + 0.45*smoothstep(-1.0, 0.8, cd.y)));
+rock *= 1.0 + 0.22 * smoothstep(0.9, 1.3, cr) * (1.0 - smoothstep(1.3, 2.6, cr)) * step(cd.y, -0.4); } }
+// plants holding on wherever there is a foothold: ragged green patches, thicker lower down toward the damp
+float cling = smoothstep(0.5, 0.72, vn(vec2(uC*0.07, p.y*0.09) + 41.0)*0.65 + vn(vec2(uC*0.23, p.y*0.3) + 4.0)*0.35) * (0.5 + 0.5*vn(vec2(uC*0.7, p.y*0.7)));
+lyO = clamp(bed*0.6*smoothstep(0.4, 0.7, vn(vec2(uC*0.05, p.y*0.03) + 13.0)) + cling*0.9, 0.0, 1.0);
+return rock; }
 #endif`)
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 #ifdef ICE
@@ -685,6 +710,9 @@ vec4 s2 = inTex > 0.5 ? texture2D(uSurf2, clamp(st, 0.0, 1.0)) : vec4(vW4.x, vW4
 float cMown = inTex > 0.5 ? 0.0 : vW4.z;
 vec3 grassC = mix(lin(vec3(0.34,0.44,0.2)), lin(vec3(0.43,0.5,0.25)), mid) * (0.8 + 0.34*fine);
 grassC = mix(grassC, lin(vec3(0.5,0.5,0.3)), smoothstep(0.6, 0.85, fb(p.xz*0.03 + 4.0)) * 0.35);
+grassC *= 0.8 + 0.4*vn(p.xz*1.9) * (0.6 + 0.4*vn(p.xz*6.3));   // tussocks close to (art pass 2: the hillsides were one smooth green)
+grassC = mix(grassC, lin(vec3(0.19,0.27,0.14)), smoothstep(0.5, 0.68, fb(p.xz*0.045 + 9.0)) * 0.6);   // drifts of darker scrub
+grassC = mix(grassC, lin(vec3(0.46,0.43,0.26)), smoothstep(0.62, 0.8, fb(p.xz*0.018 + 14.0)) * 0.4);   // and of dry, paler grass
 vec3 scrubC = mix(lin(vec3(0.2,0.29,0.15)), lin(vec3(0.27,0.35,0.18)), mid) * (0.72 + 0.5*fine);
 vec3 teaC = mix(lin(vec3(0.15,0.3,0.11)), lin(vec3(0.36,0.3,0.2)), smoothstep(0.55, 0.7, abs(fract(p.y/1.8) - 0.5)*2.0)) * (0.85 + 0.25*fine);   // rows of bushes along the contours, earth paths between
 vec3 paveC = mix(lin(vec3(0.6,0.56,0.48)), lin(vec3(0.68,0.64,0.55)), step(0.5, fract(p.x*0.5)) * step(0.5, fract(p.z*0.5)) * 0.5 + 0.25*mid) * (0.9 + 0.12*fine);
@@ -866,7 +894,7 @@ msand = mix(lin(vec3(0.72,0.64,0.48)), lin(vec3(0.8,0.71,0.54)), mid) * (0.92 + 
 #endif
 #ifdef CLOUD
 // damp mountain turf, deep green, faint stripes; the rough mountain grass; white granite sand
-mfair = mix(lin(vec3(0.27,0.46,0.16)), lin(vec3(0.32,0.52,0.19)), stripe * 0.55) * (0.9 + 0.18*mid) * (0.92 + 0.16*fine);
+mfair = mix(lin(vec3(0.27,0.43,0.17)), lin(vec3(0.32,0.49,0.2)), stripe * 0.55) * (0.9 + 0.18*mid) * (0.92 + 0.16*fine);
 mcut = mix(lin(vec3(0.3,0.45,0.17)), lin(vec3(0.35,0.5,0.2)), mid);
 mrough = mix(grassC, scrubC, smoothstep(0.6, 0.85, fb(p.xz*0.5)) * 0.25);
 msand = mix(lin(vec3(0.78,0.75,0.68)), lin(vec3(0.85,0.82,0.74)), mid) * (0.92 + 0.1*fine);
@@ -1009,12 +1037,14 @@ rock = mix(rock, barkC * (0.8 + 0.3*smoothstep(0.3, 0.7, vn(vec2(cwG.x*0.9, cwG.
 // fine joints fade with distance so far walls don't turn to a grid
 { vec2 nC = abs(vWN.xz) + vec2(1e-4); nC *= nC; nC *= nC; float wZ = nC.y / (nC.x + nC.y);   // facing z: the wall runs along x
 vec3 rA = vec3(0.0), rB = vec3(0.0); float lA = 0.0, lB = 0.0;
-if (wZ > 0.02) rA = cloudStone(p.x, p, camD, lA);
-if (wZ < 0.98) rB = cloudStone(p.z, p, camD, lB);
+bool cRk = vW4.w > 0.0 || vWN.y < 0.95;   // level grass never shows the stone: don't work it out there
+if (cRk && wZ > 0.02) rA = cloudStone(p.x, p, camD, lA);
+if (cRk && wZ < 0.98) rB = cloudStone(p.z, p, camD, lB);
 rock = rA * wZ + rB * (1.0 - wZ); float mossK = mix(lB, lA, wZ);
 rock = mix(rock, mix(lin(vec3(0.24,0.33,0.15)), lin(vec3(0.31,0.4,0.18)), fine), max(mossK, smoothstep(0.55, 0.85, vWN.y)) * 0.85);       // moss on the ledges and any flatter shelf
-rock = mix(rock, mix(lin(vec3(0.24,0.33,0.15)), lin(vec3(0.31,0.4,0.18)), fine), (1.0 - smoothstep(0.0, 1.4, vDepth)) * step(0.5, vW4.w) * 0.7);   // grass over the lip
-rock = mix(rock, rock * vec3(0.72, 0.76, 0.74), 1.0 - smoothstep(uCMist + 10.0, uCMist + 90.0, p.y)); }                                // wetter toward the mist
+rock = mix(rock, mix(lin(vec3(0.2,0.3,0.13)), lin(vec3(0.3,0.4,0.17)), fine), (1.0 - smoothstep(0.0, 1.2 + 9.0*vn(vec2((p.x + p.z)*0.16, 3.0))*vn(vec2((p.x - p.z)*0.03, 8.0)), vDepth)) * step(0.5, vW4.w) * 0.88);   // grass over the lip
+rock = mix(rock, rock * vec3(0.8, 0.8, 0.78), 1.0 - smoothstep(uCMist + 10.0, uCMist + 90.0, p.y));
+rock *= mix(0.62, 1.0, smoothstep(0.0, 6.0 + 30.0*vn(vec2((p.x + p.z)*0.07, 5.0)), vDepth) + (1.0 - step(0.5, vW4.w))); }   // darker, damper stone hanging under the lip                                // wetter toward the mist
 #endif
 #ifdef BAY
 // karst limestone (Koh Hong, Phi Phi Leh): cream and pale grey walls, orange stains, long black streaks hanging from
@@ -1042,7 +1072,7 @@ rock = mix(rock, lin(vec3(0.27,0.34,0.18)), smoothstep(0.45, 0.72, fb(p.xz*0.3 +
 #endif
 float rw = max(vW4.w, 1.0 - smoothstep(0.42, 0.62, vWN.y));
 #ifdef CLOUD
-rw = max(rw, 1.0 - smoothstep(0.62, 0.8, vWN.y));   // the gorge's walls: stone from about 37 degrees
+rw = max(rw, 1.0 - smoothstep(0.5, 0.8, vWN.y + (fb(p.xz*0.07 + 31.0) - 0.5)*0.3));   // the gorge's walls: stone from about 37 degrees, its edge broken up (on the coarse far ground it followed the triangles in zig-zags)
 #endif
 #ifdef BAY
 // the karst: bare from about 63 degrees; between that and sheer, jungle hangs on in patches (more on the gentler
