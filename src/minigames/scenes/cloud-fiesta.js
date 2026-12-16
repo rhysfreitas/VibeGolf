@@ -593,7 +593,7 @@ diffuseColor.rgb *= c;`);
 
   /* ---------- the blimp: the flight plan on its side screen, holding station off the top right ---------- */
   const mapBody = {
-    yaw: -0.08,
+    yaw: -0.08, wide: true, // a billboard on the blimp's flank: the top and side views side by side
     build(grp, { top }) {
       const env = new THREE.SphereGeometry(1, 40, 20); env.rotateZ(Math.PI / 2);
       { const p = env.attributes.position, c = new Float32Array(p.count * 3), a = new THREE.Color(0xeef1f5), red = new THREE.Color(0xd8402f), yel = new THREE.Color(0xf2b13a);
@@ -609,11 +609,12 @@ diffuseColor.rgb *= c;`);
       [[envM, 19], [fins, 19], [gond, 19], [frame, 21], [nav, 21]].forEach(([m, o]) => { m.renderOrder = o; m.frustumCulled = false; grp.add(m); });
       return {
         layout({ sw, sh, pad }) {
-          // the grey-box's blimp: 72 m long and 20 m through, the screen on its flank a little toward the nose
-          const H = sh * 1.06, L = H * 3.6, cx = L * 0.07;
+          // the grey-box's blimp: 72 m long and 20 m through round a 31 by 14 m screen on its flank, the screen
+          // 5 m toward the nose of the hull's middle
+          const H = sh * 1.44, L = sw * 2.32, cx = sw * 0.16;
           envM.scale.set(L / 2, H / 2, H * 0.5); envM.position.set(cx, sh * 0.03, -H * 0.5 - 0.004);
           fins.scale.set(H * 0.9, H * 0.9, H * 0.9); fins.position.set(cx + L * 0.42, sh * 0.03, -H * 0.5);
-          gond.scale.setScalar(sh * 0.12); gond.position.set(cx - L * 0.03, -H * 0.5, -H * 0.5);
+          gond.scale.setScalar(sh * 0.16); gond.position.set(cx - L * 0.03, -H * 0.5, -H * 0.5);
           frame.scale.set(sw + pad * 1.4, sh + pad * 1.4, 1); frame.position.set(0, 0, -0.001);
           nav.scale.setScalar(sh * 0.025); nav.position.set(cx - L / 2 + sh * 0.04, sh * 0.03, -H * 0.42);
         },

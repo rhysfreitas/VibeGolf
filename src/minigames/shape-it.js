@@ -239,15 +239,23 @@ let mapGeo = null, fpDirty = true;
 // the monitor stands in the map's slot, the same box as every mode's map (.vg-map in shared.css), read off a hidden probe
 const mapSlot = document.createElement('div'); mapSlot.className = 'vg-map'; mapSlot.style.cssText = 'visibility:hidden;pointer-events:none'; document.body.appendChild(mapSlot);
 // the screen inside the slot: the bezel stands 6 px round it (and 4 more under it), turned a little on its yaw
-function fpRect() { const q = mapSlot.getBoundingClientRect(); return { left: q.left + 8, top: q.top + 6, w: Math.round(q.width - 16), h: Math.round(q.height - 16) }; }
+// A scene whose map body is wide (world.mapBody.wide: Cloud Fiesta's blimp, a billboard on its flank) gets a landscape
+// screen: the same top and right edge as the slot, 2.15 times as wide and 0.7 times as tall, the top and side views side by side
+const WIDE = !!(world.mapBody && world.mapBody.wide);
+function fpRect() {
+  const q = mapSlot.getBoundingClientRect(), w0 = q.width - 16, h0 = q.height - 16;
+  if (!WIDE) return { left: q.left + 8, top: q.top + 6, w: Math.round(w0), h: Math.round(h0) };
+  const w = Math.round(w0 * 2.15), h = Math.round(h0 * 0.7);
+  return { left: Math.round(q.left + 8 + w0 - w), top: q.top + 6, w, h };
+}
 function placeMonitor() { const r = fpRect(); if (r.w !== fp.w || r.h !== fp.h) fpDirty = true; fp.layout(r); if (fpDirty) { fpDirty = false; drawMap(cur.mapShot); } }
 // tap the top view: the next simulated shot goes to that spot (club, swing length and direction worked out)
 renderer.domElement.addEventListener('click', e => {
   if (kit.phase !== 'aim' || !mapGeo) return;
   const h = fp.hit(e); if (!h) return;
-  const M = mapGeo, px = h.x, py = h.y;
-  if (py < M.y0 + M.pad || py > M.topH - M.pad) return;
-  const x = (px - M.W / 2) / (M.W / 2 - M.pad) * M.latMax, d = (M.topH - M.pad - py) / (M.topH - M.y0 - M.pad * 2) * M.maxD;
+  const M = mapGeo, T = M.T, px = h.x, py = h.y;
+  if (px < T.x0 || px > T.x1 || py < T.y0 + M.pad || py > T.y1 - M.pad) return;
+  const cx = (T.x0 + T.x1) / 2, x = (px - cx) / ((T.x1 - T.x0) / 2 - M.pad) * M.latMax, d = (T.y1 - M.pad - py) / (T.y1 - T.y0 - M.pad * 2) * M.maxD;
   if (d > 5) kit.mapSpot(x, -d);
 });
 kit.on('spot', () => drawMap(cur.mapShot));
@@ -262,7 +270,7 @@ function drawMap(shot) {
   g.strokeStyle = MT.grid; g.lineWidth = 1;
   for (let x = 0; x < W; x += 12) { g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, H); g.stroke(); }
   for (let y = 0; y < H; y += 12) { g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(W, y + 0.5); g.stroke(); }
-  const hh = 15, fh = 14, y0 = hh, y1 = H - fh;
+  const hh = WIDE ? 13 : 15, fh = WIDE ? 12 : 14, y0 = hh, y1 = H - fh;
   g.fillStyle = MT.band; g.fillRect(0, 0, W, hh);
   // the monitor is the size of every mode's map now, so the header and footer shrink (or shorten) to fit its width
   const shapeTxt = cur.shape ? SHAPES[cur.shape].name.toUpperCase() : '';
@@ -282,14 +290,20 @@ function drawMap(shot) {
     const maxD = Math.max(...ref.map(q => flight(q.p)), ...(shot ? shot.map(q => flight(q.p)) : [0])) * 1.08 + 5;
     const latMax = Math.max(12, ...rings.map(r => Math.abs(r.c[0]) + r.r), ...(shot ? shot.map(q => Math.abs(q.p[0])) : [0])) * 1.15;
     const hMax = Math.max(10, ...rings.map(r => (r.kind === 'gate' ? r.top : r.c[1] + r.r)), ...(shot ? shot.map(q => q.p[1]) : [0])) * 1.12;
-    const pad = 6, topH = Math.round(y0 + (y1 - y0) * 0.56), sideY0 = topH + 4;
-    const tX = x => W / 2 + x / latMax * (W / 2 - pad), tY = d => topH - pad - d / maxD * (topH - y0 - pad * 2);
-    mapGeo = { W, y0, topH, pad, latMax, maxD };
-    const sX = d => pad + d / maxD * (W - pad * 2), sY = h => y1 - pad - h / hMax * (y1 - sideY0 - pad * 2);
+    const pad = 6;
+    // the two views' boxes: stacked (top view over side view), or side by side on a wide screen (the blimp's)
+    let T, S;
+    if (WIDE) { const tw = Math.round(W * 0.42); T = { x0: 0, x1: tw, y0, y1 }; S = { x0: tw + 4, x1: W, y0, y1 }; }
+    else { const topH = Math.round(y0 + (y1 - y0) * 0.56); T = { x0: 0, x1: W, y0, y1: topH }; S = { x0: 0, x1: W, y0: topH + 4, y1 }; }
+    const tX = x => (T.x0 + T.x1) / 2 + x / latMax * ((T.x1 - T.x0) / 2 - pad), tY = d => T.y1 - pad - d / maxD * (T.y1 - T.y0 - pad * 2);
+    mapGeo = { W, pad, latMax, maxD, T };
+    const sX = d => S.x0 + pad + d / maxD * (S.x1 - S.x0 - pad * 2), sY = h => S.y1 - pad - h / hMax * (S.y1 - S.y0 - pad * 2);
     g.strokeStyle = `rgba(${MT.line},0.22)`; g.setLineDash([3, 4]);
     g.beginPath(); g.moveTo(tX(0), tY(0)); g.lineTo(tX(0), tY(maxD)); g.stroke();
     g.beginPath(); g.moveTo(sX(0), sY(0)); g.lineTo(sX(maxD), sY(0)); g.stroke(); g.setLineDash([]);
-    g.strokeStyle = `rgba(${MT.line},0.25)`; g.beginPath(); g.moveTo(0, sideY0 - 2); g.lineTo(W, sideY0 - 2); g.stroke();
+    g.strokeStyle = `rgba(${MT.line},0.25)`; g.beginPath();
+    if (WIDE) { g.moveTo(S.x0 - 2, y0); g.lineTo(S.x0 - 2, y1); } else { g.moveTo(0, S.y0 - 2); g.lineTo(W, S.y0 - 2); }
+    g.stroke();
     const path = (pts, fx, fy, style, w, dash) => { g.beginPath(); pts.forEach((q, i) => { const x = fx(q), y = fy(q); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.strokeStyle = style; g.lineWidth = w; g.setLineDash(dash || []); g.stroke(); g.setLineDash([]); };
     const refF = ref.filter((q, i) => i % 4 === 0 && q.phase === 'flight');
     path(refF, q => tX(q.p[0]), q => tY(flight(q.p)), `rgba(${MT.line},0.55)`, 1, [2, 3]);
@@ -311,7 +325,7 @@ function drawMap(shot) {
     g.fillStyle = '#ffffff'; g.beginPath(); g.arc(tX(0), tY(0), 2.4, 0, 7); g.fill();
     if (kit.spot) kit.drawSpot(g, tX(kit.spot.x), tY(-kit.spot.z));
     g.fillStyle = MT.label || 'rgba(127,233,255,0.75)'; g.font = `600 8px ${FONT}`; g.textAlign = 'right'; g.textBaseline = 'alphabetic';
-    g.fillText(`${Math.round(maxD / YD)} YD`, W - pad, y0 + 11); g.fillText('SIDE', W - pad, sideY0 + 10);
+    g.fillText(`${Math.round(maxD / YD)} YD`, T.x1 - pad, T.y0 + 11); g.fillText('SIDE', S.x1 - pad, S.y0 + 10);
   }
   // scan lines
   if (MT.scan !== false) { g.fillStyle = 'rgba(0,0,0,0.16)'; for (let y = 0; y < H; y += 3) g.fillRect(0, y, W, 1); }
