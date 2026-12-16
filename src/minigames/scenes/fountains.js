@@ -395,7 +395,7 @@ for (int i = 0; i < 6; i++) { vec3 d = vWPos - uL[i]; float r2 = dot(d, d); tota
         float h = aJ.x;
         if (k < 0.5) { h *= 0.62 + 0.38 * sin(uT * (0.7 + seed * 0.5) + seed * 40.0 + base.x * 0.02); h = mix(h, aK.y, uFin); }
         h *= 1.0 + aK.x;
-        float w = aJ.y * (1.0 + 0.3 * aK.x);
+        float w = aJ.y * (1.0 + 0.06 * aK.x); // a surge lifts the water; it hardly widens it
         vec3 toC = cameraPosition - base; toC.y = 0.0; vec3 right = normalize(vec3(-toC.z, 0.0, toC.x));
         float v = position.y, u = position.x;
         float spread = k > 0.5 && k < 1.5 ? mix(0.6, 0.38, v) + 0.55 * smoothstep(0.9, 1.0, v) + 0.25 * (1.0 - smoothstep(0.0, 0.05, v)) : mix(0.35, 1.0, smoothstep(0.6, 1.0, v)) + 0.25 * (1.0 - smoothstep(0.0, 0.08, v));
@@ -403,7 +403,7 @@ for (int i = 0; i < 6; i++) { vec3 d = vWPos - uL[i]; float r2 = dot(d, d); tota
         vU = vec2(u, v); vH = h; vSeed = seed; vK = k;
         vec3 show = mix(mix(vec3(${SHOW[0].join(',')}), vec3(${SHOW[1].join(',')}), 0.5 + 0.5 * sin(uT * 0.21 + seed * 6.0 + base.x * 0.01)), vec3(${SHOW[2].join(',')}), 0.5 + 0.5 * sin(uT * 0.13 + 2.0 + base.z * 0.01));
         vC = k < 0.5 ? show : aC;
-        vA = (k < 0.5 ? mix(0.75, 1.25, uFin) : 1.0) * (1.0 + 0.8 * aK.x);
+        vA = (k < 0.5 ? mix(0.75, 1.25, uFin) : 1.0) * (1.0 + 0.25 * min(aK.x, 1.2));
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: `uniform float uT; varying vec2 vU; varying vec3 vC; varying float vH; varying float vSeed; varying float vA; varying float vK;
@@ -472,7 +472,11 @@ for (int i = 0; i < 6; i++) { vec3 d = vWPos - uL[i]; float r2 = dot(d, d); tota
   function dress(rg, i) {
     const group = new THREE.Group(), colour = GATE_COLS[i % 3], C = col3(colour), G = col3(GOLD), W = col3('#ffe2a8');
     const disp = [], mats = [];
-    let kickT = -1, kickK = 0, miss = false;
+    // a hit sends a surge up the jets: each jet's top rises and falls back like thrown water (a parabola over
+    // 2·sqrt(2·lift/g)), the low row firing outward from where the ball went through, the two tall streams together.
+    // A miss lets the pressure drain away over half a second and the jets flutter low.
+    let kickT = -1, kickK = 0, kickX = 0, miss = false, missT = 0;
+    const jx = [], lift = []; // each jet's place along the gate and how far a full surge lifts it (metres)
     const o = { group, mapColor: colour, burst: { c1: 0xffffff, c2: new THREE.Color(colour).getHex() } };
     if (rg.kind === 'gate') {
       group.position.set(rg.c[0], 0, rg.c[2]); group.rotation.y = Math.atan2(rg.n[0], rg.n[2]);
@@ -481,6 +485,7 @@ for (int i = 0; i < 6; i++) { vec3 d = vWPos - uL[i]; float r2 = dot(d, d); tota
       const n = Math.max(7, Math.round(rg.r * 2 / 1.1));
       for (let k = 0; k <= n; k++) { const x = -rg.r + (k / n) * 2 * rg.r; const gold = Math.abs(x) <= rg.perfect + 0.01; list.push({ x, z: 0, h: gold ? 3.4 : 1.7, w: gold ? 1.0 : 0.8, kind: 2, c: gold ? G : W, y: WY }); }
       const im = jets(list); group.add(im); disp.push(im.geometry); o.im = im; o.n = list.length;
+      list.forEach((j, n) => { jx.push(j.x); lift.push(n < 2 ? 0.22 * j.h : j.h > 3 ? 6.5 : 3.8); });
       // the streams' foam on the water
       const fp = glowPoints([{ p: [-rg.r, WY + 0.4, 0], c: colour, s: 9, k: 0.55 }, { p: [rg.r, WY + 0.4, 0], c: colour, s: 9, k: 0.55 }], { size: 1 });
       group.add(fp); disp.push(fp.geometry, fp.material); o.fp = fp;
@@ -494,7 +499,7 @@ for (int i = 0; i < 6; i++) { vec3 d = vWPos - uL[i]; float r2 = dot(d, d); tota
       // the jet that feeds it: from the lake up to the hoop's lowest point, fanning out into the hoop
       const down = new THREE.Vector3(0, -1, 0).addScaledVector(n, n.y).normalize(), bot = down.multiplyScalar(rg.r);
       const im = jets([{ x: bot.x, z: bot.z, h: rg.c[1] + bot.y - WY + tube, w: 1.1 + rg.r * 0.05, kind: 1, c: C, y: WY - rg.c[1] }]);
-      group.add(im); disp.push(im.geometry); o.im = im; o.n = 1;
+      group.add(im); disp.push(im.geometry); o.im = im; o.n = 1; jx.push(0); lift.push(0); // its feed jet stays at the hoop
       // droplets falling from the hoop
       const drops = []; for (let k = 0; k < 40; k++) { const a = k / 40 * Math.PI * 2; drops.push({ p: [0, 0, 0], a, c: colour, s: 0.6, k: 0.8 }); }
       const dp = glowPoints(drops, { size: 1 }); group.add(dp); disp.push(dp.geometry, dp.material);
@@ -502,17 +507,35 @@ for (int i = 0; i < 6; i++) { vec3 d = vWPos - uL[i]; float r2 = dot(d, d); tota
     }
     refl(group);
     Object.assign(o, {
-      hit(perfect) { kickT = 0; kickK = perfect ? 1.0 : 0.6; if (o.m2 && perfect) o.m2.uniforms.uA.value = 3; if (sfx) { sfx.noise(0.7, 2400, 0.08); sfx.noise(0.5, 700, 0.06, 0.05); } },
+      hit(perfect, at) {
+        kickT = 0; kickK = perfect ? 1.0 : 0.65;
+        kickX = at && rg.kind === 'gate' ? group.worldToLocal(new THREE.Vector3(...at)).x : 0;
+        if (o.m1) o.m1.uniforms.uA.value = perfect ? 2.2 : 1.8; // a hoop flares instead
+        if (o.m2 && perfect) o.m2.uniforms.uA.value = 3;
+        if (sfx) { sfx.noise(0.7, 2400, 0.08); sfx.noise(0.5, 700, 0.06, 0.05); }
+      },
       miss() { miss = true; if (o.m1) o.m1.uniforms.uA.value = 0.35; },
-      finale() { kickT = 0; kickK = 1.3; },
+      finale() { kickT = 0; kickK = 1.3; kickX = 0; },
       tick(dt, t) {
         for (const m of mats) m.uniforms.uT.value = t;
         if (o.m2) o.m2.uniforms.uA.value = Math.max(1.2, o.m2.uniforms.uA.value - dt * 2);
-        const k = o.im.userData.kick;
-        let kick = 0;
-        if (kickT >= 0) { kickT += dt; kick = kickK * Math.exp(-kickT * 1.4) * Math.min(1, kickT * 8); if (kickT > 4) kickT = -1; }
-        const sputter = miss ? -0.45 + 0.1 * Math.sin(t * 13) : 0;
-        for (let j = 0; j < o.n; j++) k.setX(j, (j < 2 ? kick * 0.3 : kick * 2.2) + sputter);
+        if (o.m1 && !miss) o.m1.uniforms.uA.value = Math.max(1, o.m1.uniforms.uA.value - dt * 1.5);
+        const k = o.im.userData.kick, G = 15; // a little more than gravity: snappier than real water, still a throw
+        if (kickT >= 0) { kickT += dt; if (kickT > 5) kickT = -1; }
+        if (miss) missT += dt;
+        // the miss: the pressure drains over half a second, then a slow, uneven flutter a few per cent deep
+        const mu = Math.min(1, missT / 0.5), drain = miss ? -0.45 * mu * mu * (3 - 2 * mu) : 0;
+        for (let j = 0; j < o.n; j++) {
+          const h0 = o.im.geometry.attributes.aJ.getX(j);
+          let up = 0;
+          if (kickT >= 0 && lift[j] > 0) {
+            const L = lift[j] * kickK, Tp = Math.sqrt(2 * L / G), delay = j < 2 ? 0 : Math.abs(jx[j] - kickX) / 16;
+            const u = (kickT - delay) / Tp;
+            if (u > 0 && u < 2) up = L * (2 * u - u * u) / h0;
+          }
+          const flutter = miss ? (0.035 * Math.sin(t * 2.3 + j * 1.7) + 0.02 * Math.sin(t * 3.7 + j * 0.9)) * mu : 0;
+          k.setX(j, up + drain + flutter);
+        }
         k.needsUpdate = true;
         if (o.dp) { // droplets slide off the hoop and fall
           const pa = o.dp.geometry.attributes.position, r = rg.r;

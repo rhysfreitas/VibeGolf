@@ -14,6 +14,7 @@
 
 import { createStage, rng, GLSL_NOISE } from '../../world/stage.js';
 import { mergeGeos, tint, place, between, glowTex, glowPoints, sizePoints, hittingMat } from './scene-bits.js';
+import { fiestaBlimp } from './fiesta-blimp.js';
 
 const SEA_Y = -105;            // the cloud sea's tops, metres below the deck
 const DECK = { x: 10, z0: -2, z1: 13 };
@@ -591,37 +592,8 @@ diffuseColor.rgb *= c;`);
     sp.needsUpdate = ss.needsUpdate = true; sizePoints(smoke.pts, camera, renderer);
   });
 
-  /* ---------- the blimp: the flight plan on its side screen, holding station off the top right ---------- */
-  const mapBody = {
-    yaw: -0.08, wide: true, // a billboard on the blimp's flank: the top and side views side by side
-    build(grp, { top }) {
-      const env = new THREE.SphereGeometry(1, 40, 20); env.rotateZ(Math.PI / 2);
-      { const p = env.attributes.position, c = new Float32Array(p.count * 3), a = new THREE.Color(0xeef1f5), red = new THREE.Color(0xd8402f), yel = new THREE.Color(0xf2b13a);
-        for (let i = 0; i < p.count; i++) { const y = p.getY(i), z = p.getZ(i); const k = z > 0 && y < -0.55 && y > -0.75 ? red : z > 0 && y < -0.42 && y > -0.55 ? yel : a; c.set([k.r, k.g, k.b], i * 3); }
-        env.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
-      const envM = new THREE.Mesh(env, top(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.25, envMapIntensity: 1.1 })));
-      const finG = mergeGeos([place(new THREE.BoxGeometry(0.5, 0.42, 0.02), { p: [0, 0.24, 0] }), place(new THREE.BoxGeometry(0.5, 0.42, 0.02), { p: [0, -0.24, 0] }), place(new THREE.BoxGeometry(0.5, 0.02, 0.42), { p: [0, 0, 0.24] })]);
-      const fins = new THREE.Mesh(finG, top(new THREE.MeshStandardMaterial({ color: 0xd8402f, roughness: 0.5 })));
-      const gond = new THREE.Mesh(new THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(0.5, 1.6, 4, 10) : new THREE.SphereGeometry(1, 12, 8), top(new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.4, metalness: 0.5 })));
-      gond.rotation.z = Math.PI / 2;
-      const frame = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), top(new THREE.MeshBasicMaterial({ color: 0x15181d })));
-      const nav = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), top(new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.4, 0.3), toneMapped: false })));
-      [[envM, 19], [fins, 19], [gond, 19], [frame, 21], [nav, 21]].forEach(([m, o]) => { m.renderOrder = o; m.frustumCulled = false; grp.add(m); });
-      return {
-        layout({ sw, sh, pad }) {
-          // the grey-box's blimp: 72 m long and 20 m through round a 31 by 14 m screen on its flank, the screen
-          // 5 m toward the nose of the hull's middle
-          const H = sh * 1.44, L = sw * 2.32, cx = sw * 0.16;
-          envM.scale.set(L / 2, H / 2, H * 0.5); envM.position.set(cx, sh * 0.03, -H * 0.5 - 0.004);
-          fins.scale.set(H * 0.9, H * 0.9, H * 0.9); fins.position.set(cx + L * 0.42, sh * 0.03, -H * 0.5);
-          gond.scale.setScalar(sh * 0.16); gond.position.set(cx - L * 0.03, -H * 0.5, -H * 0.5);
-          frame.scale.set(sw + pad * 1.4, sh + pad * 1.4, 1); frame.position.set(0, 0, -0.001);
-          nav.scale.setScalar(sh * 0.025); nav.position.set(cx - L / 2 + sh * 0.04, sh * 0.03, -H * 0.42);
-        },
-        tick(t) { nav.material.color.setRGB(2.2, 0.4, 0.3).multiplyScalar(Math.sin(t * 3) > 0.6 ? 1 : 0.15); },
-      };
-    },
-  };
+  /* ---------- the blimp: the flight plan on a sign built into its flank (fiesta-blimp.js) ---------- */
+  const mapBody = fiestaBlimp();
 
   /* ---------- light and shadows ---------- */
   function aimShadows() { const f = new THREE.Vector3(0, 0, 4); sun.target.position.copy(f); sun.position.copy(f).addScaledVector(sunDir, 300); }

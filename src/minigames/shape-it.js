@@ -467,6 +467,7 @@ function step(dt) {
 function frame(now) { const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; fitToScreen(); step(dt); renderer.render(scene, camera); requestAnimationFrame(frame); }
 window.__advance = (sec, n) => { for (let i = 0; i < sec * 30; i++) { step(1 / 30); if (n && i % n === 0) renderer.render(scene, camera); } renderer.render(scene, camera); };
 window.__rings = (list, ref) => { cur.ref = ref || cur.ref; rings = list; makeRings(list); drawMap(cur.mapShot); }; // review tools: show a given shape's gates
+window.__ringsNow = () => rings; // review tools: the gates in play (centre c, normal n, r, kind)
 window.__shape = cur; window.__kit = kit; window.__fp = fp; window.__world = world; window.__scene = sceneDef.id;
 
 resize();
