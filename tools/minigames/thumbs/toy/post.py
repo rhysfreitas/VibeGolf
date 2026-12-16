@@ -6,6 +6,7 @@ import numpy as np, cv2
 D = os.path.dirname(os.path.abspath(__file__))
 # name: (focus near, focus far) as depth/60 kept sharp; logo lines [(text, size, face top, face bottom, edge)], centre x, top y, tilt
 G = {
+    'cannon2': dict(focus=(.10, .28), logo=[('CANNON', 150, '#fffbe6', '#f0c44a', '#5a2f0a'), ('DUEL', 132, '#f0a070', '#c8323c', '#4a0f14')], at=(350, 20), rot=-5, real=1),  # the more realistic trial
     'home': dict(focus=(.10, .40), logo=None, sat=1.06),  # the home screen's Mini games card: no logo, calmer colour
     'cannon': dict(focus=(.10, .28), logo=[('CANNON', 150, '#fffbe6', '#ffd23f', '#7a3a08'), ('DUEL', 132, '#ff9a5a', '#e8343f', '#5a0f14')], at=(350, 20), rot=-5),
     'zombies': dict(focus=(.10, .27), logo=[('GOLF', 120, '#fffbe6', '#ffd23f', '#5a2a08'), ('ZOMBIES', 158, '#d8ff7a', '#5fc23a', '#1f4a14')], at=(640, 14), rot=-3),
@@ -62,7 +63,8 @@ for name in sys.argv[1:] or list(G):
     out = 1 - (1 - out) * (1 - glow * .2)
     grey = out.mean(axis=2, keepdims=True)
     out = np.clip((grey + (out - grey) * g.get('sat', SAT) - .5) * 1.05 + .5, 0, 1)
-    if 'sat' not in g: out = out * DIM  # the game tiles a touch darker, to sit on the menu's dark glass
+    if 'sat' not in g: out = out * DIM
+    if g.get('real'): out = np.clip(((out - .5) * 1.08 + .5) * np.array([.95, .99, 1], np.float32), 0, 1)  # BGR: a little more contrast, a touch warmer  # the game tiles a touch darker, to sit on the menu's dark glass
     if g['logo'] and '--nologo' not in sys.argv:
         L = logo(g['logo'], g['at'][0], g['at'][1], g['rot']).astype(np.float32) / 255
         lg = L[..., :3].mean(axis=2, keepdims=True); L[..., :3] = lg + (L[..., :3] - lg) * .86  # the logo a little calmer too

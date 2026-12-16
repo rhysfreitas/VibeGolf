@@ -354,7 +354,61 @@ function sceneHome() {
   cam.position.set(.3, 3.0, 15.0); cam.up.set(.02, 1, 0); cam.lookAt(.3, 3.05, 0);
 }
 
-({ home: sceneHome, cannon: sceneCannon, zombies: sceneZombies, shape: sceneShape, island: sceneIsland, horse: sceneHorse, gallery: sceneGallery, trouble: sceneTrouble, derby: sceneDerby, ladder: sceneLadder, bowling: sceneBowling })[S]();
+// ---------------------------------------------------------------- Cannon Duel, a more realistic take (15 December 2026, a trial)
+// Rhys: the set is "a little bit too cartoony and a little too bright"; one redone more realistic in the same style, to compare.
+// Same picture; real materials (cast iron, brass, grained oak), truer proportions, smoke and a flash, natural grass and a late-afternoon sky.
+function woodTex(base, dark) { const t = canvasTex(256, 256, (g, w, h) => { g.fillStyle = base; g.fillRect(0, 0, w, h); for (let i = 0; i < 70; i++) { g.strokeStyle = dark; g.globalAlpha = rnd(.08, .3); g.lineWidth = rnd(.6, 2.4); const y = rnd(0, h); g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(w * .3, y + rnd(-5, 5), w * .7, y + rnd(-5, 5), w, y + rnd(-3, 3)); g.stroke(); } }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
+function cannonReal(tint = 0x2a2d33) {
+  const g = new THREE.Group(), pivot = new THREE.Group(); pivot.position.set(0, 1.15, 0); g.add(pivot);
+  const iron = new THREE.MeshPhysicalMaterial({ color: tint, roughness: .42, metalness: .85, clearcoat: .25, clearcoatRoughness: .5, envMapIntensity: .9 });
+  const brass = new THREE.MeshPhysicalMaterial({ color: 0xb08a3c, roughness: .3, metalness: .9, envMapIntensity: .9 });
+  const oak = new THREE.MeshStandardMaterial({ color: 0xffffff, map: woodTex('#8a5a30', '#3a2210'), roughness: .75, envMapIntensity: .2 });
+  const tyre = new THREE.MeshStandardMaterial({ color: 0x24262b, roughness: .5, metalness: .7, envMapIntensity: .6 });
+  const prof = [[0, -1.3], [.16, -1.3], [.2, -1.18], [.3, -1.08], [.47, -.98], [.5, -.8], [.5, -.7], [.46, -.66], [.46, .2], [.43, .3], [.4, 1.6], [.36, 2.3], [.44, 2.36], [.47, 2.6], [.43, 2.7], [.26, 2.7], [.25, 2.4], [0, 2.4]].map(([r, y]) => new THREE.Vector2(r, y));
+  M(new THREE.LatheGeometry(prof, 48), iron, [0, 0, 0], [0, 0, -Math.PI / 2], 1, pivot);
+  M(sph(.15), iron, [-1.42, 0, 0], [0, 0, 0], 1, pivot);
+  [[-.62, .49], [.25, .465], [1.62, .41]].forEach(([x, r]) => M(new THREE.TorusGeometry(r, .05, 12, 48), brass, [x, 0, 0], [0, Math.PI / 2, 0], 1, pivot));
+  M(new THREE.CylinderGeometry(.1, .1, 1.5, 16), iron, [.1, 0, 0], [Math.PI / 2, 0, 0], 1, pivot);
+  M(new THREE.CircleGeometry(.255, 24), new THREE.MeshBasicMaterial({ color: 0x050608 }), [2.705, 0, 0], [0, Math.PI / 2, 0], 1, pivot);
+  for (const z of [-.6, .6]) M(rbox(2.5, .62, .2, .05), oak, [-.25, .72, z], [0, 0, -.1], 1, g);
+  M(rbox(2.9, .2, .5, .05), oak, [-1.3, .42, 0], [0, 0, .22], 1, g);
+  M(new THREE.CylinderGeometry(.09, .09, 1.9, 12), iron, [.1, .78, 0], [Math.PI / 2, 0, 0], 1, g);
+  for (const z of [-.86, .86]) { const w = new THREE.Group(); w.position.set(.1, .78, z); g.add(w);
+    M(new THREE.TorusGeometry(.72, .075, 12, 48), oak, [0, 0, 0], [0, 0, 0], [1, 1, 1.3], w);
+    M(new THREE.TorusGeometry(.8, .03, 8, 48), tyre, [0, 0, 0], [0, 0, 0], [1, 1, 3.4], w);
+    for (let i = 0; i < 6; i++) M(new THREE.CylinderGeometry(.035, .05, 1.4, 8), oak, [0, 0, 0], [0, 0, i * Math.PI / 6], 1, w);
+    M(new THREE.CylinderGeometry(.15, .17, .3, 20), oak, [0, 0, 0], [Math.PI / 2, 0, 0], 1, w); M(new THREE.CylinderGeometry(.07, .07, .34, 12), brass, [0, 0, 0], [Math.PI / 2, 0, 0], 1, w); }
+  g.userData.pivot = pivot; scene.add(g); return g;
+}
+function smoke(p, dir, s = 1) { // a flash at the muzzle and powder smoke rolling out along dir
+  const g = group(p, [0, 0, 0], s), grey = new THREE.MeshStandardMaterial({ color: 0xe9e4da, roughness: 1, envMapIntensity: .25 }), dark = new THREE.MeshStandardMaterial({ color: 0xb9b2a6, roughness: 1, envMapIntensity: .2 });
+  const core = M(sph(.3, 20, 14), new THREE.MeshBasicMaterial({ color: 0xfff2c4, toneMapped: false }), [dir * .2, 0, 0], [0, 0, 0], [1.7, 1, 1], g); core.castShadow = false;
+  const fl = M(new THREE.ConeGeometry(.3, 1.3, 14), new THREE.MeshBasicMaterial({ color: 0xffb24a, toneMapped: false, transparent: true, opacity: .85 }), [dir * .8, .02, 0], [0, 0, -dir * Math.PI / 2], 1, g); fl.castShadow = false;
+  for (let i = 0; i < 34; i++) { const t = rnd(.15, 1), a = rnd(0, 6.283), q = .2 + t * .8; const k = M(sph(.16 + t * .36 * rnd(.6, 1.2), 20, 14), i % 3 ? grey : dark, [dir * (.5 + t * 2.0), Math.sin(a) * q * .8 + t * .35, Math.cos(a) * q * .8], [0, 0, 0], 1, g); k.castShadow = false; }
+  return g;
+}
+function oakTree(x, z, s) { const y = Math.sqrt(8100 - x * x - z * z) - 90, leaf = [0x4a7a3a, 0x3f6e34, 0x5a8a44];
+  M(new THREE.CylinderGeometry(.16, .3, 1.8, 8), matte(0x5a4028), [x, y + .9 * s, z], [0, 0, 0], s);
+  [[0, 2.4, 0, 1.15], [.75, 2.1, .2, .8], [-.75, 2.05, -.1, .85], [.2, 3.0, -.2, .8], [-.3, 2.8, .4, .7]].forEach(([a, b, c, r], i) => M(sph(r, 14, 10), matte(leaf[i % 3], { roughness: 1 }), [x + a * s, y + b * s, z + c * s], [0, 0, 0], s)); }
+function sceneCannon2() {
+  scene.background = skyTex([[0, '#3f6fa8'], [.5, '#8fb4d4'], [.78, '#dcd9c8'], [1, '#f2dfb4']]); setEnv('#5a86b8', '#efe6d2', '#587a3c');
+  lights(0xffe6c2, 0xb4cbe2, 0x55703a, [-10, 11, 9], 1.25);
+  const gm = ground('#557f3a', '#6b9446', '#456c30'); gm.map.repeat.set(30, 30); mound(-4.3, -4.5, 2.0, 5.6, gm); mound(4.9, -4.7, -2.0, 6.0, gm);
+  cloud(-18, 13, -60, 4.5); cloud(10, 17, -70, 5.5); cloud(30, 10, -60, 4);
+  [[-14, -22, 1.6], [-5, -30, 1.9], [20, -30, 2.0], [26, -22, 1.5], [-24, -14, 1.4], [4, -34, 1.8]].forEach(([x, z, s]) => oakTree(x, z, s));
+  const A = cannonReal(0x2a2d33); A.position.set(-4.1, 1.0, 2.2); A.rotation.y = .4; A.userData.pivot.rotation.z = .42; A.scale.setScalar(1.3);
+  const B = cannonReal(0x33302c); B.position.set(4.7, 1.2, -1.8); B.rotation.y = .4 + Math.PI; B.userData.pivot.rotation.z = .46; B.scale.setScalar(1.25);
+  const a = muzzle(A), b = muzzle(B);
+  for (const c of [A, B]) c.userData.pivot.add(smoke([2.8, 0, 0], 1, .5));
+  const p1 = [3.6, 5.3, -.6]; streaks([[a.x, a.y, a.z], [1.2, 5.0, .6], p1], .3, 2, 0xffffff, .38); golfBall(p1, .55);
+  const p2 = [-.2, 2.7, 3.6]; streaks([[b.x, b.y, b.z], [1.4, 4.0, .6], p2], .38, 2, 0xffffff, .42); golfBall(p2, .62);
+  const blades = [0x456c30, 0x557f3a, 0x6b9446];
+  tufts([[-6.2, .0, 6.8, 1.3], [5.4, -.2, 7.4, 1.4], [2.6, -.2, 8.4, 1.1], [-3.2, -.1, 8.2, 1.1], [7.2, -.3, 6.0, 1.0], [-7.4, -.1, 5.6, 1.0], [0, -.3, 8.8, 1.0]], blades);
+  daisy(3.8, .4, 7.6, .7); daisy(-5.0, .4, 7.4, .65); daisy(5.9, .3, 7.0, .55);
+  cam.position.set(-.5, 2.7, 12.4); cam.up.set(.05, 1, 0); cam.lookAt(-.3, 3.5, 0);
+}
+
+({ cannon2: sceneCannon2, home: sceneHome, cannon: sceneCannon, zombies: sceneZombies, shape: sceneShape, island: sceneIsland, horse: sceneHorse, gallery: sceneGallery, trouble: sceneTrouble, derby: sceneDerby, ladder: sceneLadder, bowling: sceneBowling })[S]();
 if (Q.get('depth')) { // distance from the camera as grey (0 = at the lens, white = 60 m or sky), for the blur in post.py
   scene.background = new THREE.Color(1, 1, 1); R.toneMapping = THREE.NoToneMapping; R.outputEncoding = THREE.LinearEncoding;
   scene.overrideMaterial = new THREE.ShaderMaterial({ vertexShader: 'varying float d; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); d = -mv.z / 60.; gl_Position = projectionMatrix * mv; }', fragmentShader: 'varying float d; void main(){ gl_FragColor = vec4(vec3(clamp(d, 0., 1.)), 1.); }' });
