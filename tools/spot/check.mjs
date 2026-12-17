@@ -36,6 +36,9 @@ for (const scene of scenes) for (const [W, H] of sizes) {
   await pg.evaluate(() => { const R = __world.renderer, orig = R.render.bind(R); window.__orig = orig; R.render = (s, c) => { s.traverse(o => { if ((o.isLine2 && o.renderOrder === 3) || (o.isSprite && o.renderOrder === 6)) o.visible = false; }); orig(s, c); }; __advance(0); });
   if (views.includes('clean')) await pg.screenshot({ path: name('clean') });
   if (views.includes('seats')) for (const k of [1, 2, 3]) { await pg.evaluate(k2 => { __world.setSeat(k2); __advance(0); }, k); await pg.screenshot({ path: name('seat' + k) }); }
+  // --pose=x,y,z,lx,ly,lz[,fov]: one more render from any camera, in seat 0's frame (to look closely at a piece of scenery)
+  if (flag('pose', '')) { const P = flag('pose', '').split(',').map(Number); await pg.evaluate(P => { __world.setSeat(0); const R = __world.renderer, o = R.render.bind(R); R.render = (s, cam) => { cam.position.set(P[0], P[1], P[2]); cam.up.set(0, 1, 0); cam.fov = P[6] || 50; cam.updateProjectionMatrix(); cam.lookAt(P[3], P[4], P[5]); cam.updateMatrixWorld(); o(s, cam); }; }, P);
+    await pg.evaluate(() => __advance(0.2)); await pg.waitForTimeout(250); await pg.evaluate(() => { const c = __world.renderer.domElement; for (const e of document.querySelectorAll("body *")) if (!e.contains(c) && !c.contains(e)) e.style.visibility = "hidden"; }); await pg.screenshot({ path: name("pose") }); await pg.close(); continue; }
   if (views.includes('wide')) { await pg.evaluate(() => { __world.setSeat(0); const c = __world.camera, R = __world.renderer, o = R.render; R.render = (s, cam) => { cam.position.set(...__widePose.pos); cam.up.set(0, 1, 0); cam.lookAt(...__widePose.look); cam.updateMatrixWorld(); o(s, cam); }; __advance(0); void c; }); await pg.screenshot({ path: name('wide') }); }
   await pg.close();
 }

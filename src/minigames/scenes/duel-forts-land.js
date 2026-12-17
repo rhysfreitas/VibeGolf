@@ -26,13 +26,16 @@ export function Geo() { const P = [], C = [], U = [], N = [];
     geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
       if (U.length) g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); if (N.length) g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); else g.computeVertexNormals(); return g; } }; }
 
-export function createFortsLand({ st, F, shade }) {
+// `opts` lets another scene use this country (Spot Claim's Tournament Grounds): full = mountains and clouds all the way
+// round, cz = the z they ring, y0 = the ground's level, near(x, z) = where trees get their full shapes, scale = buildings' size
+export function createFortsLand({ st, F, shade, opts = {} }) {
+  const OC = opts.cz != null ? opts.cz : CZ, FULL = !!opts.full, Y0 = opts.y0 || 0, SC = opts.scale || 1;
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), E = new THREE.Euler(), C = new THREE.Color();
 
   /* ================= the far mountains ================= */
-  function range(par, o) { const { r0, r1, na, nr, peak, base, haze, snow, tree, k, seed } = o, A0 = -1.5, A1 = 1.5, n = (na + 1) * (nr + 1), P = new Float32Array(n * 3), H = new Float32Array(n), idx = [];
-    for (let i = 0; i <= na; i++) for (let j = 0; j <= nr; j++) { const a = A0 + (A1 - A0) * i / na, t = j / nr, r = r0 + (r1 - r0) * t, x = Math.sin(a) * r, z = CZ - Math.cos(a) * r, q = i * (nr + 1) + j;
-      const env = Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.06)), 0.85), massif = 0.42 + 0.58 * smooth(0.2, 0.8, vn(a * o.wave + seed, 3.3 + seed)), edge = smooth(0, 0.12, Math.min(i, na - i) / na);
+  function range(par, o) { const { r0, r1, nr, peak, haze, snow, tree, k, seed } = o, na = FULL ? Math.round(o.na * 2.1) : o.na, base = o.base + Y0, A0 = FULL ? -Math.PI : -1.5, A1 = FULL ? Math.PI : 1.5, n = (na + 1) * (nr + 1), P = new Float32Array(n * 3), H = new Float32Array(n), idx = [];
+    for (let i = 0; i <= na; i++) for (let j = 0; j <= nr; j++) { const a = A0 + (A1 - A0) * i / na, t = j / nr, r = r0 + (r1 - r0) * t, x = Math.sin(a) * r, z = OC - Math.cos(a) * r, q = i * (nr + 1) + j;
+      const env = Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.06)), 0.85), massif = 0.42 + 0.58 * smooth(0.2, 0.8, FULL ? vn(Math.sin(a) * o.wave * 0.7 + seed + 9, Math.cos(a) * o.wave * 0.7 + seed) : vn(a * o.wave + seed, 3.3 + seed)), edge = FULL ? 1 : smooth(0, 0.12, Math.min(i, na - i) / na);
       const rough = o.round ? fbm(x / k + seed, z / k) * 1.2 : ridged(x / k + seed, z / k), h = env * massif * (0.22 + 0.78 * rough) * (0.5 + 0.5 * edge);
       H[q] = h; P[q * 3] = x; P[q * 3 + 1] = base + peak * h; P[q * 3 + 2] = z; if (i < na && j < nr) idx.push(q, q + 1, q + nr + 1, q + 1, q + nr + 2, q + nr + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(idx); g.computeVertexNormals();
@@ -65,15 +68,15 @@ export function createFortsLand({ st, F, shade }) {
         const up = Math.round((mid * (1.1 + tall * 2.4) + hash(sd, j + 60) * 0.8) * (flat < 1 ? 0.4 : 1)); let yy = cy + q * 0.55, qq = q;
         for (let k = 0; k < up; k++) { qq *= 0.66 + hash(sd, j * 7 + k) * 0.16; yy += qq * 0.72; puff(T, x + (hash(sd, j * 5 + k + 80) - 0.5) * q * 0.9, yy, z + (hash(sd, j * 3 + k + 90) - 0.5) * q * 0.6, qq * 1.12, qq * 0.8, qq, floor, top, hz); }   // turrets
         if (flat === 1 && hash(sd, j + 110) < 0.4) puff(T, x + (hash(sd, j + 120) - 0.5) * q * 1.6, cy + q * 0.3, z + q * 0.7, q * 0.6, q * 0.4, q * 0.55, floor, top, hz); } };
-    for (let k = 0; k < 11; k++) { const a = -2.0 + k * 0.4 + hash(k, 201) * 0.22, r = 1300 + hash(k, 202) * 1100; cloud(Math.sin(a) * r, (Math.abs(a) < 0.55 ? r * 0.36 : 330) + hash(k, 203) * 280, CZ - Math.cos(a) * r, 70 + hash(k, 204) * 70, 260 + hash(k, 205) * 320, hash(k, 206) * 0.5, 0.04 + (r - 1300) / 1100 * 0.12, T1, k + 300); }
-    for (let k = 0; k < 20; k++) { const a = -1.5 + (k + hash(k, 211)) * 0.15, r = 2700 + hash(k, 212) * 1250; cloud(Math.sin(a) * r, 380 + hash(k, 213) * 560, CZ - Math.cos(a) * r, 50 + hash(k, 214) * 40, 300 + hash(k, 215) * 420, 0, 0.36 + (r - 2700) / 1250 * 0.3, T2, k + 400, 0.55); }     // banks out by the horizon
-    for (let k = 0; k < 3; k++) { const a = [-1.05, 0.62, 1.25][k], r = 3100 + hash(k, 222) * 600; cloud(Math.sin(a) * r, 420 + hash(k, 223) * 160, CZ - Math.cos(a) * r, 150 + hash(k, 224) * 60, 520, 1.5, 0.46, T1, k + 500); }                                          // far towers of cumulus
+    for (let k = 0; k < (FULL ? 16 : 11); k++) { const a = (FULL ? -Math.PI + k * 0.3927 : -2.0 + k * 0.4) + hash(k, 201) * 0.22, r = 1300 + hash(k, 202) * 1100; cloud(Math.sin(a) * r, Y0 + (!FULL && Math.abs(a) < 0.55 ? r * 0.36 : 330) + hash(k, 203) * 280, OC - Math.cos(a) * r, 70 + hash(k, 204) * 70, 260 + hash(k, 205) * 320, hash(k, 206) * 0.5, 0.04 + (r - 1300) / 1100 * 0.12, T1, k + 300); }
+    for (let k = 0; k < (FULL ? 42 : 20); k++) { const a = (FULL ? -Math.PI : -1.5) + (k + hash(k, 211)) * 0.15, r = 2700 + hash(k, 212) * 1250; cloud(Math.sin(a) * r, Y0 + 380 + hash(k, 213) * 560, OC - Math.cos(a) * r, 50 + hash(k, 214) * 40, 300 + hash(k, 215) * 420, 0, 0.36 + (r - 2700) / 1250 * 0.3, T2, k + 400, 0.55); }     // banks out by the horizon
+    for (let k = 0; k < (FULL ? 6 : 3); k++) { const a = [-1.05, 0.62, 1.25, -2.5, 2.3, 3.0][k], r = 3100 + hash(k, 222) * 600; cloud(Math.sin(a) * r, Y0 + 420 + hash(k, 223) * 160, OC - Math.cos(a) * r, 150 + hash(k, 224) * 60, 520, 1.5, 0.46, T1, k + 500); }                                          // far towers of cumulus
     const m = new THREE.Mesh(G.geo(), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false })); m.userData.keep = true; m.frustumCulled = false; par.add(m);
     const ct = tex(512, 128, (c, w, h) => { c.clearRect(0, 0, w, h); for (let i = 0; i < 150; i++) { const x = hash(i, 231) * w, y = 12 + hash(i, 232) * (h - 24), l = 60 + hash(i, 233) * 190, e = Math.sin(Math.PI * x / w) * Math.sin(Math.PI * y / h);
         const g = c.createLinearGradient(x - l / 2, 0, x + l / 2, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, `rgba(255,255,255,${0.2 * e})`); g.addColorStop(1, 'rgba(255,255,255,0)'); c.strokeStyle = g; c.lineWidth = 1 + hash(i, 234) * 5; c.beginPath(); c.moveTo(x - l / 2, y); c.quadraticCurveTo(x, y - 8 + hash(i, 235) * 16, x + l / 2, y + (hash(i, 236) - 0.5) * 18); c.stroke(); } });
     ct.wrapS = ct.wrapT = THREE.ClampToEdgeWrapping; ct.anisotropy = 1;
     const cm = new THREE.MeshBasicMaterial({ map: ct, transparent: true, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide });
-    [[-900, 1500, -2100, 3000, 0.25], [1300, 1750, -2600, 3400, -0.4], [200, 1900, -1500, 2600, 0.1], [-2000, 1400, -2900, 2800, 0.6]].forEach(([x, y, z, w, ry]) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.3), cm); p.rotation.set(-Math.PI / 2 + 0.08, 0, ry); p.position.set(x, y, z); p.userData.keep = true; p.renderOrder = 2; par.add(p); }); }
+    [[-900, 1500, -2100, 3000, 0.25], [1300, 1750, -2600, 3400, -0.4], [200, 1900, -1500, 2600, 0.1], [-2000, 1400, -2900, 2800, 0.6]].concat(FULL ? [[700, 1600, 2400, 3000, 0.3], [-1500, 1800, 2700, 3200, -0.5], [2300, 1500, 300, 2800, 1.2]] : []).map(q => [q[0], q[1], q[2] + OC - CZ, q[3], q[4]]).forEach(([x, y, z, w, ry]) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.3), cm); p.rotation.set(-Math.PI / 2 + 0.08, 0, ry); p.position.set(x, y, z); p.userData.keep = true; p.renderOrder = 2; par.add(p); }); }
 
   /* ================= trees ================= */
   const ICO = new THREE.IcosahedronGeometry(1, 1).attributes.position, TRUNK = [1.12, 0.56, 0.74];        // the trunk's colour is set against the leaf tint that multiplies it
@@ -99,7 +102,7 @@ export function createFortsLand({ st, F, shade }) {
   };
   const LEAF = [0x4c8a3c, 0x55893c, 0x628f3a, 0x417a3a, 0x6f9440, 0x4c8548], FIR = [0x2f5f3a, 0x35684a, 0x2a5440, 0x3b6a3c], plants = {};
   // kind: 'leaf' | 'fir' picks a shape by distance and by the tree itself; or a shape's own name
-  function plant(kind, x, y, z, h, tone = 1, hex = null) { const i = Math.round(x * 3.1 + z * 7.3), near = Math.hypot(x, z) < 320;
+  function plant(kind, x, y, z, h, tone = 1, hex = null) { const i = Math.round(x * 3.1 + z * 7.3), near = opts.near ? opts.near(x, z) : Math.hypot(x, z) < 320;
     let k = kind; if (kind === 'leaf') k = near ? ['round', 'oak', 'tall', 'round', 'oak'][Math.floor(hash(i, 251) * 5)] : 'farLeaf'; else if (kind === 'fir') k = near ? (hash(i, 252) < 0.72 ? 'spruce' : 'pine') : 'farFir';
     const fir = k === 'spruce' || k === 'pine' || k === 'farFir', pal = fir ? FIR : LEAF; (plants[k] = plants[k] || []).push({ x, y, z, h, w: 0.88 + hash(i, 253) * 0.3, ry: hash(i, 254) * 6.283, tone, hex: hex != null ? hex : pal[Math.floor(hash(i, 255) * pal.length)] }); }
   function trees(par) { const mat = shade(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); let n = 0;
@@ -142,7 +145,7 @@ export function createFortsLand({ st, F, shade }) {
   tiles.anisotropy = 2;
   const e = 0.004, uvc = (i, j) => { const u0 = i / 4 + e, u1 = (i + 1) / 4 - e, v1 = 1 - j / 4 - e, v0 = 1 - (j + 1) / 4 + e; return [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]; };
   const W = Geo(), R = Geo(), chimneys = [], hex = h => { C.set(h); return [C.r, C.g, C.b]; };
-  const frameOf = (x, z, ry, y) => { const cs = Math.cos(ry), sn = Math.sin(ry); return (lx, ly, lz) => [x + lx * cs + lz * sn, y + ly, z - lx * sn + lz * cs]; };
+  const frameOf = (x, z, ry, y) => { const cs = Math.cos(ry), sn = Math.sin(ry); return (lx, ly, lz) => [x + (lx * cs + lz * sn) * SC, y + ly * SC, z + (-lx * sn + lz * cs) * SC]; };
   function wall(T, ax, az, bx, bz, y0, y1, nb, ns, pick, tint) { for (let s = 0; s < ns; s++) for (let b = 0; b < nb; b++) { const f0 = b / nb, f1 = (b + 1) / nb, ya = y0 + (y1 - y0) * s / ns, yb = y0 + (y1 - y0) * (s + 1) / ns, x0 = mix(ax, bx, f0), z0 = mix(az, bz, f0), x1 = mix(ax, bx, f1), z1 = mix(az, bz, f1), ce = pick(b, s);
       W.quad(T(x0, ya, z0), T(x1, ya, z1), T(x1, yb, z1), T(x0, yb, z0), tint, uvc(ce[0], ce[1])); } }
   function cube(T, cx, cz, w, d, y0, y1, ce, tint, nb = 1, ns = 1) { const x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2, pk = typeof ce === 'function' ? ce : () => ce;

@@ -55,14 +55,14 @@ export function createFortsArt({ st, add, F, rnd }) {
     for (let i = 0; i < p.count; i++) { const ax = Math.abs(nm.getX(i)), ay = Math.abs(nm.getY(i)), az = Math.abs(nm.getZ(i)); let u, v;
       if (ax > ay && ax > az) { u = p.getZ(i); v = p.getY(i); } else if (ay > az) { u = p.getX(i); v = p.getZ(i); } else { u = p.getX(i); v = p.getY(i); } uv.setXY(i, u / TS + off, v / TS + off * 0.37); } return g; }
   let seed = 1;
-  function boxGeo(w, h, d, tint, weather) { const s = seed++, g = new THREE.BoxGeometry(w, h, d, weather ? Math.max(1, Math.round(w / 2.4)) : 1, weather ? Math.max(1, Math.round(h / 2.2)) : 1, weather ? Math.max(1, Math.round(d / 2.4)) : 1);
+  function boxGeo(w, h, d, tint, weather, k = 1) { const s = seed++, g = new THREE.BoxGeometry(w, h, d, weather ? Math.max(1, Math.round(w / 2.4 / k)) : 1, weather ? Math.max(1, Math.round(h / 2.2 / k)) : 1, weather ? Math.max(1, Math.round(d / 2.4 / k)) : 1);   // k: a coarser grid for a much bigger wall (another scene's castle)
     metreUV(g, hash(s, 3)); return paint(g, tint, -h / 2, h, (x, z) => hash(Math.round(x * 0.9) + s * 7, Math.round(z * 0.9)), weather); }
-  function cylGeo(rt, rb, h, tint) { const s = seed++, g = new THREE.CylinderGeometry(rt, rb, h, 24, Math.max(1, Math.round(h / 2.2))), uv = g.attributes.uv, p = g.attributes.position, n = Math.max(1, Math.round(6.283 * Math.max(rt, rb) / TS));
+  function cylGeo(rt, rb, h, tint, k = 1) { const s = seed++, g = new THREE.CylinderGeometry(rt, rb, h, 24, Math.max(1, Math.round(h / 2.2 / k))), uv = g.attributes.uv, p = g.attributes.position, n = Math.max(1, Math.round(6.283 * Math.max(rt, rb) / TS));
     for (let i = 0; i < p.count; i++) uv.setXY(i, uv.getX(i) * n, (p.getY(i) + h / 2) / TS);
     return paint(g, tint, -h / 2, h, (x, z) => hash(Math.round(Math.atan2(x, z) * 3.82) + s * 5, 7)); }
-  const sbox = (w, h, d, x, y, z, tint, par) => add(boxGeo(w, h, d, tint, h > 2.5), STONE, x, y, z, true, par);
+  const sbox = (w, h, d, x, y, z, tint, par, k = 1) => add(boxGeo(w, h, d, tint, h > 2.5, k), STONE, x, y, z, true, par);
   const sblock = (w, h, d, tint, x, y, z, cast = true, par) => add(boxGeo(w, h, d, tint, false), STONE, x, y, z, cast, par);
-  const scyl = (r, h, x, y, z, tint, par, r1 = r) => add(cylGeo(r, r1, h, tint), STONE, x, y, z, true, par);
+  const scyl = (r, h, x, y, z, tint, par, r1 = r, k = 1) => add(cylGeo(r, r1, h, tint, k), STONE, x, y, z, true, par);
   // a ring of corbels under a parapet
   function corbels(r, x, y, z, tint, par, n = Math.max(10, Math.round(r * 6.283 / 1.9))) { for (let i = 0; i < n; i++) { const a = (i + 0.5) / n * Math.PI * 2, o = sblock(0.7, 0.95, 1.0, tint, x + Math.sin(a) * r, y - 0.48, z + Math.cos(a) * r, false, par); o.rotation.y = a; } }
 

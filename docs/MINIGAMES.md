@@ -185,6 +185,7 @@ Claim the board. Rhys's picks, 15-16 December 2026 (the project's `claude/status
 - **Points:** 100 a claim, 150 a steal, double on a centre, 500 for the win plus up to 300 for pace; the usual streak.
 - **Challenges:** win the board · steal 2 spots · hit 2 spot centres · claim the middle spot · hold 4 spots at once · win in 6 swings or fewer.
 - **The book's numbers** (the game's physics and its amateur miss, a 25 m drop): an Amateur lands in the spot aimed at 57% of the time on the near row, 39% on the middle, 29% on the far; two Amateurs make a line in about 5 swings each. Not yet tuned from play.
+- **Look and sound (art pass 1, 17 December 2026):** the Game Table on a rainy day indoors (rain on the panes, a fire, lamps, a cat, a clock), the Tournament Grounds in the hill forts' stone and country (the crowd jumps on a claim), the Lost Chessboard on a misty morning with sun shafts (birds burst from the trees on a claim); each scene has its own quiet sounds. Brief: `tools/minigames/spot-claim/art-brief.md`.
 - **Not built:** friends online in real time (the rooms take turns only).
 
 ## 4. Island Hopper

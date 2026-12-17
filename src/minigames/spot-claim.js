@@ -16,6 +16,7 @@ import { toolBall, amateurMiss } from './aim.js';
 import { solveLanding } from './trouble-logic.js';
 import * as SL from './spot-logic.js';
 import * as PD from './play-data.js';
+import { createSpotAudio } from './spot-audio.js';
 
 const { YD, DIFFICULTIES, RIVALS, CHALLENGES, TUNE_V, POINTS, ORDER } = SL;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -58,6 +59,7 @@ const kit = createKit({
   rankBy: (a, b) => (G.game ? SL.standings(G.game).indexOf(a.i) - SL.standings(G.game).indexOf(b.i) : b.score - a.score),
   summary: p => { const g = G.game; return g && g.players[p.i] ? `${SL.held(g, p.i)} spot${SL.held(g, p.i) === 1 ? '' : 's'} · ${g.players[p.i].swings} swings` : ''; },
 });
+const audio = createSpotAudio(() => kit.sfx.on, sceneDef.id);   // the scene's own sounds
 
 /* ===================== aiming ===================== */
 const fsim = b => simulate(b, { groundAt: SL.groundAt, flightOnly: true });
@@ -137,7 +139,7 @@ function finishShot() {
   world.show(g.own, g.line); drawBoard();
   let pts = 0, what = 'Missed';
   if (out.hit && !out.kept) {
-    world.claim(out.spot, S.p, out.stole);
+    world.claim(out.spot, S.p, out.stole); audio.claim(out.stole >= 0);
     pts = kit.award((out.stole >= 0 ? POINTS.steal : POINTS.claim) * (out.centre ? 2 : 1));
     const nm = nameOf(S.seat, out.spot), other = out.spot !== S.aim ? ' (not the one you aimed at)' : '';
     if (out.won) { /* the ending says it */ }
@@ -185,7 +187,7 @@ function stepRivals(dt) {
         V.flight = null; V.fade = 1.4; if (SL.over(g)) continue;
         const out = SL.apply(g, V.i, F.res); world.show(g.own, g.line); drawBoard();
         if (out.hit && !out.kept) {
-          world.claim(out.spot, V.i, out.stole); kit.sfx.tone(out.stole === 0 ? 240 : 420, { len: 0.1, vol: 0.09, type: 'square' });
+          world.claim(out.spot, V.i, out.stole); audio.claim(out.stole >= 0); kit.sfx.tone(out.stole === 0 ? 240 : 420, { len: 0.1, vol: 0.09, type: 'square' });
           if (out.won) { if (kit.phase === 'aim') endGame(); continue; }
           if (out.stole === 0) kit.toast(`${esc(R.name)} stole ${esc(nameOf(g.players[0].seat, out.spot).toLowerCase())}`, 1700);
           else if (SL.LINES.some(L => L.includes(out.spot) && L.filter(k => g.own[k] === V.i).length === 2 && L.some(k => g.own[k] !== V.i))) kit.toast(`${esc(R.name)} has two in a row`, 1600);
@@ -229,7 +231,7 @@ const ENDING_MS = 4200;
 function endGame() {
   if (G.ended) return; G.ended = true; G.running = false;
   const g = G.game, order = SL.standings(g), W = g.winner >= 0 ? g.players[g.winner] : null;
-  world.aim(null); world.show(g.own, g.line); world.finish(g.line, g.winner); drawBoard();
+  world.aim(null); world.show(g.own, g.line); world.finish(g.line, g.winner); audio.win(); drawBoard();
   const how = g.by === 'line' ? 'Three in a row' : 'Most spots';
   order.forEach((p, r) => { if (!g.players[p].cpu && !g.draw) { if (p === g.winner) { kit.award(POINTS.win + (g.by === 'line' ? SL.paceBonus(g.players[p].swings) : 0), { to: p }); kit.stat('win', 1, p); if (g.players[p].swings <= 6) kit.stat('quick', 1, p); } else if (POINTS.place[r]) kit.award(POINTS.place[r], { to: p }); } });
   G.place = order.indexOf(0) + 1;
@@ -255,7 +257,7 @@ function stepSim(dt) {
     boardT -= dt; if (boardT <= 0) { boardT = 1; drawBoard(); }
     if (kit.phase === 'aim' && !SL.over(g) && SL.timeUp(g)) endGame();
   }
-  sv.update(dt); world.animate(clock, dt);
+  sv.update(dt); world.animate(clock, dt); audio.update(dt);
 }
 function frame(now) { const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; fitToScreen(); stepSim(dt); renderer.render(scene, camera); requestAnimationFrame(frame); }
 window.__advance = (sec, n) => { for (let i = 0; i < sec * 30; i++) { stepSim(1 / 30); if (n && i % n === 0) renderer.render(scene, camera); } renderer.render(scene, camera); };
