@@ -129,8 +129,8 @@ const sun=new THREE.DirectionalLight(0xfff1d6,1.05);sun.position.set(-170,260,90
 
 // ---------- cameras ----------
 let cam;const C=M.CAM, focus=M.PADS.find(p=>p.id===(POSE?POSE.pad:LIVE));
-if(VIEW==='tee'){cam=new THREE.PerspectiveCamera(C.fov,W/H,0.3,9000);cam.position.set(0,C.up,C.back);cam.lookAt(0,C.up+Math.tan(C.pitch)*100,C.back-100);}
-else if(VIEW==='over'){cam=new THREE.PerspectiveCamera(30,W/H,1,9000);cam.position.set(88,92,-8);cam.lookAt(2,4,-132);}
+if(VIEW==='tee'){const fv=+(Q.get('fov')||C.fov),bk=+(Q.get('back')||C.back),pt=+(Q.get('pitch')||C.pitch);cam=new THREE.PerspectiveCamera(fv,W/H,0.3,9000);cam.position.set(0,C.up,bk);cam.lookAt(0,C.up+Math.tan(pt)*100,bk-100);}
+else if(VIEW==='over'){cam=new THREE.PerspectiveCamera(34,W/H,1,9000);cam.position.set(104,112,14);cam.lookAt(0,10,-122);}
 else if(VIEW==='close'){cam=new THREE.PerspectiveCamera(+(Q.get('fov')||30),W/H,1,9000);const u=+(Q.get('cu')||24),h=+(Q.get('ch')||19),w=+(Q.get('cw')||-62);cam.position.set(focus.x+u,focus.y+h,-(focus.d+w));cam.lookAt(focus.x+(+(Q.get('lu')||0)),focus.y+(+(Q.get('lh')||9)),-focus.d);}
 else if(VIEW==='cast'){S.fog=null;S.background=new THREE.Color(0xffffff);cam=new THREE.PerspectiveCamera(24,W/H,0.1,500);cam.position.set(0,201.2,-11.5);cam.lookAt(0,200.25,0);
   box(40,0.2,12,0xe9e4da,0,198.9,0,false);['knocker','goblin','golem'].forEach((kd,i)=>{const c=creature(kd,1);c.position.set((i-1)*4.2,200.3,0);c.rotation.y=0.35;S.add(c);});
