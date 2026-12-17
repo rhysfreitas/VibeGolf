@@ -1,0 +1,145 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#fff;overflow:hidden}</style></head><body>
+<script src="../../../vendor/three-r147/three.min.js"></script>
+<script src="mine.js"></script>
+<script>
+// Knock-down game, the Cliffside mine: a dressed grey-box. Metres; the ball at the origin on your ledge, -z downrange.
+//   ?view=tee|over|close|cast   &live=bench (the pad with a structure; &all=1 puts the samples on every pad)   &on=lookout (which sample)
+//   &poses=NAME&f=2 (out/poses-NAME.js, a tumble from sim.mjs: frame f)   &s=1 (structure scale)   &ball=1 (draw the tumble's ball)
+const Q=new URLSearchParams(location.search), VIEW=Q.get('view')||'tee', W=innerWidth,H=innerHeight, M=MINE, YD=M.YD;
+const LIVE=Q.get('live')||'bench', ALL=+(Q.get('all')||0), SC=+(Q.get('s')||1), FR=+(Q.get('f')||0), CREATURE=Q.get('c')||'knocker';
+function go(){
+const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setSize(W,H);R.setPixelRatio(1);R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.outputEncoding=THREE.sRGBEncoding;document.body.appendChild(R.domElement);
+const S=new THREE.Scene();S.fog=new THREE.Fog(0xcfdde6,320,2600);
+const L=(c,o={})=>new THREE.MeshLambertMaterial({color:c,...o}), B=(c,o={})=>new THREE.MeshBasicMaterial({color:c,toneMapped:false,...o});
+function add(g,m,x,y,z,cast=true,par=S){const o=new THREE.Mesh(g,typeof m==='number'?L(m):m);o.position.set(x,y,z);o.castShadow=cast;o.receiveShadow=true;par.add(o);return o;}
+const box=(w,h,d,c,x,y,z,cast=true,par=S)=>add(new THREE.BoxGeometry(w,h,d),c,x,y,z,cast,par);
+const SG=new THREE.SphereGeometry(1,20,14);
+const sph=(r,c,x,y,z,sx=1,sy=1,sz=1,cast=true,par=S)=>{const o=add(SG,c,x,y,z,cast,par);o.scale.set(r*sx,r*sy,r*sz);return o;};
+const cyl=(r0,r1,h,c,x,y,z,seg=16,cast=true,par=S)=>add(new THREE.CylinderGeometry(r0,r1,h,seg),c,x,y,z,cast,par);
+function tex(w,h,draw){const cv=document.createElement('canvas');cv.width=w;cv.height=h;draw(cv.getContext('2d'),w,h);const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;}
+let sd=11;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647; const hash=(a,b)=>{const s=Math.sin(a*127.1+b*311.7)*43758.5453;return s-Math.floor(s);};
+const WOOD=0x9a6b3f, DWOOD=0x5b3d24, IRON=0x33363d, LAMP=0xffd76a;
+
+// ---------- sky, far peaks ----------
+{const t=tex(16,512,(c,w,h)=>{const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#3a78c4');g.addColorStop(0.5,'#86b4de');g.addColorStop(0.85,'#cfe0ea');g.addColorStop(1,'#e9eef0');c.fillStyle=g;c.fillRect(0,0,w,h);});
+ add(new THREE.SphereGeometry(4600,24,16,0,Math.PI*2,0,Math.PI*0.62),new THREE.MeshBasicMaterial({map:t,side:THREE.BackSide,fog:false,toneMapped:false}),0,-80,-300,false).receiveShadow=false;
+ const mm=L(0x7d8894),sn=L(0xf3f6f8);for(let k=0;k<19;k++){const x=-2600+k*290+rnd()*140, z=-1500-rnd()*900, h=520+rnd()*520, r=420+rnd()*300;const o=add(new THREE.ConeGeometry(r,h,7),mm,x,h/2-60,z,false);o.rotation.y=rnd()*3;const c2=add(new THREE.ConeGeometry(r*0.36,h*0.36,7),sn,x,h*0.82-60+0.5,z,false);c2.rotation.y=o.rotation.y;}
+ const cm=new THREE.MeshLambertMaterial({color:0xffffff,fog:false,emissive:0x8899aa,emissiveIntensity:0.55});
+ for(let k=0;k<12;k++){const a=-2.2+k*0.4+rnd()*0.2, r=2000+rnd()*900, cx=Math.sin(a)*r, cz=-300-Math.cos(a)*r, cy=620+rnd()*380, s=80+rnd()*80;for(let j=0;j<6;j++){const o=sph(s*(0.5+rnd()*0.6),cm,cx+(j-2.5)*s*0.7+rnd()*30,cy+rnd()*s*0.25,cz+rnd()*60,1.3,0.5,0.9,false);o.receiveShadow=false;}}}
+
+// ---------- the land: your ledge, the gorge and its river, the mountainside ----------
+function landColor(x,z,y,ny){const n=hash(Math.floor(x/5),Math.floor(z/5)),d=-z; let c=[0.36+0.05*n,0.50+0.06*n,0.26+0.03*n];
+  if(ny<0.93){const t=Math.min(1,(0.93-ny)/0.13);const band=0.04*Math.sin(y*0.55+n2c(x,z)*2);const rk=[0.56+0.05*n+band,0.50+0.05*n+band,0.45+0.04*n+band];c=c.map((q,i)=>q+(rk[i]-q)*t);}
+  if(d<70&&d>20&&y<M.GORGE+2.5)c=[0.50+0.05*n,0.50+0.05*n,0.44];
+  if(d<8)c=[0.50+0.04*n,0.46+0.04*n,0.40];
+  return c;}
+const n2c=(x,z)=>Math.sin(x*0.05)*Math.cos(z*0.04);
+function land(w,d,nx,nz,cx,cz,lift=0){const g=new THREE.PlaneGeometry(w,d,nx,nz);g.rotateX(-Math.PI/2);const p=g.attributes.position,col=new Float32Array(p.count*3);
+  for(let i=0;i<p.count;i++){const x=p.getX(i)+cx,z=p.getZ(i)+cz,y=M.ground(x,z),e=1.5;const ny=1/Math.hypot(1,(M.ground(x+e,z)-M.ground(x-e,z))/(2*e),(M.ground(x,z+e)-M.ground(x,z-e))/(2*e));
+    p.setXYZ(i,x,y+lift,z);col.set(landColor(x,z,y,ny).map(v=>Math.pow(v,2.2)),i*3);}
+  g.setAttribute('color',new THREE.BufferAttribute(col,3));g.computeVertexNormals();return add(g,new THREE.MeshLambertMaterial({vertexColors:true}),0,0,0,false);}
+land(640,420,426,280,0,-130);
+land(3600,2400,144,96,0,-900,-2.5);
+{const g=new THREE.BufferGeometry(),v=[],idx=[];let i=0;for(let x=-900;x<=900;x+=10,i++){const d=M.riverD(x);v.push(x,M.GORGE-1.0,-(d-7),x,M.GORGE-1.0,-(d+7));if(i){const a=(i-1)*2;idx.push(a,a+1,a+2,a+1,a+3,a+2);}}
+ g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(idx);g.computeVertexNormals();add(g,new THREE.MeshPhongMaterial({color:0x4d93b8,shininess:120,specular:0xbfd8ee}),0,0,0,false);}
+// a thread of waterfall down the far wall, and pines on the gentler ground
+{const wf=B(0xeef6fa,{transparent:true,opacity:0.85});for(let k=0;k<40;k++){const d=198-k*0.55,x=58+Math.sin(k*0.5)*0.8,y=M.hill(x,d);box(3.4,2.2,0.5,wf,x,y+0.6,-d+0.6,false);}
+ const pg=new THREE.ConeGeometry(1,1,7),pm=L(0x2f5b3a),tm=L(DWOOD);let n=0;
+ for(let k=0;k<1600&&n<170;k++){const x=-250+rnd()*500,d=86+rnd()*210,y=M.ground(x,-d),e=2,sl=Math.hypot(M.ground(x+e,-d)-M.ground(x-e,-d),M.ground(x,-d+e)-M.ground(x,-d-e))/(2*e);
+  if(sl>0.6||M.PADS.some(p=>Math.abs(x-p.x)<p.hw+7&&Math.abs(d-p.d)<p.hd+9)||y>110)continue; const h=9+rnd()*9;const o=add(pg,pm,x,y+h*0.6,-d);o.scale.set(h*0.22,h,h*0.22);cyl(0.3,0.4,h*0.25,tm,x,y+h*0.1,-d,6);n++;}}
+
+// ---------- materials of the game ----------
+const timberT=tex(256,256,(c,w,h)=>{c.fillStyle='#a8774a';c.fillRect(0,0,w,h);for(let i=0;i<8;i++){c.fillStyle=['#9c6c40','#b07f51','#94663c','#a97849'][i%4];c.fillRect(i*32+1,0,30,h);c.fillStyle='#4a2f1a';c.fillRect(i*32,0,2,h);}c.globalAlpha=0.18;for(let i=0;i<260;i++){c.fillStyle=i%2?'#000':'#fff';c.fillRect(hash(i,1)*w,hash(i,2)*h,1.5,14);}c.globalAlpha=1;});
+const deckT=tex(256,256,(c,w,h)=>{c.fillStyle='#a8774a';c.fillRect(0,0,w,h);for(let i=0;i<8;i++){c.fillStyle=['#9c6c40','#b07f51','#94663c','#a97849'][i%4];c.fillRect(0,i*32+1,w,30);c.fillStyle='#4a2f1a';c.fillRect(0,i*32,w,2);}});
+const rockT=tex(256,256,(c,w,h)=>{c.fillStyle='#8e9096';c.fillRect(0,0,w,h);for(let i=0;i<900;i++){const v=hash(i,5);c.fillStyle=`rgba(${v>0.5?255:0},${v>0.5?255:0},${v>0.5?255:0},0.07)`;c.beginPath();c.arc(hash(i,1)*w,hash(i,2)*h,2+hash(i,3)*9,0,7);c.fill();}c.strokeStyle='rgba(40,40,46,0.55)';c.lineWidth=2;for(let i=0;i<7;i++){c.beginPath();let x=hash(i,8)*w,y=hash(i,9)*h;c.moveTo(x,y);for(let j=0;j<5;j++){x+=(hash(i,j+10)-0.5)*70;y+=(hash(i,j+20)-0.5)*70;c.lineTo(x,y);}c.stroke();}});
+const crateT=tex(128,128,(c,w,h)=>{c.fillStyle='#dcb765';c.fillRect(0,0,w,h);c.strokeStyle='#7a5a22';c.lineWidth=9;c.strokeRect(5,5,w-10,h-10);c.lineWidth=7;c.beginPath();c.moveTo(8,8);c.lineTo(w-8,h-8);c.moveTo(w-8,8);c.lineTo(8,h-8);c.stroke();});
+const matFor=(p)=>{ if(p.m==='timber'){const flat=p.size[1]<p.size[0]*0.3&&p.size[1]<1.5;const t=(flat?deckT:timberT).clone();t.needsUpdate=true;t.repeat.set(Math.max(1,Math.round(p.size[0]/4.5)),Math.max(1,Math.round((flat?p.size[2]:p.size[1])/4.5)));return L(0xffffff,{map:t});}
+  if(p.m==='stone'){const t=rockT.clone();t.needsUpdate=true;t.repeat.set(Math.max(1,Math.round(p.size[0]/5)),Math.max(1,Math.round(p.size[1]/5)));return L(0xffffff,{map:t});}
+  if(p.m==='crate')return L(0xffffff,{map:crateT}); return L(IRON);};
+
+// ---------- the creatures (three candidates; 'knocker' is the one drawn in the scenes) ----------
+function creature(kind,sc=1){const g=new THREE.Group();const A=(geo,m,x,y,z,sx=1,sy=1,sz=1)=>{const o=new THREE.Mesh(geo,typeof m==='number'?L(m):m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;o.receiveShadow=true;g.add(o);return o;};
+  const lamp=B(LAMP), CY=new THREE.CylinderGeometry(1,1,1,14), CN=new THREE.ConeGeometry(1,1,12), BX=new THREE.BoxGeometry(1,1,1);
+  if(kind==='knocker'){ // a stout little mine spirit: beard, lamp helmet, lantern
+    A(CY,0xb5522a,0,-0.55,0,0.85,1.1,0.8); A(SG,0xe8c19a,0,0.33,0,0.62,0.6,0.6); A(SG,0xf1ece2,0,0.02,-0.36,0.55,0.62,0.36); A(SG,0xd9a07a,0,0.3,-0.6,0.14,0.14,0.14);
+    A(SG,0x111111,-0.24,0.44,-0.52,0.07,0.09,0.05);A(SG,0x111111,0.24,0.44,-0.52,0.07,0.09,0.05);
+    A(SG,0xd8a23a,0,0.7,0,0.66,0.46,0.66);A(CY,0xd8a23a,0,0.62,0,0.84,0.06,0.84);A(SG,lamp,0,0.88,-0.58,0.17,0.17,0.12);
+    A(BX,0x3a2a20,-0.4,-1.2,-0.1,0.42,0.22,0.62);A(BX,0x3a2a20,0.4,-1.2,-0.1,0.42,0.22,0.62);A(CY,0xb5522a,-0.95,-0.45,-0.1,0.17,0.8,0.17).rotation.z=-0.5;A(CY,0xb5522a,0.95,-0.45,-0.1,0.17,0.8,0.17).rotation.z=0.5;
+    A(BX,IRON,1.2,-0.95,-0.2,0.32,0.42,0.32);A(BX,lamp,1.2,-0.95,-0.2,0.22,0.3,0.34);}
+  else if(kind==='goblin'){ // a wiry goblin miner: long ears and nose, a pick
+    A(CY,0x6c5a8a,0,-0.6,0,0.6,1.0,0.55); A(SG,0xa7b0c8,0,0.3,0,0.6,0.56,0.56);
+    A(CN,0xa7b0c8,-0.95,0.42,0,0.2,0.9,0.12).rotation.z=1.25;A(CN,0xa7b0c8,0.95,0.42,0,0.2,0.9,0.12).rotation.z=-1.25;A(CN,0x8f99b4,0,0.25,-0.75,0.13,0.6,0.13).rotation.x=-1.57;
+    A(SG,0xfff2a8,-0.24,0.42,-0.48,0.13,0.15,0.08);A(SG,0xfff2a8,0.24,0.42,-0.48,0.13,0.15,0.08);A(SG,0x111111,-0.24,0.42,-0.55,0.05,0.07,0.04);A(SG,0x111111,0.24,0.42,-0.55,0.05,0.07,0.04);
+    A(SG,0x7a4a2a,0,0.6,0,0.6,0.36,0.6);A(SG,lamp,0,0.74,-0.5,0.14,0.14,0.1);
+    A(BX,0x33261d,-0.32,-1.2,-0.1,0.36,0.2,0.6);A(BX,0x33261d,0.32,-1.2,-0.1,0.36,0.2,0.6);
+    A(CY,DWOOD,0.95,-0.2,-0.1,0.07,2.0,0.07).rotation.z=-0.25;const pk=A(BX,IRON,1.2,0.72,-0.1,1.1,0.14,0.14);pk.rotation.z=-0.25;}
+  else { // an ore golem: a little heap of rocks with glowing eyes and crystal on its back
+    const rk=L(0x7b7f88),rk2=L(0x666a73);A(new THREE.DodecahedronGeometry(1,0),rk,0,-0.45,0,0.95,0.9,0.85);A(new THREE.DodecahedronGeometry(1,0),rk2,0,0.5,0,0.6,0.52,0.56).rotation.y=0.6;
+    A(SG,B(0x6fe3ff),-0.22,0.55,-0.5,0.11,0.11,0.07);A(SG,B(0x6fe3ff),0.22,0.55,-0.5,0.11,0.11,0.07);
+    A(new THREE.DodecahedronGeometry(1,0),rk2,-1.0,-0.4,0,0.36,0.5,0.36);A(new THREE.DodecahedronGeometry(1,0),rk2,1.0,-0.4,0,0.36,0.5,0.36);
+    A(new THREE.DodecahedronGeometry(1,0),rk,-0.4,-1.15,0,0.4,0.22,0.5);A(new THREE.DodecahedronGeometry(1,0),rk,0.4,-1.15,0,0.4,0.22,0.5);
+    for(const [x,y,z,h,r] of [[0.1,0.5,0.6,1.1,0.4],[-0.4,0.2,0.65,0.8,-0.5],[0.5,0.1,0.6,0.7,0.7]]){const c=A(CN,new THREE.MeshPhongMaterial({color:0x58d6f0,emissive:0x1b7f99,shininess:90}),x,y,z,0.18,h,0.18);c.rotation.x=0.9;c.rotation.z=r;}}
+  g.scale.setScalar(sc);return g;}
+
+// ---------- a structure on a pad, at rest or at a frame of a tumble ----------
+const labels={pads:[],weak:null,knockers:[],pieces:[]};
+function structure(pad,st,frame){const k=st.k||1, par=new THREE.Group();par.position.set(pad.x,pad.y,-pad.d);par.scale.set(1,1,-1);S.add(par);   // pad frame: w back = -z
+  st.pieces.forEach((p,i)=>{const f=frame?frame.items[i]:{p:p.pos,q:[0,0,0,1]}; if(!f)return; let o;
+    if(p.m==='knocker'){ if(f.out)return; o=creature(CREATURE,k*1.08); }
+    else if(p.m==='cart'){o=new THREE.Group();const b=new THREE.Mesh(new THREE.BoxGeometry(p.size[0],p.size[1]*0.72,p.size[2]),L(IRON));b.position.y=p.size[1]*0.14;b.castShadow=true;o.add(b);const ore=new THREE.Mesh(new THREE.DodecahedronGeometry(p.size[0]*0.42,0),L(0x7c8088));ore.position.y=p.size[1]*0.5;ore.scale.y=0.45;o.add(ore);
+      for(const sx of[-1,1])for(const sz of[-1,1]){const w=new THREE.Mesh(new THREE.CylinderGeometry(p.size[1]*0.26,p.size[1]*0.26,0.3*k,12),L(0x1c1d20));w.rotation.x=Math.PI/2;w.position.set(sx*p.size[0]*0.3,-p.size[1]*0.36,sz*p.size[2]*0.5);o.add(w);}}
+    else {o=new THREE.Mesh(new THREE.BoxGeometry(...p.size),matFor(p));o.castShadow=true;o.receiveShadow=true;}
+    o.position.set(...f.p);o.quaternion.set(...f.q);par.add(o);});
+  if(frame&&frame.ball&&Q.get('ball')!=='0'){const b=new THREE.Mesh(SG,B(0xffffff));b.scale.setScalar(0.42*k);b.position.set(...frame.ball);par.add(b);const hl=new THREE.Mesh(SG,B(0xffffff,{transparent:true,opacity:0.35}));hl.scale.setScalar(0.8*k);hl.position.set(...frame.ball);par.add(hl);}
+  return par;}
+
+// ---------- the pads: timber-cribbed benches, lanterns, ladders ----------
+const cribT=tex(256,256,(c,w,h)=>{c.fillStyle='#7c5a3a';c.fillRect(0,0,w,h);for(let i=0;i<8;i++){c.fillStyle=i%2?'#6d4e31':'#86623f';c.fillRect(0,i*32+2,w,28);c.fillStyle='#35261a';c.fillRect(0,i*32,w,3);}for(let i=0;i<4;i++){c.fillStyle='#4d3723';c.fillRect(i*64+26,0,12,h);}});
+for(const p of M.PADS){const t=cribT.clone();t.needsUpdate=true;t.repeat.set(5,3);const m=[L(0xffffff,{map:t}),L(0xffffff,{map:t}),L(0xa58f6f),L(0x5a4a3a),L(0xffffff,{map:t}),L(0xffffff,{map:t})];
+  const o=new THREE.Mesh(new THREE.BoxGeometry(p.hw*2,18,p.hd*2),m);o.position.set(p.x,p.y-8.9,-p.d);o.castShadow=true;o.receiveShadow=true;S.add(o);
+  for(const sx of[-1,1]){cyl(0.22,0.28,4.6,DWOOD,p.x+sx*(p.hw-0.8),p.y+2.3,-(p.d-p.hd+0.8),8);sph(0.55,B(LAMP),p.x+sx*(p.hw-0.8),p.y+4.9,-(p.d-p.hd+0.8),1,1,1,false);}
+  // a ladder down from the pad
+  const lx=p.x+(p.x<0?1:-1)*(p.hw-3);for(let j=0;j<9;j++)box(1.8,0.18,0.18,DWOOD,lx,p.y-1-j*1.6,-(p.d-p.hd-0.25),false);for(const s of[-1,1])box(0.2,15,0.2,DWOOD,lx+s*0.9,p.y-7.5,-(p.d-p.hd-0.25),false);}
+// which structure stands where
+const POSE=window.POSES||null;
+for(const p of M.PADS){const sid=(POSE&&POSE.pad===p.id)?POSE.struct:(p.id===LIVE?(Q.get('on')||M.ON[p.id]):(ALL?M.ON[p.id]:null));
+  if(sid){const st=M.sized(M.STRUCTS[sid],SC);structure(p,st,(POSE&&POSE.pad===p.id)?POSE.frames[FR]:null);p._st=st;}
+  else {box(5,1.2,3,WOOD,p.x-4,p.y+0.6,-p.d);box(5,1.2,3,WOOD,p.x-3.4,p.y+1.8,-p.d-0.4).rotation.y=0.2;box(3,3,3,L(0xffffff,{map:crateT}),p.x+5,p.y+1.5,-p.d+1);cyl(0.12,0.12,7,DWOOD,p.x+9,p.y+3.5,-p.d,6);const f=add(new THREE.PlaneGeometry(2.6,1.6),L(0xc9412f,{side:THREE.DoubleSide}),p.x+10.3,p.y+6.1,-p.d,false);}}
+
+// ---------- your ledge: the mouth of your own adit, a square-set frame round the tee ----------
+{const fl=tex(256,256,(c,w,h)=>{c.fillStyle='#8a7a66';c.fillRect(0,0,w,h);for(let i=0;i<500;i++){c.fillStyle=`rgba(${hash(i,3)>0.5?255:0},${hash(i,3)>0.5?250:0},${hash(i,3)>0.5?240:0},0.07)`;c.fillRect(hash(i,1)*w,hash(i,2)*h,5,3);}});fl.repeat.set(6,6);
+ box(60,1,36,L(0xffffff,{map:fl}),0,-0.5,14,false);
+ box(1.5,0.05,3,0x3f7d3f,0,0.03,0.4,false);sph(0.021,B(0xffffff),0,0.05,0,1,1,1,false);                    // the mat and the ball
+ const TM=L(DWOOD);for(const sx of[-1,1]){box(0.9,6.4,0.9,TM,sx*6.6,3.2,-1.6);box(0.9,6.4,0.9,TM,sx*6.6,3.2,6);const br=box(0.5,3.2,0.5,TM,sx*5.6,5.2,-1.6);br.rotation.z=sx*0.8;}
+ box(15.6,0.95,0.95,TM,0,6.6,-1.6);box(15.6,0.95,0.95,TM,0,6.6,6);for(const sx of[-1,1])box(0.9,0.9,8.6,TM,sx*6.6,7.2,2.2);
+ for(const lx of[-3.2,3.4]){cyl(0.03,0.03,1.0,IRON,lx,5.6,-1.6,5,false);box(0.42,0.56,0.42,IRON,lx,4.9,-1.6);box(0.3,0.4,0.44,B(LAMP),lx,4.9,-1.6,false);}
+ // rock either side of the mouth and above it
+ const rm=L(0x6f6a64);for(const sx of[-1,1]){const o=add(new THREE.DodecahedronGeometry(9,1),rm,sx*15.5,3,3.5);o.scale.set(1,1.5,1.6);}
+ const ro=add(new THREE.DodecahedronGeometry(12,1),rm,0,17.5,5);ro.scale.set(2,0.8,1.2);
+ // rails to the tip on the left, an ore cart, crates and kegs on the right
+ for(const s of[-0.55,0.55])box(0.12,0.14,11,IRON,-5.2+s,0.07,2.0,false);for(let j=0;j<10;j++)box(1.9,0.1,0.28,DWOOD,-5.2,0.04,-3.0+j*1.2,false);
+ 
+ box(1.2,1.2,1.2,L(0xffffff,{map:crateT}),5.0,0.6,-2.6);box(1.0,1.0,1.0,L(0xffffff,{map:crateT}),5.7,0.5,-1.4).rotation.y=0.4;cyl(0.45,0.45,1.1,0x7a4a2a,4.1,0.55,-1.8,12);
+ // a low kerb at the lip
+ box(13,0.22,0.3,TM,0,0.11,-3.7);}
+
+// ---------- light ----------
+S.add(new THREE.HemisphereLight(0xdfeaf5,0x6f6a5c,0.78));
+const sun=new THREE.DirectionalLight(0xfff1d6,1.05);sun.position.set(-170,260,90);sun.target.position.set(0,0,-125);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);const sc=sun.shadow.camera;sc.left=-150;sc.right=150;sc.top=140;sc.bottom=-140;sc.near=10;sc.far=700;sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.4;S.add(sun,sun.target);
+
+// ---------- cameras ----------
+let cam;const C=M.CAM, focus=M.PADS.find(p=>p.id===(POSE?POSE.pad:LIVE));
+if(VIEW==='tee'){cam=new THREE.PerspectiveCamera(C.fov,W/H,0.3,9000);cam.position.set(0,C.up,C.back);cam.lookAt(0,C.up+Math.tan(C.pitch)*100,C.back-100);}
+else if(VIEW==='over'){cam=new THREE.PerspectiveCamera(30,W/H,1,9000);cam.position.set(88,92,-8);cam.lookAt(2,4,-132);}
+else if(VIEW==='close'){cam=new THREE.PerspectiveCamera(+(Q.get('fov')||30),W/H,1,9000);const u=+(Q.get('cu')||24),h=+(Q.get('ch')||19),w=+(Q.get('cw')||-62);cam.position.set(focus.x+u,focus.y+h,-(focus.d+w));cam.lookAt(focus.x+(+(Q.get('lu')||0)),focus.y+(+(Q.get('lh')||9)),-focus.d);}
+else if(VIEW==='cast'){S.fog=null;S.background=new THREE.Color(0xffffff);cam=new THREE.PerspectiveCamera(24,W/H,0.1,500);cam.position.set(0,201.2,-11.5);cam.lookAt(0,200.25,0);
+  box(40,0.2,12,0xe9e4da,0,198.9,0,false);['knocker','goblin','golem'].forEach((kd,i)=>{const c=creature(kd,1);c.position.set((i-1)*4.2,200.3,0);c.rotation.y=0.35;S.add(c);});
+  const l2=new THREE.DirectionalLight(0xffffff,0.9);l2.position.set(-6,214,-14);l2.target.position.set(0,200,0);S.add(l2,l2.target);}
+cam.updateMatrixWorld();cam.updateProjectionMatrix();
+const scr=(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(cam);return [+((v.x+1)/2).toFixed(4),+((1-v.y)/2).toFixed(4)];};
+for(const p of M.PADS){labels.pads.push({id:p.id,n:p.n,top:scr(p.x,p.y,-p.d),front:scr(p.x,p.y-2,-(p.d-p.hd)),left:scr(p.x-p.hw,p.y,-p.d),right:scr(p.x+p.hw,p.y,-p.d)});
+  if(p._st&&p.id===focus.id&&!POSE){const st=p._st;labels.weak=scr(...M.toWorld(p,st.weak.at));st.pieces.forEach(q=>{const a=scr(...M.toWorld(p,q.pos));if(q.m==='knocker')labels.knockers.push(a);labels.pieces.push({m:q.m,at:a});});}}
+window.__labels=labels;R.render(S,cam);window.__done=true;
+}
+const pn=Q.get('poses'); if(pn){const s=document.createElement('script');s.src='out/poses-'+pn+'.js';s.onload=go;document.head.appendChild(s);} else go();
+</script></body></html>
