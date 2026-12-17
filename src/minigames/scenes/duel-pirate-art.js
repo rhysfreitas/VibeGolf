@@ -9,6 +9,7 @@
 //   crew(par)            small figures who duck when a piece falls and jump when it is theirs
 
 import { tex, hash } from './duel-stage.js';
+import { createCrew } from './duel-crew.js';
 import { Geo, vn, fbm, ridged, smooth, mix, mix3, clamp, createFortsLand } from './duel-forts-land.js';
 
 export function createPirateArt({ st, SEA, SUN }) {
@@ -119,24 +120,8 @@ export function createPirateArt({ st, SEA, SUN }) {
     const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(90,60,40,0.16)'); g.addColorStop(0.2, 'rgba(90,60,40,0)'); g.addColorStop(0.85, 'rgba(90,60,40,0)'); g.addColorStop(1, 'rgba(70,50,36,0.3)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
   const sails = new Map(), sailMat = t => { if (!sails.has(t)) sails.set(t, wave(new THREE.MeshLambertMaterial({ map: t, emissiveMap: t, emissive: 0xffc890, emissiveIntensity: 0.56, side: THREE.DoubleSide }), 'sail')); return sails.get(t); };
 
-  /* ---- the crew ---- */
-  const manGeo = (() => { const W = [1, 1, 1], BR = [0.2, 0.17, 0.2], SK = [0.62, 0.42, 0.30], G = Geo(), cy = (r0, r1, h) => new THREE.CylinderGeometry(r0, r1, h, 7);
-    const parts = [[new THREE.BoxGeometry(0.19, 0.82, 0.24), [-0.13, 0.41, 0], BR], [new THREE.BoxGeometry(0.19, 0.82, 0.24), [0.13, 0.41, 0], BR], [cy(0.27, 0.22, 0.66), [0, 1.13, 0], W], [new THREE.BoxGeometry(0.5, 0.1, 0.3), [0, 0.84, 0], [0.7, 0.12, 0.1]],
-      [cy(0.075, 0.065, 0.62), [-0.34, 1.12, 0], W, 0.16], [cy(0.075, 0.065, 0.62), [0.34, 1.12, 0], W, -0.16], [new THREE.SphereGeometry(0.075, 6, 4), [-0.4, 0.8, 0], SK], [new THREE.SphereGeometry(0.075, 6, 4), [0.4, 0.8, 0], SK],
-      [new THREE.SphereGeometry(0.19, 9, 7), [0, 1.66, 0], SK], [new THREE.SphereGeometry(0.2, 9, 4, 0, 6.3, 0, 1.25), [0, 1.69, 0], [0.7, 0.12, 0.1]]];
-    for (const [g0, at, c, rz] of parts) { if (rz) g0.rotateZ(rz); const g = g0.toNonIndexed(), p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) G.v([p.getX(i) + at[0], p.getY(i) + at[1], p.getZ(i) + at[2]], c, null, [n.getX(i), n.getY(i), n.getZ(i)]); } return G.geo(); })();
-  const SHIRTS = [0xf0e6d2, 0xe8b0a0, 0xa8c4e0, 0xe6d2a0, 0xc0d8b0, 0xf4eee2];        // light tints: the colour multiplies the whole figure
-  function crew(par, max = 20) { const mesh = new THREE.InstancedMesh(manGeo, new THREE.MeshLambertMaterial({ vertexColors: true }), max); mesh.frustumCulled = false; mesh.count = 0; par.add(mesh); let men = [];
-    const api = {
-      place(list) { men = list.slice(0, max).map((q, i) => ({ s: 1.3, walk: 0.5, ...q, duck: 0, fly: 0, gone: false, late: false, ph: i * 1.7 })); mesh.count = men.length; men.forEach((q, i) => mesh.setColorAt(i, C.set(q.shirt != null ? q.shirt : SHIRTS[i % SHIRTS.length]))); if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; },
-      show(isUp) { for (const q of men) { if (!isUp(q.piece)) { if (!q.gone && !q.fly) q.late = true; } else if (q.gone && !q.fly) { q.gone = false; q.late = false; } } },      // one down goes at the next tick, unless knock() sends him flying first
-      knock(piece) { for (const q of men) { if (q.gone) continue; if (q.piece === piece) { q.fly = 0.001; q.late = false; q.vx = (Math.random() - 0.5) * 7; q.vz = 3 + Math.random() * 5; } else q.duck = 2 + Math.random() * 0.9; } },
-      tick(t, dt) { men.forEach((q, i) => { let x = q.x, y = q.y, z = q.z, sy = 1, s = q.s, rz = 0;
-          if (q.fly) { q.fly += dt; const u = q.fly; x += q.vx * u; z += q.vz * u; y += 8 * u - 9 * u * u; rz = u * 5; if (u > 1.7) { q.fly = 0; q.gone = true; } }
-          else if (q.late) { q.late = false; q.gone = true; s = 0; } else if (q.gone) s = 0;
-          else if (q.duck > 0) { q.duck -= dt; sy = 0.45; } else { x += Math.sin(t * 0.3 + q.ph) * q.walk; sy = 1 + Math.sin(t * 2 + q.ph) * 0.03; }
-          M.compose(V.set(x, y, z), Q.setFromEuler(E.set(0, q.ry != null ? q.ry : q.ph, rz)), Sc.set(s, s * sy, s)); mesh.setMatrixAt(i, M); }); mesh.instanceMatrix.needsUpdate = true; },
-    }; ticks.push((t, dt) => api.tick(t, dt)); return api; }
+  /* ---- the crew (duel-crew.js) ---- */
+  function crew(par, max = 20) { const c = createCrew(par, { max, style: 'sailor' }); ticks.push((t, dt) => c.tick(t, dt)); return c; }
 
   return { sky, island, isles, palm, palmsOn, palms, port, lighthouse, hullMat, deckMat, sailTex, sailMat, cloth, crew, ticks,
     tick(t, dt) { time.value = t; for (const f of ticks) f(t, dt); } };

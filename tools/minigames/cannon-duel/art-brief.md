@@ -124,3 +124,20 @@ Cost at the tee in software: 144 to about 137 draws, 99k to 166k triangles, abou
 
 Still plain: the sea (one sheet with a moving ripple, no wake or foam at the hulls), the two far ships and gulls, your
 own hull and masts.
+
+## The space battleships: pass 1 (16 December 2026)
+
+Rhys's picks (picker): gunmetal with fleet colours; a real-looking cloudy planet; dark cratered rock; details: fleet traffic, lights and moving parts, crew in your gallery, hit effects.
+
+Built (`src/minigames/scenes/duel-space-art.js`, `duel-crew.js`, wired into `duel-space.js`; every piece's box and both asteroids' boxes unchanged):
+- The planet: oceans, coasts, land and ice under a cloud layer with storm spirals; a milky way band; a cratered moon.
+- Asteroids dark and cratered, a few very large ones far off.
+- Hulls in darker gunmetal with a broad fleet band, a pale pinstripe and the fleet's mark on each flank.
+- Far ships of both fleets as real hulls trading fire; shuttles and fighters crossing.
+- Her turret and dish sweep, your guns track, running lights blink, engines pulse.
+- Crew at your consoles and guns; they duck when a piece of yours falls.
+- A fallen piece throws tumbling wreckage and vents gas; a flash at each gun when it fires.
+
+Cost at the tee in software: 182 to 171-189 draws, 187k to 291k triangles, 223 to about 263 ms a frame (+18%). Not measured on a phone.
+
+Not seen in a still render: the moving parts, the battle's fire and the traffic in motion. Candidates for pass 2: engine trails, a nebula, her crew on deck, sounds.
