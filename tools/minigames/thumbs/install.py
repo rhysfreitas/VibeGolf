@@ -6,7 +6,7 @@ import os
 from PIL import Image
 D = os.path.dirname(os.path.abspath(__file__)); A = os.path.join(D, '../../../assets')
 IDS = {'zombies': 'zombies', 'shape': 'shape-it', 'island': 'island-hopper', 'horse': 'horse', 'gallery': 'shooting-gallery', 'trouble': 'trouble-shooters',
-       'cannon': 'cannon-duel', 'derby': 'carnival-derby', 'ladder': 'wedge-ladder', 'bowling': 'golf-bowling'}
+       'cannon': 'cannon-duel', 'derby': 'carnival-derby', 'spot': 'spot-claim', 'ladder': 'wedge-ladder', 'bowling': 'golf-bowling'}
 for k, gid in IDS.items():
     Image.open(f'{D}/toy/out/{k}-final.jpg').convert('RGB').resize((800, 450), Image.LANCZOS).save(f'{A}/thumb-{gid}.jpg', quality=86, optimize=True, progressive=True)
 # the home card is its own picture: a piece from five games round one ball, in calmer colours (sh toy/render.sh home)

@@ -375,3 +375,17 @@ test('the server table: keyed by device and id, locked, one way in', () => {
   assert.match(sql, /security definer/); assert.match(sql, /set search_path = public/); assert.match(sql, /grant execute on function public\.add_play_records\(text, jsonb\) to anon/);
   assert.match(sql, /'live', 'true'\) = 'false'/, 'simulated records left out on the server too');
 });
+
+test('Spot Claim: a claim, a steal on another spot than the one aimed at, and a miss', async () => {
+  const SL = await import('../src/minigames/spot-logic.js');
+  const G = SL.createGame([{ name: 'A' }, { name: 'B' }]), at = SL.spotFor(0, 4);
+  let res = SL.judge(0, at.x + 1, -at.d, 14, 4), out = SL.apply(G, 0, res);
+  const a = PD.spot({ scene: 'table', at, name: 'Centre', why: 'Open', res, out, side: 14, held: 1, rivals: 1 });
+  checkRecord('spot-claim', a); assert.equal(a.outcome.hit, true); assert.equal(a.outcome.aimed, true); assert.equal(a.ask.yd, 145); assert.equal(a.outcome.centre, true);
+  const n = SL.spotFor(0, 5); res = SL.judge(0, n.x, -n.d, 14, 4); out = SL.apply(G, 1, res);
+  const b = PD.spot({ scene: 'table', at, name: 'Centre', why: 'Steal from A', res, out, side: 14, held: 1, rivals: 1, wasOwner: 0 });
+  checkRecord('spot-claim', b); assert.equal(b.outcome.hit, true); assert.equal(b.outcome.aimed, false); assert.equal(b.ask.taken, true);
+  res = SL.judge(0, at.x, -at.d + 14 * SL.YD, 14, 4); out = SL.apply(G, 0, res);
+  const c = PD.spot({ scene: 'table', at, name: 'Centre', why: 'Yours already', res, out, side: 14 });
+  checkRecord('spot-claim', c); assert.equal(c.outcome.hit, false); assert.equal(c.outcome.reason, 'short');
+});

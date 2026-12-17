@@ -305,6 +305,21 @@ function sceneDerby() {
   stdCam(.4, 5.0, 12.8, 2.3);
 }
 
+function sceneSpot() {
+  // Spot Claim: a 3x3 board, two colours fighting over it, the ball arriving on the spot that makes three in a row
+  day(); ground(); backdrop();
+  const gy = (x, z) => Math.sqrt(8100 - x * x - z * z) - 90, B = group([0.4, gy(0.4, 0.6) + .1, 0.6], [0, -.5, 0]);
+  M(rbox(9.4, .5, 9.4, .22), toy(0xe9ddc2, { roughness: .5 }), [0, .25, 0], [0, 0, 0], 1, B); M(rbox(9.9, .34, 9.9, .2), toy(0x8a2f26, { roughness: .5 }), [0, .17, 0], [0, 0, 0], 1, B);
+  const own = [0, -1, 1, 1, 0, -1, -1, 1, 2], cols = [0x2f6fd8, 0xd8342f, 0xffc21f], flagAt = (x, z, c) => { M(new THREE.CylinderGeometry(.05, .06, 2.4, 10), toy(0xf4f6ff), [x, 1.9, z], [0, 0, 0], 1, B); M(new THREE.BoxGeometry(1.1, .7, .05), toy(c, { roughness: .4 }), [x + .58, 2.7, z], [0, 0, 0], 1, B); };
+  for (let i = 0; i < 9; i++) { const x = (i % 3 - 1) * 3, z = (1 - Math.floor(i / 3)) * 3, o = own[i];
+    M(rbox(2.5, .34, 2.5, .16), o < 0 ? toy(0xcdbf9f, { roughness: .6 }) : toy(cols[o], { roughness: .3, clearcoat: .8, emissive: o === 2 ? 0xffb400 : 0, emissiveIntensity: o === 2 ? .35 : 0 }), [x, .6, z], [0, 0, 0], 1, B);
+    if (o === 0 || o === 1) flagAt(x - .7, z - .7, cols[o]); }
+  B.updateMatrixWorld(true); const hit = B.localToWorld(new THREE.Vector3(3, 1.45, -3));
+  streaks([[-11, 9, -4], [-5, 6.4, -1], [hit.x, hit.y, hit.z]], .44, 2, 0xffffff, .8); golfBall([hit.x, hit.y, hit.z], .72); dust([hit.x, hit.y - .5, hit.z], .9, 7);
+  tufts([[6.4, -.2, 7.4, 1.4], [-6, -.1, 7, 1.3], [1.8, -.2, 8.8, 1.2]]); daisy(5.4, .4, 7.4, 1.2); daisy(-4.4, .4, 7.8, 1.1, 0xc58aff);
+  stdCam(.4, 6.4, 13.6, 1.6);
+}
+
 function sceneLadder() {
   day(); ground(); backdrop();
   const L = group([3.3, -.2, -1.2], [-.3, -.35, 0]), cols = [0x8fe06a, 0x3fd8c8, 0xffd23f, 0xff9a4a, 0xff6fa8, 0xc58aff, 0x6aa8ff];
@@ -448,7 +463,7 @@ function sceneCannon2() {
   cam.position.set(-.5, 2.7, 12.4); cam.up.set(.05, 1, 0); cam.lookAt(-.3, 3.5, 0);
 }
 
-({ cannon: REAL ? sceneCannon2 : sceneCannon, home: sceneHome, zombies: sceneZombies, shape: sceneShape, island: sceneIsland, horse: sceneHorse, gallery: sceneGallery, trouble: sceneTrouble, derby: sceneDerby, ladder: sceneLadder, bowling: sceneBowling })[S]();
+({ cannon: REAL ? sceneCannon2 : sceneCannon, home: sceneHome, zombies: sceneZombies, shape: sceneShape, island: sceneIsland, horse: sceneHorse, gallery: sceneGallery, trouble: sceneTrouble, derby: sceneDerby, spot: sceneSpot, ladder: sceneLadder, bowling: sceneBowling })[S]();
 if (Q.get('depth')) { // distance from the camera as grey (0 = at the lens, white = 60 m or sky), for the blur in post.py
   scene.background = new THREE.Color(1, 1, 1); R.toneMapping = THREE.NoToneMapping; R.outputEncoding = THREE.LinearEncoding;
   scene.overrideMaterial = new THREE.ShaderMaterial({ vertexShader: 'varying float d; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); d = -mv.z / 60.; gl_Position = projectionMatrix * mv; }', fragmentShader: 'varying float d; void main(){ gl_FragColor = vec4(vec3(clamp(d, 0., 1.)), 1.); }' });

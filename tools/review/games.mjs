@@ -2,7 +2,7 @@
 // a wide view (the camera pulled back and up from where it stands), the ball in flight after an Ideal shot,
 // and the payoff a few seconds later. No server needed (served straight from the repo, like page.mjs).
 //   node tools/review/games.mjs [game ...] [--only=play,clean,wide,flight,land] [--tag=after] [--w=844 --h=390] [--noaim] (only the 3D view, no aim line: menu backgrounds)
-// Games: zombies shape-it zombie-siege island-hopper horse shooting-gallery trouble-shooters cannon-duel carnival-derby carnival-booth wedge-ladder golf-bowling (default: all).
+// Games: zombies shape-it zombie-siege island-hopper horse shooting-gallery trouble-shooters cannon-duel carnival-derby spot-claim carnival-booth wedge-ladder golf-bowling (default: all).
 // Writes tools/review/out/game_<game>_<view>[_tag].png; sheet.py --files makes a contact sheet of them.
 import { createRequire } from 'module';
 import fs from 'fs';
@@ -10,7 +10,7 @@ import path from 'path';
 import { REPO, OUT } from './page.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-export const GAMES = ['zombies', 'shape-it', 'zombie-siege', 'island-hopper', 'horse', 'shooting-gallery', 'trouble-shooters', 'cannon-duel', 'carnival-derby', 'carnival-booth', 'wedge-ladder', 'golf-bowling'];
+export const GAMES = ['zombies', 'shape-it', 'zombie-siege', 'island-hopper', 'horse', 'shooting-gallery', 'trouble-shooters', 'cannon-duel', 'carnival-derby', 'spot-claim', 'carnival-booth', 'wedge-ladder', 'golf-bowling'];
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const CLEAN = '.mg-tl,.mg-tr,.mg-play,.mg-result,.mg-splash,.mg-board,.st,#rotate,.mg-rotate{visibility:hidden!important}';
@@ -32,10 +32,10 @@ for (const g of games) {
     try { return r.fulfill({ body: fs.readFileSync(f), contentType: MIME[path.extname(f)] || 'application/octet-stream' }); } catch (e) { return r.fulfill({ status: 404, body: '' }); }
   });
   await pg.addInitScript(() => { window.__lowq = true; try { localStorage.clear(); } catch (e) { /* off */ } });
-  await pg.goto(`http://vibegolf.local/${g}.html`); await pg.waitForTimeout(2500);
+  await pg.goto(`http://vibegolf.local/${g.replace('?', '.html?')}${g.includes('?') ? '' : '.html'}`);   // a scene: spot-claim?scene=chess await pg.waitForTimeout(2500);
   await pg.evaluate(() => document.querySelector('[data-go]')?.click()); await pg.waitForTimeout(1500);
   await pg.evaluate(() => __advance(1.5, 3));
-  const shot = async v => { if (only.includes(v)) await pg.screenshot({ path: path.join(OUT, `game_${g}_${v}${tag}.png`) }); };
+  const shot = async v => { if (only.includes(v)) await pg.screenshot({ path: path.join(OUT, `game_${g.replace(/[?=&]/g, '_')}_${v}${tag}.png`) }); };
   await shot('play');
   const cost = await pg.evaluate(() => { // draws, triangles and software frame time of the play view
     const R = __world.renderer, info = R.info; info.autoReset = false; info.reset(); R.render(__world.scene, __world.camera);

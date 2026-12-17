@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="src/gate.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#27405c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="VibeGolf">
+<title>Spot Claim · VibeGolf</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@400;500;600;700;800&family=Hanken+Grotesk:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="styles/minigame.css">
+<link rel="stylesheet" href="styles/shared.css">
+<style>
+/* Spot Claim extras: the board (top right, in the map's slot): nine cells to tap, then who holds how many */
+.sc-board { display: flex; flex-direction: column; gap: 5px; padding: 6px 7px; font-family: "Saira Semi Condensed", "Arial Narrow", sans-serif; height: auto; min-height: 0; }
+.sc-board .hd { font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(255,255,255,0.72); display: flex; justify-content: space-between; }
+.sc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; aspect-ratio: 1; }
+.sc-grid button { all: unset; cursor: pointer; border-radius: 3px; background: rgba(255,255,255,0.14); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18); position: relative; }
+.sc-grid button[data-o] { background: var(--c); box-shadow: inset 0 0 0 1px rgba(0,0,0,0.35); }
+.sc-grid button.aim { outline: 2px solid #ffd84a; outline-offset: 1px; }
+.sc-grid button.win::after { content: ""; position: absolute; inset: 30%; border-radius: 50%; background: #ffd84a; }
+.sc-row { display: flex; justify-content: space-between; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #fff; line-height: 1.15; }
+.sc-row i { width: 8px; height: 8px; border-radius: 2px; background: var(--c); box-shadow: 0 0 0 1px rgba(255,255,255,0.5); flex: none; }
+.sc-row span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-row.me span { color: #ffe9a8; }
+.sc-row.up span::after { content: " \2022"; color: #ffd84a; }
+html.mg-start .sc-board, html.mg-end .sc-board { display: none; }
+@media (min-height: 560px) and (min-width: 900px) { .sc-row { font-size: 13px; } }
+@media (max-width: 760px) and (orientation: landscape) { .sc-board { padding: 4px 5px; gap: 3px; } .sc-row { font-size: 10px; } .sc-board .hd span:last-child { display: none; } }
+</style>
+
+</head>
+<body>
+<div id="stage"></div>
+<script src="vendor/three-r147/three.min.js"></script>
+<script src="vendor/three-r147/Sky.js"></script>
+<script src="vendor/three-r147/lines/LineSegmentsGeometry.js"></script>
+<script src="vendor/three-r147/lines/LineGeometry.js"></script>
+<script src="vendor/three-r147/lines/LineMaterial.js"></script>
+<script src="vendor/three-r147/lines/LineSegments2.js"></script>
+<script src="vendor/three-r147/lines/Line2.js"></script>
+<script type="module" src="src/minigames/spot-claim.js"></script>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>

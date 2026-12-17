@@ -15,6 +15,7 @@ G = {
     'gallery': dict(focus=(.09, .30), logo=[('SHOOTING', 132, '#fffbe6', '#ffd23f', '#7a3a08'), ('GALLERY', 142, '#ff9a8a', '#e8343f', '#5a0f14')], at=(640, 10), rot=-3),
     'trouble': dict(focus=(.08, .30), logo=[('TROUBLE', 150, '#fff6a8', '#ffc21f', '#7a3a08'), ('SHOOTERS', 126, '#ff9a8a', '#e8343f', '#5a0f14')], at=(820, 12), rot=3),
     'derby': dict(focus=(.09, .32), logo=[('PHOTO', 150, '#fffbe6', '#ffd23f', '#7a3a08'), ('FINISH', 150, '#ff9a8a', '#e8343f', '#5a0f14')], at=(400, 8), rot=-4),
+    'spot': dict(focus=(.09, .32), logo=[('SPOT', 160, '#fffbe6', '#ffd23f', '#7a3a08'), ('CLAIM', 160, '#bfe0ff', '#2f7fd0', '#0f2a6a')], at=(330, 10), rot=-4),
     'ladder': dict(focus=(.09, .34), logo=[('WEDGE', 156, '#fffbe6', '#ffd23f', '#7a3a08'), ('LADDER', 150, '#c8ffb0', '#4fc23a', '#1f4a14')], at=(400, 14), rot=-5),
     'bowling': dict(focus=(.08, .30), logo=[('GOLF', 120, '#fffbe6', '#ffd23f', '#7a3a08'), ('BOWLING', 160, '#bfe0ff', '#2f7fd0', '#0f2a6a')], at=(640, 10), rot=-3),
 }

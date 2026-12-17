@@ -83,6 +83,8 @@ export function deps(name) {
     if (/^derby-/.test(scene || '')) data.push('src/minigames/scenes/derby-stage.js', 'src/minigames/derby-logic.js');
     // Cannon Duel: its first scene is built on the shared duel stage, from the scenes' data
     if (/^duel-/.test(scene || '')) data.push('src/minigames/scenes/duel-stage.js', 'src/minigames/scenes/duel-forts-art.js', 'src/minigames/duel/scenes.js', 'src/minigames/cannon-duel-logic.js');
+    // Spot Claim: its first scene is built on the shared spot stage (itself on the duel stage), from the rules' board
+    if (/^spot-/.test(scene || '')) data.push('src/minigames/scenes/spot-stage.js', 'src/minigames/scenes/duel-stage.js', 'src/minigames/spot-logic.js');
     return { files: [mod, ...(scene ? ['src/minigames/scenes/' + scene] : []), ...data], view: 'wide' };
   }
   const shot = name === 'my-game' ? MYGAME_SHOT : (PRACTICE_SHOTS[name] || [])[0];

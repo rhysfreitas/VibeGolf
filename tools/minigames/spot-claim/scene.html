@@ -1,0 +1,230 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#fff;overflow:hidden}</style></head><body>
+<script src="../../../vendor/three-r147/three.min.js"></script>
+<script>
+// Spot Claim grey-box: one 3x3 board, three looks. ?scene=table|tourney|chess  ?view=tee|over|aerial
+// Metres; the ball at the origin, -z downrange. Spots 30 yd apart, rows at 115 / 145 / 175 yd, 14 yd across (Amateur).
+const Q=new URLSearchParams(location.search), VIEW=Q.get('view')||'tee', SCENE=Q.get('scene')||'table';
+const W=innerWidth,H=innerHeight, YD=0.9144;
+const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setSize(W,H);R.setPixelRatio(1);R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.outputEncoding=THREE.sRGBEncoding;document.body.appendChild(R.domElement);
+const S=new THREE.Scene();
+let sd=7;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647, rr=(a,b)=>a+(b-a)*rnd();
+const L=(c,o={})=>new THREE.MeshLambertMaterial({color:c,...o});
+const mat=m=>typeof m==='number'?L(m):m;
+function add(g,m,x,y,z,ry=0,cast=true,par=S){const o=new THREE.Mesh(g,mat(m));o.position.set(x,y,z);o.rotation.y=ry;o.castShadow=cast;o.receiveShadow=true;par.add(o);return o;}
+const box=(w,h,d,c,x,y,z,ry=0,cast=true,par=S)=>add(new THREE.BoxGeometry(w,h,d),c,x,y,z,ry,cast,par);
+const cyl=(r,h,c,x,y,z,seg=24,r2=r,par=S)=>add(new THREE.CylinderGeometry(r2,r,h,seg),c,x,y,z,0,true,par);
+const sph=(r,c,x,y,z,par=S)=>add(new THREE.SphereGeometry(r,20,14),c,x,y,z,0,true,par);
+const cone=(r,h,c,x,y,z,seg=20,par=S)=>add(new THREE.ConeGeometry(r,h,seg),c,x,y,z,0,true,par);
+function tex(w,h,draw){const cv=document.createElement('canvas');cv.width=w;cv.height=h;draw(cv.getContext('2d'),w,h);const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;return t;}
+function label(txt,w,h,x,y,z,{bg='#b3261e',fg='#fff5d6',ry=0,font='bold 150px Georgia',rx=0,par=S}={}){const t=tex(1024,Math.round(1024*h/w),(c,cw,ch)=>{c.fillStyle=bg;c.fillRect(0,0,cw,ch);c.fillStyle=fg;c.font=font;c.textAlign='center';c.textBaseline='middle';c.fillText(txt,cw/2,ch/2);});
+  const o=add(new THREE.PlaneGeometry(w,h),new THREE.MeshLambertMaterial({map:t}),x,y,z,ry,false,par);o.rotation.x=rx;return o;}
+function lathe(pts,c,x,y,z,s=1,par=S){const g=new THREE.LatheGeometry(pts.map(p=>new THREE.Vector2(p[0]*s,p[1]*s)),28);return add(g,L(c,{side:THREE.DoubleSide}),x,y,z,0,true,par);}
+// --- the board (the same in every scene) ---
+const P=30*YD, SP=14*YD, ROWS=[115,145,175].map(v=>-v*YD), COLS=[-P,0,P];
+const Z0=-87, Y0=-16, SL=0.2, ANG=Math.atan(SL), gy=z=>z>Z0?Y0:Y0+SL*(Z0-z);
+const BW=3*P+10, BZ0=ROWS[0]+P/2+5, BZ1=ROWS[2]-P/2-5;           // board edges (world z)
+const OWN=[-1,0,-1, 1,0,-1, -1,-1,1], AIM=7;                      // a game in progress: you (0) hold two in the middle line and need the far middle
+const spot=i=>({x:COLS[i%3],z:ROWS[i/3|0],y:gy(ROWS[i/3|0])});
+// a flat thing lying on the tipped board
+function flat(g,m,x,z,lift=0.05,ry=0){const o=add(g,m,x,gy(z)+lift,z,0,false);o.rotation.order='XYZ';o.rotation.x=ANG;o.rotation.y=ry;return o;}
+function slab(w,d,h,c,x,z,lift=0){const o=box(w,h,d/Math.cos(ANG),c,x,gy(z)-h/2/Math.cos(ANG)+lift,z,0,true);o.rotation.x=ANG;return o;}
+const PCOL=[0x2f6fb5,0xc8372d,0xe0a92a,0x3f8f55];
+function aimRing(c=0xffd84a){const s=spot(AIM);const g=new THREE.RingGeometry(SP*0.78,SP*0.86,48);g.rotateX(-Math.PI/2);flat(g,new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}),s.x,s.z,0.5);}
+function yards(c='#f4f1e6',bg=null,x=-BW/2-7){ROWS.forEach((z,i)=>{const o=label(['115','145','175'][i],9,4.4,x,gy(z)+0.4,z,{bg:bg||'rgba(0,0,0,0)',fg:c,rx:-Math.PI/2+ANG,font:'bold 300px Arial'});o.material.transparent=true;});}
+let sun, hemi, teeY=0;
+// =====================================================================================================
+if(SCENE==='table'){
+  // A games night left half finished, at about x250: the Spot Claim board is the game in play, the others lie round it.
+  S.background=new THREE.Color(0xe7e0d4);S.fog=new THREE.Fog(0xe7e0d4,700,3200);
+  const TY=Y0-1;                                                    // the table top
+  box(2600,8,2200,0x8a5a3a,0,TY-4,-600,0,false);                   // table (oak)
+  for(let i=0;i<14;i++) box(2600,0.2,3,0x7a4e31,0,TY+0.05,-1650+i*160+rr(-20,20),0,false); // plank joints
+  box(5200,6,5200,0xb9a58c,0,-760,-900,0,false);                   // the floor, far below
+  box(5200,2400,12,0xd8cfc0,0,400,-2300,0,false); box(12,2400,5200,0xd2c8b8,-1900,400,-900,0,false); box(12,2400,5200,0xd2c8b8,1900,400,-900,0,false);
+  box(620,520,8,0xf3f7fa,700,520,-2292,0,false); for(const dx of [-310,0,310]) box(16,520,14,0xffffff,700+dx,520,-2288); for(const dy of [-260,0,260]) box(640,16,14,0xffffff,700,520+dy,-2288);
+  box(420,560,10,0x6b4a34,-760,520,-2292); box(380,520,6,0xcbb9a0,-760,520,-2286,0,false);   // a framed picture
+  // the Spot Claim board, propped on two rule books so it tips toward you
+  slab(BW+14,BZ0-BZ1+14,5,0x9a2f26,0,(BZ0+BZ1)/2,-0.1); slab(BW,BZ0-BZ1,5.2,0xe8dcc0,0,(BZ0+BZ1)/2,0);
+  for(let i=0;i<=3;i++){flat(new THREE.PlaneGeometry(0.9,3*P+2).rotateX(-Math.PI/2),0x6f5d48,-1.5*P+i*P,ROWS[1],0.06);flat(new THREE.PlaneGeometry(3*P+2,0.9).rotateX(-Math.PI/2),0x6f5d48,0,ROWS[0]+P/2-i*P,0.06);}
+  for(let i=0;i<9;i++){const s=spot(i);const g=new THREE.CircleGeometry(SP/2,48);g.rotateX(-Math.PI/2);flat(g,OWN[i]>=0?PCOL[OWN[i]]:0xbfae88,s.x,s.z,0.1);
+    const g2=new THREE.RingGeometry(SP/2,SP/2+0.7,48);g2.rotateX(-Math.PI/2);flat(g2,0x6f5d48,s.x,s.z,0.14);
+    if(OWN[i]>=0){const c=PCOL[OWN[i]];cyl(3.4,1.2,c,s.x,s.y+0.8,s.z,24);cyl(2.2,8,c,s.x,s.y+5,s.z,20,1.4);sph(2.6,c,s.x,s.y+10.4,s.z);}}
+  aimRing(); yards('#6f5d48');
+  {const zc=BZ1+4, h=gy(BZ1+26)-TY-6.5; box(96,h*0.55,40,0x355e7a,-8,TY+h*0.275,zc,0.06); box(90,h*0.45,36,0xb9892f,-4,TY+h*0.55+h*0.225,zc+1,-0.05);}
+  // spare pegs and the peg tray beside the board
+  {const tx=BW/2+22,tz=-128; box(26,3,44,0x9a2f26,tx,TY+1.5,tz,0.2); for(let i=0;i<7;i++){const c=PCOL[i%2];const a=rr(0,6.28),x=tx+rr(-8,26),z=tz+rr(-30,34);const o=cyl(2.2,9,c,x,TY+2.2,z,14,1.4);o.rotation.z=Math.PI/2;o.rotation.y=a;sph(2.6,c,x+Math.cos(a)*5,TY+2.6,z-Math.sin(a)*5);}}
+  // 1. a property-trading board, left: coloured strips round the edge, houses, hotels, scattered money, two dice, a token
+  {const g=new THREE.Group();g.position.set(-168,TY,-176);g.rotation.y=0.32;S.add(g);const B=128;
+    const t=tex(1024,1024,(c,w)=>{c.fillStyle='#d6e6cf';c.fillRect(0,0,w,w);c.strokeStyle='#39463a';c.lineWidth=5;const e=132,n=9,cw=(w-2*e)/n;c.strokeRect(3,3,w-6,w-6);c.strokeRect(e,e,w-2*e,w-2*e);
+      const cols=['#8b5a3c','#8b5a3c','#a9d3ee','#a9d3ee','#c8479b','#c8479b','#e98b2a','#e98b2a','#d63a2f','#d63a2f','#efd23c','#efd23c','#3d9a54','#3d9a54','#2f58a8','#2f58a8'];let k=0;
+      for(let s=0;s<4;s++){c.save();c.translate(w/2,w/2);c.rotate(s*Math.PI/2);c.translate(-w/2,-w/2);for(let i=0;i<n;i++){const x=e+i*cw;c.strokeRect(x,w-e,cw,e);if(i%2===0||i===3){c.fillStyle=cols[(k++)%16];c.fillRect(x+2,w-e+2,cw-4,34);}}c.restore();}
+      c.save();c.translate(w/2,w/2);c.rotate(-Math.PI/4);c.fillStyle='#c5432f';c.fillRect(-250,-52,500,104);c.fillStyle='#fff5e0';c.font='bold 62px Georgia';c.textAlign='center';c.textBaseline='middle';c.fillText('LANDLORD',0,2);c.restore();});
+    const b=new THREE.Mesh(new THREE.BoxGeometry(B,1.6,B),[L(0x39463a),L(0x39463a),new THREE.MeshLambertMaterial({map:t}),L(0x39463a),L(0x39463a),L(0x39463a)]);b.position.y=0.8;b.receiveShadow=true;b.castShadow=true;g.add(b);
+    const house=(x,z,c,s=1,ry=0)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(4*s,3*s,4*s),L(c));o.position.set(x,1.6+1.5*s,z);o.rotation.y=ry;o.castShadow=true;g.add(o);const r=new THREE.Mesh(new THREE.CylinderGeometry(0.01,2.9*s,2.4*s,4),L(c));r.position.set(x,1.6+3*s+1.2*s,z);r.rotation.y=ry+Math.PI/4;r.castShadow=true;g.add(r);};
+    for(const [x,z] of [[-30,54],[-24,54],[-18,54],[10,54],[16,54],[54,20],[54,26],[54,-8],[-54,-30],[-54,-24],[-54,-18],[-54,-12]]) house(x,z,0x3d9a54);
+    for(const [x,z] of [[36,54],[54,-34],[-54,14]]) house(x,z,0xd63a2f,1.7);
+    house(-12,22,0x3d9a54,1,0.7); house(22,-6,0xd63a2f,1.7,0.3);
+    for(let i=0;i<2;i++){const d=new THREE.Mesh(new THREE.BoxGeometry(5,5,5),L(0xf4efe6));d.position.set(6+i*11,1.6+2.5,-12+i*7);d.rotation.y=0.5+i;d.castShadow=true;g.add(d);}
+    {const o=new THREE.Mesh(new THREE.CylinderGeometry(1.2,3.2,7,16),L(0x8f959c));o.position.set(-54,1.6+3.5,44);o.castShadow=true;g.add(o);const h=new THREE.Mesh(new THREE.SphereGeometry(2,14,10),L(0x8f959c));h.position.set(-54,1.6+8,44);g.add(h);}
+    for(const [x,z,c,n] of [[-22,-22,0xf0e2a0,5],[0,-26,0xc9e3c0,4],[20,-24,0xf2c7c0,3]]) for(let i=0;i<n;i++){const o=new THREE.Mesh(new THREE.BoxGeometry(18,0.25,34),L(c));o.position.set(x+rr(-1,1),1.7+i*0.3,z+rr(-1,1));o.rotation.y=rr(-0.15,0.15);o.receiveShadow=true;g.add(o);}}
+  for(const [x,z,c,ry] of [[-92,-66,0xf0e2a0,0.6],[-120,-52,0xc9e3c0,-0.4],[-250,-92,0xf2c7c0,1.2],[-76,-98,0xa9d3ee,0.1],[-226,-270,0xf0e2a0,2.2]]) box(18,0.25,34,c,x,TY+0.15,z,ry,false);
+  // 2. a block tower mid-game, right and beyond: blocks pushed half out, gaps, a lean; pulled blocks lying beside it
+  {const g=new THREE.Group();g.position.set(150,TY,-232);g.rotation.y=0.5;g.rotation.z=-0.035;S.add(g);const bl=19,bw=6.3,bh=3.8;
+    const gaps={3:[1],6:[0],8:[1],11:[2],13:[1]}, push={2:[0,5],5:[2,-7],9:[1,6],12:[0,-4],15:[2,8]};
+    for(let ly=0;ly<17;ly++){for(let k=0;k<3;k++){if(gaps[ly]&&gaps[ly].includes(k))continue;const off=(k-1)*bw*1.02, ps=push[ly]&&push[ly][0]===k?push[ly][1]:0;
+      const o=new THREE.Mesh(new THREE.BoxGeometry(ly%2?bw-0.2:bl,bh-0.15,ly%2?bl:bw-0.2),L([0xd9b98a,0xcfae7d,0xe0c296][(ly+k)%3]));o.position.set(ly%2?off:ps,bh/2+ly*bh,ly%2?ps:off);o.rotation.y=rr(-0.02,0.02);o.castShadow=true;o.receiveShadow=true;g.add(o);}}
+    for(let k=0;k<2;k++){const o=new THREE.Mesh(new THREE.BoxGeometry(bl,bh-0.15,bw-0.2),L(0xd9b98a));o.position.set((k-0.5)*0,bh/2+17*bh,(k-0.5)*bw*1.6);o.castShadow=true;g.add(o);}}
+  for(const [x,z,ry] of [[196,-190,0.9],[214,-204,2.2],[112,-270,0.1],[186,-262,1.5]]) box(19,3.65,6.1,0xd9b98a,x,TY+1.85,z,ry);
+  box(19,3.65,6.1,0xcfae7d,204,TY+1.85+3.65,-197,1.6);
+  // 3. a four-in-a-row rack mid-game, back left, facing you
+  {const g=new THREE.Group();g.position.set(-96,TY,-330);g.rotation.y=0.22;S.add(g);const cw=9.4,RW=7*cw+6,RH=6*cw+6;
+    const fill=[[0,1],[1,2],[1,1],[2,2],[2,1],[2,1],[3,1],[3,2],[3,2],[3,1],[4,2],[4,1],[5,2],[6,1]], colH=new Array(7).fill(0), cell={};for(const [cx,p] of fill){cell[cx+','+colH[cx]]=p;colH[cx]++;}
+    const t=tex(1024,880,(c,w,h)=>{c.fillStyle='#2456a6';c.fillRect(0,0,w,h);for(let i=0;i<7;i++)for(let j=0;j<6;j++){const p=cell[i+','+(5-j)];c.fillStyle=p===1?'#d63a2f':p===2?'#efd23c':'#e7e0d4';c.beginPath();c.arc(40+(i+0.5)*(w-80)/7,40+(j+0.5)*(h-80)/6,52,0,7);c.fill();c.strokeStyle='#183d7a';c.lineWidth=5;c.stroke();}});
+    const m=new THREE.Mesh(new THREE.BoxGeometry(RW,RH,3.4),[L(0x1c458a),L(0x1c458a),L(0x1c458a),L(0x1c458a),new THREE.MeshLambertMaterial({map:t}),L(0x2456a6)]);m.position.set(0,RH/2+7,0);m.castShadow=true;g.add(m);
+    for(const sx of [-1,1]){const f=new THREE.Mesh(new THREE.BoxGeometry(4.5,RH+10,22),L(0x1c458a));f.position.set(sx*(RW/2+1.5),(RH+10)/2,0);f.castShadow=true;g.add(f);}
+    for(let i=0;i<9;i++){const o=new THREE.Mesh(new THREE.CylinderGeometry(4.1,4.1,1.2,24),L(i%2?0xd63a2f:0xefd23c));o.position.set(rr(-60,70),0.7+(i>6?1.2:0),rr(18,62));o.castShadow=true;g.add(o);}}
+  // 4. dominoes mid-topple, sweeping across the front right
+  {const n=22;for(let i=0;i<n;i++){const a=i/(n-1), x=62+a*150-28*Math.sin(a*3), z=-34-a*84-18*Math.sin(a*5); const dir=Math.atan2(150/(n-1), -84/(n-1))+0.2*Math.cos(a*5);
+    const fall=i<8?1.25:i<13?1.25*(13-i)/5:0; const g=new THREE.Group();g.position.set(x,TY,z);g.rotation.y=dir;S.add(g);
+    const o=new THREE.Mesh(new THREE.BoxGeometry(6.1,12.3,1.8),L(0xf4efe6));o.position.set(0,6.15,0);o.castShadow=true;o.receiveShadow=true;const pv=new THREE.Group();pv.rotation.x=-fall;pv.add(o);g.add(pv);
+    const ln=new THREE.Mesh(new THREE.BoxGeometry(5.2,0.4,0.2),L(0x222222));ln.position.set(0,6.15,0.95);pv.add(ln);
+    for(const [dx,dy] of [[-1.5,9],[1.5,9],[0,3.2],[-1.5,3.2],[1.5,3.2]].slice(0,2+i%4)){const d=new THREE.Mesh(new THREE.CircleGeometry(0.62,10),L(0x222222));d.position.set(dx,dy,0.92);pv.add(d);}}}
+  // 5. a house of cards and a spilled deck, back right
+  {const cp=(x,y,z)=>{const a=box(16,0.4,22.5,0xf7f3ea,x-4.7,y+10.5,z);a.rotation.z=1.13;const b=box(16,0.4,22.5,0xf7f3ea,x+4.7,y+10.5,z);b.rotation.z=-1.13;};
+    for(let lv=0;lv<4;lv++)for(let i=0;i<4-lv;i++){cp(28+i*19+lv*9.5,TY+lv*21,-352);if(i<3-lv)box(20.5,0.4,22.5,0xfbf8f1,28+i*19+lv*9.5+9.5,TY+20.7+lv*21,-352);}
+    for(let i=0;i<9;i++) box(16,0.3,22.5,i%3?0xf7f3ea:0xb3261e,250+i*7,TY+0.3+i*0.2,-330+i*5,0.4+i*0.16,false);}
+  // 6. a chess board pushed aside at the back with a few pieces down; a mug; a pencil and score pad; marbles
+  {const g=new THREE.Group();g.position.set(206,TY,-470);g.rotation.y=-0.3;S.add(g);const t=tex(512,512,(c,w)=>{for(let i=0;i<8;i++)for(let j=0;j<8;j++){c.fillStyle=(i+j)%2?'#5a4633':'#e6d7b8';c.fillRect(i*64,j*64,64,64);}});
+    const b=new THREE.Mesh(new THREE.BoxGeometry(116,2,116),[L(0x3d2f22),L(0x3d2f22),new THREE.MeshLambertMaterial({map:t}),L(0x3d2f22),L(0x3d2f22),L(0x3d2f22)]);b.position.y=1;b.receiveShadow=true;g.add(b);
+    for(const [x,z,c,h,fall] of [[-36,22,0xf1e7d0,22,0],[8,36,0x2e2a26,26,0],[22,-8,0xf1e7d0,15,0],[-22,-36,0x2e2a26,15,1],[36,36,0x2e2a26,15,0],[-8,8,0xf1e7d0,19,1]]){const p=new THREE.Group();p.position.set(x,2,z);if(fall){p.rotation.z=Math.PI/2;p.position.y=5;}
+      const a=new THREE.Mesh(new THREE.CylinderGeometry(2.2,5,h,18),L(c));a.position.y=h/2;a.castShadow=true;p.add(a);const s=new THREE.Mesh(new THREE.SphereGeometry(3.4,14,10),L(c));s.position.y=h+1.5;s.castShadow=true;p.add(s);g.add(p);}}
+  {const x=-286,z=-388; add(new THREE.CylinderGeometry(24,22,54,36,1,true),L(0x3f6f8f,{side:THREE.DoubleSide}),x,TY+27,z); cyl(22,2,0x3f6f8f,x,TY+1,z,36); cyl(21.5,1,0x3a2416,x,TY+44,z,36); const h=add(new THREE.TorusGeometry(15,3.4,10,24,Math.PI),0x3f6f8f,x+24,TY+28,z);h.rotation.z=-Math.PI/2;}
+  {box(120,1.2,160,0xf7f3ea,330,TY+0.6,-150,-0.25,false); for(let i=0;i<7;i++) box(96,0.1,0.8,0x9db3c9,330+Math.sin(0.25)*(-48+i*16),TY+1.3,-150+Math.cos(0.25)*(-48+i*16),-0.25,false); const p=cyl(1.9,150,0xe0a92a,300,TY+1.9+1.2,-120,8);p.rotation.z=Math.PI/2;p.rotation.y=0.9;}
+  for(const [x,z,c] of [[-66,-96,0x2f6fb5],[-78,-84,0xc8372d],[-222,-36,0x3f8f55],[96,-292,0xe0a92a],[-30,-300,0x8a4fa3]]) sph(4,c,x,TY+4,z);
+  for(const [x,z,c] of [[-70,-268,0xc8372d],[-56,-258,0x2f6fb5],[70,-196,0x3f8f55],[-108,-118,0xe0a92a]]){cyl(3.4,8,c,x,TY+4,z,14,1.6);sph(2.4,c,x,TY+9.4,z);}
+  // your tee: the lid of the game's box, stacked on two more boxes
+  box(74,5.4,36,0x9a2f26,2,-2.7,16.5,0); box(80,5.6,44,0x355e7a,-3,-8.2,17,-0.05); box(74,5.9,40,0x3d7a4f,4,-13.95,16,0.08); label('SPOT CLAIM',40,7,2,0.02,24,{bg:'#9a2f26',rx:-Math.PI/2,font:'bold 120px Georgia'});
+  hemi=new THREE.HemisphereLight(0xfff4e2,0x8a7f70,0.62); sun=new THREE.DirectionalLight(0xfff0d6,0.66);sun.position.set(-260,620,160);
+}
+// =====================================================================================================
+else if(SCENE==='tourney'){
+  // A tournament field on a rising meadow below a castle. Nine pavilions; the forecourt in front of each is its spot.
+  const tg=z=>z>-200?gy(z):gy(-200)+(-200-z)*0.08; S.background=new THREE.Color(0xbfd6e8);S.fog=new THREE.Fog(0xcfe0ea,500,2600);
+  {const g=new THREE.PlaneGeometry(3200,2800,64,56);g.rotateX(-Math.PI/2);const p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i)-900;let y=tg(z)+Math.max(0,Math.abs(x)-260)*0.10+(Math.abs(x)>200||z<-230?5*Math.sin(x*0.011)*Math.sin(z*0.009):0); p.setY(i,y-0.6);p.setZ(i,z);}g.computeVertexNormals();add(g,0x5f8a3e,0,0,0,0,false);}
+  // the field: a mown square with a rail round it and sawdust forecourts
+  flat(new THREE.PlaneGeometry(BW+26,(BZ0-BZ1+26)/Math.cos(ANG)).rotateX(-Math.PI/2),0x76a04c,0,(BZ0+BZ1)/2,0.0);
+  const rail=(x1,z1,x2,z2,c=0xe9e2d0)=>{const n=Math.max(1,Math.round(Math.hypot(x2-x1,z2-z1)/9));for(let i=0;i<=n;i++){const x=x1+(x2-x1)*i/n,z=z1+(z2-z1)*i/n;box(0.5,1.5,0.5,c,x,gy(z)+0.75,z);} const o=box(Math.abs(x2-x1)||0.3,0.28,(Math.abs(z2-z1)||0.3),c,(x1+x2)/2,gy((z1+z2)/2)+1.3,(z1+z2)/2,0,true);if(z1!==z2){o.scale.z=1/Math.cos(ANG);o.rotation.x=ANG;}};
+  {const a=BW/2+13,z0=BZ0+13,z1=BZ1-13; rail(-a,z0,-12,z0);rail(12,z0,a,z0);rail(-a,z1,a,z1);rail(-a,z0,-a,z1);rail(a,z0,a,z1);}
+  function pavilion(x,z,c,stripe,claimed,r=4.6){const y=tg(z);                       // a round tent with a striped roof and a banner pole
+    const t=tex(256,64,(k,w,h)=>{for(let i=0;i<12;i++){k.fillStyle=i%2?stripe:'#'+new THREE.Color(c).getHexString();k.fillRect(i*w/12,0,w/12+1,h);}});t.wrapS=THREE.RepeatWrapping;
+    add(new THREE.CylinderGeometry(r,r,3.4,20,1,true),new THREE.MeshLambertMaterial({map:t,side:THREE.DoubleSide}),x,y+1.7,z); add(new THREE.ConeGeometry(r+0.7,4.6,20,1,true),new THREE.MeshLambertMaterial({map:t,side:THREE.DoubleSide}),x,y+5.7,z);
+    box(2,2.6,0.2,0x3a2c20,x,y+1.3,z+r-0.05); cyl(0.14,claimed?13:7,0x5a4633,x,y+8+(claimed?6.5:3.5),z,8);
+    if(claimed){const b=box(1.9,5.4,0.1,c,x+1.05,y+17.6,z,0,true);const p=cone(0.95,1.6,c,x+1.05,y+14.2,z,3);p.rotation.z=Math.PI;p.scale.z=0.1; sph(0.34,0xe9c84a,x,y+21.2,z);} else sph(0.3,0xb9b2a2,x,y+15.1,z);}
+  for(let i=0;i<9;i++){const s=spot(i), own=OWN[i];
+    const g=new THREE.PlaneGeometry(SP,SP/Math.cos(ANG));g.rotateX(-Math.PI/2);flat(g,own>=0?PCOL[own]:0xd9c9a0,s.x,s.z,0.08);
+    const g2=new THREE.PlaneGeometry(SP-2.2,(SP-2.2)/Math.cos(ANG));g2.rotateX(-Math.PI/2);flat(g2,own>=0?new THREE.Color(PCOL[own]).lerp(new THREE.Color(0xffffff),0.45).getHex():0xe6d9b6,s.x,s.z,0.12);
+    for(const [dx,dz] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const px=s.x+dx*SP/2,pz=s.z+dz*SP/2;cyl(0.16,2.6,0x5a4633,px,gy(pz)+1.3,pz,6);const f=box(1.3,0.8,0.06,own>=0?PCOL[own]:0xf4efe6,px+0.7,gy(pz)+2.2,pz);}
+    pavilion(s.x+SP/2+3.6,s.z-SP/2+1,own>=0?PCOL[own]:0xe9e2d0,own>=0?'#f4efe6':'#cfc6b2',own>=0,3.2);}
+  aimRing(0xfff2a8); yards('#f4f1e6');
+  // the tilt (jousting lane) down the left, with two riders; the stands down the right
+  {const x=-BW/2-44;const z0=-70,z1=-250;rail(x,z0,x,z1,0xb3261e);for(let i=0;i<14;i++){const z=z0+(z1-z0)*i/13;box(0.3,1.2,1.6,i%2?0xf4efe6:0xb3261e,x,gy(z)+0.75,z);}
+    const rider=(rx,rz,c,dir)=>{const y=gy(rz);box(1.1,1.7,3.6,0x6b4a34,rx,y+2.1,rz);for(const [dx,dz] of [[-0.4,1.3],[0.4,1.3],[-0.4,-1.3],[0.4,-1.3]])box(0.3,1.5,0.3,0x4f3626,rx+dx,y+0.75,rz+dz);const n=box(0.8,1.8,1,0x6b4a34,rx,y+3.2,rz-dir*2.1);n.rotation.x=dir*0.6;box(0.7,0.9,1.5,0x6b4a34,rx,y+4,rz-dir*2.9);
+      box(1.5,1.3,3.9,c,rx,y+2.4,rz,0,false);box(0.9,1.6,0.7,0x9aa0a6,rx,y+3.9,rz);sph(0.45,0x9aa0a6,rx,y+5.1,rz);const l=cyl(0.09,7,c,rx+dir*0.8,y+4.2,rz-dir*2.6,6);l.rotation.x=Math.PI/2-dir*0.08;cone(0.5,1,c,rx,y+5.9,rz,6);};
+    rider(x+2.2,-112,0xc8372d,1); rider(x-2.2,-206,0x2f6fb5,-1);}
+  function stand(x,z,len,ry,c){const g=new THREE.Group();g.position.set(x,gy(z),z);g.rotation.y=ry;S.add(g);const bx=(w,h,d,col,px,py,pz)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),L(col));o.position.set(px,py,pz);o.castShadow=true;o.receiveShadow=true;g.add(o);return o;};
+    for(let t=0;t<5;t++) bx(len,1.6+t*1.6,3,0xa98c64,0,(1.6+t*1.6)/2+1,-t*3); bx(len,1,16,0x6b4a34,0,0.5,-6);
+    for(let i=0;i<=len/11;i++) for(const pz of [1.5,-13.5]) bx(0.5,pz>0?10:14,0.5,0x5a4633,-len/2+i*11,(pz>0?10:14)/2,pz);
+    const rf=bx(len+3,0.4,17.5,c,0,12.2,-6);rf.rotation.x=0.24; for(let i=0;i<len/5.5;i++) bx(2.75,1.4,0.15,i%2?0xf4efe6:c,-len/2+1.4+i*5.5,9.2,1.6);
+    for(let t=0;t<5;t++)for(let k=0;k<len/2.2;k++){if(rnd()<0.22)continue;const col=[0x8a4fa3,0xc8372d,0x2f6fb5,0xe0a92a,0x3f8f55,0xd9cdbd,0x7a5236][rnd()*7|0];bx(1.1,1.5,0.9,col,-len/2+1.2+k*2.2,2.6+t*1.6+0.9,-t*3);const h=new THREE.Mesh(new THREE.SphereGeometry(0.45,8,6),L(0xe8c6a0));h.position.set(-len/2+1.2+k*2.2,4.5+t*1.6,-t*3);g.add(h);}
+    for(const sx of [-1,1]){bx(0.3,9,0.3,0x5a4633,sx*(len/2+1),17,-6);bx(3.4,2,0.1,c,sx*(len/2+1)+1.8,20.4,-6);}}
+  stand(BW/2+44,-118,62,-Math.PI/2,0xb3261e); stand(BW/2+46,-196,62,-Math.PI/2,0x2f6fb5); stand(-BW/2-74,-158,84,Math.PI/2,0xe0a92a);
+  // camp tents, banners and carts outside the rail
+  for(const [x,z,c] of [[-118,-292,0xc8372d],[-146,-272,0xe9e2d0],[-92,-310,0x2f6fb5],[118,-276,0x3f8f55],[150,-262,0xe9e2d0],[96,-300,0xe0a92a],[-176,-66,0xe9e2d0],[176,-64,0x8a4fa3],[202,-88,0xe9e2d0],[-28,-262,0xe9e2d0],[30,-266,0xb3261e]]) pavilion(x,z,c,'#f4efe6',false);
+  for(let i=0;i<16;i++){const side=i%2?1:-1,z=-64-i*13,x=side*(BW/2+17);cyl(0.2,11,0x5a4633,x,tg(z)+5.5,z,6);box(1.6,4.2,0.1,PCOL[(i>>1)%4],x+0.9,tg(z)+8.6,z);}
+  {const x=-70,z=-48,y=gy(z);box(6,2.2,10,0x7a5236,x,y+2.6,z,0.5);for(const s of [-1,1]){const w=cyl(2,0.5,0x4f3626,x+s*3.3*Math.cos(0.5),y+2,z-s*3.3*Math.sin(0.5),14);w.rotation.z=Math.PI/2;w.rotation.y=0.5;}for(let i=0;i<6;i++)cyl(1.1,1.8,0xc9a05a,x+rr(-2,2),y+4.6,z+rr(-3.4,3.4),10);}
+  // the castle on the rise behind the field, and woods
+  {const cz=-470,cy=tg(cz)+3,ST=0xb9b2a2,RF=0x7c4a3a;const tower=(x,z,r,h)=>{cyl(r,h,ST,x,cy+h/2,z,16);cyl(r+1.4,5,ST,x,cy+h+2.5,z,16);for(let k=0;k<8;k++){const a=k/8*6.283;box(2.6,3,2.6,ST,x+Math.cos(a)*(r+0.6),cy+h+6.5,z+Math.sin(a)*(r+0.6),-a);}cone(r+1,r*1.9,RF,x,cy+h+5+r*0.95,z,16);cyl(0.3,12,0x5a4633,x,cy+h+5+r*1.9+6,z,6);box(6,3.4,0.2,0xc8372d,x+3.2,cy+h+5+r*1.9+10,z);};
+    box(220,34,10,ST,0,cy+17,cz+60);for(let i=0;i<22;i++)box(5,5,10,ST,-105+i*10,cy+36.5,cz+60);box(10,34,140,ST,-110,cy+17,cz-10);box(10,34,140,ST,110,cy+17,cz-10);
+    tower(-110,cz+60,15,52);tower(110,cz+60,15,52);tower(-28,cz+62,11,46);tower(28,cz+62,11,46);box(26,26,6,0x3a2c20,0,cy+13,cz+66);box(70,24,12,ST,0,cy+46,cz+62);for(let i=0;i<7;i++)box(5,5,12,ST,-30+i*10,cy+60.5,cz+62);
+    box(84,92,70,0xaaa293,0,cy+46,cz-30);for(const [sx,sz] of [[-1,-1],[1,-1],[-1,1],[1,1]])tower(sx*42,cz-30+sz*35,10,104);for(let i=0;i<8;i++)box(6,6,70,0xaaa293,-38+i*10.8,cy+95,cz-30);}
+  for(let i=0;i<150;i++){const x=rr(-900,900),z=rr(-1100,-240);if(Math.abs(x)<230&&z>-620)continue;const y=tg(z)+Math.max(0,Math.abs(x)-260)*0.10;const h=rr(22,40);cyl(1.6,h*0.3,0x5a4633,x,y+h*0.15,z,6);const c=sph(h*0.36,[0x4f7a3f,0x5c8748,0x466f3a][i%3],x,y+h*0.58,z);c.scale.y=1.25;}
+  for(let i=0;i<5;i++){const a=i/5*6.28;cone(rr(300,520),rr(160,300),0x9db3c0,Math.cos(a*0.5)*1800-900+i*420,40,-2300,6).castShadow=false;}
+  // your tee: the royal box's top deck
+  box(22,1,11,0x7a5236,0,-0.5,4,0,true); for(const [x,z] of [[-10.5,-1],[10.5,-1],[-10.5,9],[10.5,9]]){box(0.9,17,0.9,0x5a4633,x,-8.5,z);} for(const x of [-10.5,10.5]){box(0.7,1.2,10,0x5a4633,x,0.6,4);cyl(0.2,7,0x5a4633,x,3.5,-1,6);box(2.4,1.6,0.1,x<0?0xb3261e:0x2f6fb5,x+(x<0?-1.3:1.3),6.2,-1);}
+  for(let i=0;i<8;i++) box(2.75,1.6,0.12,i%2?0xf4efe6:0xb3261e,-9.6+i*2.75,-1.8,-1.55,0,false);
+  hemi=new THREE.HemisphereLight(0xeaf3fb,0x7d8f5c,0.5); sun=new THREE.DirectionalLight(0xfff3d9,0.72);sun.position.set(-300,520,240);
+}
+// =====================================================================================================
+else {
+  // A lost world: a ruined court of giant chess pieces round one clear board of nine plain tiles.
+  S.background=new THREE.Color(0xc9d7cf);S.fog=new THREE.Fog(0xc4d3c9,500,3600);
+  const GY=Y0-1, STN=0x9c988c, STD=0x86837a, WHT=0xd9d4c4, BLK=0x3f3d3b, MOSS=0x5f7d4a;
+  {const g=new THREE.PlaneGeometry(3400,3000,70,60);g.rotateX(-Math.PI/2);const p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i)-900;let y=GY+3*Math.sin(x*0.02+1)*Math.sin(z*0.017)+Math.max(0,Math.abs(x)-330)*0.16+Math.max(0,-z-520)*0.14;p.setY(i,y);p.setZ(i,z);}g.computeVertexNormals();add(g,0x6d8656,0,0,0,0,false);}
+  // the old paved court round the board: cracked, sunk and overgrown flagstones
+  for(let i=-5;i<=5;i++)for(let j=-1;j<=8;j++){if(Math.abs(i)<=1&&j>=1&&j<=3)continue;if(rnd()<0.34)continue;const x=i*P+rr(-1.5,1.5),z=BZ0+P*1.5-j*P+rr(-1.5,1.5);const far=z<Z0?1:0;const o=box(P-rr(1.5,5),2.4,P-rr(1.5,5),rnd()<0.5?STN:STD,x,GY-0.4+rr(-0.5,0.9),z,rr(-0.05,0.05),true);o.rotation.x=rr(-0.04,0.04);o.rotation.z=rr(-0.04,0.04);}
+  // the board: one heaved slab, its far end lifted on rubble, nine plain tiles that turn black or white
+  slab(BW+8,BZ0-BZ1+8,7,STD,0,(BZ0+BZ1)/2,-0.2); slab(BW,BZ0-BZ1,7.2,0x67645c,0,(BZ0+BZ1)/2,0);
+  const TS=P-1.6;
+  for(let i=0;i<9;i++){const s=spot(i),own=OWN[i];const g=new THREE.PlaneGeometry(TS,TS/Math.cos(ANG));g.rotateX(-Math.PI/2);flat(g,0x7b776d,s.x,s.z,0.06);
+    const g2=new THREE.PlaneGeometry(SP,SP/Math.cos(ANG));g2.rotateX(-Math.PI/2);flat(g2,own===0?0xf7f4ec:own===1?0x141414:0x99958a,s.x,s.z,0.12);
+    const g3=new THREE.RingGeometry(SP*0.5*1.02,SP*0.5*1.02+0.01,4);  // (unused outline placeholder)
+    if(own>=0){const e=new THREE.PlaneGeometry(SP+1.6,(SP+1.6)/Math.cos(ANG));e.rotateX(-Math.PI/2);flat(e,own===0?0x8f8c82:0x8f8c82,s.x,s.z,0.09);}}
+  aimRing(0xffd84a); yards('#e9e4d4');
+  for(let i=0;i<26;i++){const x=rr(-BW/2-10,BW/2+10),z=BZ1+rr(-16,26);if(Math.abs(x)<BW/2-2&&z>BZ1+2)continue;const s=rr(4,11);const o=box(s,s*rr(0.5,1),s*rr(0.7,1.3),rnd()<0.5?STN:STD,x,GY+s*0.3+rr(0,gy(BZ1)-GY-3)*(z<BZ1+12?1:0.3),z,rr(0,3));o.rotation.x=rr(-0.4,0.4);}
+  // chess pieces as fallen colossi
+  const PAWN=[[0,0],[5,0],[5.2,1.2],[3.6,2],[2.2,5],[1.8,8],[3,8.6],[3,9.4],[1.6,9.8],[2.2,10.6],[2.7,12],[2.2,13.4],[0,14.2]];
+  const ROOK=[[0,0],[5.6,0],[5.8,1.4],[4.2,2.4],[3.5,6],[3.3,11],[4.6,12],[4.6,15.4],[3.5,15.4],[3.5,14.2],[0,14.2]];
+  const BISH=[[0,0],[5.4,0],[5.6,1.3],[3.6,2.2],[2.2,6],[1.7,11],[3,11.6],[3,12.4],[1.7,12.8],[2.5,14.4],[2.7,16],[2,17.8],[0.9,19.2],[0.7,19.6],[1,20.2],[0,20.8]];
+  const QUEEN=[[0,0],[6,0],[6.2,1.4],[4,2.4],[2.5,7],[1.9,14],[3.4,14.8],[3.4,15.6],[2,16],[2.5,18],[3.6,20.6],[2.6,20.8],[1.6,21.6],[1.1,22.6],[0,23.2]];
+  const KING=[[0,0],[6.2,0],[6.4,1.5],[4.2,2.5],[2.7,7.5],[2.1,15],[3.6,15.8],[3.6,16.7],[2.2,17.1],[2.6,19],[3.7,22.2],[2.8,22.6],[0,23]];
+  function piece(prof,c,x,z,s,{rz=0,rx=0,ry=0,sink=0,cross=false,crown=false}={}){const g=new THREE.Group();g.position.set(x,GY-sink,z);g.rotation.order='YXZ';g.rotation.set(rx,ry,rz);S.add(g);
+    const m=new THREE.Mesh(new THREE.LatheGeometry(prof.map(p=>new THREE.Vector2(p[0]*s,p[1]*s)),26),L(c,{side:THREE.DoubleSide}));m.castShadow=true;m.receiveShadow=true;g.add(m);const top=prof[prof.length-1][1]*s;
+    if(cross){const a=new THREE.Mesh(new THREE.BoxGeometry(0.9*s,3.6*s,0.9*s),L(c));a.position.y=top+1.6*s;a.castShadow=true;g.add(a);const b=new THREE.Mesh(new THREE.BoxGeometry(2.8*s,0.9*s,0.9*s),L(c));b.position.y=top+2.1*s;b.castShadow=true;g.add(b);}
+    if(crown)for(let k=0;k<8;k++){const a=k/8*6.283;const o=new THREE.Mesh(new THREE.SphereGeometry(0.55*s,8,6),L(c));o.position.set(Math.cos(a)*3.4*s,20.9*s,Math.sin(a)*3.4*s);g.add(o);}
+    const ms=new THREE.Mesh(new THREE.LatheGeometry(prof.slice(0,4).map(p=>new THREE.Vector2(p[0]*s*1.02,p[1]*s*1.0)),26),L(MOSS));g.add(ms);return g;}
+  function knight(c,x,z,s,{ry=0,head=true,sink=0}={}){const g=new THREE.Group();g.position.set(x,GY-sink,z);g.rotation.y=ry;S.add(g);const bx=(w,h,d,px,py,pz,rz=0)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w*s,h*s,d*s),L(c));o.position.set(px*s,py*s,pz*s);o.rotation.z=rz;o.castShadow=true;o.receiveShadow=true;g.add(o);return o;};
+    const b=new THREE.Mesh(new THREE.LatheGeometry([[0,0],[5.6,0],[5.8,1.4],[4,2.4],[3.6,4.4],[0,4.4]].map(p=>new THREE.Vector2(p[0]*s,p[1]*s)),24),L(c));b.castShadow=true;g.add(b);
+    bx(5,8,4.4,0,8,0,-0.12); bx(4.6,6,4.2,0.9,13.4,0,-0.42); if(head){bx(6.6,3.6,3.8,3.2,16.6,0,-0.5);bx(1,2,1,0.2,19.4,1.2);bx(1,2,1,0.2,19.4,-1.2);} else {const o=bx(4.8,0.8,4.4,1.9,16.1,0,-0.42);o.material=L(STD);}
+    const ms=new THREE.Mesh(new THREE.CylinderGeometry(5.9*s,5.9*s,0.8*s,24),L(MOSS));ms.position.y=0.4*s;g.add(ms);return g;}
+  // standing landmarks behind the board
+  piece(KING,WHT,-86,-286,3.0,{rz:0.17,rx:0.05,sink:5,cross:true});                                 // the leaning king, 75 m
+  piece(QUEEN,BLK,104,-318,2.9,{rz:-0.05,sink:3,crown:true});
+  knight(WHT,14,-264,2.5,{ry:-1.1,head:false,sink:2});                                              // the headless knight
+  {const g=new THREE.Group();g.position.set(64,GY+5.5,-238);g.rotation.set(0.3,0.8,1.2);S.add(g);for(const [w,h,d,x,y,z] of [[16.5,9,9.5,0,0,0],[2.5,5,2.5,-6,6,3],[2.5,5,2.5,-6,6,-3]]){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),L(WHT));o.position.set(x,y,z);o.castShadow=true;g.add(o);}}   // its head, on the ground
+  piece(ROOK,BLK,-196,-232,3.0,{sink:6,rz:0.04}); piece(BISH,WHT,198,-214,2.6,{sink:4,rz:-0.09});
+  piece(ROOK,WHT,238,-384,3.2,{sink:8}); piece(BISH,BLK,-236,-402,2.8,{rz:0.12,sink:5});
+  // fallen and broken ones round the board
+  piece(QUEEN,WHT,-118,-150,2.3,{rz:Math.PI/2-0.06,ry:0.5,sink:-10});                               // a queen lying on her side, left
+  piece(PAWN,BLK,-92,-78,2.0,{sink:6,rz:0.2}); piece(PAWN,WHT,-150,-96,2.0,{rz:Math.PI/2,ry:1.9,sink:-8}); piece(PAWN,BLK,96,-74,2.0,{sink:14,rz:-0.14});
+  piece(PAWN,WHT,132,-128,2.0,{sink:3}); piece(PAWN,BLK,-64,-214,2.0,{rz:Math.PI/2,ry:-0.6,sink:-8}); piece(PAWN,WHT,150,-190,2.0,{rz:Math.PI/2+0.1,ry:2.6,sink:-7});
+  piece(PAWN,BLK,-252,-150,2.2,{sink:9,rz:0.3}); piece(PAWN,WHT,262,-132,2.2,{sink:4});
+  {// a rook broken into drums, right foreground
+    const drum=(x,z,r,h,c,rz,ry)=>{const o=cyl(r,h,c,x,GY+r*0.9,z,22);o.rotation.z=rz;o.rotation.y=ry;return o;};drum(86,-142,11,16,BLK,Math.PI/2,0.5);drum(108,-160,10.5,12,BLK,Math.PI/2+0.2,1.3);cyl(12.5,7,BLK,70,GY+2,-118,22);
+    for(let k=0;k<5;k++)box(5,6,5,BLK,112+rr(-10,10),GY+2,-140+rr(-12,12),rr(0,3));}
+  // broken columns, a wall with arches, steps, vines and jungle
+  for(const [x,z,h,fall] of [[-58,-58,26,0],[58,-56,14,0],[-176,-170,38,0],[176,-168,22,0],[-150,-300,44,0],[160,-282,30,0],[-74,-66,0,1],[212,-270,0,1]]){if(fall){const o=cyl(4,30,STN,x+14,GY+3.6,z-6,14);o.rotation.z=Math.PI/2;o.rotation.y=0.6;cyl(5.6,3,STN,x,GY+1.5,z,14);}else{cyl(5.6,3,STN,x,GY+1.5,z,14);cyl(4,h,STN,x,GY+3+h/2,z,14);if(h>30)box(12,3,12,STN,x,GY+4.5+h,z);const v=cyl(4.15,h*0.5,MOSS,x,GY+3+h*0.25,z,14);}}
+  {const wz=-452;for(let i=-6;i<=6;i++){if(i===0||Math.abs(i)===3)continue;const h=[70,58,64,40,66,52,30][Math.abs(i)%7];box(44,h,16,i%2?STN:STD,i*46,GY+h/2+12,wz+rr(-4,4));}
+    for(const i of [-3,0,3]){box(8,48,16,STN,i*46-19,GY+36,wz);box(8,48,16,STN,i*46+19,GY+36,wz);const a=add(new THREE.TorusGeometry(19,5,8,18,Math.PI),STN,i*46,GY+60,wz);a.scale.z=3;if(i===3)a.visible=false;}
+    for(let s=0;s<6;s++)box(140-s*14,4,12,STD,0,GY+2+s*4,wz+86-s*12);}
+  for(let i=0;i<44;i++){const x=rr(-240,240),z=rr(-420,-50);if(Math.abs(x)<BW/2+8&&z<BZ0+8&&z>BZ1-8)continue;const s=rr(2,7);const o=box(s,s*0.7,s*1.2,rnd()<0.5?STN:STD,x,GY+s*0.3,z,rr(0,3));o.rotation.z=rr(-0.3,0.3);}
+  function tree(x,z,h){const y=GY+Math.max(0,Math.abs(x)-330)*0.16+Math.max(0,-z-520)*0.14;cyl(h*0.045,h*0.6,0x5a4633,x,y+h*0.3,z,7,h*0.03);for(let k=0;k<3;k++){const c=sph(h*rr(0.2,0.28),[0x3f6b3a,0x4c7a42,0x35602f][k],x+rr(-h*0.12,h*0.12),y+h*rr(0.62,0.82),z+rr(-h*0.12,h*0.12));c.scale.y=0.7;}}
+  for(let i=0;i<230;i++){const x=rr(-1100,1100),z=rr(-1500,-30);if(Math.abs(x)<300&&z>-520)continue;tree(x,z,rr(45,90));}
+  for(const [x,z] of [[-300,-90],[-318,-190],[304,-110],[322,-230],[-296,-330],[300,-360]]) tree(x,z,rr(60,84));
+  // the tepui walls of the lost world, with a waterfall
+  for(let i=0;i<16;i++){const a=i/15, x=-1500+a*3000, z=-1450-420*Math.sin(a*Math.PI)+rr(-60,60), h=rr(530,560);const o=box(rr(330,420),h,rr(260,340),i%2?0x8a8275:0x93897a,x,h/2-40,z,rr(-0.12,0.12),false);box(430,22,350,0x587a4a,x,h-38,z,o.rotation.y,false);for(let k=0;k<3;k++)box(rr(60,140),rr(200,420),40,0x7d7568,x+rr(-150,150),rr(100,200),z+rr(150,175),0,false);}
+  for(const sx of [-1,1])for(let i=0;i<5;i++){const h=rr(480,560);box(300,h,330,i%2?0x8a8275:0x93897a,sx*(1250+rr(-40,60)),h/2-40,-200-i*280,rr(-0.2,0.2),false);}
+  box(26,430,6,0xeef4f6,-210,190,-1568,0,false); box(60,30,30,0xe6eef0,-210,-10,-1540,0,false);
+  // your tee: the top of a ruined rook tower
+  cyl(13,21,BLK,0,-11.6,11.5,22,12); cyl(13.6,1.2,BLK,0,-0.6,11.5,22); for(let k=0;k<12;k++){const a=k/12*6.283+0.26;if(Math.cos(a)<0.1)continue;box(3.4,2.4,2.6,BLK,Math.sin(a)*12.4,1.2,11.5+Math.cos(a)*12.4,a);} cyl(13.7,6,MOSS,0,-19.6,11.5,22);
+  hemi=new THREE.HemisphereLight(0xe9f1ea,0x6d7d5c,0.7); sun=new THREE.DirectionalLight(0xfff2d6,0.7);sun.position.set(280,520,200);
+}
+// a ball in flight to the spot you need, and the ball on the mat
+{const s=spot(AIM),pts=[];for(let t=0.03;t<=1;t+=0.02)pts.push(new THREE.Vector3(s.x*t,0.05+(s.y)*t+4*30*t*(1-t)*(1+0.25*t),s.z*t));add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),80,0.08,6),new THREE.MeshBasicMaterial({color:0xffffff}),0,0,0,0,false);}
+box(3,0.08,1.5,0x4c8a4f,0,0.05,0,0,false); sph(0.06,0xffffff,0,0.14,0);
+S.add(hemi); sun.target.position.set(0,0,-180);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);const sc=sun.shadow.camera;sc.left=-420;sc.right=420;sc.top=420;sc.bottom=-420;sc.near=50;sc.far=1600;sun.shadow.bias=-0.0008;S.add(sun);S.add(sun.target);
+let cam;
+if(VIEW==='tee'){cam=new THREE.PerspectiveCamera(+(Q.get('fov')||46),W/H,0.3,6000);cam.position.set(0,1.6,4.5);cam.rotation.order='YXZ';cam.rotation.set(+(Q.get('pitch')||-0.075),0,0);}
+else if(VIEW==='over'){cam=new THREE.PerspectiveCamera(40,W/H,1,7000);cam.position.set(-190,150,120);cam.lookAt(10,-4,-170);}
+else {cam=new THREE.OrthographicCamera(-150*W/H,150*W/H,150,-150,1,3000);cam.position.set(0,900,-140);cam.up.set(0,0,-1);cam.lookAt(0,0,-140);}
+R.render(S,cam);window.__done=true;
+</script></body></html>
