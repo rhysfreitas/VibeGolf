@@ -23,13 +23,17 @@ export function createSpotTourney(container) {
   const KNOLLS = [[0, CZ - 620, 300, 46], [640, CZ + 60, 170, 34], [-80, CZ + 760, 330, 60], [-700, CZ - 520, 220, 70], [520, CZ - 640, 260, 30], [-560, CZ + 520, 260, 34]];
   const LAKE = { x: -640, z: CZ + 40, rx: 250, rz: 330 };
   const lakeD = (x, z) => Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz);
-  function tg(x, z) {
-    const r = Math.hypot(x, z - CZ); let y = BY + Math.max(0, r - R0) * 0.07 + Math.max(0, r - 900) * 0.2;
+  function tg0(x, z) {
+    const r = Math.hypot(x, z - CZ); let y = BY + Math.max(0, r - R0) * 0.07 + Math.max(0, r - 1100) * 0.1;
+    if (r > 700) { const k = Math.min(1, (r - 700) / 500); y += k * (55 * Math.sin(x * 0.0031 + 1) * Math.sin(z * 0.0027 + 2) + 28 * Math.sin(x * 0.0071) * Math.sin(z * 0.0063 + 1)); }
     for (const [kx, kz, kr, kh] of KNOLLS) { const d = Math.hypot(x - kx, z - kz) / kr; if (d < 1) y += kh * (1 - d * d) * (1 - d * d); }
     if (r > R0) y += 4 * Math.sin(x * 0.011) * Math.sin(z * 0.009) * Math.min(1, (r - R0) / 120);
     const ld = lakeD(x, z); if (ld < 1.25) y = Math.min(y, BY - 0.4 - 7 * Math.max(0, 1 - ld)) + Math.max(0, ld - 1) * 0;
     return y;
   }
+  // a level pad under each big building, blended out into the hill, so nothing stands over a falling slope
+  const PADS = [[0, CZ - 620, 240, 420], [-80, CZ + 780, 110, 230], [650, CZ + 40, 60, 130], [-700, CZ - 520, 50, 120]].map(p => [...p, tg0(p[0], p[1])]);
+  function tg(x, z) { let y = tg0(x, z); for (const [px, pz, r0, r1, py] of PADS) { const d = Math.hypot(x - px, z - pz); if (d < r1) { const t = Math.max(0, (d - r0) / (r1 - r0)), k = t * t * (3 - 2 * t); y = py + (y - py) * k; } } return y; }
   const roadD = (x, z) => { const ax = Math.abs(x), az = Math.abs(z - CZ); let d = 1e9; if (az < 700 && ax > 60) d = Math.min(d, Math.abs(az - 0) + 0 * ax); if (ax < 700 && az > 60) d = Math.min(d, ax); const r = Math.hypot(x, z - CZ); if (r < BW / 2 + 30) d = 1e9; return Math.min(d, Math.abs(r - (BW / 2 + 44))); };
   const FIELDS = [[0.80, 0.74, 0.42], [0.47, 0.63, 0.30], [0.60, 0.72, 0.36], [0.62, 0.50, 0.30], [0.40, 0.58, 0.28], [0.86, 0.80, 0.50]];
   function landCol(x, z, y) {
@@ -52,8 +56,7 @@ export function createSpotTourney(container) {
     const mts = []; for (let k = 0; k < 40; k++) { const a = k / 40 * 6.283, r = 3000 + rr(0, 700); mts.push([Math.cos(a) * r, CZ + Math.sin(a) * r, 420 + rr(0, 420), 480 + rr(0, 300), rr(0, 3)]); }
     sp.inst(new THREE.ConeGeometry(1, 1, 7), L(0x8a9bb0), mts.length, (i, d) => { const m = mts[i]; d.position.set(m[0], m[2] / 2 + BY + 40, m[1]); d.scale.set(m[3], m[2], m[3]); d.rotation.y = m[4]; }, { cast: false, recv: false });
     sp.inst(new THREE.ConeGeometry(1, 1, 7), L(0xf2f5f8), mts.length, (i, d) => { const m = mts[i]; d.position.set(m[0], m[2] * 0.86 + BY + 40.5, m[1]); d.scale.set(m[3] * 0.3, m[2] * 0.3, m[3] * 0.3); d.rotation.y = m[4]; }, { cast: false, recv: false });
-    const hills = []; for (let k = 0; k < 34; k++) { const a = k / 34 * 6.283 + 0.09, r = 1900 + rr(0, 500); hills.push([Math.cos(a) * r, CZ + Math.sin(a) * r, 420 + rr(0, 300), 60 + rr(0, 70)]); }
-    sp.inst(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), L(0x6f9a66), hills.length, (i, d) => { const m = hills[i]; d.position.set(m[0], tg(m[0], m[1]) - 30, m[1]); d.scale.set(m[2], m[3], m[2]); }, { cast: false, recv: false }); }
+  }
   // the lake
   { const g = new THREE.CircleGeometry(1, 48); g.rotateX(-Math.PI / 2); const m = add(g, new THREE.MeshPhongMaterial({ color: 0x5b93b8, shininess: 90, specular: 0x99aabb, transparent: true, opacity: 0.9 }), LAKE.x, BY - 1.1, LAKE.z, false); m.scale.set(LAKE.rx * 1.04, 1, LAKE.rz * 1.04); m.userData.keep = true; }
 
@@ -151,7 +154,7 @@ export function createSpotTourney(container) {
     box(104, 124, 86, new THREE.MeshLambertMaterial({ map: wt }), 0, cy + 62, cz - 20); for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) tower(sx * 52, cz - 20 + sz * 43, 12, 140, cy, ST2, 0x4f6a8a); for (let i = 0; i < 9; i++) box(6, 6, 86, ST2, -48 + i * 12, cy + 127, cz - 20); for (let k = 0; k < 4; k++) for (let j = 0; j < 3; j++) box(5, 9, 1, 0x2a2622, -30 + k * 20, cy + 40 + j * 28, cz + 23.2);
     box(60, 40, 44, ST2, -84, cy + 20, cz - 40); add(new THREE.ConeGeometry(40, 24, 4), RF, -84, cy + 52, cz - 40).rotation.y = Math.PI / 4; box(50, 30, 40, ST2, 88, cy + 15, cz - 50); add(new THREE.ConeGeometry(34, 20, 4), RF, 88, cy + 40, cz - 50).rotation.y = Math.PI / 4;
     // the moat and the bridge down to the field
-    const mg = new THREE.RingGeometry(196, 232, 48); mg.rotateX(-Math.PI / 2); const mo = add(mg, new THREE.MeshPhongMaterial({ color: 0x5b93b8, shininess: 80 }), 0, tg(0, cz + 215) - 2.5, cz, false); mo.scale.z = 0.82; mo.userData.keep = true;
+    const mg = new THREE.RingGeometry(196, 232, 48); mg.rotateX(-Math.PI / 2); const mo = add(mg, new THREE.MeshPhongMaterial({ color: 0x5b93b8, shininess: 80 }), 0, tg(0, cz) + 0.35, cz, false); mo.userData.keep = true;
     box(22, 2, 70, 0x8a8478, 0, cy + 3, cz + 122); for (const sx of [-1, 1]) box(1.5, 3, 70, ST, sx * 10.5, cy + 5, cz + 122); for (let k = 0; k < 3; k++) box(18, 14, 5, ST, 0, cy - 4, cz + 100 + k * 22); }
   /* ---------- east: the village, its church and the windmill ---------- */
   function house(x, z, w, d, hh, ry, wallC = 0xf1ead8, roofC = 0x8a4a36) { const g = new THREE.Group(); g.position.set(x, tg(x, z) - 1, z); g.rotation.y = ry; stat.add(g); sp.use(g);

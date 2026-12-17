@@ -25,7 +25,7 @@ export function createSpotChess(container) {
     for (let k = 0; k < 26 * streak; k++) { const x = Math.random() * w, g = c.createLinearGradient(0, 0, 0, w); g.addColorStop(0, `rgba(20,24,18,${0.1 + Math.random() * 0.22})`); g.addColorStop(0.4 + Math.random() * 0.6, 'rgba(20,24,18,0)'); c.fillStyle = g; c.fillRect(x, 0, 4 + Math.random() * 18, w); }
     c.strokeStyle = 'rgba(15,15,12,0.55)'; c.lineWidth = 1.5; for (let k = 0; k < crack; k++) { let x = Math.random() * w, y = Math.random() * w; c.beginPath(); c.moveTo(x, y); for (let s = 0; s < 9; s++) { x += (Math.random() - 0.5) * 46; y += 10 + Math.random() * 34; c.lineTo(x, y); } c.stroke(); }
     for (let k = 0; k < 90 * moss; k++) { const x = Math.random() * w, y = w - Math.pow(Math.random(), 2.2) * w, r = 8 + Math.random() * 30; const g = c.createRadialGradient(x, y, 1, x, y, r); g.addColorStop(0, `rgba(${70 + Math.random() * 30},${105 + Math.random() * 40},60,0.55)`); g.addColorStop(1, 'rgba(80,120,60,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); } }, rep);
-  const wallT = stone('#bdb7a6', { blocks: 10, moss: 0.5, streak: 0.8, crack: 6 }), flagT = stone('#b6b2a4', { moss: 0.3, crack: 5, streak: 0 }), pieceT = stone('#ffffff', { moss: 0.55, streak: 1, crack: 12 }), tileT = stone('#aaa69a', { moss: 0.12, crack: 7, streak: 0 });
+  const wallT = stone('#bdb7a6', { blocks: 10, moss: 0.5, streak: 0.25, crack: 6 }), flagT = stone('#b6b2a4', { moss: 0.3, crack: 5, streak: 0 }), pieceT = stone('#ffffff', { moss: 0.55, streak: 1, crack: 12 }), tileT = stone('#aaa69a', { moss: 0.12, crack: 7, streak: 0 });
   const pieceM = PST.map(c => new THREE.MeshLambertMaterial({ map: pieceT, color: c, side: THREE.DoubleSide })), WM = new THREE.MeshLambertMaterial({ map: wallT }), WM2 = new THREE.MeshLambertMaterial({ map: wallT, color: 0xcfc8b6 }), mossM = L(MOSS);
 
   /* ---------- the land: a jungle basin under the walls of a table mountain ---------- */
@@ -36,22 +36,32 @@ export function createSpotChess(container) {
   for (const [cx, cz] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) sp.sheet(1300, 1300, 26, 26, cx * 1300, CZ + cz * 1300, (x, z) => gh(x, z) - 1.4, landCol);
   sp.dome([[0, '#6f9fc4'], [0.5, '#a9c6d6'], [0.85, '#d6e1d8'], [1, '#dfe6da']], 6000, BY - 300);
   // the cliffs: one wall all round, in beds, with buttresses and bays, dark streaks, ledges of green, and falls
-  { const N = 240, ROWS = 14, H = 620, pos = [], col = [], idx = [], rad = [];
+  const cliffT = tex(1024, 1024, (c, w) => { c.fillStyle = '#c4bba8'; c.fillRect(0, 0, w, w);
+    for (let k = 0; k < 9000; k++) { c.fillStyle = Math.random() < 0.5 ? `rgba(40,34,28,${Math.random() * 0.12})` : `rgba(255,246,228,${Math.random() * 0.12})`; c.fillRect(Math.random() * w, Math.random() * w, 2 + Math.random() * 10, 1 + Math.random() * 4); }
+    let y = 0; while (y < w) { const th = 14 + Math.random() * 46, sh = 0.82 + Math.random() * 0.3; c.fillStyle = sh > 1 ? `rgba(255,244,222,${(sh - 1) * 0.6})` : `rgba(30,26,22,${(1 - sh) * 0.9})`; c.fillRect(0, y, w, th);      // a bed, its own shade
+      c.strokeStyle = 'rgba(28,24,20,0.38)'; c.lineWidth = 1.5 + Math.random() * 2; c.beginPath(); for (let x = 0; x <= w; x += 32) c.lineTo(x, y + th + 3 * Math.sin(x * 0.02 + y) * (x % w ? 1 : 0)); c.stroke();                        // the shadow under it
+      c.strokeStyle = 'rgba(28,24,20,0.3)'; c.lineWidth = 1.2; for (let k = 0; k < 9; k++) { const x = Math.random() * w; c.beginPath(); c.moveTo(x, y + 2); c.lineTo(x + (Math.random() - 0.5) * 5, y + th - 2); c.stroke(); }            // joints
+      if (Math.random() < 0.3) for (let k = 0; k < 16; k++) { const x = Math.random() * w, r = 8 + Math.random() * 20; c.fillStyle = ['rgba(62,98,54,0.85)', 'rgba(78,116,62,0.8)', 'rgba(52,84,48,0.85)'][k % 3]; c.beginPath(); c.ellipse(x, y + th, r, r * 0.42, 0, 0, 7); c.fill(); }   // a green ledge
+      y += th; }
+    for (let k = 0; k < 26; k++) { const x = Math.random() * w, y0 = Math.random() * w * 0.6, len = 120 + Math.random() * 420, g = c.createLinearGradient(0, y0, 0, y0 + len); g.addColorStop(0, `rgba(22,22,20,${0.2 + Math.random() * 0.3})`); g.addColorStop(1, 'rgba(22,22,20,0)'); c.fillStyle = g; c.fillRect(x, y0, 5 + Math.random() * 16, len); } });
+  cliffT.repeat.set(1, 1);
+  { const N = 240, ROWS = 14, H = 620, pos = [], col = [], uvs = [], idx = [], rad = [];
     for (let i = 0; i <= N; i++) { const a = i / N * 6.283; rad.push(CLIFF_R + 130 * Math.sin(a * 5 + 1) + 80 * Math.sin(a * 11 + 2) + 46 * Math.sin(a * 23) + 30 * Math.sin(a * 47 + 4)); }
     for (let j = 0; j <= ROWS; j++) { const t = j / ROWS, y = GY + 60 + t * H, bench = 26 * Math.floor(t * 4) + (t > 0.93 ? -40 * (t - 0.93) / 0.07 : 0);
-      for (let i = 0; i <= N; i++) { const a = i / N * 6.283, r = rad[i % N] + bench + 18 * Math.sin(a * 60 + j * 1.7) * (j % 2), x = Math.cos(a) * r, z = CZ + Math.sin(a) * r; pos.push(x, y, z);
-        const bed = Math.pow(0.5 + 0.5 * Math.sin(t * 46 + Math.sin(a * 9) * 1.2), 2) * 1.6 - 0.3, n = hash(i, j), st = Math.max(0, Math.sin(a * 37 + 2 * Math.sin(a * 5))) ** 6; let c = [0.56 + 0.1 * bed + 0.05 * n, 0.50 + 0.08 * bed + 0.04 * n, 0.44 + 0.06 * bed + 0.03 * n];
-        if (j % 4 === 3 && n > 0.25) c = [0.30, 0.44, 0.26]; c = c.map(q => q * (1 - 0.5 * st * (1 - t * 0.5))); if (t > 0.95) c = [0.30, 0.46, 0.26]; if (t < 0.12) c = c.map((q, k) => q * 0.6 + [0.26, 0.40, 0.24][k] * 0.4); col.push(...c.map(q => q * 0.8)); } }
+      for (let i = 0; i <= N; i++) { const a = i / N * 6.283, r = rad[i % N] + bench + 18 * Math.sin(a * 60 + j * 1.7) * (j % 2), x = Math.cos(a) * r, z = CZ + Math.sin(a) * r; pos.push(x, y, z); uvs.push(i / N * 18, t * 1.15);
+        const bed = Math.pow(0.5 + 0.5 * Math.sin(t * 46 + Math.sin(a * 9) * 1.2), 2) * 1.6 - 0.3, n = hash(i, j), st = Math.max(0, Math.sin(a * 37 + 2 * Math.sin(a * 5))) ** 6; let c = [1.16 + 0.1 * n, 1.12 + 0.1 * n, 1.06 + 0.1 * n];
+        c = c.map(q => q * (1 - 0.5 * st * (1 - t * 0.5))); if (t > 0.95) c = [0.30, 0.46, 0.26]; if (t < 0.12) c = c.map((q, k) => q * 0.6 + [0.26, 0.40, 0.24][k] * 0.4); col.push(...c.map(q => q * 0.8)); } }
     for (let j = 0; j < ROWS; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + 1, c2 = a + N + 1, d = c2 + 1; idx.push(a, b, c2, b, d, c2); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.userData.keep = true; sp.root.add(m);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, map: cliffT, side: THREE.DoubleSide })); m.userData.keep = true; sp.root.add(m);
     // the plateau's rim of forest, and the far summits beyond
     const top = new THREE.Mesh(new THREE.RingGeometry(CLIFF_R - 40, CLIFF_R + 2600, 96, 1).rotateX(-Math.PI / 2), L(0x4c7045)); top.position.set(0, GY + 60 + H - 6, CZ); top.userData.keep = true; sp.root.add(top);
     const tufts = []; for (let k = 0; k < 420; k++) { const a = rr(0, 6.283), i = Math.floor(a / 6.283 * N), r = rad[i] + 110 + rr(0, 260); tufts.push([Math.cos(a) * r, CZ + Math.sin(a) * r, rr(26, 60)]); }
     sp.inst(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), tufts.length, (i, d) => { const t = tufts[i]; d.position.set(t[0], GY + 60 + H + t[2] * 0.3, t[1]); d.scale.set(t[2], t[2] * 0.7, t[2]); d.rotation.y = i; }, { cast: false, recv: false, colors: i => [0x3f6b3a, 0x4c7a42, 0x35602f, 0x567f45][i % 4] });
     // waterfalls off the rim, each into a cloud of mist
-    const fallM = new THREE.MeshBasicMaterial({ color: 0xf2f7f8, transparent: true, opacity: 0.86, toneMapped: false, side: THREE.DoubleSide }); anim.falls = [];
-    for (const a of [0.35, 1.25, 2.05, 2.9, 3.85, 4.5, 5.35, 5.95]) { const i = Math.round(a / 6.283 * N) % N, r = rad[i] + 60, x = Math.cos(a) * r, z = CZ + Math.sin(a) * r, w = rr(14, 36), hh = H * rr(0.72, 0.96);
+    const fallT = tex(64, 512, (c, w) => { c.clearRect(0, 0, 64, 512); for (let k = 0; k < 46; k++) { const x = 32 + (Math.random() - 0.5) * (20 + 40 * Math.random()), y0 = Math.random() < 0.5 ? 0 : Math.random() * 300, len = 150 + Math.random() * 360, g = c.createLinearGradient(0, y0, 0, y0 + len); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.15, `rgba(255,255,255,${0.35 + Math.random() * 0.5})`); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(x, y0, 1.5 + Math.random() * 5, len); } });
+    const fallM = new THREE.MeshBasicMaterial({ color: 0xf2f7f8, map: fallT, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }); anim.falls = [];
+    for (const a of [0.35, 1.25, 2.05, 2.9, 3.85, 4.5, 5.35, 5.95]) { const i = Math.round(a / 6.283 * N) % N, r = rad[i] + 60, x = Math.cos(a) * r, z = CZ + Math.sin(a) * r, w = rr(40, 80), hh = H * rr(0.72, 0.96);
       const f = new THREE.Mesh(new THREE.PlaneGeometry(w, hh, 1, 8), fallM); f.position.set(x - Math.cos(a) * 46, GY + 60 + H - hh / 2 - 4, z - Math.sin(a) * 46); f.rotation.y = -a + Math.PI / 2; f.userData.keep = true; sp.root.add(f); anim.falls.push(f);
       for (let k = 0; k < 5; k++) sph(rr(26, 54), h.SMOKE(0xf2f7f8, 0.26), x - Math.cos(a) * (60 + k * 16), GY + 60 + H - hh + rr(0, 60), z - Math.sin(a) * (60 + k * 16) + rr(-30, 30), 1.4, 0.7, 1.4, false).userData.keep = true; }
     const far = []; for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283 + 0.4; far.push([Math.cos(a) * 4300, CZ + Math.sin(a) * 4300, 700 + rr(0, 500), 900 + rr(0, 500)]); }
@@ -146,7 +156,7 @@ export function createSpotChess(container) {
       { const [x, z] = at(0), y = gh(x, z) - 2, m = new THREE.Mesh(GATE, WM); m.position.set(x, y, z); m.rotation.y = -yaw; m.castShadow = true; m.receiveShadow = true; m.scale.y = [1, 0.86, 0.94, 0.8][side]; stat.add(m);
         for (const s of [-1, 1]) { const [bx, bz] = at(s * 70); const o = add(new THREE.BoxGeometry(34, 170 - (s > 0 ? 40 : 0) - side * 8, 34), WM2, bx, y + (170 - (s > 0 ? 40 : 0) - side * 8) / 2, bz); o.rotation.y = -yaw; for (let q = 0; q < 4; q++) if ((q + side) % 3) { const [mx, mz] = at(s * 70 + (q % 2 ? 11 : -11), q < 2 ? 11 : -11); box(8, 10, 8, STN, mx, y + 175 - (s > 0 ? 40 : 0) - side * 8, mz); } ivy.push([bx - cx * 17.5, y + 60, bz - cz2 * 17.5, 30, 110, yaw]); }
         // a colossal statue niche over the gate: a pawn of each army in turn
-        const [sx2, sz2] = at(0, -14); const st = sp.lathe(PAWN, 1.6, pieceM[side % 2], 16); st.position.set(sx2, y + 130 * [1, 0.86, 0.94, 0.8][side], sz2); stat.add(st); }
+        const gy = y + 130 * [1, 0.86, 0.94, 0.8][side]; box(20, 5, 15, STN, x, gy + 2.5, z).rotation.y = -yaw; const st = sp.lathe(PAWN, 0.9, pieceM[side % 2], 16); st.position.set(x, gy + 5, z); stat.add(st); }
       for (let b = -n; b <= n; b++) { if (Math.abs(b) < 2) continue; const u = b * 64 + (b > 0 ? 24 : -24), [x, z] = at(u), y = gh(x, z) - 2, hs = 0.55 + 0.75 * hash(side * 31 + b, 7), kind = hash(b, side * 13 + 3);
         if (kind < 0.14) { for (let q = 0; q < 9; q++) rub.push([x + rr(-28, 28), z + rr(-16, 16), rr(5, 14), rr(0, 3)]); continue; }      // a breach: only rubble
         (kind < 0.62 ? bays : solids).push([x, y, z, yaw, hs]);
@@ -165,6 +175,9 @@ export function createSpotChess(container) {
       { const sz3 = CZ + 600, y = gh(0, sz3) - 3; for (let s = 0; s < 14; s++) box(220 - s * 6, 7, 16, s % 2 ? STN : STD, 0, y + 3.5 + s * 7, sz3 + s * 16); for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) { const o = box(18, 70 - k * 10, 6, WM2, sx * (140 + k * 46), y + 35 - k * 5, sz3 + 20 + k * 26); o.rotation.z = sx * 0.05 * k; } }
       { const x = -610, z = CZ + 40, y = gh(x, z) - 3; cyl(46, 54, 120, WM2, x, y + 60, z, 18); cyl(40, 46, 60, WM, x, y + 150, z, 18).scale.set(1, 1, 0.8); for (let q = 0; q < 7; q++) box(12, 16, 12, STN, x + Math.cos(q) * 40, y + 186, z + Math.sin(q) * 34); } } }
 
+  stat.traverse(o => { const g = o.geometry, mt = o.material; if (!g || !mt || mt.map !== wallT || o.isInstancedMesh) return; const uv = g.attributes.uv, q = g.parameters || {}, T = 40;
+    if (g.type === 'BoxGeometry') { const dim = [[q.depth, q.height], [q.depth, q.height], [q.width, q.depth], [q.width, q.depth], [q.width, q.height], [q.width, q.height]]; for (let i = 0; i < uv.count; i++) { const d = dim[Math.floor(i / 4)]; uv.setXY(i, uv.getX(i) * d[0] / T, uv.getY(i) * d[1] / T); } }
+    else if (g.type === 'CylinderGeometry') { const cu = Math.max(1, Math.round(6.283 * Math.max(q.radiusTop, q.radiusBottom) / T)); for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * cu, uv.getY(i) * q.height / T); } });
   sp.merge(stat); sp.teeG.forEach(g => sp.merge(g));
   sp.light({ hemi: [0xe9f1ea, 0x6d7d5c, 0.62], key: { color: 0xfff2d6, int: 0.72, pos: [380, 560, 300], box: 460, far: 2400 }, fills: [[0xcfe6d8, 0.14, [-400, 300, -400]]] });
 
