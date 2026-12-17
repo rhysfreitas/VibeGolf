@@ -98,3 +98,29 @@ valley floor. This round is `src/minigames/scenes/duel-forts-land.js`:
 Cost at the tee in software: 145 to 153 draws, 496k to 553k triangles, about +7 to +17% frame time.
 
 Still plain: the river (a flat sheet), the bridge, the sheep, the far-off trees (one blob each).
+
+## The pirate bay: pass 1 (16 December 2026)
+
+**Feel:** the last quarter hour of a Caribbean day. Two old galleons that have seen many seasons, a bay ringed by
+jungle islands, a small Spanish port under its fort, the sky on fire.
+
+**Rhys's picks (picker):** weathered oak and gilt; lush Caribbean with a port; a fiery sunset with tall clouds; details:
+crew on both ships, moving cloth and rigging, gun smoke, splashes and wreckage. (He did not pick sea and sky life, so
+the gulls and the two far ships stay as they were.)
+
+**Built** (`src/minigames/scenes/duel-pirate-art.js`), the whole frame:
+- **Sky:** nine towers of cumulus round the bay, violet bodies lit orange and gold from below and from the sun's side,
+  sixteen long banks low on the horizon, pink streaks high up.
+- **Shore:** thirteen islands as real landforms (white beach, jungle, rock on the big ones, a surf line), palms on the
+  two near cays and the two big islands, a stone fort with a keep, round tower and flag over a port town of about
+  thirty plaster houses with tiled roofs and a light each, a jetty with two boats, a lighthouse with a turning beam.
+- **Ships:** planked hulls, dark wales, port lids hauled open, a gilt figurehead and gilt at the stern windows, ratlines
+  up the near shrouds, patched and stained canvas under the red stripes.
+- **Details:** sails that fill and ease, flags, banners and your pennants stirring, your lanterns swinging; nine hands
+  on her deck and one in each top, two at your guns (they duck when a piece falls, and jump for it when it is
+  theirs); a spar, a sail and planks afloat beside her for each fallen piece; smoke at each gun; a splash for a miss.
+
+Cost at the tee in software: 144 to about 137 draws, 99k to 166k triangles, about +10% frame time.
+
+Still plain: the sea (one sheet with a moving ripple, no wake or foam at the hulls), the two far ships and gulls, your
+own hull and masts.

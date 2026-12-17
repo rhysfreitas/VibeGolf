@@ -171,7 +171,8 @@ function finishShot() {
     if (!gun) { kit.splash(names[out.piece].toUpperCase() + ' DOWN', { gold: out.opened, sub: out.opened ? `${esc(names[GUN])} is in the open: hit it to win` : `${CD.left(them())} of 6 still standing` }); kit.sfx.tone(140, { len: 0.35, vol: 0.28, type: 'sawtooth' }); kit.sfx.noise(0.5, 500, 0.6); if (out.opened) kit.sfx.fanfare(); }
     if (out.piece !== Sh.target && !gun) kit.toast(`Missed the ${names[Sh.target].toLowerCase()}, took the ${names[out.piece].toLowerCase()}`, 1700);
   } else if (hit.kind === 'rock') { what = 'Stopped by an asteroid'; world.rockHit && world.rockHit(hit); kit.toast('An asteroid took that one', 1600); kit.sfx.miss(); }
-  else { const by = Sh.near.by / YD; what = `Missed ${WHY[Sh.near.why] || ''}`.trim(); if (by < 6) kit.soClose(Math.max(0.1, by), names[Sh.target].toLowerCase()); else kit.sfx.miss(); }
+  else { { const q = Sh.r && Sh.r.pts && Sh.r.pts[Sh.r.pts.length - 1]; if (q && world.splash) world.splash(q.p || q); }                 // a miss comes down in the sea
+    const by = Sh.near.by / YD; what = `Missed ${WHY[Sh.near.why] || ''}`.trim(); if (by < 6) kit.soClose(Math.max(0.1, by), names[Sh.target].toLowerCase()); else kit.sfx.miss(); }
   kit.endShot(out.piece >= 0);
   { const pd = PD.duel({ scene: SC.id, i: Sh.target, piece: G.S.pieces[Sh.target], plays: Sh.sol.plays, hit, near: Sh.near, out, size: G.S.size, theirs: CD.left(them()), mine: CD.left(me()), names });
     kit.record({ ...pd.ask, clubSuggested: CLUBS[Sh.sol.club].id }, pd.outcome); }
@@ -198,6 +199,7 @@ function stepCpu(dt) {
     const F = C.flight; F.t += dt; while (F.k < F.pts.length && F.pts[F.k].t <= F.t) { const q = F.pts[F.k].p; F.arr.push(q[0], q[1], q[2]); F.k++; } sv.setLine(cpuLine, F.arr);
     if (F.k >= F.pts.length) {
       C.flight = null; C.fade = 1; const out = CD.apply(duel, 1, F.hit);
+      if (out.piece < 0 && world.splash) world.splash(F.pts[F.pts.length - 1].p);
       if (out.piece >= 0) { world.show(duel); world.mineHit(out.piece === GUN ? 5 : out.piece); drawMap(); G.promptHtml = ''; if (kit.phase === 'aim') renderPrompt();
         kit.sfx.tone(110, { len: 0.4, vol: 0.3, type: 'sawtooth' }); kit.sfx.noise(0.5, 400, 0.7);
         if (out.win) { if (kit.phase === 'aim') endDuel(); else kit.toast('Your gun is out', 2500); } else kit.toast(out.opened ? 'Your last piece is down: your gun is in the open' : `Your ${SC.mine[out.piece].toLowerCase()} is down`, 2000); }

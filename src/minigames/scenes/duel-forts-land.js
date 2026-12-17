@@ -10,15 +10,15 @@
 
 import { tex, hash } from './duel-stage.js';
 
-const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-const mix = (a, b, t) => a + (b - a) * t, mix3 = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)], clamp = v => Math.max(0, Math.min(1, v));
-const vn = (x, z) => { const xi = Math.floor(x), zi = Math.floor(z), fx = x - xi, fz = z - zi, u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz); return mix(mix(hash(xi, zi), hash(xi + 1, zi), u), mix(hash(xi, zi + 1), hash(xi + 1, zi + 1), u), v); };
-const fbm = (x, z, o = 4) => { let s = 0, a = 0.5, f = 1; for (let i = 0; i < o; i++) { s += a * vn(x * f + i * 13.7, z * f); a *= 0.5; f *= 2.03; } return s; };
-const ridged = (x, z, o = 5) => { let s = 0, a = 0.5, f = 1, w = 1; for (let i = 0; i < o; i++) { let n = 1 - Math.abs(vn(x * f + 17 * i, z * f) * 2 - 1); n *= n; s += a * n * w; w = Math.min(1, n * 1.7); a *= 0.5; f *= 2.1; } return s; };
+export const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const mix = (a, b, t) => a + (b - a) * t, mix3 = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)], clamp = v => Math.max(0, Math.min(1, v));
+export const vn = (x, z) => { const xi = Math.floor(x), zi = Math.floor(z), fx = x - xi, fz = z - zi, u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz); return mix(mix(hash(xi, zi), hash(xi + 1, zi), u), mix(hash(xi, zi + 1), hash(xi + 1, zi + 1), u), v); };
+export const fbm = (x, z, o = 4) => { let s = 0, a = 0.5, f = 1; for (let i = 0; i < o; i++) { s += a * vn(x * f + i * 13.7, z * f); a *= 0.5; f *= 2.03; } return s; };
+export const ridged = (x, z, o = 5) => { let s = 0, a = 0.5, f = 1, w = 1; for (let i = 0; i < o; i++) { let n = 1 - Math.abs(vn(x * f + 17 * i, z * f) * 2 - 1); n *= n; s += a * n * w; w = Math.min(1, n * 1.7); a *= 0.5; f *= 2.1; } return s; };
 const SUN = (() => { const v = [-260, 330, 280], l = Math.hypot(...v); return v.map(q => q / l); })();     // the stage's key light (duel-forts.js st.light)
 const HAZE = [0.80, 0.87, 0.93], CZ = -300;
 
-function Geo() { const P = [], C = [], U = [], N = [];
+export function Geo() { const P = [], C = [], U = [], N = [];
   return { P, C, U, N,
     v(p, c, u, n) { P.push(p[0], p[1], p[2]); C.push(c[0], c[1], c[2]); if (u) U.push(u[0], u[1]); if (n) N.push(n[0], n[1], n[2]); },
     tri(a, b, c, col, ua, ub, uc) { this.v(a, col, ua); this.v(b, col, ub); this.v(c, col, uc); },
