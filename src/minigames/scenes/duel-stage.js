@@ -72,7 +72,7 @@ export function createDuelStage(container, o = {}) {
     root.traverse(m => {
       if (!m.isMesh || m.isInstancedMesh || m.userData.merged) return;
       for (let p = m; p && p !== root; p = p.parent) if (p.userData.keep) return;
-      const mt = m.material; if (mt.transparent || mt.isShaderMaterial || mt.vertexColors) return;
+      const mt = m.material; if (mt.transparent || mt.isShaderMaterial || (mt.vertexColors && !mt.userData.mergeColors)) return;   // a vertex-coloured material is merged only when it says so
       const k = mt.uuid + (m.castShadow ? 'c' : '') + (m.receiveShadow ? 'r' : '');
       if (!groups.has(k)) groups.set(k, { mat: mt, cast: m.castShadow, recv: m.receiveShadow, list: [] });
       groups.get(k).list.push({ geo: m.geometry, m: new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld) }); drop.push(m);
@@ -81,10 +81,10 @@ export function createDuelStage(container, o = {}) {
     const v = new THREE.Vector3(), N3 = new THREE.Matrix3();
     for (const { mat, cast, recv, list } of groups.values()) {
       let n = 0; const src = list.map(it => { const g = it.geo.index ? it.geo.toNonIndexed() : it.geo; if (!g.attributes.normal) g.computeVertexNormals(); n += g.attributes.position.count; return { g, m: it.m }; });
-      const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2); let k = 0;
+      const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = mat.vertexColors ? new Float32Array(n * 3).fill(1) : null; let k = 0;
       for (const { g, m } of src) { const gp = g.attributes.position, gn = g.attributes.normal, gu = g.attributes.uv; N3.getNormalMatrix(m);
-        for (let i = 0; i < gp.count; i++, k++) { v.fromBufferAttribute(gp, i).applyMatrix4(m); pos[k * 3] = v.x; pos[k * 3 + 1] = v.y; pos[k * 3 + 2] = v.z; v.fromBufferAttribute(gn, i).applyMatrix3(N3).normalize(); nor[k * 3] = v.x; nor[k * 3 + 1] = v.y; nor[k * 3 + 2] = v.z; if (gu) { uv[k * 2] = gu.getX(i); uv[k * 2 + 1] = gu.getY(i); } } }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+        for (let i = 0; i < gp.count; i++, k++) { v.fromBufferAttribute(gp, i).applyMatrix4(m); pos[k * 3] = v.x; pos[k * 3 + 1] = v.y; pos[k * 3 + 2] = v.z; v.fromBufferAttribute(gn, i).applyMatrix3(N3).normalize(); nor[k * 3] = v.x; nor[k * 3 + 1] = v.y; nor[k * 3 + 2] = v.z; if (gu) { uv[k * 2] = gu.getX(i); uv[k * 2 + 1] = gu.getY(i); } if (col && g.attributes.color) { const gc = g.attributes.color; col[k * 3] = gc.getX(i); col[k * 3 + 1] = gc.getY(i); col[k * 3 + 2] = gc.getZ(i); } } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); if (col) g.setAttribute('color', new THREE.BufferAttribute(col, 3));
       const mesh = new THREE.Mesh(g, mat); mesh.castShadow = cast; mesh.receiveShadow = recv; mesh.userData.merged = true; root.add(mesh);
     }
     return root;

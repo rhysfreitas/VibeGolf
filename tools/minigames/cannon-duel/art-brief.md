@@ -1,0 +1,76 @@
+# Cannon Duel, the hill forts: art brief (pass 1)
+
+16 December 2026. No reference photos from Rhys, so this is researched. He approved the grey-box's
+look ("good as drawn": the clear afternoon, storybook stone, their fort's distance and size), so the pass
+keeps the composition and every piece's box and makes what is there read as built, lived in and lit.
+
+## The feel
+A storybook siege on a fine afternoon: two proud little forts, bright banners, a peaceful valley between
+them that has no idea. Chunky and friendly, not grim. Readable first: each of their seven pieces must
+still stand out as its own shape at 120 to 165 yd on a phone.
+
+## Palette (a little desaturated; tones multiply the textures)
+- Warm limestone, sunlit `#cdbf9f`; in shade `#8f8a7c`; weathered foot and streaks `#6f6a5c`
+- Their colour, madder red `#a8392e` (roofs, banners, shutters); yours, woad blue `#2f5f9e`
+- Roof slate `#55606e` under the colour on the lower courses; timber `#6b4a2e`, dark timber `#3f2b1c`
+- Meadow `#7fa35a`, field gold `#c9b45f`, hedge and wood `#4f7a45`, far hills `#9fb6c4`
+- Sky zenith `#5f97d6`, horizon `#cfe2ee`, cloud shade `#b9c4d2`; river `#5f8fb0`
+
+## Materials, with their real size
+- **Walls:** coursed limestone ashlar, courses about 0.45 m, blocks 0.6 to 1.1 m long, a few darker and
+  a few paler blocks, lime mortar a shade lighter. Bigger quoins at corners and round openings. A darker
+  damp band over the bottom 1.5 m, rain streaks under every merlon and sill, pale lichen blotches high up.
+  Real castles pair dressed ashlar faces with a rubble core, which is what shows where a piece has fallen.
+- **Tops:** merlons 1.1 m wide with a sloped cap; a corbel table or timber hoardings under the towers'
+  parapets (the wooden galleries Carcassonne's towers carry); arrow loops as dark slits with a cross arm.
+- **Roofs:** conical "witch's hat" caps in overlapping scales, the fort's colour fading to slate at the
+  eaves, a finial and pennant.
+- **Timber:** the gate's portcullis and plank doors with iron straps, hoardings, a drawbridge, your gun
+  deck's carriages and tools.
+- **Your deck:** worn flagstones about 0.9 m, moss in the joints, scorch by the guns.
+- **Ground:** meadow with mown strips and flowers close by, field strips in three crops, hedgerows, a
+  chalky track, the hill under their fort terraced with a rock outcrop showing through.
+
+## Vegetation
+Ivy up the shaded side of two or three pieces of their fort (never over an arrow loop or a banner), grass
+tufts along wall feet, round oaks and a few poplars in the valley, orchards in rows by the village,
+reeds on the river. Nothing taller than a hedge within the ball's lane.
+
+## Sky, light, weather
+About four in the afternoon, the sun high left and a little behind you, so their fort is lit on its face
+with soft shadow on its right flanks. Fair-weather cumulus with flat grey bases, their shadows drifting
+slowly over the valley. A pale blue haze from 250 m so the far hills step back in layers.
+
+## Life and details (a few, none in the lane)
+Chimney smoke in the village, the windmill turning, a flock over the valley, sheep in one meadow, a cart
+on the road, a boat on the river; banners and pennants that stir; a wisp of smoke from each gun that has
+just fired; lookouts as tiny figures on their towers that duck when a piece is hit (maybe).
+
+## Landmarks
+Their keep's tall banner; the village church spire and the windmill, both already there.
+
+## Avoid
+Grim grey or ruined stone before anything has been hit; mud, gore, night. Texture at the wrong scale
+(blocks metres wide, or a fine grid). Anything that hides a piece's outline or a yardage tag.
+
+## References
+- Cité de Carcassonne (en.wikipedia.org/wiki/Cité_de_Carcassonne; worldhistory.org/image/8860):
+  conical slate tower roofs added in the 19th-century restoration, timber hoardings along the tops.
+- worldhistory.org/Medieval_Castle and its illustrated glossary: ashlar in even courses, arrow loops with
+  a cross slit, curtain walls and towers, the keep.
+- Herefordshire "Building a castle": dressed ashlar outside, rubble and mortar core.
+- 80.lv "Dead End" stylized environment notes: chunky geometry, bigger shapes with less surface noise,
+  a hand-painted look.
+
+## Rhys's picks (picker, 16 December 2026)
+1. Stone and build: **warm storybook limestone** (coursed pale blocks, coloured witch's-hat roofs in scales, timber galleries under the tower tops, rain streaks and a damp foot).
+2. Greenery: **tended countryside** (ivy on a few shaded walls, hedgerows, crop strips, orchards, round oaks, flowers close by).
+3. Light and sky: **a fine afternoon with cumulus** (flat-based clouds, their shadows drifting over the valley, blue haze).
+4. Details: **all four**: valley life, cloth that moves, gun smoke and better rubble, tiny lookouts.
+
+## What pass 1 built
+In `src/minigames/scenes/duel-forts-art.js` (drawn with by `duel-forts.js`): one ashlar material laid in metres with weathering in vertex colours; scaled roofs fading to slate with a flared skirt and gold finial; timber hoardings on the two tall towers, corbels under the bastions' parapets, arrow loops in dressed surrounds, a drawbridge with chains; ivy on the east bastion, the west tower and the keep; cumulus with flat grey bases and cloud shadows drifting over land and stone; a grass texture with flowers, hedges on about half the field edges, an orchard, poplars (none within 85 m of the lane) and reeds; chimney smoke, sheep, a boat on the river, a hay cart crossing the bridge, a flock, the windmill turning; banners, flags and bunting that stir; a puff from your gun and theirs; fallen pieces as jagged stubs round a core heap with the roof and timbers lying by; lookouts on the bastions, gatehouse and keep who duck when a piece falls and jump when it is theirs.
+Cost at the tee in software: 121 to about 145 draws, 442k to 496k triangles, 268 to about 297 ms a frame (+11%). Not measured on a phone.
+
+## Candidates for pass 2
+The village houses and church (still plain boxes), the far mountains (flat cones), the river (a flat sheet), the terraced hill under their fort (no outcrop yet), mountains' haze layers, your own deck's props, sounds of the scene.
