@@ -74,3 +74,27 @@ Cost at the tee in software: 121 to about 145 draws, 442k to 496k triangles, 268
 
 ## Candidates for pass 2
 The village houses and church (still plain boxes), the far mountains (flat cones), the river (a flat sheet), the terraced hill under their fort (no outcrop yet), mountains' haze layers, your own deck's props, sounds of the scene.
+
+## Pass 1, second round: the country round the forts (16 December 2026)
+
+Rhys on the first round: the surrounding buildings, the trees, the clouds in the distance and the mountains in the
+distance could have had a lot of detail and weren't touched. He was right: the first round went into the forts and the
+valley floor. This round is `src/minigames/scenes/duel-forts-land.js`:
+
+- **Mountains:** three ranges one behind another in place of the seventeen cones: wooded foothills, a rocky range with
+  snow on its tops, far pale snow peaks. Height fields from ridged noise; forest, meadow, rock, snow, the sun's side and
+  the haze are baked into vertex colours.
+- **Sky:** each cumulus is a row of base puffs with turrets stacked on it and one flat grey base; flatter banks and
+  three tall towers stand out by the horizon, hazed toward the sky's colour; thin cirrus high up. The sky straight
+  behind their fort is kept clear so the fort reads against blue.
+- **Trees:** broadleaves as three or four lumpy shaded masses on a trunk (three shapes), spruce in five ragged tiers,
+  pines with a bare trunk, columnar poplars by the river, the orchard as small round trees. Simple shapes beyond 320 m.
+- **Buildings:** houses with bays of shuttered windows, doors, flower boxes, half-timbered or stone storeys, tiled gable
+  roofs, chimneys and some wings; the church with a nave, chancel, buttresses, lancets, a clock tower with pinnacles and
+  a slate spire, a churchyard wall and a well; the windmill with a gallery, a boat cap and lattice sails; an inn by
+  the bridge; eleven farms with stone barns; hay ricks; lanes from the bridge to the church, to the hamlet and up the
+  far slope.
+
+Cost at the tee in software: 145 to 153 draws, 496k to 553k triangles, about +7 to +17% frame time.
+
+Still plain: the river (a flat sheet), the bridge, the sheep, the far-off trees (one blob each).
