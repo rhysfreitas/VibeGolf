@@ -1,0 +1,9 @@
+p-s1-2;view=close&live=spur&b=spur:s1-2&cu=14&ch=21&cw=-66&lh=11&fov=30;660;440
+p-s1-3;view=close&live=spur&b=spur:s1-3&cu=14&ch=23&cw=-98&lh=12&fov=30;660;440
+p-s1-4;view=close&live=spur&b=spur:s1-4&cu=14&ch=22&cw=-93&lh=12&fov=30;660;440
+p-s2-3;view=close&live=spur&b=spur:s2-3&cu=14&ch=20&cw=-98&lh=10&fov=30;660;440
+p-s2-4;view=close&live=landing&b=landing:s2-4&cu=14&ch=25&cw=-98&lh=14&fov=30;660;440
+p-s2-6;view=close&live=spur&b=spur:s2-6&cu=14&ch=23&cw=-91&lh=13&fov=30;660;440
+p-s3-3;view=close&live=landing&b=landing:s3-3&cu=14&ch=20&cw=-92&lh=10&fov=30;660;440
+p-s3-4;view=close&live=bench&b=bench:s3-4&cu=14&ch=26&cw=-98&lh=15&fov=30;660;440
+p-s3-11;view=close&live=terrace&b=terrace:s3-11&cu=14&ch=27&cw=-88&lh=16&fov=30;660;440

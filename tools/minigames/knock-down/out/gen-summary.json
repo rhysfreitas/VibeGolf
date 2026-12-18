@@ -1,1 +1,1 @@
-{"tried":50,"passed":31,"why":{"wide":1,"stand":12,"weak":6},"by":{"pair":[6,5],"trio":[6,2],"mill":[6,4],"gantry":[6,6],"store":[6,4],"viaduct":[7,3],"stair":[7,2],"crane":[6,5]}}
+{"tried":51,"passed":35,"same":4,"why":{"stand":10,"weak":6},"stood":{"keg":4,"stone":2,"timber":1,"goblin":2,"crate":1},"by":{"s1":[10,7],"s2":[10,6],"s3":[18,12],"s4":[10,7],"set":[3,3]}}

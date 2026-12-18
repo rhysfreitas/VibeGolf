@@ -66,21 +66,21 @@
   const DK = 0.8, DP = 3.6, LEDGE = 2.2, TH = 1.4;
   const rng = seed => { let a = (seed * 0x9E3779B1) >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
   const pick = (R, a) => a[R() * a.length | 0], rnd = (R, a, b) => a + R() * (b - a), r1 = v => Math.round(v * 10) / 10;
-  const floorOf = (t, s) => { let y = 0; for (let k = 0; k < s; k++) y += t.st[k].h + DK; return y; };       // the floor of storey s; s = st.length is the roof
+  const floorOf = (t, s) => { let y = t.y0 || 0; for (let k = 0; k < s; k++) y += t.st[k].h + DK; return y; };       // the floor of storey s; s = st.length is the roof
   const roof = t => floorOf(t, t.st.length);
   function make(r) {
     const T = r.towers, br = r.bridges || [], out = [];
     T.forEach((t, ti) => { const low = t.st.findIndex(q => q.mat === 'timber');
       t.st.forEach((q, s) => { const h0 = floorOf(t, s);
         if (q.mat === 'crib') { const k = Math.max(2, Math.round(q.h / 1.8)); for (let c = 0; c < k; c++) out.push(P('timber', t.u, h0 + c * q.h / k, 0, 2 * q.half + t.bw, q.h / k, 3, { tower: ti, storey: s, crib: true })); }
-        else for (const side of [-1, 1]) out.push(q.mat === 'stone' ? P('stone', t.u + side * q.half, h0, 0, 2.8, q.h, 3, { tower: ti, storey: s, side }) : P('timber', t.u + side * q.half, h0, 0, t.bw, q.h, TH, { tower: ti, storey: s, side, way: s === low || undefined }));
+        else for (const side of [-1, 1]) out.push(q.mat === 'stone' || q.rockSide === side ? P('stone', t.u + side * q.half, h0, 0, 2.8, q.h, 3, { tower: ti, storey: s, side }) : P('timber', t.u + side * q.half, h0, 0, t.bw, q.h, TH, { tower: ti, storey: s, side, str: q.str, way: s === low || undefined }));
         const L = t.u - q.half - t.ovL - (br.some(b => b.b === ti && b.sb === s) ? LEDGE : 0), R = t.u + q.half + t.ovR + (br.some(b => b.a === ti && b.sa === s) ? LEDGE : 0);
         out.push(P('timber', (L + R) / 2, h0 + q.h, 0, R - L, DK, DP, { tower: ti, storey: s, deck: true })); }); });
     br.forEach((b, bi) => { const A = T[b.a], B = T[b.b], x0 = A.u + A.st[b.sa].half + A.ovR + 0.4, x1 = B.u - B.st[b.sb].half - B.ovL - 0.4, y0 = floorOf(A, b.sa + 1), y1 = floorOf(B, b.sb + 1), ang = Math.atan2(y1 - y0, x1 - x0), len = Math.hypot(x1 - x0, y1 - y0), u = (x0 + x1) / 2;
       out.push({ m: 'timber', pos: [u, (y0 + y1) / 2 + DK / 2 / Math.cos(ang) + 0.03, 0], size: [len, DK, DP - 0.4], rot: ang || undefined, bridge: true, beam: bi });
-      if (b.load && !ang) out.push(P('load', u, y0 - b.load - SIZE.load[1], 0, ...SIZE.load, { hang: bi, rope: b.load })); });
+      if (b.load && !ang) out.push(b.platform ? P('timber', u, y0 - b.load - 0.8, 0, 6.4, 0.8, 3, { hang: bi, rope: b.load, platform: true }) : P('load', u, y0 - b.load - SIZE.load[1], 0, ...SIZE.load, { hang: bi, rope: b.load })); });
     for (const [kind, u, h] of r.items || []) out.push(P(KIND[kind], u, h, 0, ...SIZE[kind]));
-    for (const e of r.extra || []) out.push({ m: e.m, pos: [e.u, e.h, 0], size: e.size, rot: e.rot || undefined, lean: !!e.rot || undefined });
+    for (const e of r.extra || []) out.push({ m: e.m, pos: [e.u, e.h, 0], size: e.size, rot: e.rot || undefined, lean: !!e.rot || undefined, way: e.way, tag: e.tag, ball: e.ball, str: e.str });
     out.forEach((p, i) => { p.i = i; }); for (const p of out) if (p.hang !== undefined) p.anchor = out.findIndex(q => q.beam === p.hang);
     return out;
   }
@@ -92,9 +92,10 @@
   // a tower from its storey heights: its own width, leg size and overhangs; upper storeys may step in
   function tower(R, heights, o = {}) { let half = o.half || pick(R, [2.7, 3, 3.3, 3.7, 4.1]); const bw = pick(R, [1.8, 2.1, 2.4]);
     const st = heights.map((h, s) => { if (s && R() < 0.3) half = Math.max(2.6, r1(half - rnd(R, 0.3, 0.7))); return { h, half, mat: 'timber' }; });
-    if (o.rock) st[0].mat = 'stone'; else if (o.crib || (o.crib !== false && st.length > 1 && R() < 0.14)) st[0].mat = 'crib';
+    if (o.rock) st[0].mat = 'stone'; else if (o.crib || (o.crib !== false && st.length > 1 && R() < 0.14)) st[0].mat = 'crib'; else if (o.lop !== false && R() < 0.2) st[0].rockSide = pick(R, [-1, 1]);      // lopsided: one rock leg, so the timber one is the way in
+    st.forEach((q, s) => { if (q.mat === 'timber') { const v = R(); if (v < 0.12) q.str = 'rotten'; else if (v < 0.22 && s) q.str = 'tough'; } });
     if (st.length > 3 && R() < 0.22) st[1 + (R() * (st.length - 2) | 0)].mat = 'stone';
-    const ov = () => o.slim ? r1(rnd(R, 1.1, 1.4)) : r1(rnd(R, 1.1, 2.3)); return { u: 0, half: st[0].half, bw, ovL: ov(), ovR: ov(), st }; }
+    const ov = () => o.slim ? r1(rnd(R, 1.1, 1.4)) : r1(rnd(R, 1.1, 2.3)); return { u: 0, y0: o.y0 || 0, half: st[0].half, bw, ovL: ov(), ovR: ov(), st }; }
   const extras = (R, n, lo = 3.5, hi = 6.8) => Array.from({ length: n }, () => r1(rnd(R, lo, hi)));
   // towers in a row: gaps[i] is the clear gap between tower i's deck and tower i+1's; then centred on the pad
   function row(T, gaps) { let x = 0; T.forEach((t, i) => { if (i) x += T[i - 1].st[0].half + T[i - 1].ovR + gaps[i - 1] + t.ovL + t.st[0].half; t.u = x; }); const mid = (T[0].u - T[0].st[0].half + T[T.length - 1].u + T[T.length - 1].st[0].half) / 2; T.forEach(t => { t.u = r1(t.u - mid); }); return T; }
@@ -111,88 +112,130 @@
     if (k === 'aframe') { const L = 5, a = 0.6, sx = L / 2 * Math.sin(a), cy = L / 2 * Math.cos(a), off = 0.42 / Math.cos(a) + 0.05; for (const s of [-1, 1]) { X.push({ m: 'timber', u: t.u + s * (sx + off), h: y + cy + 0.2, size: [0.8, L, 2.6], rot: s * a }); X.push({ m: 'stone', u: t.u + s * (2 * sx + off + 1.05), h: y + 0.45, size: [1, 0.9, 2.2] }); } I.push(['gob', t.u, y]); }
     return k; }
   // a plank leaning against the outside of a tower's bottom storey, its foot against a rock chock
-  function brace(R, t, side, X) { const q = t.st[0]; if (q.mat !== 'timber' || q.h < 4.4) return; const a = rnd(R, 0.36, 0.5), L = Math.min(q.h * 0.92 / Math.cos(a), 8), face = t.u + side * (q.half + t.bw / 2), sx = L / 2 * Math.sin(a), off = 0.42 / Math.cos(a) + 0.06;
+  function brace(R, t, side, X) { const q = t.st[0]; if (q.mat !== 'timber' || q.rockSide === side || q.h < 4.4 || t.y0) return; const a = rnd(R, 0.36, 0.5), L = Math.min(q.h * 0.92 / Math.cos(a), 8), face = t.u + side * (q.half + t.bw / 2), sx = L / 2 * Math.sin(a), off = 0.42 / Math.cos(a) + 0.06;
     X.push({ m: 'timber', u: face + side * (sx + off), h: L / 2 * Math.cos(a) + 0.2, size: [0.8, L, 2.4], rot: side * a }); X.push({ m: 'stone', u: face + side * (2 * sx + off + 1.1), h: 0.5, size: [1.1, 1, 2.2] }); }
   function dress(R, T, I, X, { bare = [], braces = 0.5 } = {}) { T.forEach((t, i) => { if (!bare.includes(i)) topOf(R, t, I, X); }); if (R() < braces) brace(R, T[0], -1, X); if (R() < braces) brace(R, T[T.length - 1], 1, X); }
   const bridgeGap = R => r1(rnd(R, 5, 8.5)), kegGap = R => r1(rnd(R, 3.2, 5));
-  // ---------- the templates: each makes a recipe from a seed ----------
-  const TEMPLATES = {
-    pair: { name: 'Twin Hoists', note: 'A tall tower and a shorter one with a bridge or a ramp between them.', make(R) {
-      const D = r1(rnd(R, 10.5, 16)), slope = R() < 0.35 ? r1(rnd(R, 1.2, 2.2)) * pick(R, [-1, 1]) : 0, flip = R() < 0.5, I = [], X = [], used = new Set();
-      const hi = tower(R, under(R, D).concat(extras(R, 1 + (R() * 3 | 0)))), lo = tower(R, under(R, D + slope).concat(extras(R, R() * 2 | 0)));
-      const T = row(flip ? [lo, hi] : [hi, lo], [bridgeGap(R)]), [A, B] = T, sa = (A === hi ? D : D + slope), nA = A.st.findIndex((q, s) => Math.abs(floorOf(A, s + 1) - (A === hi ? D : D + slope)) < 0.12), nB = B.st.findIndex((q, s) => Math.abs(floorOf(B, s + 1) - (B === hi ? D : D + slope)) < 0.12), m = gapMid(A, B);
-      if (!slope) I.push(['cart', m, D + DK], ['gob', m, D + DK + 1.8]); if (R() < 0.55) I.push(['keg', m, 0]); else I.push(['crate', m, 0], ['crate', m, 2.6], ['gob', m, 5.2]);
-      for (const t of T) I.push(inT(t, 0, used), inT(t, t.st.length - 1, used)); I.push(inT(hi, 2, used)); dress(R, T, I, X);
-      return { towers: T, bridges: [{ a: 0, sa: nA, b: 1, sb: nB }], items: I.filter(Boolean), extra: X }; } },
-    trio: { name: 'Three Stacks', note: 'Three towers, the middle one carrying a bridge on each side at different heights.', make(R) {
-      const D1 = r1(rnd(R, 8.5, 13)), D2 = r1(D1 + rnd(R, 4.4, 8)), I = [], X = [], used = new Set(), sw = R() < 0.5;
-      const mid = tower(R, under(R, D1).concat(under(R, D2 - D1), extras(R, 1 + (R() * 2 | 0)))), a = tower(R, under(R, D1).concat(extras(R, R() * 2 | 0))), c = tower(R, under(R, D2).concat(extras(R, R() * 2 | 0)));
-      const T = row(sw ? [c, mid, a] : [a, mid, c], [bridgeGap(R), bridgeGap(R)]), lv = (t, y) => t.st.findIndex((q, s) => Math.abs(floorOf(t, s + 1) - y) < 0.12), dL = sw ? D2 : D1, dR = sw ? D1 : D2;
-      I.push(['gob', gapMid(T[0], T[1]), dL + DK], ['gob', gapMid(T[1], T[2]), dR + DK]); for (const t of T) I.push(inT(t, 0, used), inT(t, t.st.length - 1, used)); I.push(inT(mid, 2, used));
-      I.push(R() < 0.6 ? ['keg', gapMid(T[0], T[1]), 0] : ['crate', gapMid(T[0], T[1]), 0]); if (R() < 0.45) I.push(['keg', gapMid(T[1], T[2]), 0]); dress(R, T, I, X);
-      return { towers: T, bridges: [{ a: 0, sa: lv(T[0], dL), b: 1, sb: lv(T[1], dL) }, { a: 1, sa: lv(T[1], dR), b: 2, sb: lv(T[2], dR) }], items: I.filter(Boolean), extra: X }; } },
-    mill: { name: 'Stamp Mill', note: 'Timber towers standing on rock pillars of different heights. The rock will not break, so the way in is the timber above it, or the keg.', make(R) {
-      const D = r1(rnd(R, 12, 17)), I = [], X = [], used = new Set(), base = () => { const h = under(R, D); h[0] = Math.min(h[0], 6.2); const rest = D - h[0] - DK; return [h[0]].concat(fits(rest, h.length - 1 || 1) ? split(R, rest, h.length - 1 || 1) : split(R, rest, 2)); };
-      const A = tower(R, base().concat(extras(R, 1 + (R() * 2 | 0))), { rock: true }), B = tower(R, base().concat(extras(R, R() * 2 | 0)), { rock: true }), T = row([A, B], [r1(rnd(R, 6, 8.5))]), lv = t => t.st.findIndex((q, s) => Math.abs(floorOf(t, s + 1) - D) < 0.12), m = gapMid(A, B);
-      for (let k = 0; k < 2 + (R() * 2 | 0); k++) I.push(['crate', m, k * 2.6]); I.push(['gob', m, I.length * 2.6], ['cart', m, D + DK], ['gob', m, D + DK + 1.8]);
-      const kt = R() < 0.5 ? A : B; if (roomy(kt, 1)) { I.push(['keg', kt.u, floorOf(kt, 1)]); used.add(kt.u + ':1'); } I.push(['gob', T[0].u - T[0].st[0].half - T[0].ovL - 2.5, 0]);
-      for (const t of T) I.push(inT(t, 1, used), inT(t, t.st.length - 1, used)); dress(R, T, I, X, { braces: 0 });
-      return { towers: T, bridges: [{ a: 0, sa: lv(A), b: 1, sb: lv(B) }], items: I.filter(Boolean), extra: X }; } },
-    gantry: { name: 'Gantry', note: 'Two towers of a height, built differently, with a beam across the top and a rock bucket hung over a hut with a keg in it.', make(R) {
-      const D = r1(rnd(R, 21, 29)), I = [], X = [], used = new Set(), n = () => pick(R, [3, 4, 5].filter(k => fits(D, k)));
-      const A = tower(R, split(R, D, n()), { crib: false }), B = tower(R, split(R, D, n()), { crib: false }), C = tower(R, extras(R, 1 + (R() * 2 | 0), 3.6, 5), { half: 2.8, crib: false }); C.ovL = C.ovR = 1.2;
-      const T = row([A, C, B], [kegGap(R) - 1.6, kegGap(R) - 1.6]), drop = r1(Math.max(2.5, Math.min(7, D - roof(C) - 3 - rnd(R, 4, 6.5))));
-      I.push(['keg', C.u, 0], ['gob', C.u, roof(C)]); used.add(C.u + ':0'); if (C.st.length > 1) I.push(inT(C, 1, used)); for (const t of [A, B]) I.push(inT(t, 0, used), inT(t, t.st.length - 2, used));
-      topOf(R, A, I, X, pick(R, ['rock', 'post', 'none'])); topOf(R, B, I, X, pick(R, ['rock', 'post', 'crates'])); if (R() < 0.5) brace(R, A, -1, X); if (R() < 0.5) brace(R, B, 1, X);
-      return { towers: T, bridges: [{ a: 0, sa: A.st.length - 1, b: 2, sb: B.st.length - 1, load: drop }], items: I.filter(Boolean), extra: X }; } },
-    store: { name: 'Powder Store', note: 'Kegs stacked between two towers, a third tower joined on by a bridge or a ramp.', make(R) {
-      const D = r1(rnd(R, 9, 14)), slope = R() < 0.4 ? r1(rnd(R, 1.2, 2)) * pick(R, [-1, 1]) : 0, I = [], X = [], used = new Set(), side = R() < 0.5;
-      const a = tower(R, extras(R, 3 + (R() * 3 | 0), 3.6, 7)), b = tower(R, under(R, D).concat(extras(R, 1 + (R() * 2 | 0)))), c = tower(R, under(R, D + slope).concat(extras(R, R() * 2 | 0)));
-      const T = row(side ? [c, b, a] : [a, b, c], side ? [bridgeGap(R), kegGap(R)] : [kegGap(R), bridgeGap(R)]), lv = (t, y) => t.st.findIndex((q, s) => Math.abs(floorOf(t, s + 1) - y) < 0.12), [ka, kb] = side ? [1, 2] : [0, 1], [ba, bb] = side ? [0, 1] : [1, 2];
-      const m = gapMid(T[ka], T[kb]); I.push(['keg', m, 0], ['keg', m, 2.8]); if (!slope) I.push(['gob', gapMid(T[ba], T[bb]), D + DK]); for (const t of T) I.push(inT(t, 0, used), inT(t, t.st.length - 1, used)); dress(R, T, I, X);
-      return { towers: T, bridges: [{ a: ba, sa: lv(T[ba], T[ba] === c ? D + slope : D), b: bb, sb: lv(T[bb], T[bb] === c ? D + slope : D) }], items: I.filter(Boolean), extra: X }; } },
-    viaduct: { name: 'Viaduct', note: 'Four low towers, no two alike, carrying one long deck of bridges, kegs under the spans. One keg sets off the next.', make(R) {
-      const D = r1(rnd(R, 7.2, 12)), I = [], X = [], used = new Set(), tall = R() * 4 | 0;
-      const T = row([0, 1, 2, 3].map(i => tower(R, under(R, D).concat(i === tall ? extras(R, 1 + (R() * 2 | 0)) : []), { half: pick(R, [2.7, 2.9, 3.1]), slim: true })), [0, 1, 2].map(() => r1(rnd(R, 5, 5.6))));
-      const lv = t => t.st.findIndex((q, s) => Math.abs(floorOf(t, s + 1) - D) < 0.12), kegs = R() < 0.65 ? [0, 1, 2] : [0, 2];
-      for (const k of [0, 1, 2]) { const u = gapMid(T[k], T[k + 1]); if (kegs.includes(k)) I.push(['keg', u, 0]); else I.push(['crate', u, 0]); I.push(k === 1 ? ['cart', u, D + DK] : ['gob', u, D + DK]); if (k === 1) I.push(['gob', u, D + DK + 1.8]); }
-      for (const t of T) I.push(inT(t, R() * t.st.length | 0, used)); dress(R, T, I, X, { braces: 0 });
-      return { towers: T, bridges: [0, 1, 2].map(a => ({ a, sa: lv(T[a]), b: a + 1, sb: lv(T[a + 1]) })), items: I.filter(Boolean), extra: X }; } },
-    stair: { name: 'Headframe Stair', note: 'Four towers stepping up by uneven steps, each joined to the next, kegs under the two spans at the tall end.', make(R) {
-      const dir = R() < 0.5, D = [r1(rnd(R, 5, 8))]; for (let k = 1; k < 3; k++) D.push(r1(D[k - 1] + rnd(R, 4.4, 7.5))); const I = [], X = [], used = new Set();
-      const O = () => ({ half: pick(R, [2.7, 2.9, 3.1]), slim: true }), tw = [tower(R, under(R, D[0]), O())]; for (let k = 1; k < 3; k++) tw.push(tower(R, under(R, D[k - 1]).concat(under(R, D[k] - D[k - 1])), O())); tw.push(tower(R, under(R, D[2]).concat(extras(R, 1 + (R() * 2 | 0))), O()));
-      const T = row(dir ? tw : tw.slice().reverse(), [0, 1, 2].map(() => r1(rnd(R, 5, 5.6)))), lv = (t, y) => t.st.findIndex((q, s) => Math.abs(floorOf(t, s + 1) - y) < 0.12), dOf = k => dir ? D[k] : D[2 - k];
-      for (const k of [0, 1, 2]) I.push(['gob', gapMid(T[k], T[k + 1]), dOf(k) + DK]); const hiEnd = dir ? [1, 2] : [0, 1]; for (const k of hiEnd) I.push(['keg', gapMid(T[k], T[k + 1]), 0]);
-      for (const t of T) I.push(inT(t, t.st.length - 1, used)); I.push(inT(tw[3], 0, used)); dress(R, T, I, X, { braces: 0 });
-      return { towers: T, bridges: [0, 1, 2].map(a => ({ a, sa: lv(T[a], dOf(a)), b: a + 1, sb: lv(T[a + 1], dOf(a)) })), items: I.filter(Boolean), extra: X }; } },
-    crane: { name: 'Double Gantry', note: 'Three towers of a height, each built differently, two beams, a rock bucket hung from each over a keg.', make(R) {
-      const D = r1(rnd(R, 15, 24)), I = [], X = [], used = new Set(), n = () => pick(R, [2, 3, 4].filter(k => fits(D, k)));
-      const T = row([0, 1, 2].map(() => tower(R, split(R, D, n()), { crib: false })), [r1(rnd(R, 5.4, 7.5)), r1(rnd(R, 5.4, 7.5))]);
-      for (const k of [0, 1]) { const u = gapMid(T[k], T[k + 1]); I.push(['keg', u, 0]); if (R() < 0.5) I.push(['crate', u + 2.5, 0], ['gob', u + 2.5, 2.6]); }
-      for (const t of T) I.push(inT(t, 0, used), inT(t, t.st.length - 1, used)); topOf(R, T[1], I, X, pick(R, ['rock', 'post'])); topOf(R, T[0], I, X, pick(R, ['none', 'post', 'crates'])); if (R() < 0.6) brace(R, T[0], -1, X); if (R() < 0.6) brace(R, T[2], 1, X);
-      return { towers: T, bridges: [0, 1].map(a => ({ a, sa: T[a].st.length - 1, b: a + 1, sb: T[a + 1].st.length - 1, load: r1(rnd(R, 3, 6)) })), items: I.filter(Boolean), extra: X }; } },
-  };
+  // ---------- forms that are not towers (each returns its half width) ----------
+  const deg = Math.PI / 180;
+  // a gate: two rock piers, a timber corbel on each, a rock lintel across. Break a corbel and the lintel comes down.
+  function gate(R, u, y0, I, X) { const H = r1(rnd(R, 5, 7.5)), w = r1(rnd(R, 4.2, 5.2));
+    for (const s of [-1, 1]) { X.push({ m: 'stone', u: u + s * w, h: y0 + H / 2, size: [3, H, 3] }); X.push({ m: 'timber', u: u + s * w, h: y0 + H + 1.5, size: [2.8, 3, 3.8], way: true, tag: 'corbel' }); }
+    X.push({ m: 'stone', u, h: y0 + H + 3 + 0.9, size: [2 * w + 4, 1.8, 3], tag: 'lintel' }); I.push(['gob', u - 1.4, y0], ['gob', u, y0 + H + 4.8]); if (R() < 0.5) I.push(['crate', u + 1.6, y0]); else I.push(['gob', u + 1.5, y0]);
+    return w + 2; }
+  // a wall of blocks in courses, mostly timber, a goblin on top and one sheltering beside it
+  function wall(R, u, y0, I, X) { const rows = 3 + (R() * 2 | 0); for (let r = 0; r < rows; r++) { const n = 3, sh = r % 2 ? 0.8 : 0; for (let c = 0; c < n; c++) { const v = R(); X.push({ m: v < 0.2 ? 'stone' : 'timber', u: u + sh + (c - (n - 1) / 2) * 3.05, h: y0 + r * 2 + 1, size: [3, 2, 3], str: v > 0.82 ? 'rotten' : undefined, way: !r && v >= 0.2 || undefined, tag: 'block' }); } }
+    I.push(['gob', u + pick(R, [-1.5, 0, 1.5]), y0 + rows * 2]); return 4.6; }
+  // a pyramid of crates or logs with a goblin on top
+  function pyramid(R, u, y0, I, X) { const logs = R() < 0.45, n = 3 + (R() < 0.3 ? 1 : 0), w = logs ? 3.1 : 2.6, h = logs ? 2 : 2.6;
+    for (let r = 0; r < n; r++) for (let c = 0; c < n - r; c++) { const x = u + (c - (n - r - 1) / 2) * (w + 0.05); if (logs) X.push({ m: 'timber', u: x, h: y0 + r * h + h / 2, size: [w, h, 3], way: !r || undefined, tag: 'log' }); else I.push(['crate', x, y0 + r * h]); }
+    I.push(['gob', u, y0 + n * h]); return n * w / 2 + 0.2; }
+  // a chute: a rock shelf with a boulder on it held by a timber block, and a rock slide down toward the rest of the build.
+  // dir +1 slides toward +u. n boulders. Ground pieces are fixed rock.
+  function chute(R, u, dir, I, X, G, n = 1) { const H = r1(rnd(R, 7, 9.5)), Ls = 5 + n * 3.6, tilt = (n > 1 ? 2.4 : 6) * deg, big = n > 1, run = (H - 1.4) / Math.tan(31 * deg), a = Math.atan2(1.4 - H, run), len = Math.hypot(run, H - 1.4), half = (Ls + run) / 2;
+    const us = u - dir * (half - Ls / 2), x0 = us + dir * Ls / 2, x1 = x0 + dir * run, top = H - 0.2;
+    G.push({ pos: [us, H - 1.5], size: [Ls, 3, 4.6], rot: -dir * tilt }, { pos: [us, (H - 2.6) / 2], size: [Ls - 1, H - 2.6, 4] });
+    G.push({ pos: [(x0 + x1) / 2, (top + 1.4) / 2 - 1 / Math.cos(a) - 0.1], size: [len + 0.6, 2, 4.4], rot: dir * a });
+    const yAt = x => H + 0.05 - dir * (x - us) * Math.tan(tilt); let x = us + dir * (Ls / 2 - 1.5);
+    X.push({ m: 'timber', u: x, h: yAt(x) + (big ? 1.4 : 1.25), size: big ? [2.6, 2.7, 3.6] : [2.4, 2.4, 3.4], way: true, tag: 'chock' }); x -= dir * (big ? 3.05 : 2.95);
+    for (let k = 0; k < n; k++) { X.push({ m: 'stone', u: x, h: yAt(x) + 1.75, size: [3.4, 3.4, 3.4], ball: true, tag: 'boulder' }); x -= dir * 3.5; }
+    I.push(['gob', x + dir * 0.4, yAt(x) + 0.05]); return half + 0.4; }
+  // ---------- mix and match: a build from parts chosen separately ----------
+  // tier 1 is a small build for the start of a run, tier 4 a sprawling one. Slots in a row are towers or other forms; some
+  // stand on a rock step; neighbouring towers are joined by a bridge, a ramp, a beam with a bucket or a platform hung from
+  // it, or stand apart with a keg between them.
+  const SLOTS = [0, [1, 2, 2], [2, 3], [3], [3, 4, 4]], CAP = [0, 4, 6, 7, 8];
+  function compose(R0, tier) { for (let attempt = 0; attempt < 40; attempt++) { const R = R0, r = tryCompose(R, tier); if (r) return r; } throw new Error('no build'); }
+  function tryCompose(R, tier) {
+    const n = pick(R, SLOTS[tier]), kinds = [], I = [], X = [], G = [], used = new Set();
+    for (let i = 0; i < n; i++) { const v = R(), end = (i === 0 || i === n - 1) && n > 1; kinds.push(v < 0.5 ? 'tower' : v < 0.59 ? (tier > 1 ? 'gate' : 'tower') : v < 0.71 ? (tier > 1 ? 'wall' : 'pyramid') : v < 0.84 ? 'pyramid' : end && !kinds.includes('chute') ? 'chute' : 'tower'); }
+    if (!kinds.includes('tower')) kinds[kinds[0] === 'chute' ? n - 1 : 0] = 'tower'; if (tier === 1 && n === 1) kinds[0] = 'tower';
+    const y0 = kinds.map(k => k !== 'chute' && tier > 1 && R() < 0.32 ? pick(R, [2, 3, 4.5]) : 0);
+    // links between neighbouring towers, and the deck levels they ask of each tower
+    const links = [], need = kinds.map(() => []), noTop = new Set();
+    for (let i = 0; i + 1 < n; i++) { if (kinds[i] !== 'tower' || kinds[i + 1] !== 'tower') { links.push(null); continue; }
+      const v = R(), kind = tier === 1 ? (v < 0.6 ? 'bridge' : 'keg') : v < 0.38 ? 'bridge' : v < 0.54 ? 'ramp' : v < 0.76 ? 'beam' : 'keg', base = Math.max(y0[i], y0[i + 1]);
+      const D = r1(base + (kind === 'beam' ? (tier > 2 ? rnd(R, 14, 22) : rnd(R, 10, 14)) : tier === 1 ? rnd(R, 5.5, 9) : rnd(R, 7.5, 13))), d2 = kind === 'ramp' ? r1(D + rnd(R, 1.2, 2.2) * pick(R, [-1, 1])) : D;
+      links.push({ kind, a: D, b: d2 }); if (kind !== 'keg') { need[i].push(D); need[i + 1].push(d2); if (kind === 'beam') { noTop.add(i); noTop.add(i + 1); } } }
+    // the towers
+    const T = kinds.map((k, i) => { if (k !== 'tower') return null; const lv = need[i].slice().sort((a, b) => a - b), hs = []; let y = y0[i];
+      for (const L of lv) { if (L - y < 4.35) return 0; hs.push(...under(R, r1(L - y))); y = L; }
+      const beamTop = noTop.has(i); if (beamTop && links.some((l, li) => l && l.kind === 'beam' && ((li === i && l.a < y - 0.05) || (li === i - 1 && l.b < y - 0.05)))) return 0;
+      const ex = beamTop ? 0 : lv.length ? [0, R() * 2 | 0, R() * 2 | 0, R() * 3 | 0, 1 + (R() * 2 | 0)][tier] : [0, 2, 2 + (R() * 2 | 0), 3 + (R() * 2 | 0), 3 + (R() * 3 | 0)][tier];
+      return tower(R, hs.concat(extras(R, ex)), { y0: y0[i], crib: tier === 1 ? false : undefined }); });
+    if (T.some(t => t === 0)) return null;
+    // place the slots in a row
+    const halfOf = [], form = []; let x = 0; const centres = [];
+    kinds.forEach((k, i) => { const hw = k === 'tower' ? T[i].st[0].half + Math.max(T[i].ovL, T[i].ovR) : k === 'gate' ? 7.2 : k === 'wall' ? 4.6 : k === 'pyramid' ? 4.4 : 9.5; halfOf.push(hw);
+      if (i) { const l = links[i - 1], gap = l ? (l.kind === 'keg' ? kegGap(R) : l.kind === 'beam' ? r1(rnd(R, 5.6, 7.6)) : bridgeGap(R)) : r1(rnd(R, 2.6, 4.4)); x += halfOf[i - 1] + gap + hw; } centres.push(x); });
+    const mid = (centres[0] - halfOf[0] + centres[n - 1] + halfOf[n - 1]) / 2; centres.forEach((c, i) => { centres[i] = r1(c - mid); if (T[i]) T[i].u = centres[i]; });
+    if (centres[n - 1] + halfOf[n - 1] > 27) return null;
+    // rock steps under some slots
+    kinds.forEach((k, i) => { if (y0[i]) G.push({ pos: [centres[i], y0[i] / 2], size: [2 * halfOf[i] + 1.6, y0[i], 5.2] }); });
+    // the forms
+    kinds.forEach((k, i) => { const u = centres[i]; if (k === 'gate') gate(R, u, y0[i], I, X); if (k === 'wall') wall(R, u, y0[i], I, X); if (k === 'pyramid') pyramid(R, u, y0[i], I, X); if (k === 'chute') chute(R, u, i === 0 ? 1 : -1, I, X, G); });
+    // what joins and fills the gaps
+    const towers = T.filter(Boolean), ti = i => towers.indexOf(T[i]), bridges = [], lvOf = (t, y) => t.st.findIndex((q, s) => Math.abs(floorOf(t, s + 1) - y) < 0.12);
+    for (let i = 0; i + 1 < n; i++) { const l = links[i], A = T[i], B = T[i + 1], gm = A && B ? gapMid(A, B) : (centres[i] + halfOf[i] + centres[i + 1] - halfOf[i + 1]) / 2, gy = Math.max(0, Math.min(y0[i], y0[i + 1]) ? 0 : 0);
+      if (!l) { if (R() < 0.75 && kinds[i] !== 'chute' && kinds[i + 1] !== 'chute') I.push(['keg', gm, 0]); continue; }      // a keg between neighbours that are not joined, most of the time: it is what lets one ball reach both
+      if (l.kind === 'keg') { I.push(['keg', gm, 0]); if (tier > 2 && R() < 0.5) I.push(['keg', gm, 2.8]); continue; }
+      const sa = lvOf(A, l.a), sb = lvOf(B, l.b); if (sa < 0 || sb < 0) return null;
+      if (l.kind === 'beam') { const plat = R() < 0.4, drop = r1(rnd(R, 3, 6)); bridges.push({ a: ti(i), sa, b: ti(i + 1), sb, load: drop, platform: plat }); I.push(['keg', gm, 0]); if (plat) I.push(['gob', gm - 1.6, l.a - drop - 0.8 + 0.8], ['gob', gm + 1.6, l.a - drop]); }
+      else { bridges.push({ a: ti(i), sa, b: ti(i + 1), sb }); if (l.kind === 'bridge') { if (R() < 0.45) I.push(['cart', gm, l.a + DK], ['gob', gm, l.a + DK + 1.8]); else I.push(['gob', gm, l.a + DK]); } const v = R(); if (v < 0.45) I.push(['keg', gm, 0]); else if (v < 0.7) I.push(['crate', gm, 0], ['gob', gm, 2.6]); } }
+    kinds.forEach((k, i) => { const t = T[i]; if (!t) return; I.push(inT(t, 0, used), inT(t, t.st.length - 1, used)); if (tier > 2) I.push(inT(t, 2, used)); if (!noTop.has(i)) topOf(R, t, I, X); });
+    if (T[0] && R() < 0.4) brace(R, T[0], -1, X); if (T[n - 1] && R() < 0.4) brace(R, T[n - 1], 1, X);
+    const names = { gate: 'Gate', wall: 'Block Wall', pyramid: 'Pyramid', chute: 'Boulder Chute' }, tw = towers.length, parts = kinds.filter(k => k !== 'tower').map(k => names[k]).filter((v, i2, a) => a.indexOf(v) === i2);
+    const tn = links.some(l => l && l.kind === 'beam') ? (tw > 2 ? 'Double Gantry' : 'Gantry') : ['', 'Hoist', 'Twin Hoists', 'Three Stacks', 'Four Stacks'][tw];
+    return { towers, bridges, items: I.filter(Boolean), extra: X, ground: G, kinds, links: links.map(l => l ? l.kind : '-'), tier, name: parts.concat(tn).slice(0, 2).join(' and '), cap: CAP[tier] };
+  }
+  // ---------- set pieces, designed by hand (they pass the same checks as the rest) ----------
+  const SETS = [
+    { name: 'The Ore Chute', note: 'A boulder on a rock shelf behind a timber block. Its slide runs down at a hut, a keg and a tall tower.', make(R) { const I = [], X = [], G = [], used = new Set();
+      const h1 = tower(R, [4.4], { half: 2.8, crib: false, lop: false }), big = tower(R, [5.2, 4.4, 6, 4], { half: 3.4, crib: false, lop: false });
+      const T = [h1, big]; h1.u = 6.2; h1.ovL = 1.1; h1.ovR = 1.3; big.u = 18.4; big.ovL = big.ovR = 1.3; chute(R, -12, 1, I, X, G, 1);
+      I.push(['keg', gapMid(h1, big), 0], ['gob', big.u + 7.5, 0]); for (const t of T) I.push(inT(t, 0, used), inT(t, 1, used), inT(t, t.st.length - 1, used)); I.push(['gob', h1.u, roof(h1)]); topOf(R, big, I, X, 'hut');
+      return { towers: T, bridges: [], items: I.filter(Boolean), extra: X, ground: G, kinds: ['chute', 'tower', 'tower'], links: [], tier: 4, cap: 8 }; } },
+    { name: 'The Keystone Gate', note: 'A great rock gate on timber corbels with goblins on the lintel, kegs in the gateway, a tower either side on a rock step and a keg at the foot of each.', make(R) { const I = [], X = [], G = [], used = new Set();
+      const A = tower(R, [5.4, 4.6, 5.8], { half: 3, y0: 3, crib: false }), B = tower(R, [4.4, 6.2, 3.8, 4.6], { half: 3.2, y0: 2, crib: false }); A.u = -17; B.u = 17.5;
+      G.push({ pos: [A.u, 1.5], size: [11, 3, 5.2] }, { pos: [B.u, 1], size: [11.4, 2, 5.2] });
+      for (const s of [-1, 1]) { X.push({ m: 'stone', u: s * 6.2, h: 5, size: [3.4, 10, 3] }); X.push({ m: 'timber', u: s * 6.2, h: 11.5, size: [3, 3, 3.8], way: true, tag: 'corbel' }); } X.push({ m: 'stone', u: 0, h: 14, size: [17, 2, 3], tag: 'lintel' });
+      I.push(['keg', -1.8, 0], ['keg', 1.8, 0], ['keg', -10.4, 0], ['keg', 10.6, 0], ['gob', -4.5, 15], ['gob', 0, 15], ['gob', 4.5, 15]); for (const t of [A, B]) I.push(inT(t, 0, used), inT(t, 1, used), inT(t, t.st.length - 1, used)); topOf(R, A, I, X, 'hut'); topOf(R, B, I, X, 'post'); brace(R, B, 1, X);
+      return { towers: [A, B], bridges: [], items: I.filter(Boolean), extra: X, ground: G, kinds: ['tower', 'gate', 'tower'], links: [], tier: 4, cap: 8 }; } },
+    { name: 'The Hanging Camp', note: 'Two tall towers with a beam across the top and the goblins\' camp hung under it on ropes, over a stack of kegs; a log pyramid and a wall beside them.', make(R) { const I = [], X = [], G = [], used = new Set(), D = 24.6;
+      const A = tower(R, split(R, D, 4), { half: 3.2, crib: false, lop: false }), B = tower(R, split(R, D, 5), { half: 3, crib: false, lop: false }); A.u = -9.5; B.u = 7; A.ovR = B.ovL = 1.3;
+      const m = gapMid(A, B); I.push(['keg', m, 0], ['keg', m, 2.8], ['gob', m - 2, D - 4.8], ['gob', m + 2, D - 4.8]);
+      pyramid(R, 19, 0, I, X); wall(R, -21, 0, I, X); for (const t of [A, B]) I.push(inT(t, 0, used), inT(t, 2, used)); topOf(R, A, I, X, 'rock'); topOf(R, B, I, X, 'post');
+      return { towers: [A, B], bridges: [{ a: 0, sa: A.st.length - 1, b: 1, sb: B.st.length - 1, load: 4.8, platform: true }], items: I.filter(Boolean), extra: X, ground: G, kinds: ['wall', 'tower', 'tower', 'pyramid'], links: [], tier: 4, cap: 8 }; } },
+  ];
+  // the templates: s1 to s4 are mix-and-match builds by size, set the hand-made ones (seed 1, 2, 3)
+  const TEMPLATES = { s1: { make: R => compose(R, 1) }, s2: { make: R => compose(R, 2) }, s3: { make: R => compose(R, 3) }, s4: { make: R => compose(R, 4) },
+    set: { make: (R, seed) => { const S = SETS[(seed - 1) % SETS.length], r = S.make(R); r.name = S.name; r.note = S.note; r.set = true; return r; } } };
   const BASE = 1.25;            // the drawings above are at 80%: an Amateur's build is 1.25 times them
   // a build from a template and a seed (or from a stored recipe), at the Amateur's size
   function build(tpl, seed, recipe) {
-    const T = TEMPLATES[tpl], r = recipe || T.make(rng(seed)); { const g = r.items.filter(q => q[0] === 'gob'), drop = new Set(g.slice(3, Math.max(3, g.length - 5))); r.items = r.items.filter(q => !drop.has(q)); }
-    const pieces = make(r);
+    const T = TEMPLATES[tpl], r = recipe || T.make(rng(seed * 7 + tpl.length * 131 + tpl.charCodeAt(1)), seed); { const cap = r.cap || 8, g = r.items.filter(q => q[0] === 'gob'), keep = Math.min(3, cap), drop = new Set(g.slice(keep, Math.max(keep, g.length - (cap - keep)))); r.items = r.items.filter(q => !drop.has(q)); }
+    const pieces = make(r), ground = (r.ground || []).map(q => ({ pos: q.pos.map(v => v * BASE), size: q.size.map(v => v * BASE), rot: q.rot || 0 }));
     for (const p of pieces) { p.pos = p.pos.map(v => v * BASE); p.size = p.size.map(v => v * BASE); if (p.rope) p.rope *= BASE; }
-    const xs = pieces.flatMap(p => [p.pos[0] - p.size[0] / 2, p.pos[0] + p.size[0] / 2]);
-    return { id: tpl + seed, tpl, seed, name: T.name, note: T.note, recipe: r, pieces, goblins: pieces.filter(p => p.m === 'goblin').length,
-      count: pieces.filter(p => p.m !== 'goblin').length, half: Math.max(...xs.map(Math.abs)), tall: Math.max(...pieces.map(p => p.pos[1] + p.size[1] / 2)),
-      has: { keg: pieces.filter(p => p.m === 'keg').length, rope: pieces.filter(p => p.m === 'load').length, rock: pieces.some(p => p.m === 'stone' && p.side), lean: pieces.filter(p => p.rot).length, crib: pieces.some(p => p.crib), ramp: pieces.some(p => p.bridge && p.rot), cart: pieces.filter(p => p.m === 'cart').length, crate: pieces.filter(p => p.m === 'crate').length } };
+    const xs = pieces.flatMap(p => [p.pos[0] - p.size[0] / 2, p.pos[0] + p.size[0] / 2]).concat(ground.flatMap(q => [q.pos[0] - q.size[0] / 2, q.pos[0] + q.size[0] / 2])), n = m => pieces.filter(p => p.m === m).length;
+    // the skyline: the highest thing in each of 16 columns across the build, for the sameness check
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), sky = Array(16).fill(0); for (const p of pieces.concat(ground)) { const a = Math.max(0, Math.floor((p.pos[0] - p.size[0] / 2 - x0) / (x1 - x0) * 16)), b = Math.min(15, Math.floor((p.pos[0] + p.size[0] / 2 - x0) / (x1 - x0) * 16 - 1e-6)); for (let c = a; c <= b; c++) sky[c] = Math.max(sky[c], p.pos[1] + p.size[1] / 2); }
+    return { id: tpl + '-' + seed, tpl, seed, tier: r.tier, set: !!r.set, name: r.name, note: r.note || '', kinds: r.kinds, links: r.links, recipe: r, pieces, ground, sky, goblins: n('goblin'),
+      count: pieces.length - n('goblin'), half: Math.max(...xs.map(Math.abs)), tall: Math.max(...pieces.map(p => p.pos[1] + p.size[1] / 2)),
+      has: { keg: n('keg'), rope: pieces.filter(p => p.hang !== undefined).length, platform: pieces.some(p => p.platform), rock: pieces.some(p => p.m === 'stone' && p.side), lean: pieces.filter(p => p.rot).length, crib: pieces.some(p => p.crib), ramp: pieces.some(p => p.bridge && p.rot),
+        cart: n('cart'), crate: n('crate'), boulder: pieces.filter(p => p.ball).length, step: (r.ground || []).some(q => !q.rot && q.size[1] <= 4.6), rotten: pieces.some(p => p.str === 'rotten'), tough: pieces.some(p => p.str === 'tough'), forms: (r.kinds || []).filter(k => k !== 'tower') } };
   }
   // where a ball should go to hit piece i's way in: a leg or a keg at its middle, a hung load on its rope
-  const aimAt = (S, i) => { const p = S.pieces[i]; return p.m === 'load' ? [p.pos[0], p.pos[1] + p.size[1] / 2 + p.rope / 2, 0] : [p.pos[0], p.pos[1], 0]; };
+  const aimAt = (S, i) => { const p = S.pieces[i]; return p.hang !== undefined ? [p.pos[0], p.pos[1] + p.size[1] / 2 + p.rope / 2, 0] : [p.pos[0], p.pos[1], 0]; };
   // a build at a level's size: it grows from the middle of its pad's floor, no wider than the pad lets it
-  const sized = (S, L) => { const k = Math.min(L.s, (HW - 2.5) / S.half); return { ...S, k, lv: L, pieces: S.pieces.map(p => ({ ...p, pos: p.pos.map(v => v * k), size: p.size.map(v => v * k), rope: p.rope && p.rope * k })) }; };
+  const TIER = [1, 1.6, 1.3, 1.1, 1];      // small builds are drawn bigger: fewer, chunkier pieces at the start of a run (at x1 a one-tower build was the hardest thing to hit)
+  const sized = (S, L) => { const k = Math.min(L.s * TIER[S.set ? 4 : S.tier || 4], (HW - 2.5) / S.half); return { ...S, k, lv: L, ground: S.ground.map(q => ({ ...q, pos: q.pos.map(v => v * k), size: q.size.map(v => v * k) })), pieces: S.pieces.map(p => ({ ...p, pos: p.pos.map(v => v * k), size: p.size.map(v => v * k), rope: p.rope && p.rope * k })) }; };
   // ---------- the rules of the tumble (the numbers the balance run settled are in LEVELS and here) ----------
   const BALL = { r: 0.9, mass: 36 };         // how big and how heavy the ball is to the build (at Amateur size)
   const GRAV = 2, CRUSH = 10;                // the build falls under twice real gravity; timber that lands or is struck at CRUSH m/s or more breaks
   const KEEP = 0.65, SNAP = 12;              // the ball breaks a timber piece it strikes at SNAP m/s or more and flies on with KEEP of its speed
   const KEG = { rb: 8, rp: 13, rc: 15, kick: 15, fuse: 0.18 };    // a keg breaks timber and crates and puts goblins out within rb (drawing units), shoves everything within rp at up to kick m/s, and sets off any keg within rc after fuse s
-  const ROPE = { near: 0.6, slack: 0.7, punch: 6, keep: 0.8 };    // a rope is cut when the ball passes within near of it (plus the ball's own radius) or strikes its bucket, and lets go when its beam has moved slack or broken; falling at punch m/s or more the bucket breaks the timber it lands on and keeps `keep` of its speed
+  const ROPE = { near: 0.6, slack: 0.7, punch: 6, keep: 0.8, roll: 0.93 };      // roll: the speed a rolling boulder keeps through a timber piece    // a rope is cut when the ball passes within near of it (plus the ball's own radius) or strikes its bucket, and lets go when its beam has moved slack or broken; falling at punch m/s or more the bucket breaks the timber it lands on and keeps `keep` of its speed
+  const LAST = 0.5;                          // the last goblin of a build runs once this share of it is down (one goblin left in the wreckage was taking half the balls)
   const FLAT = 0.8;                          // when this share of the timber, crates, carts and kegs is down, the goblins left run
   // The levels. k: how scattered that player is against the game's amateur (Cannon Duel's assumption). What the level changes:
   // s the build's size (no wider than the pad lets it), r the ball's size, keep the speed the ball keeps through timber
@@ -205,5 +248,5 @@
   // pad frame <-> world
   const toWorld = (p, [u, h, w]) => [p.x + u, p.y + h, -(p.d + w)];
   const toPad = (p, [x, y, z]) => [x - p.x, y - p.y, -z - p.d];
-  g.MINE = { YD, GORGE, ground, hill, SPIRES, riverD, PADS, HW, HD, MAT, TEMPLATES, build, make, aimAt, sized, LEVELS, BALL, SNAP, KEEP, GRAV, CRUSH, KEG, ROPE, FLAT, BASE, CAM, toWorld, toPad, floorOf };
+  g.MINE = { YD, GORGE, ground, hill, SPIRES, riverD, PADS, HW, HD, MAT, TEMPLATES, build, make, aimAt, sized, LEVELS, BALL, SNAP, KEEP, GRAV, CRUSH, KEG, ROPE, FLAT, LAST, TIER, BASE, CAM, toWorld, toPad, floorOf };
 })(typeof window !== 'undefined' ? window : globalThis);

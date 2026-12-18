@@ -6,12 +6,15 @@
 //   - a crate the ball meets breaks and the ball flies on at 75% speed; a crate struck hard by anything else breaks;
 //   - a powder keg blows up when the ball meets it, when something heavy strikes it, or when another keg's blast reaches it:
 //     timber and crates within KEG.rb break, goblins there are out, and everything within KEG.rp is thrown outward;
-//   - a hung load (a rock bucket on a rope under a bridge) hangs still until its rope is cut: the ball passes through the
+//   - timber can be rotten (it breaks at any speed, and when anything lands on it) or iron-bound (it takes two hits);
+//   - a boulder is a rock ball held on a shelf by a timber block; freed, it rolls down its slide and through timber as a bucket does;
+//   - rock steps, shelves and slides are fixed ground;
+//   - a hung load (a rock bucket, or a platform with goblins on it, on a rope under a bridge) hangs still until its rope is cut: the ball passes through the
 //     rope or strikes the bucket, a blast reaches it, or its beam breaks or drops. Then it falls, and breaks what it lands on;
 //   - a goblin is out when the ball passes within about 2 m of it, when something strikes it at 3.5 m/s or more, when a
 //     blast reaches it, or when it ends up 1.5 m below where it stood, 4 m from it, or off the pad (at the Amateur's size);
 //   - when FLAT of the timber, crates, carts and kegs is down (dropped, shoved off or broken), the goblins left give up
-//     and run: the build is cleared.
+//     and run: the build is cleared. The last goblin runs once LAST of it is down.
 import * as C from 'cannon-es';
 import './mine.js';
 const M = globalThis.MINE;
@@ -28,10 +31,11 @@ export function createSim(S, { awake = false, snap = M.SNAP, keep = (S.lv && S.l
   const fixed = (hx, hy, hz, x, y, z) => { const b = new C.Body({ mass: 0, shape: new C.Box(new C.Vec3(hx, hy, hz)), position: new C.Vec3(x, y, z), collisionFilterGroup: G.BODY, collisionFilterMask: 7 }); world.addBody(b); return b; };
   fixed(M.HW, 6, M.HD, 0, -6, 0);                         // the pad: a bench with a sheer front and sides
   fixed(M.HW + 6, 16, 3, 0, -13, M.HD + 3);                // the rock behind it
+  for (const g of S.ground || []) { const b = fixed(g.size[0] / 2, g.size[1] / 2, g.size[2] / 2, g.pos[0], g.pos[1], 0); if (g.rot) b.quaternion.setFromAxisAngle(new C.Vec3(0, 0, 1), g.rot); }      // rock steps, shelves and slides
   const blasts = [];
   const items = S.pieces.map(p => {
-    const mat = M.MAT[p.m], [sx, sy, sz] = p.size, soft = !!(mat.brittle || mat.boom), mass = mat.dens * sx * sy * sz, hung = p.m === 'load';
-    const b = new C.Body({ mass: hung ? 0 : mass, shape: new C.Box(new C.Vec3(sx / 2, sy / 2, sz / 2)), position: new C.Vec3(...p.pos),
+    const mat = M.MAT[p.m], [sx, sy, sz] = p.size, soft = !!(mat.brittle || mat.boom), mass = mat.dens * sx * sy * sz * (p.ball ? 0.52 : 1), hung = p.hang !== undefined, rotten = p.str === 'rotten', tough = p.str === 'tough';
+    const b = new C.Body({ mass: hung ? 0 : mass, shape: p.ball ? new C.Sphere(sx / 2) : new C.Box(new C.Vec3(sx / 2, sy / 2, sz / 2)), position: new C.Vec3(...p.pos),
       material: p.m === 'cart' ? slick : base, collisionFilterGroup: soft ? G.CRATE : G.BODY, collisionFilterMask: soft ? G.BODY | G.CRATE : 7,
       linearDamping: 0.02, angularDamping: p.m === 'goblin' ? 0.25 : 0.05, sleepSpeedLimit: 0.25, sleepTimeLimit: 0.4 });
     if (p.rot) b.quaternion.setFromAxisAngle(new C.Vec3(0, 0, 1), p.rot);
@@ -42,8 +46,8 @@ export function createSim(S, { awake = false, snap = M.SNAP, keep = (S.lv && S.l
       if (p.m === 'goblin' && !it.out) { if (o === ball.b) { it.out = true; it.why = 'ball'; } else if (v >= HIT && heavy(0.3)) { it.out = true; it.why = 'struck'; } }
       if (mat.brittle && it.alive && v >= BREAK && heavy(1)) it.broken = true;
       if (mat.boom && it.alive && armed && v >= BREAK && heavy(1)) it.fuse = it.fuse || time;
-      if (M.CRUSH && p.m === 'timber' && it.alive && armed && o !== ball.b && v >= M.CRUSH && heavy(0.5)) { it.broken = true; it.snappedBy = it.snappedBy || 'fall'; }
-      if (hung && !it.hung && it.pre >= M.ROPE.punch) { const q = items.find(i => i.b === o); if (q && q.alive && q.p.m === 'timber' && !q.broken) { q.broken = true; q.snappedBy = 'bucket'; it.restore = it.preV.scale(M.ROPE.keep); } }      // a falling bucket goes through timber as the ball does
+      if (M.CRUSH && p.m === 'timber' && !tough && it.alive && armed && o !== ball.b && v >= (rotten ? 4 : M.CRUSH) && heavy(0.5)) { it.broken = true; it.snappedBy = it.snappedBy || 'fall'; }
+      if (((hung && !it.hung && p.m === 'load') || p.ball) && it.pre >= M.ROPE.punch) { const q = items.find(i => i.b === o); if (q && q.alive && q.p.m === 'timber' && !q.broken) { if (q.p.str === 'tough' && !q.hit1) q.hit1 = true; else { q.broken = true; q.snappedBy = p.ball ? 'boulder' : 'bucket'; it.restore = it.preV.scale(p.ball ? M.ROPE.roll : M.ROPE.keep); } } }      // a falling bucket or a rolling boulder goes through timber as the ball does      // a falling bucket goes through timber as the ball does
     });
     world.addBody(b); if (!awake) b.sleep(); return it;
   });
@@ -57,20 +61,22 @@ export function createSim(S, { awake = false, snap = M.SNAP, keep = (S.lv && S.l
     ball.snapped = 0;
     ball.b.addEventListener('collide', e => { if (e.body.mass > 0) ball.touched = true;
       const it = items.find(i => i.b === e.body); if (!snap || !it || it.p.m !== 'timber' || it.broken) return;
-      if (ball.pre >= snap) { it.broken = true; it.snappedBy = 'ball'; ball.snapped++; ball.restore = ball.preV.scale(keep); } });
+      const st = it.p.str; if (ball.pre < (st === 'rotten' ? 0 : snap)) return;      // rotten timber breaks at any speed; iron-bound timber takes two hits
+      if (st === 'tough' && !it.hit1) { it.hit1 = true; return; }
+      it.broken = true; it.snappedBy = 'ball'; ball.snapped++; ball.restore = ball.preV.scale(st === 'rotten' ? 0.9 : keep); });
   }
   const d2 = (a, q) => (a.x - q.x) ** 2 + (a.y - q.y) ** 2 + (a.z - q.z) ** 2;
   function boom(it) {       // a keg goes up
     const c = it.b.position.clone(), rb = M.KEG.rb * kb, rp = M.KEG.rp * kb, rc = M.KEG.rc * kb; it.alive = false; it.blown = true; world.removeBody(it.b); blasts.push({ p: c.toArray(), t: time });
     for (const o of items) { if (!o.alive) continue; const d = Math.sqrt(d2(o.b.position, c));
-      if (d < rb) { if (o.p.m === 'timber' || M.MAT[o.p.m].brittle) { o.broken = true; o.snappedBy = o.snappedBy || 'blast'; } if (o.p.m === 'goblin' && !o.out) { o.out = true; o.why = 'blast'; } if (o.hung) o.cut = 'blast'; }
+      if (d < rb) { if (o.p.m === 'timber' && o.p.str === 'tough' && !o.hit1) o.hit1 = true; else if (o.p.m === 'timber' || M.MAT[o.p.m].brittle) { o.broken = true; o.snappedBy = o.snappedBy || 'blast'; } if (o.p.m === 'goblin' && !o.out) { o.out = true; o.why = 'blast'; } if (o.hung) o.cut = 'blast'; }
       if (d < rc && o.p.m === 'keg' && o.fuse === undefined) o.fuse = time;
       if (d < rp && !o.hung) { const f = M.KEG.kick * (1 - d / rp) * (o.p.m === 'stone' || o.p.m === 'load' ? 0.35 : 1), dir = o.b.position.vsub(c); dir.y += rp * 0.25; dir.normalize(); o.b.wakeUp(); o.b.velocity.vadd(dir.scale(f), o.b.velocity); } }
   }
   function release(it, why) { const b = it.b; it.hung = false; it.cutBy = why; b.mass = it.mass; b.type = C.Body.DYNAMIC; b.updateMassProperties(); b.velocity.setZero(); b.angularVelocity.setZero(); b.wakeUp(); }
   function step() {
     if (ball.live) { ball.pre = ball.b.velocity.length(); ball.preV = ball.b.velocity.clone(); ball.b.force.y += ball.b.mass * 9.81 * (M.GRAV - 1); }
-    for (const it of items) if (it.alive && it.p.m === 'load' && !it.hung) { it.pre = it.b.velocity.length(); it.preV = it.b.velocity.clone(); }
+    for (const it of items) if (it.alive && ((it.p.m === 'load' && !it.hung) || it.p.ball)) { it.pre = it.b.velocity.length(); it.preV = it.b.velocity.clone(); }
     world.step(DT); time += DT;
     for (const it of items) if (it.restore) { if (it.alive) it.b.velocity.copy(it.restore); it.restore = null; }
     if (ball.live && ball.restore) { ball.b.velocity.copy(ball.restore); ball.restore = null; }
@@ -98,10 +104,11 @@ export function createSim(S, { awake = false, snap = M.SNAP, keep = (S.lv && S.l
       if (!it.alive || q.y < s[1] - 1.5 * k || Math.hypot(q.x - s[0], q.z - s[2]) > 4 * k || Math.abs(q.x) > M.HW || Math.abs(q.z) > M.HD || q.y < -1) { it.out = true; it.why = it.why || 'fell'; }
     }
     if (flat() >= flatAt) for (const it of items) if (it.p.m === 'goblin' && !it.out) { it.out = true; it.why = 'ran'; }
+    { const L = items.filter(it => it.p.m === 'goblin' && !it.out); if (L.length === 1 && S.goblins > 2 && flat() >= M.LAST) { L[0].out = true; L[0].why = 'ran'; } }
   }
   // how much of the build is down: the share of timber, crates, carts and kegs that have dropped 1.5 m, been shoved 3 m, or are gone
   const isDown = it => { if (!it.alive) return true; const q = it.b.position, s = it.start; return q.y < s[1] - 1.5 * k || Math.hypot(q.x - s[0], q.z - s[2]) > 3 * k; };
-  const parts = items.filter(it => !['goblin', 'stone', 'load'].includes(it.p.m));
+  const parts = items.filter(it => !['goblin', 'stone', 'load'].includes(it.p.m) && !it.p.platform);
   const flat = () => parts.filter(isDown).length / parts.length;
   const standing = () => parts.filter(it => !isDown(it));
   const left = () => items.filter(it => it.p.m === 'goblin' && !it.out);
