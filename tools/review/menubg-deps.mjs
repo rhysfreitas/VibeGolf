@@ -85,6 +85,8 @@ export function deps(name) {
     if (/^duel-/.test(scene || '')) data.push('src/minigames/scenes/duel-stage.js', 'src/minigames/scenes/duel-forts-art.js', 'src/minigames/scenes/duel-forts-land.js', 'src/minigames/scenes/duel-pirate-art.js', 'src/minigames/scenes/duel-space-art.js', 'src/minigames/scenes/duel-crew.js', 'src/minigames/duel/scenes.js', 'src/minigames/cannon-duel-logic.js');
     // On a Roll: the snowfield is built on the duel stage, its ground from the rules
     if (/^roll-/.test(scene || '')) data.push('src/minigames/scenes/duel-stage.js', 'src/minigames/roll-logic.js');
+    // Tumble Tower: the mine is drawn from the scene data, the builds and the rules (what stands on the landing)
+    if (/^tumble-/.test(scene || '')) data.push('src/minigames/tumble/mine.js', 'src/minigames/tumble/builds.js', 'src/minigames/tumble-logic.js');
     // Spot Claim: its first scene is built on the shared spot stage (itself on the duel stage), from the rules' board
     if (/^spot-/.test(scene || '')) data.push('src/minigames/scenes/spot-stage.js', 'src/minigames/scenes/duel-stage.js', 'src/minigames/spot-logic.js');
     return { files: [mod, ...(scene ? ['src/minigames/scenes/' + scene] : []), ...data], view: 'wide' };

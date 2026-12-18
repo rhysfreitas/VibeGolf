@@ -6,7 +6,7 @@ Eight mini games, all gamified at the **same level**. That level is a fun sweet 
 
 ---
 
-**On the menu (18 December 2026): twelve games.** Golf Zombies, Shape It, Island Hopper, Golf HORSE, Shooting Gallery, Trouble Shooters, Cannon Duel, Photo Finish, Spot Claim, On a Roll, Wedge Ladder and Golf Bowling. Rhys retired Zombie Siege (Golf Zombies replaced it) and Carnival Booth (the Shooting Gallery replaced it) and took the Glass Tower tile off; their pages and code are still in the repo until he says to delete them, and their sections below are kept as the record. Each tile is a toy-3D drawing of the game's essence with its name as a logo and only the best score under it (`tools/minigames/thumbs/`).
+**On the menu (18 December 2026): thirteen games.** Golf Zombies, Shape It, Island Hopper, Golf HORSE, Shooting Gallery, Trouble Shooters, Cannon Duel, Photo Finish, Spot Claim, On a Roll, Tumble Tower, Wedge Ladder and Golf Bowling. Rhys retired Zombie Siege (Golf Zombies replaced it) and Carnival Booth (the Shooting Gallery replaced it) and took the Glass Tower tile off (Tumble Tower took its slot); their pages and code are still in the repo until he says to delete them, and their sections below are kept as the record. Each tile is a toy-3D drawing of the game's essence with its name as a logo and only the best score under it (`tools/minigames/thumbs/`).
 
 ## Scenes: every game has its own world
 
@@ -27,7 +27,7 @@ The scoring, feedback, players and end screen are shared, but each game has its 
 | Golf HORSE | **The Cul-de-sac**: a giant suburban cul-de-sac just after sunset under Topgolf-style floodlights. You hit from a bay on the first garage roof. Seven LED target rings sit in the street and lawns, a basketball court is painted in the bulb under a giant driveway hoop, and a basketball scoreboard shows the call. |
 | Golf Bowling | **The Toy Room**: you've been shrunk in a kid's bedroom on a sunny afternoon (everything is real size ×30). The lane is the long runner rug down the floor, with woven landing dots and arrows, and the toy pin set (9 m pins, white with red stripes) stands on a maple mat between red side rails with a cushion behind. Floorboards, a toy train looping through a sunbeam with dust in it, letter blocks, log-sized crayons, marbles, a race car, a spinning top, a beach ball, the bed with a patchwork quilt and a teddy on the pillow, a dresser with a lit lamp, a toy shelf, kid's drawings taped to the wall, and a big window with gingham curtains, the garden fence and a tree. A wooden yardstick is the pinsetter's sweep bar; Beginner gets foam-noodle bumpers. Sunlight only gets in through the windows (a shader dims direct light where the walls block it). The camera glides down the lane to watch the pins, then back. A roadside neon lane could be a second lane later. |
 | Wedge Ladder | **The Airfield**: a vintage airstrip at sunrise. Each rung is a landing zone painted across the flat runway (true carries) with a runway-style number; the live zone has green and red edge-light rows and a floating number. Control tower with a turning beacon, hangars, a biplane, a windsock, taxiway yardage signs and hot-air balloons. The ladder HUD is a departures-style flight board whose rows double as a top-down runway strip with your landings. |
-| Glass Tower | **Downtown plaza at dusk**: the target tower lit among other skyscrapers. |
+| Tumble Tower | **The Mine**, the first of several: a gorge on a mountainside with four timber pads at 105 to 168 yd stepping up the far slope, a river and waterfall below, pines and peaks; you hit from the mouth of a mine adit. A blockout ported from the grey-box (`tools/minigames/knock-down/scene.html`); no art pass yet. |
 
 ---
 
@@ -66,6 +66,7 @@ The scoring, feedback, players and end screen are shared, but each game has its 
 | Photo Finish | none yet | – | – | – | – | results only |
 | Spot Claim | none yet | – | – | – | – | results only |
 | On a Roll | none yet | – | – | – | – | results only |
+| Tumble Tower | none yet | – | – | – | – | results only |
 | Island Hopper | none yet | – | – | – | – | results only |
 | Zombie Siege | none yet | – | – | – | – | results only |
 | Golf Zombies | none yet | – | – | – | – | results only |
@@ -208,6 +209,20 @@ Co-op: roll a giant snowball through rings of fire on a snowfield. The first of 
 - **The numbers** (`tools/minigames/on-a-roll/odds.mjs`: whole runs with the game's flights and the amateur miss, 30 runs, Amateur, with the pit): two facing ledges make about 3.5 rings a run (1 to 7) in 6.5 minutes, 10.8 swings a ring; two on one ledge 1.3; one alone 1.0. Not yet tuned from play.
 - **Not built:** friends online, an art pass (the scene is the grey-box ported onto the Cannon Duel stage), sounds of its own.
 
+## 3h. Tumble Tower
+Knock down the goblins' timber builds. Rhys's idea (16-18 December 2026; the project's `claude/status-knock-down.md`; grey-box books 1-6 in `tools/minigames/knock-down/`).
+
+- **A build** stands on one of the scene's pads: towers of timber legs and decks, crates, kegs, loads hung on ropes, carts, stone blocks and counterweighted arms (a catapult, a see-saw, a swinging log), with goblins on it. Your ball comes in where its flight reaches the pad and the build falls in real rigid-body physics (cannon-es, vendored), at twice real gravity.
+- **A goblin is out** when your ball passes close to it, something heavy hits it, it falls 1.5 m or is shoved 4 m, or it leaves the pad; when most of the build is down the rest run. Every goblin out clears the build.
+- **Ways in:** knock out a bottom leg and what it carries comes down; a powder keg blows up and sets off kegs near it; a ball through a rope drops what it holds; an arm fires when its rope is cut, its prop knocked out or its basket hit. The prompt names the best way in and the yards it plays; tap a piece to aim at it instead.
+- **Endless run** (Rhys's pick): builds start small and grow (three of each size, then the biggest, with a set piece every fifth from the 10th); the bank starts at 8 balls, a clear gives 2 back (3 for a one-ball clear) and from the 6th build one fewer. The run ends when the balls run out.
+- **Race to 3:** you and Grub, the computer (Rookie, Regular, Sharp), clear the same three builds, each on your own copy, both hitting when ready (his clock runs only while you aim or your ball flies). First to clear all three wins.
+- **The camera** glides in close for the fall and back for the next ball (Rhys's pick).
+- **Difficulty** scales the build and the ball: Beginner builds are bigger and the ball breaks through more timber; Tour builds are small.
+- **Points:** 100 a goblin, 250 a clear, 250 more for a one-ball clear, 1,000 for winning a race.
+- **Challenges:** clear a build with one ball · set off 3 powder kegs · cut a rope · set off an arm or a boulder · clear 5 builds · knock out 25 goblins.
+- **Not built:** other scenes (the game is made for several; the tile shows none), friends online, several players at one device, sounds of its own, tuning from play.
+
 ## 4. Island Hopper
 Hop across floating islands of The Aerie without falling into the clouds.
 
@@ -252,7 +267,7 @@ Climb a ladder of carry distances with your wedges.
 - **Round:** 15 shots each. The score is your highest rung plus perfects, and the streak builds on consecutive climbs.
 - **Challenges, e.g.:** reach the top · 3 perfects · no drops.
 
-## 8. Glass Tower (not built; to become the Angry Birds-style game)
+## 8. Glass Tower (never built; Tumble Tower took its slot, §3h)
 Smash the windows of a glass skyscraper.
 
 - **The tower** stands about 160 yd out. Windows are lit, and higher floors are worth more. The ball has to still be in the air at the tower to hit a window, so club choice and height matter.
@@ -277,6 +292,6 @@ In the spirit of Call of Duty Zombies, separate from Zombie Siege (which stays a
 1. **Shape It plus the shared kit:** the mini games menu, players and turns, difficulty, run challenges, splash words, the end screen and bests.
 2. **Zombie Siege.**
 3. **Island Hopper** (reuses The Aerie's islands), then **Golf HORSE**. *(Done.)*
-4. **Carnival Booth**, **Wedge Ladder**, **Golf Bowling** *(done)*, then **Glass Tower**.
+4. **Carnival Booth**, **Wedge Ladder**, **Golf Bowling** *(done)*; Glass Tower dropped for **Tumble Tower** *(a blockout, 18 December 2026)*.
 6. **The Shooting Gallery**: the Backwoods camp blockout *(12 December 2026)*, Rhys's play notes, its art pass, then the online race, then the Mechanical carnival (replacing Carnival Booth) and the Old West town.
 5. **The zombies game**, in four stages: the core and the economy *(stages 1 and 2 built, 10 December 2026)*, the threats, the menu and its art pass.

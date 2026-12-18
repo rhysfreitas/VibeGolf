@@ -391,6 +391,16 @@ test('On a Roll: a shove toward the ring, a hit in flight, one out of reach', as
   checkRecord('on-a-roll', d); assert.equal(d.outcome.hit, false); assert.equal(d.outcome.reason, 'out-of-reach');
 });
 
+test('Tumble Tower: a ball that clears the build, one that reaches it and brings nothing down, one short', async () => {
+  const TL = await import('../src/minigames/tumble-logic.js'), B = TL.BUILDS[0], pad = { id: 'spur' }, p = B.pieces[B.weak];
+  const a = PD.tumble({ way: TL.wayName(p), piece: p, aimYd: 118.4, build: B, pad, reached: true, touched: true, outs: B.goblins, down: 0.9, cleared: true });
+  checkRecord('tumble-tower', a); assert.equal(a.outcome.hit, true); assert.equal(a.ask.yd, 118.4); assert.equal(a.ask.tier, B.tier); assert.equal(a.outcome.cleared, true);
+  const b = PD.tumble({ way: 'the keg', piece: { m: 'keg' }, aimYd: 140, build: B, pad, reached: true, touched: true, outs: 0, down: 0.02, cleared: false });
+  checkRecord('tumble-tower', b); assert.equal(b.outcome.reason, 'nothing-fell'); assert.equal(b.ask.piece, 'keg');
+  const c = PD.tumble({ way: 'the rope', piece: { hang: 0 }, aimYd: 150, build: B, pad, mode: 'race', reached: false, touched: false, outs: 0, down: 0, cleared: false, miss: 'short' });
+  checkRecord('tumble-tower', c); assert.equal(c.outcome.reason, 'short'); assert.equal(c.ask.piece, 'rope'); assert.equal(c.ask.mode, 'race');
+});
+
 test('Spot Claim: a claim, a steal on another spot than the one aimed at, and a miss', async () => {
   const SL = await import('../src/minigames/spot-logic.js');
   const G = SL.createGame([{ name: 'A' }, { name: 'B' }]), at = SL.spotFor(0, 4);

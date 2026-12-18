@@ -349,6 +349,52 @@ function sceneRoll() {
   stdCam(0, 3.4, 14.5, 2.4);
 }
 
+function goblinToy(p, r = [0, 0, 0], sc = 1, o = {}) {
+  // a goblin: green, big ears, a little tunic and helmet (Tumble Tower's)
+  const g = group(p, r, sc), skin = toy(REAL ? 0x7c9a4a : 0x8fd04a, { roughness: .55, clearcoat: .2 }), cloth = toy(o.tunic || (REAL ? 0x7a5432 : 0xb8742c), { roughness: .8, clearcoat: 0 });
+  M(new THREE.CapsuleGeometry(.42, .55, 8, 16), cloth, [0, .7, 0], [0, 0, 0], 1, g);
+  const head = group([0, 1.55, 0], [o.tilt || 0, 0, 0], 1); g.add(head);
+  M(new THREE.SphereGeometry(.46, 24, 18), skin, [0, 0, 0], [0, 0, 0], [1, .92, .95], head);
+  for (const k of [-1, 1]) { M(new THREE.ConeGeometry(.16, .62, 10), skin, [k * .52, .08, -.02], [0, 0, -k * 1.25], [1, 1, .5], head);
+    M(sph(.085, 14, 10), toy0(0xfff6d0, { roughness: .2 }), [k * .17, .06, .4], [0, 0, 0], 1, head); M(sph(.045, 10, 8), toy0(0x1a1a10), [k * .17, .06, .47], [0, 0, 0], 1, head); }
+  M(new THREE.ConeGeometry(.11, .28, 10), skin, [0, -.08, .48], [Math.PI / 2.3, 0, 0], 1, head);
+  M(new THREE.SphereGeometry(.5, 20, 10, 0, 6.283, 0, 1.35), toy(o.hat || (REAL ? 0x6c7078 : 0x9aa2b4), { roughness: .4, metalness: .5 }), [0, .1, 0], [-.15, 0, 0], 1, head);
+  for (const [k, a] of [[-1, o.arms ? o.arms[0] : -.5], [1, o.arms ? o.arms[1] : .5]]) M(new THREE.CapsuleGeometry(.11, .5, 6, 10), skin, [k * .5, .85, 0], [0, 0, a + k * .3], 1, g);
+  for (const k of [-1, 1]) M(new THREE.CapsuleGeometry(.12, .35, 6, 10), skin, [k * .2, .12, 0], [o.legs ? k * o.legs : 0, 0, 0], 1, g);
+  return g;
+}
+function sceneTumble() {
+  // Tumble Tower: a timber tower going over, a golf ball through its bottom leg, goblins thrown off it (no scene: plain ground and sky, as the game has several)
+  day([-10, 16, 9]); ground(); backdrop();
+  const wood = toy(REAL ? 0x9a6a3c : 0xc98a48, { roughness: .7, clearcoat: .15 }), dark = toy(REAL ? 0x6e4a2a : 0x8a5a2c, { roughness: .8, clearcoat: .05 }),
+    crate = toy(REAL ? 0xb08450 : 0xe0b060, { roughness: .6, clearcoat: .2 }), stone = toy(REAL ? 0x6a655c : 0x8a8a96, { roughness: .8, clearcoat: .05, flatShading: true });
+  // the tower, leaning over to the right about its far foot
+  const T = group([3.6, 0, -2.2], [0, -.35, -.3]);
+  M(rbox(.6, 4.2, .6, .08), wood, [1.4, 2.1, 0], [0, 0, 0], 1, T);                     // the leg that stands
+  M(rbox(5.0, .5, 1.6, .1), dark, [0, 4.45, 0], [0, 0, 0], 1, T);                         // the deck
+  M(rbox(.5, 3.0, .5, .08), wood, [-1.4, 6.2, .3], [0, 0, .08], 1, T); M(rbox(.5, 3.0, .5, .08), wood, [1.3, 6.2, -.2], [0, 0, -.05], 1, T);
+  M(rbox(4.2, .42, 1.3, .1), dark, [0, 7.9, 0], [0, 0, .04], 1, T);
+  M(rbox(1.5, 1.5, 1.5, .12), crate, [-.4, 9.0, .1], [0, .3, .15], 1, T); M(rbox(1.2, 1.2, 1.2, .1), crate, [.9, 8.75, -.1], [0, -.2, -.1], 1, T);
+  for (const [x, y] of [[-.4, 9.0], [.9, 8.75]]) { M(rbox(1.62, .12, .12, .03), dark, [x, y, .78], [0, 0, .78], 1, T); }
+  // the bottom leg kicked out, spinning away left
+  M(rbox(.6, 4.0, .6, .08), wood, [-1.2, 4.4, -2.2], [.4, .3, 1.35]);
+  // a stone on the ground and a few planks already down
+  M(new THREE.IcosahedronGeometry(.7, 1), stone, [8.4, .5, -.4], [.3, .5, 0], [1.3, .8, 1]);
+  M(rbox(3.2, .3, .5, .06), dark, [-1.0, .3, 2.2], [0, .5, .1]); M(rbox(2.4, .3, .5, .06), wood, [4.4, .3, 2.0], [0, -.7, 0]);
+  // goblins thrown off the top, one still clinging on
+  goblinToy([3.2, 5.6, .8], [.3, .4, .9], 1.0, { arms: [-2.4, 2.6], legs: .5, tilt: .4 });
+  goblinToy([9.0, 6.0, -1.6], [-.2, -.5, -1.3], 1.0, { arms: [-2.8, 1.8], legs: .6, tunic: REAL ? 0x4e5a6a : 0x3f7fc2, tilt: -.3 });
+  goblinToy([6.8, 11.2, -3.0], [0, -.3, -.9], .95, { arms: [-2.9, 2.9], legs: .3, tunic: REAL ? 0x6a3a34 : 0xc2473f });
+  goblinToy([1.4, .9, 2.0], [-.4, .3, 1.5], 1.0, { arms: [-1.0, 2.2], legs: .2, tilt: .3 });
+  // the ball, in from the left front, through where the bottom leg stood, splinters and dust
+  const hit = [.2, 1.9, -1.0];
+  streaks([[-11, 5.0, 7], [-5, 3.2, 3], hit], .45, 2, 0xffffff, .8); golfBall([hit[0] + .3, hit[1] + .05, hit[2] - .1], .55);
+  dust([hit[0], hit[1] - .4, hit[2]], 1.3, 11);
+  for (let i = 0; i < 16; i++) M(rbox(rnd(.4, .9), .1, .12, .02), i % 2 ? wood : dark, [hit[0] + rnd(-1.8, 1.4), hit[1] + rnd(-.6, 2.0), hit[2] + rnd(-.6, 1.6)], [rnd(0, 3), rnd(0, 3), rnd(0, 3)]);
+  front([[-6.6, 0, 7.0, 1.4], [6.4, -.2, 7.4, 1.5], [1.6, -.2, 8.6, 1.2]]);
+  stdCam(1.2, 4.4, 21, 5.4);
+}
+
 function sceneLadder() {
   day(); ground(); backdrop();
   const L = group([3.3, -.2, -1.2], [-.3, -.35, 0]), cols = [0x8fe06a, 0x3fd8c8, 0xffd23f, 0xff9a4a, 0xff6fa8, 0xc58aff, 0x6aa8ff];
@@ -492,7 +538,7 @@ function sceneCannon2() {
   cam.position.set(-.5, 2.7, 12.4); cam.up.set(.05, 1, 0); cam.lookAt(-.3, 3.5, 0);
 }
 
-({ cannon: REAL ? sceneCannon2 : sceneCannon, home: sceneHome, zombies: sceneZombies, shape: sceneShape, island: sceneIsland, horse: sceneHorse, gallery: sceneGallery, trouble: sceneTrouble, derby: sceneDerby, spot: sceneSpot, roll: sceneRoll, ladder: sceneLadder, bowling: sceneBowling })[S]();
+({ cannon: REAL ? sceneCannon2 : sceneCannon, home: sceneHome, zombies: sceneZombies, shape: sceneShape, island: sceneIsland, horse: sceneHorse, gallery: sceneGallery, trouble: sceneTrouble, derby: sceneDerby, spot: sceneSpot, roll: sceneRoll, tumble: sceneTumble, ladder: sceneLadder, bowling: sceneBowling })[S]();
 if (Q.get('depth')) { // distance from the camera as grey (0 = at the lens, white = 60 m or sky), for the blur in post.py
   scene.background = new THREE.Color(1, 1, 1); R.toneMapping = THREE.NoToneMapping; R.outputEncoding = THREE.LinearEncoding;
   scene.overrideMaterial = new THREE.ShaderMaterial({ vertexShader: 'varying float d; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); d = -mv.z / 60.; gl_Position = projectionMatrix * mv; }', fragmentShader: 'varying float d; void main(){ gl_FragColor = vec4(vec3(clamp(d, 0., 1.)), 1.); }' });

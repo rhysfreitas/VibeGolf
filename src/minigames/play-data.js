@@ -19,6 +19,7 @@ export const REASONS = {
   'cannon-duel': ['short', 'left', 'right', 'high', 'low', 'other-piece', 'asteroid'],
   'spot-claim': ['short', 'long', 'left', 'right', 'other-spot', 'own-spot'],
   'on-a-roll': ['out-of-reach', 'wrong-way'],
+  'tumble-tower': ['short', 'long', 'left', 'right', 'nothing-fell'],
   'trouble-shooters': ['short', 'long', 'left', 'right', 'other-spot', 'quiet', 'reloading'],
   'island-hopper': ['short', 'long', 'left', 'right', 'rolled-off', 'stayed', 'other-island'],
   'zombie-siege': ['short', 'long', 'left', 'right', 'no-target'],
@@ -222,6 +223,18 @@ export function roll({ plan, aimYd = null, s, out, ball, land, blast = 1, live =
     outcome: { hit: moved && out.toward > 0, kind: out.kind, direct: s.kind === 'hit', fromBallYd: out.m == null ? null : r1(out.m / YD), shoveYd: r1(out.dist / YD),
       toward: out.toward == null ? null : Math.round(out.toward * 100) / 100, offYd: r1(off), rings, wall: !!out.wall,
       reason: out.kind === 'miss' ? 'out-of-reach' : out.toward <= 0 ? 'wrong-way' : null },
+  };
+}
+
+// ---------- Tumble Tower ----------
+// way: what was aimed at in words; piece: that piece; build: the build (tumble/builds.js); pad: its pad; reached: the
+// flight came into the pad's box; touched: the ball met something that moves; outs: goblins out; down: the share of the
+// build that came down with this ball; miss: where a flight that never reached the build went (short/long/left/right)
+export function tumble({ way, piece, aimYd = null, build, pad, mode = 'run', reached, touched, outs, down, cleared, miss = null }) {
+  return {
+    ask: { yd: r1(aimYd), way, piece: piece ? (piece.arm ? 'arm' : piece.hang !== undefined ? 'rope' : piece.m) : null, build: build.id, tier: build.set ? 5 : build.tier, pad: pad.id, mode },
+    outcome: { hit: outs > 0, reached: !!reached, touched: !!touched, outs, down: Math.round(down * 100) / 100, cleared: !!cleared,
+      reason: outs > 0 ? null : !reached ? miss : 'nothing-fell' },
   };
 }
 

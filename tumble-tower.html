@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="src/gate.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d3a66">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="VibeGolf">
+<title>Tumble Tower · VibeGolf</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@400;500;600;700;800&family=Hanken+Grotesk:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="styles/minigame.css">
+<link rel="stylesheet" href="styles/shared.css">
+<style>
+/* Tumble Tower extras: the panel in the map's slot (top right): the build, its goblins, your balls; or the race */
+.tt-panel { display: flex; flex-direction: column; gap: 3px; padding: 6px 8px; font-family: "Saira Semi Condensed", "Arial Narrow", sans-serif; color: #fff; height: auto !important; }
+.tt-panel .hd { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; display: flex; justify-content: space-between; gap: 6px; }
+.tt-panel .hd span:last-child { color: rgba(255,255,255,0.72); font-weight: 600; }
+.tt-panel .nm { font-size: 12px; font-weight: 600; color: #ffd27a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-panel .gobs { display: flex; flex-wrap: wrap; gap: 3px; }
+.tt-panel .gobs i { width: 10px; height: 10px; border-radius: 50% 50% 40% 40%; background: #8fc24a; box-shadow: 0 0 0 1px rgba(0,0,0,0.5); }
+.tt-panel .gobs i.out { background: rgba(255,255,255,0.16); box-shadow: none; }
+.tt-panel .balls { display: flex; flex-wrap: wrap; gap: 3px; }
+.tt-panel .balls i { width: 9px; height: 9px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,0.45); }
+.tt-panel .who { display: flex; justify-content: space-between; align-items: center; font-size: 12px; margin-top: 2px; }
+.tt-panel .who.cpu b { color: #ff9a3d; }
+.tt-panel .track { display: flex; gap: 3px; }
+.tt-panel .track i { width: 12px; height: 8px; border-radius: 2px; background: rgba(255,255,255,0.18); }
+.tt-panel .track i.done { background: #ffd23f; }
+html.mg-start .tt-panel, html.mg-end .tt-panel { display: none; }
+@media (max-width: 760px) and (orientation: landscape) { .tt-panel { padding: 4px 6px; } .tt-panel .hd { font-size: 10px; } }
+</style>
+
+</head>
+<body>
+<div id="stage"></div>
+<script src="vendor/three-r147/three.min.js"></script>
+<script src="vendor/three-r147/Sky.js"></script>
+<script src="vendor/three-r147/lines/LineSegmentsGeometry.js"></script>
+<script src="vendor/three-r147/lines/LineGeometry.js"></script>
+<script src="vendor/three-r147/lines/LineMaterial.js"></script>
+<script src="vendor/three-r147/lines/LineSegments2.js"></script>
+<script src="vendor/three-r147/lines/Line2.js"></script>
+<script type="module" src="src/minigames/tumble-tower.js"></script>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
