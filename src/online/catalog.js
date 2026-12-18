@@ -23,7 +23,7 @@ const ZOMB = [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard'], ['nightm
 export const GAMES = [
   ['zombies', 'Golf Zombies', 'zombies.html', ZOMB], ['shape-it', 'Shape It', 'shape-it.html', STD], ['golf-bowling', 'Golf Bowling', 'golf-bowling.html', STD],
   ['horse', 'Golf HORSE', 'horse.html', STD], ['island-hopper', 'Island Hopper', 'island-hopper.html', STD], ['wedge-ladder', 'Wedge Ladder', 'wedge-ladder.html', STD],
-  ['shooting-gallery', 'Shooting Gallery', 'shooting-gallery.html', STD], ['trouble-shooters', 'Trouble Shooters', 'trouble-shooters.html', STD], ['cannon-duel', 'Cannon Duel', 'cannon-duel.html', STD], ['carnival-derby', 'Photo Finish', 'carnival-derby.html', STD], ['spot-claim', 'Spot Claim', 'spot-claim.html', STD],
+  ['shooting-gallery', 'Shooting Gallery', 'shooting-gallery.html', STD], ['trouble-shooters', 'Trouble Shooters', 'trouble-shooters.html', STD], ['cannon-duel', 'Cannon Duel', 'cannon-duel.html', STD], ['carnival-derby', 'Photo Finish', 'carnival-derby.html', STD], ['spot-claim', 'Spot Claim', 'spot-claim.html', STD], ['on-a-roll', 'On a Roll', 'on-a-roll.html', STD],
 ].map(([id, title, page, diffs]) => ({ id, title, page, difficulties: diffs.map(([id, label]) => ({ id, label })) }));
 
 export const courseById = id => COURSES.find(c => c.id === id) || null;

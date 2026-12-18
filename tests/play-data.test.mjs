@@ -376,6 +376,21 @@ test('the server table: keyed by device and id, locked, one way in', () => {
   assert.match(sql, /'live', 'true'\) = 'false'/, 'simulated records left out on the server too');
 });
 
+test('On a Roll: a shove toward the ring, a hit in flight, one out of reach', async () => {
+  const RL = await import('../src/minigames/roll-logic.js');
+  const g = RL.createGame([{ name: 'A' }, { name: 'B', cpu: 'regular' }]), b = [g.ball.x, g.ball.d], P = RL.plan(g, 0);
+  const L = RL.RINGS[g.live], u = [L.x - b[0], L.d - b[1]], l = Math.hypot(...u), land = [b[0] - u[0] / l * 20, b[1] - u[1] / l * 20];
+  const out = RL.apply(g, 0, { kind: 'land', at: land, t: 5 });
+  const a = PD.roll({ plan: P, aimYd: 150, s: { kind: 'land' }, out, ball: b, land, rings: 0, lit: L.n });
+  checkRecord('on-a-roll', a); assert.equal(a.outcome.hit, true); assert.equal(a.outcome.kind, 'shove'); assert.ok(a.outcome.toward > 0.99); assert.equal(a.ask.yd, 150);
+  const g2 = RL.createGame([{ name: 'A' }]), o2 = RL.apply(g2, 0, { kind: 'hit', dir: [0, 1], along: 1, at: [0, 100] });
+  const c = PD.roll({ plan: { kind: 'hit', aim: [g2.ball.x, g2.ball.d] }, s: { kind: 'hit' }, out: o2, ball: [g2.ball.x, g2.ball.d], land: [0, 100] });
+  checkRecord('on-a-roll', c); assert.equal(c.outcome.direct, true); assert.equal(c.outcome.kind, 'hit');
+  const g3 = RL.createGame([{ name: 'A' }]), o3 = RL.apply(g3, 0, { kind: 'land', at: [g3.ball.x + 60, g3.ball.d], t: 5 });
+  const d = PD.roll({ plan: RL.plan(g3, 0), s: { kind: 'land' }, out: o3, ball: [g3.ball.x, g3.ball.d], land: [g3.ball.x + 60, g3.ball.d] });
+  checkRecord('on-a-roll', d); assert.equal(d.outcome.hit, false); assert.equal(d.outcome.reason, 'out-of-reach');
+});
+
 test('Spot Claim: a claim, a steal on another spot than the one aimed at, and a miss', async () => {
   const SL = await import('../src/minigames/spot-logic.js');
   const G = SL.createGame([{ name: 'A' }, { name: 'B' }]), at = SL.spotFor(0, 4);

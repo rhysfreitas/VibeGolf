@@ -320,6 +320,35 @@ function sceneSpot() {
   stdCam(.4, 6.4, 13.6, 1.6);
 }
 
+function sceneRoll() {
+  // On a Roll: a snowball the size of a house on a snowfield, a golf ball bursting into it, the lit ring of stones and fires it is rolling for
+  scene.background = skyTex([[0, '#2c4a7c'], [.45, '#6f8fbf'], [.75, '#d9c6c8'], [.9, '#f4d6b0'], [1, '#fbe6c4']]); setEnv('#4d6fa4', '#f2e8e2', '#cfdcec');
+  lights(0xffd8b4, 0x9fb6d8, 0x9fb0c8, [10, 11, 8], .95);
+  ground('#c4d2e4', '#d6e2f0', '#aebfd6');
+  const snowM = toy0(0xd4e0f0, { roughness: .78, clearcoat: .1, envMapIntensity: .25 });
+  const gy = (x, z) => Math.sqrt(8100 - x * x - z * z) - 90;
+  // far peaks and spruce
+  [[-26, -44, 9, 13], [-8, -52, 12, 17], [14, -50, 10, 14], [30, -40, 8, 11]].forEach(([x, z, r, h]) => { M(new THREE.ConeGeometry(r, h, 7), toy(0x8aa0c4, { roughness: .9, clearcoat: 0, flatShading: true }), [x, gy(x, z) + h / 2 - 1, z], [0, rnd(0, 3), 0]); M(new THREE.ConeGeometry(r * .42, h * .42, 7), snowM, [x, gy(x, z) + h * .79 - 1, z], [0, rnd(0, 3), 0]); });
+  [[-15, -20, 1.6], [-19, -14, 1.3], [17, -22, 1.7], [22, -15, 1.3], [-9, -27, 1.5], [9, -29, 1.4]].forEach(([x, z, sc]) => { const y = gy(x, z); M(new THREE.CylinderGeometry(.14, .2, 1, 6), toy0(0x5a3a26, { roughness: .9 }), [x, y + .5 * sc, z], [0, 0, 0], sc); for (let k = 0; k < 3; k++) M(new THREE.ConeGeometry(1.25 - k * .3, 1.6, 8), toy0(0x2f5a46, { roughness: .8 }), [x, y + (1.3 + k * .9) * sc, z], [0, 0, 0], sc); });
+  // the lit ring, right and back: stones round a warm glow, four fires
+  const R = group([-5.4, gy(-5.4, -6) + .05, -6]);
+  M(new THREE.TorusGeometry(2.6, .14, 10, 60), toy0(0xffc25a, { emissive: 0xff9a2a, emissiveIntensity: 1.4 }), [0, .12, 0], [Math.PI / 2, 0, 0], 1, R);
+  for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; M(rbox(.42, rnd(.9, 1.4), .34, .08), toy(0x6f7890, { roughness: .8, clearcoat: .05 }), [Math.cos(a) * 3.0, .5, Math.sin(a) * 3.0], [rnd(-.1, .1), -a, rnd(-.1, .1)], 1, R); }
+  for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + .4, fx = Math.cos(a) * 3.4, fz = Math.sin(a) * 3.4; M(new THREE.CylinderGeometry(.22, .28, .5, 8), toy(0x3a3f4a), [fx, .25, fz], [0, 0, 0], 1, R); const f = M(new THREE.ConeGeometry(.24, .75, 8), toy0(0xffd070, { emissive: 0xff8a1a, emissiveIntensity: 2 }), [fx, .82, fz], [0, 0, 0], 1, R); f.castShadow = false; }
+  const glow = new THREE.PointLight(0xffa040, 2.2, 14); glow.position.set(-5.4, gy(-5.4, -6) + 1.5, -6); scene.add(glow);
+  // the snowball, right of middle
+  const sb = new THREE.IcosahedronGeometry(2.3, 3); const P = sb.attributes.position; for (let i = 0; i < P.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(P, i), k = 1 + .035 * Math.sin(v.x * 2.1 + v.y * 1.3) * Math.cos(v.z * 1.7); P.setXYZ(i, v.x * k, v.y * k, v.z * k); } sb.computeVertexNormals();
+  const cx = 2.6, cz = -1.2, cy = gy(cx, cz) + 2.2; M(sb, toy0(0xdfe8f4, { roughness: .62, clearcoat: .2, envMapIntensity: .35, flatShading: true }), [cx, cy, cz], [.3, .8, .1]);
+  // the ball, in from the right, bursting into its side in a spray of snow
+  const hit = [cx - 1.9, cy + .6, cz + 1.4];
+  streaks([[-9, 6.8, 4], [-5, 5.0, 2.8], hit], .4, 2, 0xffffff, .8); golfBall([hit[0] - .3, hit[1] + .1, hit[2] + .2], .5);
+  dust([hit[0] - .3, hit[1], hit[2] + .3], 1.0, 10);
+  for (let i = 0; i < 18; i++) { const c = M(new THREE.IcosahedronGeometry(rnd(.08, .2), 0), snowM, [hit[0] - rnd(.2, 2.2), hit[1] + rnd(-.6, 1.4), hit[2] + rnd(-.3, 1.4)], [rnd(0, 3), rnd(0, 3), 0]); c.castShadow = false; }
+  // snow drifts in front
+  [[-6.5, 7.2, 1.6], [6.2, 7.4, 1.4], [1.6, 8.6, 1.1]].forEach(([x, z, sc]) => M(new THREE.SphereGeometry(1, 16, 10), snowM, [x, gy(x, z) - .35 * sc, z], [0, 0, 0], [sc * 1.6, sc * .7, sc]));
+  stdCam(0, 3.4, 14.5, 2.4);
+}
+
 function sceneLadder() {
   day(); ground(); backdrop();
   const L = group([3.3, -.2, -1.2], [-.3, -.35, 0]), cols = [0x8fe06a, 0x3fd8c8, 0xffd23f, 0xff9a4a, 0xff6fa8, 0xc58aff, 0x6aa8ff];
@@ -463,7 +492,7 @@ function sceneCannon2() {
   cam.position.set(-.5, 2.7, 12.4); cam.up.set(.05, 1, 0); cam.lookAt(-.3, 3.5, 0);
 }
 
-({ cannon: REAL ? sceneCannon2 : sceneCannon, home: sceneHome, zombies: sceneZombies, shape: sceneShape, island: sceneIsland, horse: sceneHorse, gallery: sceneGallery, trouble: sceneTrouble, derby: sceneDerby, spot: sceneSpot, ladder: sceneLadder, bowling: sceneBowling })[S]();
+({ cannon: REAL ? sceneCannon2 : sceneCannon, home: sceneHome, zombies: sceneZombies, shape: sceneShape, island: sceneIsland, horse: sceneHorse, gallery: sceneGallery, trouble: sceneTrouble, derby: sceneDerby, spot: sceneSpot, roll: sceneRoll, ladder: sceneLadder, bowling: sceneBowling })[S]();
 if (Q.get('depth')) { // distance from the camera as grey (0 = at the lens, white = 60 m or sky), for the blur in post.py
   scene.background = new THREE.Color(1, 1, 1); R.toneMapping = THREE.NoToneMapping; R.outputEncoding = THREE.LinearEncoding;
   scene.overrideMaterial = new THREE.ShaderMaterial({ vertexShader: 'varying float d; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); d = -mv.z / 60.; gl_Position = projectionMatrix * mv; }', fragmentShader: 'varying float d; void main(){ gl_FragColor = vec4(vec3(clamp(d, 0., 1.)), 1.); }' });

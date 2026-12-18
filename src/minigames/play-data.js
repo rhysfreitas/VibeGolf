@@ -18,6 +18,7 @@ export const REASONS = {
   'carnival-derby': ['short', 'long', 'left', 'right', 'high', 'low', 'other-pad'],
   'cannon-duel': ['short', 'left', 'right', 'high', 'low', 'other-piece', 'asteroid'],
   'spot-claim': ['short', 'long', 'left', 'right', 'other-spot', 'own-spot'],
+  'on-a-roll': ['out-of-reach', 'gone', 'wrong-way'],
   'trouble-shooters': ['short', 'long', 'left', 'right', 'other-spot', 'quiet', 'reloading'],
   'island-hopper': ['short', 'long', 'left', 'right', 'rolled-off', 'stayed', 'other-island'],
   'zombie-siege': ['short', 'long', 'left', 'right', 'no-target'],
@@ -205,6 +206,22 @@ export function spot({ scene, at, name, why, res, out, side, held = 0, rivals = 
     ask: { scene, target: name, yd: r1(at.d / YD), row: at.row, col: at.col, side, why, taken: wasOwner >= 0, live },
     outcome: { hit: got, aimed, centre: !!out.centre, stole: out.stole >= 0, won: !!out.won, long: r1(res.long), right: r1(res.right), off: r1(res.off), held, rivals,
       reason: got ? null : out.kept ? 'own-spot' : dir },
+  };
+}
+
+// ---------- On a Roll ----------
+// plan: roll-logic's plan() for the hitter (kind 'push' with the landing spot, or 'hit'), in field space; aimYd: what
+// the suggested swing plays in flat yards; s: strike(); out: apply(); ball: the snowball's middle when the shot reached
+// it (field space); land: where the shot came down or met the snowball; blast: the hitter's level; live: you and the
+// computer partner (false: people taking turns); seat: 0 ledge A, 1 ledge B
+export function roll({ plan, aimYd = null, s, out, ball, land, blast = 1, live = true, seat = 0, rings = 0, lit = 0 }) {
+  const off = plan && plan.kind === 'push' ? Math.hypot(land[0] - plan.aim[0], land[1] - plan.aim[1]) / YD : null;
+  const moved = out.kind === 'hit' || out.kind === 'shove';
+  return {
+    ask: { yd: r1(aimYd), kind: plan ? plan.kind : null, across: !!(plan && plan.across), toBallYd: plan ? r1(Math.hypot(plan.aim[0] - ball[0], plan.aim[1] - ball[1]) / YD) : null, blast, live, seat, lit },
+    outcome: { hit: moved && out.toward > 0, kind: out.kind, direct: s.kind === 'hit', fromBallYd: out.m == null ? null : r1(out.m / YD), shoveYd: r1(out.dist / YD),
+      toward: out.toward == null ? null : Math.round(out.toward * 100) / 100, offYd: r1(off), rings,
+      reason: out.kind === 'gone' ? 'gone' : out.kind === 'miss' ? 'out-of-reach' : out.toward <= 0 ? 'wrong-way' : null },
   };
 }
 
