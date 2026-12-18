@@ -154,3 +154,59 @@ export function teeSpot(I) {
   const x = I.x, z = I.z - d;
   return { x, y: islandTop(I, x, z), z };
 }
+
+/* ---------- the race (one player against computer rivals in real time; Rhys, 17 December 2026) ---------- */
+// First to cross RACE_GOAL islands. A hop is worth its band, so a long hop is the way to catch up: Short 1, Mid 2,
+// Long 3. No lives: a ball in the clouds only costs the swing. Every racer hops a chain of their own; the rivals' chains
+// are not drawn (the board shows where they stand), but their balls are real ones flown at real islands of the
+// Amateur's size.
+export const RACE_GOAL = 10;
+export const RACE_GAIN = { short: 1, mid: 2, long: 3 };
+export const RACE_CHALLENGES = [
+  { id: 'rwin', text: 'Win the race', key: 'win', goal: 1 },
+  { id: 'rlong', text: 'Make a long hop', key: 'longHops', goal: 1 },
+  { id: 'rpad2', text: 'Land on 2 glowing pads', key: 'pads', goal: 2 },
+  { id: 'rclean3', text: 'Hop 3 times without falling', key: 'cleanRun', goal: 3 },
+  { id: 'rquick', text: 'Finish in 8 swings or fewer', key: 'quick', goal: 1 },
+];
+// racers: [{ name, cpu? }]; racer 0 is the player at this device
+export function createRace(racers) {
+  return { t: 0, winner: -1, racers: racers.map((r, i) => ({ ...r, i, prog: 0, swings: 0, hops: 0, run: 0, done: false })) };
+}
+// Put a swing by racer i on the board. res: resolveHop()'s answer.
+export function raceApply(race, i, res) {
+  const R = race.racers[i]; R.swings++;
+  if (res.kind !== 'hop') { if (res.kind === 'fall') R.run = 0; return { gain: 0, done: R.done }; }
+  const before = R.prog; R.hops++; R.run++;
+  R.prog = Math.min(RACE_GOAL, R.prog + RACE_GAIN[res.island.band]);
+  if (R.prog >= RACE_GOAL && !R.done) { R.done = true; if (race.winner < 0) race.winner = i; }
+  return { gain: R.prog - before, done: R.done };
+}
+export const raceStandings = race => race.racers.map(r => r.i).sort((a, b) => { const A = race.racers[a], B = race.racers[b]; return (race.winner === b) - (race.winner === a) || B.prog - A.prog || A.swings - B.swings || a - b; });
+export const racePace = swings => Math.max(0, 300 - 30 * Math.max(0, swings - 6));
+
+// A rival's own chain of islands (never drawn): where it stands and the three islands ahead of it.
+export function rivalChain(rnd = Math.random) {
+  const diff = DIFFICULTIES[1], current = startIsland(diff), from = { x: 0, y: 0, z: 0 };
+  return { diff, from, current, hop: 0, options: makeOptions(from, 0, diff, rnd, [current]) };
+}
+// which island a rival goes for: mostly the short and the mid; the long one more often when it trails the leader by
+// three or more, and never further than it needs to get home
+export function rivalPick(chain, need, behind, rnd = Math.random) {
+  const w = behind >= 3 ? { short: 0.25, mid: 0.4, long: 0.35 } : { short: 0.45, mid: 0.4, long: 0.15 };
+  const ok = chain.options.filter(I => RACE_GAIN[I.band] <= Math.max(1, need) || I.band === 'short');
+  const list = ok.length ? ok : chain.options; let t = rnd() * list.reduce((a, I) => a + w[I.band], 0);
+  for (const I of list) { t -= w[I.band]; if (t <= 0) return I; }
+  return list[list.length - 1];
+}
+// A rival's swing on its own chain: the ideal ball to the island it picked, missed like the amateur times its scatter
+// k (scatter(ball, k) → ball), flown over its real islands. A hop moves it on and lays out its next three.
+// Returns { res (resolveHop's answer), band, seconds (until the ball is down) }.
+export function rivalSwing(chain, I, k, { simulate, clubs, scatter, rnd = Math.random }) {
+  const all = [chain.current, ...chain.options], from = chain.from;
+  const g = (x, z) => { const v = groundAt(all, x + from.x, z + from.z); return v === null ? null : v - from.y; };
+  const r = simulate(scatter(solveHop(simulate, clubs, from, I, all).ball, k), { groundAt: g, voidY: VOID_Y });
+  const res = resolveHop(r.pts, r.outcome, from, chain.current, chain.options);
+  if (res.kind === 'hop') { chain.current = res.island; chain.from = teeSpot(res.island); chain.hop++; chain.options = makeOptions(chain.from, chain.hop, chain.diff, rnd, [chain.current]); }
+  return { res, band: I.band, seconds: r.pts[r.pts.length - 1].t };
+}

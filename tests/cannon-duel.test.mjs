@@ -100,3 +100,26 @@ test('cannon duel: the computer knocks your fort down by the same rule, and a sh
     assert.ok(sharp < rookie, `${sc.id}: sharp ${sharp} rookie ${rookie}`); assert.ok(sharp > 7 && rookie < 30, `${sc.id}: ${sharp} to ${rookie} swings`);
   }
 });
+
+/* ---------- two players in turns at one device (17 December 2026) ---------- */
+test('turns: the second player wins outright, and gets a swing to answer when the first takes the gun', () => {
+  const hit = i => ({ kind: 'piece', i }), miss = { kind: 'ground' }, both = duel => { for (let i = 0; i < 6; i++) { CD.apply(duel, 0, hit(i)); CD.apply(duel, 1, hit(i)); } };
+  // side 1 takes the gun on its own swing: no answer owed (they have swung the same number of times)
+  let d = CD.createDuel([{ name: 'A' }, { name: 'B' }], { turns: true }); both(d);
+  CD.apply(d, 0, miss); let o = CD.apply(d, 1, hit(CD.GUN)); assert.ok(o.win); assert.equal(d.winner, 1); assert.ok(CD.over(d));
+  // side 0 takes the gun with its own in the open: side 1 answers; a miss and side 0 has won
+  d = CD.createDuel([{ name: 'A' }, { name: 'B' }], { turns: true }); both(d);
+  o = CD.apply(d, 0, hit(CD.GUN)); assert.ok(o.reply); assert.equal(o.win, false); assert.equal(d.winner, -1); assert.equal(d.pending, 0); assert.ok(!CD.over(d));
+  o = CD.apply(d, 1, miss); assert.ok(o.lost); assert.equal(d.winner, 0); assert.equal(d.draw, false);
+  // the answer takes the gun too: a draw
+  d = CD.createDuel([{ name: 'A' }, { name: 'B' }], { turns: true }); both(d);
+  CD.apply(d, 0, hit(CD.GUN)); o = CD.apply(d, 1, hit(CD.GUN)); assert.ok(o.draw); assert.ok(d.draw); assert.equal(d.winner, -1); assert.ok(CD.over(d));
+  assert.equal(CD.apply(d, 0, hit(CD.GUN)).piece, -1, 'nothing after the end');
+  // side 0 takes the gun while its own six still stand: no answer could matter, so it has won
+  d = CD.createDuel([{ name: 'A' }, { name: 'B' }], { turns: true });
+  for (let i = 0; i < 6; i++) { CD.apply(d, 0, hit(i)); CD.apply(d, 1, miss); }
+  assert.ok(CD.apply(d, 0, hit(CD.GUN)).win); assert.equal(d.winner, 0);
+  // against the computer nothing changes: the gun wins at once
+  d = CD.createDuel([{ name: 'You' }, { name: 'Them', cpu: 'regular' }]); both(d);
+  assert.ok(CD.apply(d, 0, hit(CD.GUN)).win); assert.equal(d.pending, -1);
+});

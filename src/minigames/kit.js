@@ -87,8 +87,14 @@ export function createKit(cfg) {
     rules = [], accent, idealShot = false, mode = 'shots', summary = null,
     minPlayers = 1, maxPlayers = 4, cpu = null, rankBy = null, options = [], board = true,
     multiplier = true, badge = null, clubLabel = true, recordClub = true, pictures = true,
-    tune = 1, logic = null, fair: fairOn = true,
+    tune = 1, logic = null, fair: fairOn = true, variant = null, endTitle = null,
   } = cfg;
+  // endTitle(ranked) → the end screen's heading when the usual one would be wrong (a drawn game), else null
+  // variant: another way of playing the same game on the same page (a race against the computer, 17 December 2026):
+  // it keeps its own bests (best.<id>.<variant>.<difficulty>), its shots and its round record carry `variant`, and the
+  // round record's `score` is left empty (its score goes in `variantScore`), so the game's leaderboard and its tuning
+  // targets stay the plain game's
+  const bestKey = d => `best.${id}${variant ? '.' + variant : ''}.${d}`;
   // tune: the game's tuning version (its logic file's TUNE); logic: the logic file's URL, for the build fingerprint;
   // fair: false → never judge a swing fair (a game exempt from bag tracking, like the zombies game)
   addBuildFiles([import.meta.url, logic]);
@@ -409,7 +415,7 @@ export function createKit(cfg) {
   // right, high), the reason from a fixed list. The kit adds the clubs, the scale and the seat.
   function record(ask = {}, outcome = {}) {
     const p = player(); if (!p || p.cpu || p.remote || S.replay || !curShot) return null;
-    const a = { ...ask, clubSuggested: ask.clubSuggested !== undefined ? ask.clubSuggested : sugg, clubUsed: curShot.club, scale: ask.scale || STOCK };
+    const a = { ...ask, ...(variant ? { variant } : {}), clubSuggested: ask.clubSuggested !== undefined ? ask.clubSuggested : sugg, clubUsed: curShot.club, scale: ask.scale || STOCK };
     const o = { points: p.shotPts, ...outcome };
     const prev = R0 && R0.times.length > 1 ? R0.times[R0.times.length - 2] : null;
     if (prev) a.sinceLast = Math.round((R0.times[R0.times.length - 1] - prev) / 100) / 10;   // seconds since the last swing
@@ -430,7 +436,8 @@ export function createKit(cfg) {
     const r = { kind: 'round', mode: 'game', rid: R0.rid, game: id, difficulty: people.length && people.every(q => q.difficulty.id === people[0].difficulty.id) ? people[0].difficulty.id : 'mixed',
       players: people.length, cpu: S.players.length - people.length, seats, score: people.length === 1 ? people[0].score : null, handicap: null,
       challenges: S.challenges.map(c => c.id || c.key), shots: R0.shots, duration: Math.round((Date.now() - R0.t0) / 1000), gapMedian: median(gaps),
-      finished, live: R0.live, sim: !!R0.sim, feel: R0.feel || null, tune, ...(ON ? { room: ON.roomId, roomPlayers: S.players.length } : {}), ...extra };   // sim: a simulated swing in it (never counts for boards)
+      finished, live: R0.live, sim: !!R0.sim, feel: R0.feel || null, tune, ...(variant ? { variant } : {}), ...(ON ? { room: ON.roomId, roomPlayers: S.players.length } : {}), ...extra };   // sim: a simulated swing in it (never counts for boards)
+    if (variant) { r.variantScore = r.score; r.score = null; }
     if (!finished) r.quit = { shot: R0.shots, at: S.shotLabel || null, phase: S.phase };
     recorder.round(r);
     return r;
@@ -545,7 +552,7 @@ export function createKit(cfg) {
   }
   function renderStart() {
     const used = usedDiffs(), all = used.length === 1 ? used[0] : null;
-    const bests = [...new Set(S.roster.filter(r => !r.cpu).map(r => r.diff))].map(d => ({ d: findDiff(d), b: store.get(`best.${id}.${d}`, null) }));
+    const bests = [...new Set(S.roster.filter(r => !r.cpu).map(r => r.diff))].map(d => ({ d: findDiff(d), b: store.get(bestKey(d), null) }));
     R.startPanel.innerHTML = `
       <div class="mg-sTitle"><span class="lbl">Mini game</span><h1>${esc(title)}</h1><p>${esc(blurb)}</p></div>
       <div class="mg-sGrid">
@@ -644,7 +651,7 @@ export function createKit(cfg) {
     // bests are kept per difficulty; each player can set one on their own level (not the computer)
     ranked.forEach(p => {
       if (p.cpu || p.remote) { p.newBest = false; return; }
-      const key = `best.${id}.${p.difficulty.id}`, best = store.get(key, null);
+      const key = bestKey(p.difficulty.id), best = store.get(key, null);
       p.newBest = !best || p.score > best.score;
       p.prevBest = best;
       if (p.newBest || (best && p.stars > (best.stars || 0))) store.set(key, { score: Math.max(p.score, best ? best.score : 0), stars: Math.max(p.stars, best ? best.stars || 0 : 0), name: p.name });
@@ -655,7 +662,7 @@ export function createKit(cfg) {
     const youLost = !solo && top.cpu && S.players.filter(p => !p.cpu).length === 1;
     sfx.fanfare();
     R.endPanel.innerHTML = `
-      <div class="mg-sTitle"><span class="lbl">${esc(title)}${solo ? ' · ' + esc(top.difficulty.label) : ''}</span><h1>${solo ? (RUN ? 'Run over' : 'Round complete') : youLost ? `${esc(top.name)} wins this time` : `${esc(top.name)} wins`}</h1>
+      <div class="mg-sTitle"><span class="lbl">${esc(title)}${solo ? ' · ' + esc(top.difficulty.label) : ''}</span><h1>${endTitle && endTitle(ranked) ? esc(endTitle(ranked)) : solo ? (RUN ? 'Run over' : 'Round complete') : youLost ? `${esc(top.name)} wins this time` : `${esc(top.name)} wins`}</h1>
       ${solo ? (top.newBest ? '<div class="mg-newBest">NEW BEST!</div>' : top.prevBest ? `<p>Best: <b class="num">${fmt(top.prevBest.score)}</b></p>` : '') : ''}</div>
       <ol class="mg-standings">${ranked.map((p, r) => `<li class="${r === 0 ? 'win' : ''}"><span class="pos">${r + 1}</span><span class="nm">${esc(p.name)}<small>${esc(p.difficulty.label)}${summary ? ' · ' + esc(summary(p)) : ''}</small></span><span class="st">${!solo && p.newBest ? '<em class="nb">NEW BEST</em>' : ''}${'<i class="on">★</i>'.repeat(p.stars)}${'<i>★</i>'.repeat(3 - p.stars)}</span><b class="num">${fmt(p.score)}</b></li>`).join('')}</ol>
       <ul class="mg-chal done">${S.challenges.map((c, i) => `<li class="${S.players.some(p => p.done[i]) ? 'got' : ''}"><i>★</i>${esc(c.text)}${!solo ? ` <small>${S.players.filter(p => p.done[i]).map(p => esc(p.name)).join(', ')}</small>` : ''}</li>`).join('')}</ul>

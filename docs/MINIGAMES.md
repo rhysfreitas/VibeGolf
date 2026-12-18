@@ -8,6 +8,27 @@ Eight mini games, all gamified at the **same level**. That level is a fun sweet 
 
 **On the menu (16 December 2026): eleven games.** Golf Zombies, Shape It, Island Hopper, Golf HORSE, Shooting Gallery, Trouble Shooters, Cannon Duel, Photo Finish, Spot Claim, Wedge Ladder and Golf Bowling. Rhys retired Zombie Siege (Golf Zombies replaced it) and Carnival Booth (the Shooting Gallery replaced it) and took the Glass Tower tile off; their pages and code are still in the repo until he says to delete them, and their sections below are kept as the record. Each tile is a toy-3D drawing of the game's essence with its name as a logo and only the best score under it (`tools/minigames/thumbs/`).
 
+## Ways to play
+
+Which ways of playing fit each game (Rhys's review, 17 December 2026). A race is real time against one to three computer rivals at this device (two people can't race on one launch monitor); turns are for people in the same room. Online is the plan, built only where the game's section says so.
+
+| Game | Solo score run | Race the computer | Same-room turns | Online |
+|---|---|---|---|---|
+| Golf Zombies | yes | no | no | co-op, later |
+| Shape It | yes | no (a precision game: pace works against shaping shots) | yes | turns |
+| Island Hopper | yes | **yes** (17 December) | yes | race |
+| Golf HORSE | no | no | yes, a person or Dusty | turns (built) |
+| Shooting Gallery | yes | **yes** (17 December) | yes | race |
+| Trouble Shooters | yes | no | no (its clock is real time) | co-op |
+| Cannon Duel | no | yes | **yes, two players** (17 December: "less ideal, but works" against a friend) | race |
+| Photo Finish | no | yes | no ("I don't think it's great turn based") | race |
+| Spot Claim | no | yes | yes | race |
+| Wedge Ladder | yes | **yes** (17 December) | yes | race |
+| Golf Bowling | yes | no | yes | turns (built) |
+| The knock-down game | yes | yes | maybe | race |
+
+**How the races are built.** The start screen's **Play** choice picks the race (`?mode=race`, remembered; a change reloads the page, as a scene does: `src/minigames/page-option.js`), with the Rivals (1 to 3) and Rival skill (Rookie, Regular, Sharp) choices Photo Finish has. The rivals are `src/minigames/rivals.js`: real simulated balls, the ideal one with the amateur's miss times their scatter, about every 20 s on a clock that runs only while you are over the ball or it is in the air. A race is the kit's `variant: 'race'`: its own bests, its shots and round record marked, and no score on the game's leaderboard or against its design targets. Each pays the game's own points, then 500 for the win plus up to 300 for pace, 200 or 100 for second or third (the Shooting Gallery pays only what you hold).
+
 ## Scenes: every game has its own world
 
 The scoring, feedback, players and end screen are shared, but each game has its **own scene** that fits it. All scenes keep the same camera ("standing over the ball", bottom centre) and HUD layout, and each scene sits on the shared base stage (`src/world/stage.js`: renderer, sky, sun, fog). Each scene has an art brief in `tools/minigames/` (palette, materials, light, references); the first art pass (November 2026) followed them.
@@ -128,6 +149,7 @@ Rhys on Carnival Booth: not enough targets for a pace-based online head-to-head;
 - **Solo:** 20 swings, every target pays once, a hit on its dot doubles it (a later dot tops a plain hit up). Challenges: set off 3 surprises, hit a target on every set piece, hit 12 targets.
 - **Same room:** 2-4 players in turns from the one mat, 8 swings each. A hit claims a target, a rival's hit steals it, a hit on the dot takes it and locks it for good. You score the targets you hold at the end; it ends early if every target is locked. Claims read without colour (the player's number, a padlock when locked).
 - **The race online** (Decided in outline): all players at once on their own devices, 6 minutes (Proposed), in the rooms Online part B builds. Not built yet.
+- **The race against the computer** (17 December 2026; one player): the same race now, against one to three computer rivals hitting from the same mat in real time: six minutes, claim, steal, lock, most points held wins. A rival goes for one of the eight easiest targets open to it (never its own or a locked one) at the Amateur's size; its tracer and its claims are in its colour, and a board in the corner shows what everyone holds. Your score is what you hold: a claim adds a target's points and a rival's steal takes them away.
 - **Difficulty:** target size (1.3, 1.0, 0.78, 0.6), grown from each plate's foot. Nothing moves fast.
 - **Hit odds** with the real solids (`node tools/gallery/odds.mjs`, the decent amateur at each target): 31% of swings hit something at Amateur (20% the target aimed at), 48% at Beginner sizes (29%); about 4 in 10 Amateur misses are stopped by rock or the cabin. Today's Tin Gallery: about 15%.
 
@@ -167,7 +189,7 @@ A duel in real time: you against the computer, each knocking down the other's fo
 - **The yardage on each piece** is what it plays in flat yards (height counted), to the nearest 5; the lit tag is your target. A tap on a piece, or on the corner map, changes it; with no pick the game offers the likeliest piece standing.
 - **The computer** (Rookie, Regular or Sharp: 1.5, 1.0 or 0.7 of the simulated amateur's scatter) swings real simulated balls at an Amateur-size copy of your own fort and knocks your six pieces down in a fixed order, then your gun. It swings at your pace: the middle of your last five gaps between swings (12 to 45 s, 20 s before you have swung twice), give or take 15%. Its clock runs only while you are over the ball or it is in the air.
 - **Your own fort** shows its damage round your view (a tower, the bunting, a rail, a pillar) and on the corner map: them above, you below, a block a piece.
-- **Players:** one at this device; duelling friends is to be online, not built.
+- **Players:** one at this device against the computer. **Two at this device take turns** (17 December 2026), a swing each at each other's fort, each at their own level's size; the view is always the hitter's (their own fort round them, the other player's across the valley) and the swell and the asteroids keep moving. The second player always gets as many swings as the first: if the first takes the gun while their own is in the open, the second has one swing to answer, and taking the gun with it is a draw. No pace bonus in turns. Duelling friends online is not built.
 - **Difficulty:** the size of their pieces (Beginner 1.5x, Pro 0.72x, Tour 0.52x; a piece grows up from its foot, and the aim stays at the plain piece's middle, so an easier level never asks for a longer club).
 - **Scoring:** 100 a piece, 250 for the gun, 500 for the win plus up to 300 for pace.
 - **Challenges:** win the duel · knock down 3 in a row · win with 3 of your own still standing · win in 10 swings or fewer.
@@ -196,6 +218,7 @@ Hop across floating islands of The Aerie without falling into the clouds.
 - **Lives and streak:** 3 lives. The streak builds on consecutive landings, and islands get smaller the further you go.
 - **Difficulty:** island size.
 - **Challenges, e.g.:** reach island 10 · 3 perfect pads · take a long hop.
+- **The race** (17 December 2026; one player against the computer): first to cross **10 islands**. A hop is worth its band: Short 1, Mid 2, Long 3, so a long hop is how you catch up. No lives: a ball in the clouds only costs the swing. Islands still shrink as you hop. The rivals hop chains of their own, which are not drawn (real balls at real Amateur-size islands; they go long more often when three or more behind); a strip at the top shows where everyone stands. The simulated Regular gets home in about 10 swings, Rookie 14, Sharp 9 to 10. Challenges: win · a long hop · 2 pads · 3 hops without falling · home in 8 swings.
 
 ## 5. Golf HORSE
 Call a shot and make the others copy it. 2–4 players.
@@ -231,6 +254,7 @@ Climb a ladder of carry distances with your wedges.
 - **Moving:** a hit climbs a rung and a miss drops one, with "So close · 1.5 yd long" feedback. A ladder HUD on the side shows where you are.
 - **Round:** 15 shots each. The score is your highest rung plus perfects, and the streak builds on consecutive climbs.
 - **Challenges, e.g.:** reach the top · 3 perfects · no drops.
+- **The race** (17 December 2026; one player against the computer): first to **clear the top rung**. Nobody drops in a race, a miss only costs the swing (with drops an Amateur's race ran to about 45 swings), and a **PERFECT climbs two rungs**. Everyone climbs the player's own rungs; the rivals' zones are the Amateur's, and they hit down lanes beside yours in their own colours, their pips on the ladder board. The simulated Regular clears the Amateur's nine rungs in about 10 swings, Rookie 13, Sharp 8. Challenges: win · 2 perfects · climb on 4 swings in a row · home in 12 swings · a ×4 streak.
 
 ## 8. Glass Tower (not built; to become the Angry Birds-style game)
 Smash the windows of a glass skyscraper.

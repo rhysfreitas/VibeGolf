@@ -59,3 +59,36 @@ export function points(i, j, n) { // i: rung played, j: judgement
   if (!j.inBand) return 0;
   return (rungPoints(i) + (i === n - 1 ? POINTS.top : 0)) * (j.perfect ? POINTS.perfect : 1);
 }
+
+/* ---------- the race (one player against computer rivals in real time; Rhys, 17 December 2026) ---------- */
+// First to clear the top rung wins. Nobody drops in a race: a miss only costs the swing (with drops an Amateur's race
+// ran to about 45 swings). A PERFECT climbs two rungs. Every racer climbs the player's own rungs; the rivals' zones are
+// the Amateur's (their skill is their scatter, as in Photo Finish).
+export const RACE_CLIMB = { hit: 1, perfect: 2 };
+export const RACE_LANES = [0, -11, 11, -18];      // metres across the runway: you down the middle, the rivals beside you
+export const RACE_CHALLENGES = [
+  { id: 'rwin', text: 'Win the race', key: 'win', goal: 1 },
+  { id: 'rperf2', text: 'Land 2 perfects', key: 'perfects', goal: 2 },
+  { id: 'rrun4', text: 'Climb on 4 swings in a row', key: 'climbRun', goal: 4 },
+  { id: 'rquick', text: 'Finish in 12 swings or fewer', key: 'quick', goal: 1 },
+  { id: 'rx4', text: 'Reach a ×4 streak', key: 'mult', goal: 4 },
+];
+export const rivalDiff = diff => ({ ...diff, band: DIFFICULTIES[1].band, perfect: DIFFICULTIES[1].perfect });
+// racers: [{ name, cpu? }]; racer 0 is the player at this device. `rung` counts rungs cleared (n = home).
+export function createRace(racers, n) {
+  return { t: 0, winner: -1, n, racers: racers.map((r, i) => ({ ...r, i, lane: i, rung: 0, swings: 0, hits: 0, run: 0, done: false })) };
+}
+export const raceTarget = (race, i) => Math.min(race.n - 1, race.racers[i].rung);   // the rung racer i is hitting to
+// Put a swing by racer i on the board. j: judge() against the rung they were hitting to.
+export function raceStep(race, i, j) {
+  const R = race.racers[i]; if (race.winner >= 0 && R.done) return { gain: 0, done: true };
+  R.swings++;
+  if (!j.inBand) { R.run = 0; return { gain: 0, done: false }; }
+  const before = R.rung; R.hits++; R.run++;
+  R.rung = Math.min(race.n, R.rung + (j.perfect ? RACE_CLIMB.perfect : RACE_CLIMB.hit));
+  if (R.rung >= race.n) { R.done = true; if (race.winner < 0) race.winner = i; }
+  return { gain: R.rung - before, done: R.done, skipped: R.rung - before > 1 };
+}
+// the order on the board: furthest up first, then fewest swings
+export const raceStandings = race => race.racers.map(r => r.i).sort((a, b) => { const A = race.racers[a], B = race.racers[b]; return (race.winner === b) - (race.winner === a) || B.rung - A.rung || A.swings - B.swings || a - b; });
+export const racePace = (swings, n) => Math.max(0, 300 - 20 * Math.max(0, swings - n));

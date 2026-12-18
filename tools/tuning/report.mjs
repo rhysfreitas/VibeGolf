@@ -86,16 +86,18 @@ function measure(game, level, S, R) {
 }
 export function gamesReport({ shots, rounds }) {
   const G = shots.filter(s => s.mode === 'game' && s.game && s.game.game), out = {};
-  for (const [key, S] of group(G, s => `${s.game.game}|${s.game.difficulty}|${s.tune ?? 1}`)) {
-    const [game, level, tune] = key.split('|');
-    const R = rounds.filter(r => r.kind === 'round' && r.mode === 'game' && r.game === game && (r.tune ?? 1) === +tune && r.seats && r.seats.some(q => q.difficulty === level));
+  // a variant of a game (a race against the computer: the kit's `variant`) is reported apart from the plain game, with
+  // no design target of its own
+  for (const [key, S] of group(G, s => `${s.game.game}${s.game.ask && s.game.ask.variant ? ':' + s.game.ask.variant : ''}|${s.game.difficulty}|${s.tune ?? 1}`)) {
+    const [gk, level, tune] = key.split('|'), [game, variant = null] = gk.split(':');
+    const R = rounds.filter(r => r.kind === 'round' && r.mode === 'game' && r.game === game && (r.variant || null) === variant && (r.tune ?? 1) === +tune && r.seats && r.seats.some(q => q.difficulty === level));
     // fair swings; a game exempt from bag tracking (fair always null) counts every live swing
     const exempt = S.every(s => s.fair === null || s.fair === undefined);
     const F = exempt ? S : S.filter(s => s.fair === true);
-    const block = (X, RR) => ({ shots: X.length, ...measure(game, level, X, RR), hit: r2(share(X, s => s.game.outcome.hit)), reasons: count(X.filter(s => !s.game.outcome.hit), s => s.game.outcome.reason),
+    const block = (X, RR) => ({ shots: X.length, ...(variant ? { target: null, result: null } : measure(game, level, X, RR)), hit: r2(share(X, s => s.game.outcome.hit)), reasons: count(X.filter(s => !s.game.outcome.hit), s => s.game.outcome.reason),
       misses: X.filter(s => !s.game.outcome.hit && s.game.outcome.long !== undefined && s.game.outcome.long !== null).map(s => [s.game.outcome.long, s.game.outcome.right]), detail: gameDetail(game, X) });
     out[key] = {
-      game, name: GAME_NAMES[game] || game, level, tune: +tune, shots: S.length, fair: F.length, fairJudged: !exempt, notEnough: F.length < MIN_FAIR,
+      game, variant, name: (GAME_NAMES[game] || game) + (variant ? ` (${variant})` : ''), level, tune: +tune, shots: S.length, fair: F.length, fairJudged: !exempt, notEnough: F.length < MIN_FAIR,
       unjudged: S.filter(s => s.fair === null || s.fair === undefined).length, partial: S.filter(s => s.fairWhy === 'partial').length,
       all: block(F, R), players: Object.fromEntries([...group(F, who)].map(([p, X]) => [p, block(X, R.filter(r => who(r) === p))])),
       rounds: R.length, finished: R.filter(r => r.finished).length, quit: R.filter(r => !r.finished).map(r => r.quit),

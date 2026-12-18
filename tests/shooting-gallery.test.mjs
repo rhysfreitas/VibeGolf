@@ -340,3 +340,22 @@ test('a target that is spent lets the ball through; the clocks; what a target pl
   }
   assert.equal(plays(100, 80), null, 'nothing reaches 80 m up');
 });
+
+/* ---------- one player's race against the computer (17 December 2026) ---------- */
+test('race against the computer: a rival picks an easy open target, never its own or a locked one', () => {
+  const lay = G.layout(S, AM), st = G.createRace(S.TARGETS.length), rnd = (() => { let s = 9; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+  const easy = lay.targets.filter(t => !t.hidden).sort((a, b) => Math.abs(a.x / a.d) + a.d / 400 - (Math.abs(b.x / b.d) + b.d / 400)).slice(0, 8).map(t => t.i);
+  for (let k = 0; k < 50; k++) assert.ok(easy.includes(G.rivalTarget(lay, st, 1, rnd).i));
+  for (const i of easy) G.raceHit(st, i, 1, false);          // it holds all eight: it moves on
+  for (let k = 0; k < 50; k++) { const t = G.rivalTarget(lay, st, 1, rnd); assert.ok(!easy.includes(t.i)); assert.ok(!t.hidden); }
+  assert.ok(easy.includes(G.rivalTarget(lay, st, 2, rnd).i), 'another rival can steal them');
+  for (const t of lay.targets) G.raceHit(st, t.i, 0, true);   // everything locked: nothing left
+  assert.equal(G.rivalTarget(lay, st, 1, rnd), null);
+});
+test('race against the computer: most points held wins, then most targets', () => {
+  const st = G.createRace(S.TARGETS.length), by = [...S.TARGETS].sort((a, b) => b.points - a.points);
+  G.raceHit(st, by[0].i, 2, false); G.raceHit(st, by[by.length - 1].i, 0, false); G.raceHit(st, by[by.length - 2].i, 0, false);
+  assert.equal(G.raceStandings(st, 3, S.TARGETS)[2], 1, 'holding nothing is last');
+  assert.equal(G.raceStandings(st, 3, S.TARGETS)[0], G.raceScore(st, 2, S.TARGETS) >= G.raceScore(st, 0, S.TARGETS) ? 2 : 0);
+  assert.equal(G.RACE_SECONDS, 360);
+});

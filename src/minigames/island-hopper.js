@@ -1,5 +1,10 @@
 // Island Hopper — hop island to island above the clouds without falling in.
 // Rules: island-logic.js. HUD, turns, scoring feedback: the shared kit (survival-run mode).
+// Two ways to play, chosen on the start screen (?mode=<id>, remembered; a change reloads the page):
+//   The run   three lives, as far as you can get; one to four players, a run each
+//   Race      one player against one to three computer rivals in real time: first to cross ten islands, a hop worth
+//             its band (Short 1, Mid 2, Long 3), no lives (Rhys, 17 December 2026). The rivals hop chains of their
+//             own, which are not drawn; their clock runs only while you are over the ball or it is in the air.
 
 import { simulate } from '../physics.js';
 import { createKit } from './kit.js';
@@ -7,7 +12,16 @@ import { createSkyIslands } from './scenes/sky-islands.js';
 import { createShotView } from '../world/shot-view.js';
 import { CLUBS } from './shape-it-logic.js';
 import { YD, LIVES, VOID_Y, DIFFICULTIES, CHALLENGES, BANDS, band, startIsland, makeOptions, resolveHop, solveHop, distYd, padRadius, teeSpot, TUNE_V } from './island-logic.js';
+import * as IL from './island-logic.js';
 import * as PD from './play-data.js';
+import * as RV from './rivals.js';
+import { amateurMiss } from './aim.js';
+import { pageOption } from './page-option.js';
+
+const MODES = [{ id: 'run', label: 'The run' }, { id: 'race', label: 'Race the computer' }];
+const RACE = pageOption('island-hopper', 'mode', MODES).id === 'race';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const GAIN = IL.RACE_GAIN, GOAL = IL.RACE_GOAL;
 
 const stage = document.getElementById('stage');
 const world = createSkyIslands(stage);
@@ -15,9 +29,23 @@ const { renderer, scene, camera } = world;
 // stand a little higher and further back than usual so you can see over your island's edge to the targets below
 const sv = createShotView({ ...world, groundAt: world.safeGround }, { tracerColor: '#fff3c4', stance: { back: 6, up: 4.2, ballAt: 0.86 } });
 
-const kit = createKit({
+const RC = { race: null, rivals: [], running: false, ended: false, place: 0 };
+const kit = createKit(RACE ? {
+  id: 'island-hopper', variant: 'race', title: 'Island Hopper', accent: '#6dffb0', mode: 'manual', maxPlayers: 1, idealShot: true, clubs: CLUBS, tune: TUNE_V, logic: new URL('./island-logic.js', import.meta.url),
+  blurb: `A race across the sky against the computer. First to cross ${GOAL} islands wins, and a longer hop counts for more.`,
+  options: [{ id: 'mode', label: 'Play', def: 'race', choices: MODES }, ...RV.RIVAL_OPTIONS],
+  rules: [
+    `Each hop offers three islands: <b>Short</b> counts 1, <b>Mid</b> 2, <b>Long</b> 3. First to ${GOAL} wins.`,
+    'No lives in a race: a ball in the clouds only costs you the swing.',
+    'The rivals hop their own islands, out of sight, about every 20 seconds: the strip at the top shows where everyone stands. Their clock only runs while you are over the ball or it is in the air.',
+    'Stop on the glowing pad for <b>PERFECT</b>: double points. Tap an island or the map to pick your target.',
+  ],
+  difficulties: DIFFICULTIES, challenges: IL.RACE_CHALLENGES,
+  summary: () => (RC.race ? `${RC.place ? RV.PLACES[RC.place - 1] : 'Racing'} · ${RC.race.racers[0].prog} of ${GOAL} in ${RC.race.racers[0].swings} swings` : ''),
+} : {
   id: 'island-hopper', title: 'Island Hopper', accent: '#6dffb0', mode: 'run', idealShot: true, clubs: CLUBS, tune: TUNE_V, logic: new URL('./island-logic.js', import.meta.url),
   blurb: 'Hop from island to island above the clouds. Farther islands score more, but miss and the clouds take your ball.',
+  options: [{ id: 'mode', label: 'Play', def: 'run', choices: MODES }],
   rules: [
     'Each hop offers three islands: <b>Short</b> 100, <b>Mid</b> 200, <b>Long</b> 350.',
     'Stop on the glowing pad for <b>PERFECT</b>: double points.',
@@ -32,7 +60,13 @@ const kit = createKit({
 /* ===================== HUD extras: lives + map ===================== */
 const livesEl = document.createElement('div'); livesEl.className = 'ih-lives glass';
 document.getElementById('mg').appendChild(livesEl);
-function renderLives() { livesEl.innerHTML = `<span class="lbl">Lives</span>${Array.from({ length: LIVES }, (_, i) => `<i class="${i < G.lives ? 'on' : ''}">●</i>`).join('')}<span class="ih-hop">Island <b>${G.hop + 1}</b></span>`; }
+function renderLives() {
+  if (RACE) { // the race strip: everyone's islands crossed, the leader first
+    const race = RC.race; if (!race) { livesEl.innerHTML = ''; livesEl.hidden = true; return; } livesEl.hidden = false;
+    livesEl.innerHTML = `<span class="lbl">To ${GOAL}</span>` + IL.raceStandings(race).map(i => { const r = race.racers[i]; return `<span class="ih-racer${i === 0 ? ' me' : ''}"><i class="on" style="color:${i === 0 ? '#6dffb0' : RV.RIVAL_COLORS[i - 1]}">●</i>${esc(i === 0 ? 'You' : r.name)} <b>${r.prog}</b></span>`; }).join('');
+    return;
+  }
+  livesEl.innerHTML = `<span class="lbl">Lives</span>${Array.from({ length: LIVES }, (_, i) => `<i class="${i < G.lives ? 'on' : ''}">●</i>`).join('')}<span class="ih-hop">Island <b>${G.hop + 1}</b></span>`; }
 const mapWrap = document.createElement('div'); mapWrap.className = 'ih-map vg-map glass';
 mapWrap.innerHTML = '<canvas aria-label="Island map. Tap an island to aim at it."></canvas>';
 document.querySelector('#mg .mg-tr').appendChild(mapWrap);
@@ -86,7 +120,7 @@ renderer.domElement.addEventListener('pointerup', e => {
 const G = { lives: LIVES, hop: 0, clean: 0, from: { x: 0, y: 0, z: 0 }, current: null, currentObj: null, options: [], optionObjs: [], target: null, solve: null, track: null, shot: null };
 let diff = DIFFICULTIES[0];
 
-function optLabel(I) { const b = band(I.band); return [String(b.points), `${b.name} · ${Math.round(distYd(G.from, I))} yd`]; }
+function optLabel(I) { const b = band(I.band); return [RACE ? `+${GAIN[I.band]}` : String(b.points), `${b.name} · ${Math.round(distYd(G.from, I))} yd`]; }
 function spawnOptions(rise) {
   G.options = makeOptions(G.from, G.hop, diff, Math.random, [G.current]);
   G.optionObjs = G.options.map(I => world.addIsland(I, { labelText: optLabel(I), rise: rise ? 70 + Math.random() * 30 : 0 }));
@@ -113,7 +147,7 @@ function renderPrompt() {
   const I = G.target; if (!I) return;
   G.solve = solveFor(I); kit.setClub(G.solve.club, true);
   const b = band(I.band), dy = I.y - G.from.y;
-  kit.setPrompt(`<span class="kick">Hop to</span><span class="big" style="color:${BCOL[I.band]}">${b.name} · ${b.points}</span>
+  kit.setPrompt(`<span class="kick">Hop to</span><span class="big" style="color:${BCOL[I.band]}">${b.name} · ${RACE ? `+${GAIN[I.band]} island${GAIN[I.band] > 1 ? 's' : ''}` : b.points}</span>
     <span class="sub">${Math.round(distYd(G.from, I))} yd${Math.abs(dy) > 2 ? ` · ${dy > 0 ? '↑' : '↓'}${Math.round(Math.abs(dy))} m` : ''} · try <b>${CLUBS[G.solve.club].id}</b>${G.solve.k < 0.97 ? ` <small>${Math.round(G.solve.k * 100)}%</small>` : ''}</span>
     <span class="ih-opts">${G.options.map(o => `<button data-opt="${o.id}" class="${o === I ? 'on' : ''}" style="--c:${BCOL[o.band]}">${band(o.band).name}</button>`).join('')}</span>`);
   kit.els.prompt.querySelectorAll('[data-opt]').forEach(btn => btn.onclick = () => selectTarget(G.options.find(o => o.id === +btn.dataset.opt)));
@@ -136,6 +170,7 @@ kit.on('ideal', s => launch(s.ball, 'Ideal'));
 kit.live(shot => launch(shot, 'R10'));
 
 function launch(ball, src) {
+  if (RACE && (!RC.race || RC.ended)) return;
   kit.phase = 'flight';
   const r = simulate(ball, { groundAt: world.groundAt, voidY: VOID_Y });
   G.shot = { r, src };
@@ -157,11 +192,14 @@ function resolveShot() {
     kit.award(res.points);
     G.hop++; G.clean++;
     kit.stat('hops'); if (b.id === 'long') kit.stat('longHops'); kit.statMax('cleanRun', G.clean); kit.statMax('bestHop', res.yd);
+    const out = RACE ? IL.raceApply(RC.race, 0, res) : null; if (RACE) renderLives();
     kit.endShot(true);
     showResult(res);
+    if (out && RC.race.winner >= 0) { setTimeout(endRace, out.done ? 600 : 1500); return; }   // home, or a rival got there while this ball flew
     hopTo(res);
     return;
   }
+  if (RACE) IL.raceApply(RC.race, 0, res);
   if (res.kind === 'stayed') {
     kit.toast('Stayed on your island · no life lost', 1800);
     kit.sfx.miss(); kit.endShot(false); showResult(res);
@@ -169,11 +207,11 @@ function resolveShot() {
     return;
   }
   // into the clouds
-  G.lives--; G.clean = 0; renderLives();
+  if (!RACE) G.lives--; G.clean = 0; renderLives();
   sv.ball.visible = false;
   if (res.rolledOff) kit.soClose(0, 'rolled off the edge');
   else if (res.missYd < 8) kit.soClose(Math.max(0.1, res.missYd));
-  kit.splash('INTO THE CLOUDS', { sub: G.lives ? `${G.lives} ${G.lives === 1 ? 'life' : 'lives'} left` : 'Out of lives' });
+  kit.splash('INTO THE CLOUDS', { sub: RACE ? 'Go again from the same island' : G.lives ? `${G.lives} ${G.lives === 1 ? 'life' : 'lives'} left` : 'Out of lives' });
   kit.sfx.tone(300, { len: 0.9, vol: 0.2, type: 'triangle', slide: 0.3 });
   kit.endShot(false); showResult(res);
   if (G.lives <= 0) { kit.finishRun(); setTimeout(() => kit.next(), 3000); }
@@ -188,7 +226,7 @@ function showResult(res) {
   kit.showResult(`
     <div class="top"><span class="lbl">${kit.player.name} · ${G.shot.src}</span><span class="pts ${shotPts ? '' : 'zero'}">${shotPts ? '+' + shotPts : '0'}</span></div>
     <div class="items">${line}</div>
-    <div class="meta"><span>Island <b>${G.hop + 1}</b></span><span><b>${Math.round(r.carry)}</b> yd carry</span></div>`);
+    <div class="meta"><span>${RACE ? `<b>${RC.race.racers[0].prog}</b> of ${GOAL}` : `Island <b>${G.hop + 1}</b>`}</span><span><b>${Math.round(r.carry)}</b> yd carry</span></div>`);
 }
 
 // Fly to the island: slide the world so the ball's resting spot becomes the new origin.
@@ -221,9 +259,52 @@ function stepTween(dt) {
   }
 }
 
+/* ===================== the race ===================== */
+// A rival's swing happens on its own chain at once; the board hears of it when its ball would be down.
+function stepRivals(dt) {
+  const race = RC.race;
+  for (const V of RC.rivals) {
+    const R = race.racers[V.i]; if (R.done) continue;
+    if (V.wait) {
+      V.wait.t -= dt; if (V.wait.t > 0) continue;
+      const o = V.wait.o; V.wait = null;
+      const lead = Math.max(...race.racers.filter(q => q.i !== V.i).map(q => q.prog)), out = IL.raceApply(race, V.i, o.res); renderLives();
+      if (out.gain > 0) kit.sfx.tone(o.band === 'long' ? 520 : 420, { len: 0.08, vol: 0.07, type: 'square' });
+      if (out.done) { kit.toast(`${esc(R.name)} is home`, 1800); if (kit.phase === 'aim' && !RC.ended) endRace(); }
+      else if (out.gain > 0 && R.prog > lead && R.prog - out.gain <= lead && lead === race.racers[0].prog) kit.toast(`${esc(R.name)} takes the lead${o.band === 'long' ? ' with a long hop' : ''}`, 1600);
+      else if (o.band === 'long' && out.gain > 0) kit.toast(`${esc(R.name)} makes a long hop`, 1400);
+    } else {
+      V.next -= dt; if (V.next > 0) continue; V.next = RV.between(RV.CPU_GAP);
+      const lead = Math.max(...race.racers.map(q => q.prog)), I = IL.rivalPick(V.chain, GOAL - R.prog, lead - R.prog);
+      const o = IL.rivalSwing(V.chain, I, V.k, { simulate, clubs: CLUBS, scatter: (b, k) => RV.scattered(b, k, amateurMiss) });
+      V.wait = { t: o.seconds + 0.6, o };
+    }
+  }
+}
+const ENDING_MS = 4200;
+function endRace() {
+  if (RC.ended) return; RC.ended = true; RC.running = false;
+  const race = RC.race, me = race.racers[0], place = IL.raceStandings(race).indexOf(0) + 1, W = race.racers[race.winner]; RC.place = place; renderLives();
+  if (place === 1) { kit.award(RV.RACE_POINTS.win + IL.racePace(me.swings)); kit.stat('win'); if (me.swings <= 8) kit.stat('quick'); kit.sfx.fanfare();
+    kit.splash('YOU WIN!', { gold: true, big: true, sub: `${GOAL} islands in ${me.swings} swings` }); }
+  else { if (RV.RACE_POINTS.place[place - 1]) kit.award(RV.RACE_POINTS.place[place - 1]); kit.sfx.tone(160, { len: 0.7, vol: 0.2, type: 'sawtooth' });
+    kit.splash(`${W.name.toUpperCase()} WINS`, { big: true, sub: `You finish ${RV.PLACES[place - 1]} with ${me.prog} of ${GOAL}` }); }
+  setTimeout(() => kit.finishGame(), window.__endingMs || ENDING_MS);
+}
+if (RACE) {
+  kit.on('start', ({ players, options }) => {
+    const skill = RV.skillById(options.skill), n = RV.countOf(options.rivals);
+    RC.race = IL.createRace([{ name: players[0].name }, ...RV.RIVAL_NAMES.slice(0, n).map(nm => ({ name: nm, cpu: skill.id }))]);
+    RC.rivals = RC.race.racers.slice(1).map(r => ({ i: r.i, k: skill.k, next: RV.between(RV.CPU_FIRST), wait: null, chain: IL.rivalChain() }));
+    RC.running = true; RC.ended = false; RC.place = 0;
+    resetRun(); kit.turnTo(0, { announce: false });
+  });
+  kit.on('advance', () => { if (RC.ended) return; if (RC.race.winner >= 0) { endRace(); return; } kit.turnTo(0, { announce: false }); });
+}
+
 /* ===================== run flow ===================== */
 kit.on('runStart', () => resetRun());
-kit.on('turn', () => { renderPrompt(); kit.setShotLabel(`Island ${G.hop + 1} · ${'●'.repeat(G.lives)}${'○'.repeat(LIVES - G.lives)}`); });
+kit.on('turn', () => { renderPrompt(); kit.setShotLabel(RACE ? `${RC.race.racers[0].prog} of ${GOAL}` : `Island ${G.hop + 1} · ${'●'.repeat(G.lives)}${'○'.repeat(LIVES - G.lives)}`); });
 
 /* ===================== loop ===================== */
 let fitW = 0, fitH = 0, last = performance.now(), clock = 0, mapT = 0;
@@ -235,6 +316,7 @@ if (window.visualViewport) visualViewport.addEventListener('resize', refit);
 
 function step(dt) {
   clock += dt;
+  if (RACE && RC.running && !RC.ended && (kit.phase === 'aim' || kit.phase === 'flight')) { RC.race.t += dt; stepRivals(dt); }
   stepTween(dt);
   world.animate(clock, dt);
   sv.update(dt);
@@ -242,7 +324,7 @@ function step(dt) {
 }
 function frame(now) { const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; fitToScreen(); step(dt); renderer.render(scene, camera); requestAnimationFrame(frame); }
 window.__advance = (sec, n) => { for (let i = 0; i < sec * 30; i++) { step(1 / 30); if (n && i % n === 0) renderer.render(scene, camera); } renderer.render(scene, camera); };
-window.__ih = G; window.__kit = kit; window.__world = world;
+window.__ih = G; window.__kit = kit; window.__world = world; window.__ihr = { RC, launch, end: () => endRace() };
 
 resize();
 sv.address(false);

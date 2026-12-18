@@ -19,6 +19,7 @@ export const BALL = 0.0214;
 // clock, three minutes each, running only on your own turn; the turn passes after every swing.
 export const SOLO_SECONDS = 360;
 export const ROOM_SECONDS = 180;
+export const RACE_SECONDS = 360;      // one player against computer rivals in real time (17 December 2026)
 export const CAM = { x: 0, y: 1.6, z: 4.5 };   // the tee camera (back 4.5 m, up 1.6 m), for the sight checks
 
 export const DIFFICULTIES = [
@@ -191,6 +192,20 @@ export function raceHit(st, i, p, bull) {
 }
 export const raceScore = (st, p, targets) => targets.reduce((a, t) => a + (st.owner[t.i] === p ? t.points : 0), 0);
 export const raceOver = st => st.locked.every(Boolean);
+// the order at the end of a race among n players: most points held, then most targets, then the lower seat
+export function raceStandings(st, n, targets) {
+  const held = p => st.owner.filter(o => o === p).length;
+  return [...Array(n).keys()].sort((a, b) => raceScore(st, b, targets) - raceScore(st, a, targets) || held(b) - held(a) || a - b);
+}
+// The target a computer rival goes for (one player's race against the computer): one of the eight open targets
+// nearest the middle of the view and the tee (the easy ones, as a person would pick), any of them as likely; it never
+// goes for its own or a locked one (lay.spent is what is spent for it). null when nothing is open to it.
+export function rivalTarget(lay, st, p, rnd = Math.random) {
+  const L = lay.targets.filter(t => !t.hidden && !t.away && !(lay.spent && lay.spent[t.i]) && st.owner[t.i] !== p && !st.locked[t.i]);
+  if (!L.length) return null;
+  L.sort((a, b) => Math.abs(a.x / a.d) + a.d / 400 - (Math.abs(b.x / b.d) + b.d / 400));
+  return L[Math.floor(rnd() * Math.min(8, L.length))];
+}
 
 /* ---------- aiming help (Ideal shot, simulated Hit, the odds tool) ---------- */
 // the point to aim at: the target's dot

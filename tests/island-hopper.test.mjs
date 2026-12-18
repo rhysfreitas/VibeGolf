@@ -76,3 +76,34 @@ test('the next tee is on the front of the island you landed on', async () => {
   const t = teeSpot(I);
   assert.ok(t.z < I.z && islandAt([I], t.x, t.z) === I);
 });
+
+/* ---------- the race against the computer (17 December 2026) ---------- */
+import * as IL from '../src/minigames/island-logic.js';
+import * as RV from '../src/minigames/rivals.js';
+import { amateurMiss } from '../src/minigames/aim.js';
+
+test('race: a hop is worth its band, a fall or a stay costs only the swing, first to the goal wins', () => {
+  const race = IL.createRace([{ name: 'You' }, { name: 'Dusty', cpu: 'regular' }]), hop = b => ({ kind: 'hop', island: { band: b } });
+  assert.equal(IL.raceApply(race, 0, hop('short')).gain, 1); assert.equal(IL.raceApply(race, 0, hop('mid')).gain, 2); assert.equal(IL.raceApply(race, 0, hop('long')).gain, 3);
+  assert.equal(IL.raceApply(race, 0, { kind: 'fall' }).gain, 0); assert.equal(IL.raceApply(race, 0, { kind: 'stayed' }).gain, 0);
+  assert.equal(race.racers[0].prog, 6); assert.equal(race.racers[0].swings, 5); assert.equal(race.racers[0].hops, 3);
+  IL.raceApply(race, 1, hop('long')); IL.raceApply(race, 1, hop('long')); IL.raceApply(race, 1, hop('long'));
+  assert.deepEqual(IL.raceStandings(race), [1, 0]);
+  const o = IL.raceApply(race, 1, hop('long')); assert.equal(o.gain, 1, 'never past the goal'); assert.ok(o.done); assert.equal(race.winner, 1);
+  IL.raceApply(race, 0, hop('long')); IL.raceApply(race, 0, hop('long')); assert.ok(race.racers[0].done); assert.equal(race.winner, 1);
+});
+test('race: a rival hops a real chain of its own and gets home in a sensible number of swings', () => {
+  const mean = k => { const rnd = rng(11); let tot = 0; for (let g = 0; g < 12; g++) { const race = IL.createRace([{ name: 'r' }]), ch = IL.rivalChain(rnd);
+    while (race.winner < 0 && race.racers[0].swings < 80) { const R = race.racers[0], I = IL.rivalPick(ch, IL.RACE_GOAL - R.prog, 0, rnd);
+      assert.ok(ch.options.includes(I)); if (IL.RACE_GOAL - R.prog === 1) assert.equal(I.band, 'short', 'no further than it needs');
+      const hops = ch.hop, o = IL.rivalSwing(ch, I, k, { simulate, clubs: CLUBS, scatter: (b, kk) => RV.scattered(b, kk, amateurMiss, rnd), rnd });
+      if (o.res.kind === 'hop') { assert.equal(ch.hop, hops + 1); assert.equal(ch.current, o.res.island); assert.equal(ch.options.length, 3); } else assert.equal(ch.hop, hops);
+      assert.ok(o.seconds > 1); IL.raceApply(race, 0, o.res); }
+    tot += race.racers[0].swings; } return tot / 12; };
+  const rookie = mean(RV.skillById('rookie').k), sharp = mean(RV.skillById('sharp').k);
+  assert.ok(sharp >= 6 && sharp <= 14, `Sharp home in ${sharp} swings`); assert.ok(rookie > sharp && rookie <= 24, `Rookie home in ${rookie} swings`);
+});
+test('race: a trailing rival goes long more often', () => {
+  const rnd = rng(3), ch = IL.rivalChain(rnd), count = behind => { let n = 0; for (let k = 0; k < 400; k++) if (IL.rivalPick(ch, 10, behind, rnd).band === 'long') n++; return n; };
+  assert.ok(count(4) > count(0) * 1.5);
+});

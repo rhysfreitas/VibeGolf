@@ -6,6 +6,9 @@
 //   Pirate bay          ship against ship at sunset; her galleon rides the swell
 //   Space battleships   two capital ships low over a planet; asteroids drift across and stop a shot that meets one
 // The computer swings at your pace; its clock only runs while you are over the ball or it is in the air.
+// Two players at one device take turns instead, a swing each, each shooting at the other's fort (Rhys, 17 December
+// 2026: "less ideal, but works" for playing a friend in the same room). The view is always the hitter's: their fort
+// round them, the other player's across the valley. The second player always gets as many swings as the first.
 // Rules: cannon-duel-logic.js. Scenes: scenes/duel-*.js. HUD, the start and end screens: the kit.
 // Design record: claude/status-cannon-duel.md in the project; the books in tools/minigames/cannon-duel/out/.
 
@@ -42,25 +45,32 @@ const { renderer, scene, camera } = world;
 const sv = createShotView(world, { tracerColor: sceneDef.tracer, stance: SC.stance });
 
 const kit = createKit({
-  id: 'cannon-duel', title: 'Cannon Duel', accent: '#ffd257', mode: 'manual', idealShot: true, clubs: CLUBS, maxPlayers: 1, multiplier: false,
+  id: 'cannon-duel', title: 'Cannon Duel', accent: '#ffd257', mode: 'manual', idealShot: true, clubs: CLUBS, maxPlayers: 2, multiplier: false,
   tune: TUNE_V, logic: new URL('./cannon-duel-logic.js', import.meta.url),
   blurb: sceneDef.blurb,
   options: [
     { id: 'scene', label: 'Scene', def: sceneDef.id, choices: SCENES.map(q => ({ id: q.id, label: CD.sceneById(q.id).label })) },
-    { id: 'skill', label: 'Opponent', def: 'regular', choices: OPPONENTS.map(r => ({ id: r.id, label: r.label })) },
+    { id: 'skill', label: 'Opponent (one player)', def: 'regular', choices: OPPONENTS.map(r => ({ id: r.id, label: r.label })) },
   ],
   rules: [`Fly your ball into a piece of ${SC.them} and it comes down. Any order.`, `When all six are down ${SC.gun} is in the open: hit it to win.`, ...sceneDef.twist,
-    'They are shooting back, at about your pace. Their clock only runs while you are over the ball or it is in the air.'],
+    'One player: the computer shoots back, at about your pace. Its clock only runs while you are over the ball or it is in the air.',
+    'Two players: take turns, a swing each, at each other\'s fort. The second player always gets as many swings as the first.'],
   difficulties: DIFFICULTIES, challenges: CHALLENGES,
-  summary: () => (G.duel ? `${G.duel.winner === 0 ? 'Won' : G.duel.winner === 1 ? 'Lost' : 'Duelling'} · ${6 - CD.left(them())} of 6 down in ${me().swings} swings` : ''),
+  endTitle: () => (G.turns && G.duel && G.duel.draw ? 'A draw' : null),
+  rankBy: (a, b) => (G.duel && G.turns ? (b.i === G.duel.winner) - (a.i === G.duel.winner) || b.score - a.score : b.score - a.score),
+  summary: p => { const d = G.duel; if (!d) return ''; if (!G.turns) return `${d.winner === 0 ? 'Won' : d.winner === 1 ? 'Lost' : 'Duelling'} · ${6 - CD.left(d.sides[1])} of 6 down in ${d.sides[0].swings} swings`;
+    return `${d.draw ? 'Drew' : d.winner === p.i ? 'Won' : 'Lost'} · ${6 - CD.left(d.sides[1 - p.i])} of 6 down in ${d.sides[p.i].swings} swings`; },
 });
 
 /* ===================== state ===================== */
-const G = { S: CD.createSetup(SC.id), S0: CD.createSetup(SC.id), duel: null, running: false, ended: false, target: 0, picked: false, sols: [], shot: null, cpu: null, pace: CD.createPace(), lastSwing: null, promptHtml: '', blocked: false };
+const G = { turns: false, setups: [], laid: 1, S: CD.createSetup(SC.id), S0: CD.createSetup(SC.id), duel: null, running: false, ended: false, target: 0, picked: false, sols: [], shot: null, cpu: null, pace: CD.createPace(), lastSwing: null, promptHtml: '', blocked: false };
 const flat = b => simulate(b, { groundAt: () => -30, flightOnly: true });
 const flat0 = b => simulate(b, { groundAt: () => 0, flightOnly: true });
 const flatCarry = b => { const p = flat0(b).pts, q = p[p.length - 1].p; return Math.hypot(q[0], q[2]) / YD; };
-const me = () => G.duel.sides[0], them = () => G.duel.sides[1];
+const cur = () => (G.turns ? kit.current : 0);                     // whose swing it is at this device
+const me = () => G.duel.sides[cur()], them = () => G.duel.sides[1 - cur()];
+// the duel as the hitter sees it (the scenes draw sides[0] as your own fort and sides[1] as the one you shoot at)
+const view = () => (G.turns ? { ...G.duel, sides: [me(), them()] } : G.duel);
 // the swing that flies through the middle of a piece's front face, for the tool's settings (cached for the plain one)
 function solveFor(i, s = null) {
   const o = { toolBall, ...(s ? { club: s.clubAuto ? null : s.club, traj: s.traj, axis: s.axis } : {}) }, plain = o.club == null && !o.traj && !o.axis;
@@ -162,12 +172,13 @@ function launch(ball, src) {
 const WHY = { short: 'short', left: 'left', right: 'right', high: 'high', low: 'low' };
 function finishShot() {
   const Sh = G.shot, duel = G.duel; if (!Sh || !duel) return; const p = kit.player, hit = Sh.hit, names = G.S.pieces.map(q => q.name);
-  if (duel.winner >= 0) { G.shot = null; kit.endShot(false); endDuel(); return; }
-  const out = CD.apply(duel, 0, hit); world.show(duel); drawMap();
+  if (CD.over(duel)) { G.shot = null; kit.endShot(false); endDuel(); return; }
+  const out = CD.apply(duel, cur(), hit); world.show(view()); drawMap();
   let pts = 0, what = 'Missed';
   if (out.piece >= 0) {
     world.knock(out.piece); const gun = out.piece === GUN;
     pts = kit.award(gun ? POINTS.gun : POINTS.piece); what = `${names[out.piece]} down`; kit.statMax('run', me().run);
+    if (out.reply) { kit.splash(names[GUN].toUpperCase() + ' OUT', { gold: true, sub: `${esc(them().name)} has one swing to answer` }); kit.sfx.fanfare(); }
     if (!gun) { kit.splash(names[out.piece].toUpperCase() + ' DOWN', { gold: out.opened, sub: out.opened ? `${esc(names[GUN])} is in the open: hit it to win` : `${CD.left(them())} of 6 still standing` }); kit.sfx.tone(140, { len: 0.35, vol: 0.28, type: 'sawtooth' }); kit.sfx.noise(0.5, 500, 0.6); if (out.opened) kit.sfx.fanfare(); }
     if (out.piece !== Sh.target && !gun) kit.toast(`Missed the ${names[Sh.target].toLowerCase()}, took the ${names[out.piece].toLowerCase()}`, 1700);
   } else if (hit.kind === 'rock') { what = 'Stopped by an asteroid'; world.rockHit && world.rockHit(hit); kit.toast('An asteroid took that one', 1600); kit.sfx.miss(); }
@@ -180,7 +191,7 @@ function finishShot() {
     <div class="top"><span class="lbl">${esc(p.name)} · ${Sh.src}</span><span class="pts ${pts ? '' : 'zero'}">${pts ? '+' + pts : '0'}</span></div>
     <div class="items"><span><b>${esc(what)}</b></span><span>them ${CD.left(them())} · you ${CD.left(me())}</span></div>`);
   G.shot = null;
-  setTimeout(() => { if (G.ended) return; if (duel.winner >= 0) endDuel(); else kit.next(); }, 1200);
+  setTimeout(() => { if (G.ended) return; if (CD.over(duel)) endDuel(); else kit.next(); }, out.reply ? 2000 : 1200);
 }
 
 /* ===================== the computer's shots ===================== */
@@ -213,23 +224,41 @@ function stepCpu(dt) {
 /* ===================== turns ===================== */
 kit.on('start', ({ players, options }) => {
   const skill = OPPONENTS.find(r => r.id === options.skill) || OPPONENTS[1], you = players[0];
-  G.S = CD.createSetup(SC.id, { size: you.difficulty.s || 1 }); G.sols = []; G.picked = false;
-  G.duel = CD.createDuel([{ name: you.name }, { name: skill.label, cpu: skill.id }]);
+  G.turns = players.length === 2;
+  // each player shoots at a fort of their own level's size
+  G.setups = players.map(p => CD.createSetup(SC.id, { size: p.difficulty.s || 1 }));
+  G.S = G.setups[0]; G.laid = G.S.size; G.sols = []; G.picked = false;
+  G.duel = G.turns ? CD.createDuel(players.map(p => ({ name: p.name })), { turns: true }) : CD.createDuel([{ name: you.name }, { name: skill.label, cpu: skill.id }]);
   world.layout(G.S); world.show(G.duel);
-  G.pace = CD.createPace(); G.lastSwing = null; G.cpu = { k: skill.k, next: G.pace.first(), flight: null, fade: 0, sols: {} }; cpuLine.visible = false; sv.resizeLines();
+  G.pace = CD.createPace(); G.lastSwing = null; G.cpu = G.turns ? null : { k: skill.k, next: G.pace.first(), flight: null, fade: 0, sols: {} }; cpuLine.visible = false; sv.resizeLines();
   G.running = true; G.ended = false; drawMap();
-  turn();
+  turn(0);
 });
-kit.on('advance', () => { if (G.ended) return; if (G.duel.winner >= 0) { endDuel(); return; } turn(); });
-function turn() {
-  kit.turnTo(0, { announce: false }); kit.setShotLabel(`${6 - CD.left(them())} of 6 down`); sv.address(false);
+kit.on('advance', () => { if (G.ended) return; if (CD.over(G.duel)) { endDuel(); return; } turn(G.turns ? 1 - kit.current : 0); });
+function turn(i) {
+  if (G.turns) { // the view becomes this player's: the other fort at their own size, their own damage round them
+    G.S = G.setups[i]; G.sols = []; G.picked = false; G.promptHtml = '';
+    if (G.S.size !== G.laid) { world.layout(G.S); G.laid = G.S.size; }
+  }
+  const mine = G.duel.sides[i], theirs = G.duel.sides[1 - i];
+  kit.turnTo(i, { announce: G.turns, sub: G.turns ? (G.duel.pending >= 0 ? 'one swing to answer: only the gun will do' : `swing ${mine.swings + 1} · ${6 - CD.left(theirs)} of 6 down`) : null });
+  world.show(view()); drawMap();
+  kit.setShotLabel(`${6 - CD.left(them())} of 6 down`); sv.address(false);
   const mask = them().mask; if (!G.picked || !CD.canAim(mask, G.target)) { G.picked = false; G.target = CD.suggest(SC, mask); }
   pick(G.target);
 }
 const ENDING_MS = 4200;
 function endDuel() {
-  if (G.ended) return; G.ended = true; G.running = false; const duel = G.duel, won = duel.winner === 0; drawMap(); placeTags();
+  if (G.ended) return; G.ended = true; G.running = false; const duel = G.duel, won = duel.winner === cur(); drawMap(); placeTags();
   world.ending && world.ending(won);
+  if (G.turns) { // two players: the winner's bonus (no pace bonus in turns), or a draw
+    setTimeout(() => kit.finishGame(), window.__endingMs || ENDING_MS);
+    if (duel.draw) { kit.sfx.tick(); kit.splash('A DRAW', { big: true, sub: 'Both guns out on the same swing count' }); return; }
+    const W = duel.sides[duel.winner], L = duel.sides[1 - duel.winner];
+    kit.award(POINTS.win, { to: duel.winner }); kit.stat('win', 1, duel.winner); if (CD.left(W) >= 3) kit.stat('guard', 1, duel.winner); if (W.swings <= 10) kit.stat('quick', 1, duel.winner);
+    kit.sfx.fanfare(); kit.splash(`${W.name.toUpperCase()} WINS`, { gold: true, big: true, sub: `${esc(L.name)}'s gun is out in ${W.swings} swings` });
+    return;
+  }
   if (won) { kit.award(POINTS.win + CD.paceBonus(me().swings)); kit.stat('win'); if (CD.left(me()) >= 3) kit.stat('guard'); if (me().swings <= 10) kit.stat('quick'); kit.sfx.fanfare();
     kit.splash('YOU WIN!', { gold: true, big: true, sub: `Their gun is out in ${me().swings} swings · ${clockText(duel.t)}` }); }
   else { kit.sfx.tone(120, { len: 0.9, vol: 0.25, type: 'sawtooth' }); kit.splash('YOUR GUN IS OUT', { big: true, sub: `They had ${CD.left(them())} of 6 still standing` }); }

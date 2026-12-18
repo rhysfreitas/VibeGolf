@@ -20,6 +20,13 @@
 .sg-pick { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
 .sg-pick button { appearance: none; border: 1px solid var(--line); background: rgba(255,255,255,0.06); color: var(--bone); border-radius: 7px; width: 34px; height: 28px; font: 700 16px var(--f-data); cursor: pointer; }
 .sg-pick .hint { font: 500 11px var(--f-data); color: var(--mist); }
+.sg-race { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 7px 8px; height: auto; min-height: 0; font-family: "Saira Semi Condensed", "Arial Narrow", sans-serif; }
+.sg-race .hd { display: flex; justify-content: space-between; font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(255,255,255,0.72); }
+.sg-rrow { display: grid; grid-template-columns: 9px 1fr auto; column-gap: 5px; align-items: center; font-size: 11px; font-weight: 700; color: #fff; line-height: 1.15; }
+.sg-rrow i { width: 9px; height: 9px; border-radius: 2px; background: var(--c); grid-row: span 2; }
+.sg-rrow b { font-variant-numeric: tabular-nums; } .sg-rrow small { grid-column: 2 / 4; font-size: 9px; font-weight: 600; color: rgba(255,255,255,0.65); }
+.sg-rrow small::after { content: " held"; } .sg-rrow.me span { color: #ffe9a8; }
+@media (max-width: 760px) and (orientation: landscape) { .sg-race { padding: 5px 6px; gap: 2px; } .sg-rrow { font-size: 10px; } .sg-rrow small { display: none; } .sg-rrow i { grid-row: auto; } }
 .sg-held { display: inline-block; font: 700 11px var(--f-data); padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,0.1); margin-left: 4px; }
 </style>
 </head>

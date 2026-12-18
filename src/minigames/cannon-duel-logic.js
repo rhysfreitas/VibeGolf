@@ -104,19 +104,32 @@ export function cutLanding(pts) {
 
 // sides: [{ name }, { name, cpu }]; side 0 is the player at this device. Each side's `mask` is its own six pieces
 // still standing; a swing by side i knocks pieces off side 1 - i.
-export function createDuel(sides) {
-  return { t: 0, winner: -1, sides: sides.map((s, i) => ({ ...s, i, mask: FULL, gun: true, swings: 0, hits: 0, run: 0, bestRun: 0, order: [] })) };
+// turns (two people at one device, a swing each, side 0 first; Rhys, 17 December 2026): the side that swung second
+// always gets as many swings as the first, so when side 0 takes the gun while its own is in the open, side 1 has one
+// swing to answer (`pending`); taking the gun with it makes the duel a `draw`, anything else and side 0 has won.
+export function createDuel(sides, { turns = false } = {}) {
+  return { t: 0, winner: -1, turns, draw: false, pending: -1, sides: sides.map((s, i) => ({ ...s, i, mask: FULL, gun: true, swings: 0, hits: 0, run: 0, bestRun: 0, order: [] })) };
 }
 export const gunOpen = side => side.mask === 0;
 export const left = side => standing(side.mask).length;
 // Put a swing by side i on the board. hit: findHit's answer against the other side's fort. Returns
 //   { piece (0-5, GUN, or -1), opened (their gun is now in the open), win }
+export const over = duel => duel.winner >= 0 || duel.draw;
 export function apply(duel, i, hit) {
-  const me = duel.sides[i], them = duel.sides[1 - i]; if (duel.winner >= 0) return { piece: -1, opened: false, win: false };
+  const me = duel.sides[i], them = duel.sides[1 - i]; if (over(duel)) return { piece: -1, opened: false, win: false };
   me.swings++;
+  if (duel.pending >= 0) { // the answering swing: only the gun will do
+    const got = !!hit && hit.kind === 'piece' && hit.i === GUN, first = duel.pending; duel.pending = -1;
+    if (got) { me.hits++; me.run++; me.bestRun = Math.max(me.bestRun, me.run); them.gun = false; duel.draw = true; return { piece: GUN, opened: false, win: false, draw: true }; }
+    me.run = 0; duel.winner = first; return { piece: -1, opened: false, win: false, lost: true };
+  }
   if (!hit || hit.kind !== 'piece') { me.run = 0; return { piece: -1, opened: false, win: false }; }
   me.hits++; me.run++; me.bestRun = Math.max(me.bestRun, me.run);
-  if (hit.i === GUN) { them.gun = false; duel.winner = i; return { piece: GUN, opened: false, win: true }; }
+  if (hit.i === GUN) {
+    them.gun = false;
+    if (duel.turns && me.swings > them.swings && gunOpen(me)) { duel.pending = i; return { piece: GUN, opened: false, win: false, reply: true }; }
+    duel.winner = i; return { piece: GUN, opened: false, win: true };
+  }
   them.mask &= ~(1 << hit.i); them.order.push(hit.i);
   return { piece: hit.i, opened: them.mask === 0, win: false };
 }
