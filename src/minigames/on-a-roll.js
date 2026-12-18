@@ -1,6 +1,6 @@
 // On a Roll: roll a giant snowball through the rune rings, together (Rhys, 17-18 December 2026;
 // claude/status-big-push.md in the project, grey-box book 1 in tools/minigames/on-a-roll/out/). Two ice ledges face
-// each other across a snowfield; a ball that lands near the snowball shoves it away from where it landed, one that
+// each other across a snowfield sunk in a pit (no edge to fall off); a ball that lands near the snowball shoves it away from where it landed, one that
 // hits it in flight shoves it harder along the shot. You can't pull it toward yourself, so the far ledge does that.
 //   One player at this device   you on ledge A, a computer partner on ledge B, both hitting when ready
 //   Two players                 taking turns, player 1 on ledge A and player 2 on ledge B
@@ -34,7 +34,7 @@ const kit = createKit({
   blurb: 'Roll a giant snowball through the lit rune ring. You can only shove it away from you: your partner on the far ledge pulls it back.',
   options: [{ id: 'partner', label: 'Partner skill (one player)', def: 'regular', choices: PARTNERS.map(p => ({ id: p.id, label: p.label })) }],
   rules: ['Land near the snowball and it rolls away from where your ball landed. Hit it in flight and it rolls further, along your shot.',
-    'Roll it through the lit ring; the next ring shows in blue. Off the edge, it comes back at the last ring.',
+    'Roll it through the lit ring; the next ring shows in blue. The field is a pit: the snowball rolls up its banks and back. Land up the bank behind it to push it off the wall.',
     'One player: Dusty plays from the far ledge, hitting when he\'s ready. Two players: take turns, one on each ledge.',
     'The clock starts at 3:00 and every ring adds time. It runs only while someone is over the ball or it\'s in the air.',
     'The gold ring on the snow is where to land; tap the map in the corner to pick your own spot.'],
@@ -65,7 +65,7 @@ function refreshPlan({ force = false } = {}) {
   const P = planNow(), was = G.plan;
   G.plan = P;
   const moved = !was || force || was.kind !== P.kind || Math.hypot(was.aim[0] - P.aim[0], was.aim[1] - P.aim[1]) > 2.5;
-  world.aim(g.ball.gone ? null : P.aim[0], P.aim[1], RL.REACH * blastOf(cur()), P.kind);
+  world.aim(P.aim[0], P.aim[1], RL.REACH * blastOf(cur()), P.kind);
   if (moved && kit.phase === 'aim') {
     const [x, z] = RL.toSeat(G.seat, P.aim[0], P.aim[1]); kit.aimAt(x, z);
     const sol = solveNow(kit.tool.settings); if (!kit.tool.autoAim) kit.tool.setShot({ club: sol.club, pct: sol.k * 100 });
@@ -77,8 +77,8 @@ function renderPrompt() {
   const g = G.game; if (!g || !G.plan || kit.phase !== 'aim') return;
   const sol = solveNow(); if (!sol) return;
   const c = CLUBS[sol.club], L = RINGS[g.live], P = G.plan;
-  const big = g.ball.gone ? 'Wait for it…' : P.kind === 'hit' ? `Hit the snowball <small>${sol.plays} yd</small>` : `Land on the gold ring <small>${sol.plays} yd</small>`;
-  const why = g.ball.gone ? 'It\'s coming back at the last ring' : G.manual ? 'Your pick' : P.why;
+  const big = P.kind === 'hit' ? `Hit the snowball <small>${sol.plays} yd</small>` : `Land on the gold ring <small>${sol.plays} yd</small>`;
+  const why = G.manual ? 'Your pick' : P.why;
   const html = `<span class="kick">Ring ${L.n} lit · ${g.rings} through</span><span class="big">${big}</span>
     <span class="sub">${esc(why)} · try <b>${c.id}</b>${sol.k < 0.97 ? ` <small>${Math.round(sol.k * 100)}%</small>` : ''}</span>`;
   if (html === G.promptHtml) return; G.promptHtml = html; kit.setPrompt(html);
@@ -88,7 +88,7 @@ function renderPrompt() {
 const map = document.createElement('div'); map.className = 'roll-map vg-map glass'; map.hidden = true;
 map.innerHTML = '<div class="hd"><span data-clock>3:00</span><span data-rings>0 rings</span></div><canvas></canvas>'; document.body.appendChild(map);
 const cv = map.querySelector('canvas'), cx = cv.getContext('2d');
-const VIEW = { x0: -84, x1: 84, d0: RL.MID - 70, d1: RL.MID + 70 };
+const VIEW = { x0: -96, x1: 96, d0: RL.MID - 78, d1: RL.MID + 78 };
 function mapXY(X, D, w, h) { // field → canvas px, your ledge at the bottom
   const s = Math.min(w / (VIEW.x1 - VIEW.x0), h / (VIEW.d1 - VIEW.d0)), ox = w / 2, oy = h / 2, f = G.seat ? -1 : 1;
   return [ox + f * X * s, oy - f * (D - RL.MID) * s, s];
@@ -103,7 +103,8 @@ function drawMap() {
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, w, h);
   const [ox, oy, s] = mapXY(0, RL.MID, w, h);
-  cx.fillStyle = '#1f4f86'; rrect(ox - (RL.HALF[0] + 8) * s, oy - (RL.HALF[1] + 8) * s, (RL.HALF[0] + 8) * 2 * s, (RL.HALF[1] + 8) * 2 * s, (RL.CORNER + 8) * s); cx.fill();
+  // the pit's banks, darker toward the top, then the field
+  for (const [k, c] of [[22, '#8fa9c9'], [14, '#a9c0db'], [6, '#c4d5e9']]) { cx.fillStyle = c; rrect(ox - (RL.HALF[0] + k) * s, oy - (RL.HALF[1] + k) * s, (RL.HALF[0] + k) * 2 * s, (RL.HALF[1] + k) * 2 * s, (RL.CORNER + k) * s); cx.fill(); }
   cx.fillStyle = '#e6eef8'; rrect(ox - RL.HALF[0] * s, oy - RL.HALF[1] * s, RL.HALF[0] * 2 * s, RL.HALF[1] * 2 * s, RL.CORNER * s); cx.fill();
   RINGS.forEach((L, k) => {
     const [x, y] = mapXY(L.x, L.d, w, h), lit = k === g.live, nx = k === g.next;
@@ -111,7 +112,7 @@ function drawMap() {
     if (lit) { cx.fillStyle = 'rgba(255,170,70,0.28)'; cx.beginPath(); cx.arc(x, y, RL.RING_R * s, 0, 7); cx.fill(); }
     cx.beginPath(); cx.arc(x, y, RL.RING_R * s, 0, 7); cx.stroke();
   });
-  if (!g.ball.gone) {
+  {
     const [bx, by] = mapXY(g.ball.x, g.ball.d, w, h);
     if (G.plan && kit.phase === 'aim') { cx.setLineDash([3, 3]); cx.strokeStyle = 'rgba(255,216,74,0.8)'; cx.lineWidth = 1; cx.beginPath(); cx.arc(bx, by, RL.REACH * blastOf(cur()) * s, 0, 7); cx.stroke(); cx.setLineDash([]); }
     cx.fillStyle = '#ffffff'; cx.strokeStyle = '#33415a'; cx.lineWidth = 1.2; cx.beginPath(); cx.arc(bx, by, RL.R * s, 0, 7); cx.fill(); cx.stroke();
@@ -122,9 +123,9 @@ function drawMap() {
   cx.fillStyle = '#ff9a3d'; cx.beginPath(); cx.moveTo(w / 2, 2); cx.lineTo(w / 2 - 5, 9); cx.lineTo(w / 2 + 5, 9); cx.fill();
 }
 cv.addEventListener('click', e => {
-  const g = G.game; if (!g || G.ended || kit.phase !== 'aim' || g.ball.gone) return;
+  const g = G.game; if (!g || G.ended || kit.phase !== 'aim') return;
   const r = cv.getBoundingClientRect(), [X, D] = mapField(e.clientX - r.left, e.clientY - r.top, r.width, r.height);
-  if (RL.sdf(X, D) > 0) return;
+  if (RL.pastRim(X, D) > 10) return;
   const onBall = Math.hypot(X - g.ball.x, D - g.ball.d) < RL.R;
   G.manual = { bx: g.ball.x, bd: g.ball.d, plan: onBall ? { kind: 'hit', aim: [g.ball.x, g.ball.d], why: 'Your pick' } : { kind: 'push', aim: [X, D], why: 'Your pick' } };
   kit.sfx.tick(); refreshPlan({ force: true });
@@ -152,9 +153,9 @@ function finishShot() {
   if (S.s.kind === 'hit') { world.thud(S.s.at[0], S.s.y, S.s.at[1]); kit.sfx.noise(0.25, 500, 0.6); kit.sfx.tone(120, { len: 0.25, vol: 0.25, slide: 0.6 }); }
   else world.land(S.s.at[0], S.s.at[1], out.kind);
   if (out.kind === 'hit') { pts = kit.award(POINTS.hit); kit.stat('hit'); kit.splash('DIRECT HIT', { sub: `It rolls ${Math.round(out.dist / YD)} yd along your shot` }); what = 'Hit it in flight'; }
-  else if (out.kind === 'shove') { what = out.toward > 0.8 ? 'Shoved it toward the ring' : out.toward > 0.3 ? 'Shoved it' : out.toward > -0.3 ? 'Shoved it sideways' : 'Shoved it the wrong way'; kit.sfx.noise(0.18, 900, 0.35); }
-  else if (out.kind === 'gone') { what = 'Nothing to shove'; kit.sfx.miss(); }
+  else if (out.kind === 'shove') { what = out.wall ? 'Pushed it off the wall' : out.toward > 0.8 ? 'Shoved it toward the ring' : out.toward > 0.3 ? 'Shoved it' : out.toward > -0.3 ? 'Shoved it sideways' : 'Shoved it the wrong way'; kit.sfx.noise(0.18, 900, 0.35); }
   else { const off = Math.max(0, (out.m - RL.REACH * blastOf(S.p)) / YD); if (off < 6) kit.soClose(Math.max(0.1, off), 'its reach'); else kit.sfx.miss(); what = `Out of reach · ${Math.round(out.m / YD)} yd from it`; }
+  if (out.wall) kit.stat('wall');
   kit.endShot(out.kind === 'hit' || out.kind === 'shove');
   { const pd = PD.roll({ plan: S.plan, aimYd: S.aimYd, s: S.s, out, ball: b, land: S.s.at, blast: blastOf(S.p), live: G.live, seat: S.seat, rings: g.rings, lit: S.lit });
     kit.record({ ...pd.ask, clubSuggested: G.sol ? CLUBS[G.sol.club].id : undefined }, pd.outcome); }
@@ -164,24 +165,19 @@ function finishShot() {
   setTimeout(() => { if (G.ended) return; if (RL.timeUp(g)) endGame(); else kit.next(); }, 1200);
 }
 
-/* ===================== the snowball rolling: rings, the edge ===================== */
+/* ===================== the snowball rolling: rings ===================== */
 function onRoll(ev) {
   const g = G.game;
   for (const e of ev) {
     if (e.kind === 'ring') {
       world.ring(e.k); world.rings(g.live, g.next);
       const humans = g.players.filter(q => !q.cpu);
-      for (const q of humans) { kit.award(POINTS.ring, { to: q.i }); kit.stat('rings', 1, q.i); kit.statMax('clean', g.best, q.i); }
+      for (const q of humans) { kit.award(POINTS.ring, { to: q.i }); kit.stat('rings', 1, q.i); }
       const by = e.by >= 0 ? g.players[e.by] : null;
       if (by && !by.cpu) { kit.award(POINTS.through, { to: by.i }); kit.stat('through', 1, by.i); }
       kit.sfx.fanfare(); kit.splash(`RING ${e.n}!`, { gold: true, sub: `+${Math.round(e.add)} s${by ? ` · ${by.cpu ? by.name : esc(by.name)} sent it through` : ''} · ring ${RINGS[g.live].n} next` });
       refreshPlan({ force: true });
-    } else if (e.kind === 'fall') {
-      world.fall(e.x, e.d, e.vx, e.vd); world.aim(null);
-      kit.sfx.tone(300, { len: 0.8, vol: 0.18, type: 'triangle', slide: 0.3 }); kit.toast(`Over the edge! It comes back at ${g.rings ? 'the last ring' : 'the middle'}`, 2200);
-      refreshPlan();
-    } else if (e.kind === 'back') { world.back(g.ball.x, g.ball.d); refreshPlan({ force: true }); }
-    else if (e.kind === 'stop') refreshPlan();
+    } else if (e.kind === 'stop') refreshPlan();
   }
 }
 
@@ -209,7 +205,7 @@ function stepPartner(dt) {
     }
   } else {
     if (V.fade > 0) { V.fade -= dt; V.line.material.opacity = Math.max(0, V.fade / 1.4) * 0.9; if (V.fade <= 0) V.line.visible = false; }
-    V.next -= dt; if (V.next <= 0) { if (g.ball.gone) V.next = 1.5; else partnerSwing(V); }
+    V.next -= dt; if (V.next <= 0) { partnerSwing(V); }
   }
 }
 

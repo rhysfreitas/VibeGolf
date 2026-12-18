@@ -6,7 +6,9 @@
 //   - "do A but have the blast circle smaller and the ball a little bigger": 28 m across, a shove only out to 38 m,
 //     so a shot that lands behind the snowball (pulling it toward you) has only a thin strip at fading strength, and
 //     the player on the far ledge does the pulling;
-//   - endless: the clock starts at 3:00 and every ring adds time; the snowball never grows; gentle slopes.
+//   - endless: the clock starts at 3:00 and every ring adds time; the snowball never grows; gentle slopes;
+//   - (18 December, after the first build) no hazards, the challenge is only moving it: the field sits in a pit, its
+//     banks keep the snowball in, and a ball landed up the bank (or over the top) pushes it back off the wall.
 // The numbers marked "Claude's" are proposals, to tune from play.
 //
 // Frames. Field space: x right and d downrange as seen from ledge A (metres); the field's middle at d = MID; ledge B's
@@ -14,12 +16,15 @@
 // ledge A, seat 1 ledge B, turned round). Tested in tests/on-a-roll.test.mjs.
 
 export const YD = 0.9144, G = 9.81;
-export const TUNE_V = 1;                   // bump whenever a tuning number below changes (play data)
+export const TUNE_V = 2;                   // bump whenever a tuning number below changes (play data)
 export const MID = 140 * YD;               // a ledge's ball to the field's middle
 export const FAR = 2 * MID;                // ledge A's ball to ledge B's
 export const DROP = 14;                    // the field lies this far below the ledges (Rhys's pick: 14 m, as drawn)
 export const HALF = [78, 62], CORNER = 30; // the field: a rounded rectangle 156 x 124 m
-export const MOAT = 22;                    // the crevasse round it
+// the pit's banks: [width, height over the floor] along the long sides and at the ledge ends. The ends are lower so
+// the tee 14 m up still sees the floor over them. Every bank is at least TOE steep at its foot, so a snowball never
+// rests on one: it rolls back down (Claude's).
+export const BANK = { side: [30, 14], end: [32, 7] }, TOE = 0.22;
 export const R = 14;                       // the snowball's radius (Rhys: "a little bigger"; it was 10)
 export const RING_R = 15;                  // a ring: 30 m across; it counts when the snowball's middle passes inside
 export const LIP = 0.5;                    // a ledge's deck ends this far in front of the ball
@@ -30,7 +35,6 @@ export const HIT = 20;                     // a square hit in flight, this far
 export const MU = 0.12;                    // rolling resistance in deep snow
 export const START = 180;                  // the clock (s) at the start (Claude's)
 export const BONUS = 120;                  // seconds a ring adds, shared by those hitting at once (Claude's)
-export const FALL_S = 2.2;                 // a snowball over the edge: back at the last ring after this long
 
 // the slopes: [x, d, height, radius] gaussian humps and hollows (book 1)
 export const BUMPS = [[-36, 104, 3.2, 34], [30, 152, 2.8, 30], [46, 100, -2.4, 28], [-34, 158, -2.6, 30], [0, MID, 1.0, 42]];
@@ -62,7 +66,7 @@ export const CHALLENGES = [
   { id: 'through2', text: 'Send it through a ring yourself, twice', key: 'through', goal: 2 },
   { id: 'hit', text: 'Hit the snowball in flight', key: 'hit', goal: 1 },
   { id: 'hit3', text: 'Hit the snowball in flight 3 times', key: 'hit', goal: 3 },
-  { id: 'clean', text: '3 rings without losing it over the edge', key: 'clean', goal: 3 },
+  { id: 'wall', text: 'Push it off the wall twice', key: 'wall', goal: 2 },
 ];
 
 /* ---------------------------------------- the field ---------------------------------------- */
@@ -77,18 +81,37 @@ export function sdf(x, d) {
 // the field's surface (y, metres; the ledges' decks are at 0)
 export function field(x, d) { let y = -DROP; for (const [bx, bd, a, r] of BUMPS) y += a * Math.exp(-((x - bx) ** 2 + (d - bd) ** 2) / (2 * r * r)); return y; }
 export const fieldGrad = (x, d) => [(field(x + 0.5, d) - field(x - 0.5, d)), (field(x, d + 0.5) - field(x, d - 0.5))];
-// the ground everywhere: the field, the crevasse round it, the glacier beyond with a jagged lip, the two ledges' decks
+// the bank's [width, height] where (x, d) lies outside the field: the side's, the end's, or between at a corner
+export function bankOf(x, d) {
+  const qx = Math.max(Math.abs(x) - (HALF[0] - CORNER), 0), qd = Math.max(Math.abs(d - MID) - (HALF[1] - CORNER), 0);
+  const q = qx * qx + qd * qd, w = q > 0 ? qd * qd / q : 0, [sw, sh] = BANK.side, [ew, eh] = BANK.end;
+  return [sw + (ew - sw) * w, sh + (eh - sh) * w];
+}
+// how far past the top of the bank (> 0 out on the rim; < 0 in the pit)
+export const pastRim = (x, d) => sdf(x, d) - bankOf(x, d)[0];
+// the ground everywhere: the field, the pit's banks (steepest at the top, so the floor shows over them), the snow
+// beyond, the two ledges' decks
 export function heightAt(x, d) {
   const e = sdf(x, d); if (e <= 0) return field(x, d);
-  const out = -DROP + 1.2 * n2(x, d) + sm((e - MOAT) / 60) * 3;
-  const lip = 2.6 * Math.exp(-((e - MOAT - 3) ** 2) / 18) * (0.6 + 0.4 * Math.sin(x * 0.5 + d * 0.37));
-  let y = e < MOAT ? -DROP - 34 * sm(e / 5) * sm((MOAT - e) / 5) : out + lip;
+  const [W, H] = bankOf(x, d), u = Math.min(1, e / W), k = Math.min(1, TOE * W / H);
+  let y = field(x, d) + H * (k * u + (1 - k) * u * u);
+  if (e > W) y += (1.4 * n2(x, d) + 0.8) * sm((e - W) / 30) + (DROP - H) * sm((e - W) / 40);
   for (const [td, s] of [[0, 1], [FAR, -1]]) {
     const k = (d - td) * s;
     if (k < 5 && Math.abs(x) < 150) { const top = sm((5 - k) / 3.6) * sm((150 - Math.abs(x)) / 30); y = y * (1 - top) + 0; }
   }
   return y;
 }
+// the snowball's middle at (x, d): resting on the field, or against a bank (the sphere meets the slope before its
+// middle is over it)
+const RIM_S = [0, 0.45, 0.8, 1].flatMap(f => (f ? [0, 1, 2, 3, 4, 5, 6, 7] : [0]).map(k => [f * Math.cos(k * Math.PI / 4), f * Math.sin(k * Math.PI / 4)]));
+export function centreAt(x, d) {
+  if (sdf(x, d) < -R - 2) return field(x, d) + R * 0.94;
+  let y = -Infinity;
+  for (const [a, b] of RIM_S) { const px = x + a * R, pd = d + b * R, r2 = (a * a + b * b) * R * R; y = Math.max(y, heightAt(px, pd) + Math.sqrt(Math.max(0, R * R - r2))); }
+  return y - R * 0.06;
+}
+const centreGrad = (x, d) => [(centreAt(x + 0.5, d) - centreAt(x - 0.5, d)), (centreAt(x, d + 0.5) - centreAt(x, d - 0.5))];
 
 /* ---------------------------------------- the seats ---------------------------------------- */
 
@@ -111,9 +134,9 @@ export function cutLanding(pts) {
 // ready: you and the computer partner) or 'turns' (people at one device take turns, alternating ledges)
 export function createGame(players, { mode = 'live', rnd = Math.random, start = START } = {}) {
   const g = {
-    mode, t: 0, clock: start, rnd, rings: 0, falls: 0, clean: 0, best: 0, hist: [0], live: 0, next: 0, lastBy: -1, by: null, over: false,
-    ball: { x: RINGS[0].x, d: RINGS[0].d, vx: 0, vd: 0, gone: 0, spin: 0 }, home: [RINGS[0].x, RINGS[0].d],
-    players: players.map((p, i) => ({ i, name: p.name, cpu: p.cpu || null, seat: i % SEATS, blast: p.blast || 1, swings: 0, through: 0, hits: 0, shoves: 0, misses: 0 })),
+    mode, t: 0, clock: start, rnd, rings: 0, hist: [0], live: 0, next: 0, lastBy: -1, by: null, over: false,
+    ball: { x: RINGS[0].x, d: RINGS[0].d, vx: 0, vd: 0, spin: 0 }, home: [RINGS[0].x, RINGS[0].d],
+    players: players.map((p, i) => ({ i, name: p.name, cpu: p.cpu || null, seat: i % SEATS, blast: p.blast || 1, swings: 0, through: 0, hits: 0, shoves: 0, misses: 0, walls: 0 })),
   };
   g.live = pickRing(g); g.hist.push(g.live); g.next = pickRing(g);
   return g;
@@ -128,29 +151,33 @@ function pickRing(g) {
 export const bonusOf = g => (g.mode === 'live' ? BONUS / g.players.length : BONUS);
 export const left = g => g.clock - g.t;
 export const timeUp = g => g.t >= g.clock;
-export const rolling = g => !g.ball.gone && Math.hypot(g.ball.vx, g.ball.vd) > 0.01;
+export const rolling = g => Math.hypot(g.ball.vx, g.ball.vd) > 0.01;
 export const ringAt = k => RINGS[k];
 
-// roll the snowball on for dt seconds. Returns what happened: [{ kind: 'ring', n, by } | { kind: 'fall', x, d } |
-// { kind: 'back' } | { kind: 'stop' }]
+// roll the snowball on for dt seconds. Returns what happened: [{ kind: 'ring', n, by } | { kind: 'stop' }]. The
+// banks keep it in: it rolls up them and back down.
 export function roll(g, dt) {
   const out = [], b = g.ball;
-  if (b.gone > 0) { b.gone -= dt; if (b.gone <= 0) { b.gone = 0; b.x = g.home[0]; b.d = g.home[1]; b.vx = b.vd = 0; out.push({ kind: 'back' }); } return out; }
   const steps = Math.max(1, Math.ceil(dt / 0.02)), h = dt / steps, a = MU * G, K = (5 / 7) * G;
   for (let s = 0; s < steps; s++) {
-    const sp = Math.hypot(b.vx, b.vd), gr = fieldGrad(b.x, b.d), ax = -K * gr[0], ad = -K * gr[1], pull = Math.hypot(ax, ad);
+    const sp = Math.hypot(b.vx, b.vd), gr = sdf(b.x, b.d) < -R - 2 ? fieldGrad(b.x, b.d) : centreGrad(b.x, b.d), ax = -K * gr[0], ad = -K * gr[1], pull = Math.hypot(ax, ad);
     if (sp < 0.12 && pull < a) { if (sp > 0) out.push({ kind: 'stop' }); b.vx = b.vd = 0; break; }
     const fx = sp > 1e-6 ? -a * b.vx / sp : 0, fd = sp > 1e-6 ? -a * b.vd / sp : 0;
     b.vx += (ax + fx) * h; b.vd += (ad + fd) * h; b.x += b.vx * h; b.d += b.vd * h;
     b.spin += Math.hypot(b.vx, b.vd) * h / R;
     const L = RINGS[g.live];
     if (Math.hypot(b.x - L.x, b.d - L.d) < RING_R) {
-      g.rings++; g.clean++; g.best = Math.max(g.best, g.clean); g.clock += bonusOf(g); g.home = [L.x, L.d];
+      g.rings++; g.clock += bonusOf(g); g.home = [L.x, L.d];
       const by = g.lastBy; if (by >= 0) g.players[by].through++;
       out.push({ kind: 'ring', n: L.n, k: g.live, by, add: bonusOf(g) });
       g.hist.push(g.live); g.live = g.next; g.next = pickRing(g);
     }
-    if (sdf(b.x, b.d) > 0) { g.falls++; g.clean = 0; out.push({ kind: 'fall', x: b.x, d: b.d, vx: b.vx, vd: b.vd }); b.gone = FALL_S; b.vx = b.vd = 0; break; }
+    // a backstop: the banks are too high for any shove, but never let it reach the top
+    const e = sdf(b.x, b.d), W = bankOf(b.x, b.d)[0];
+    if (e > 0.6 * W) {
+      const nx = sdf(b.x + 0.5, b.d) - sdf(b.x - 0.5, b.d), nd = sdf(b.x, b.d + 0.5) - sdf(b.x, b.d - 0.5), nl = Math.hypot(nx, nd) || 1, out_ = (b.vx * nx + b.vd * nd) / nl;
+      if (out_ > 0) { b.vx -= out_ * nx / nl; b.vd -= out_ * nd / nl; }
+    }
   }
   return out;
 }
@@ -158,11 +185,11 @@ export function roll(g, dt) {
 // where the snowball will be `t` seconds from now if nothing else touches it (for a shot in the air)
 export function predict(g, t) {
   const c = { ...g, ball: { ...g.ball }, players: g.players.map(q => ({ ...q })), rnd: () => 0.5, hist: g.hist.slice() };
-  let left = t; while (left > 0) { const dt = Math.min(0.1, left); roll(c, dt); left -= dt; if (c.ball.gone) break; }
-  return c.ball.gone ? null : { x: c.ball.x, d: c.ball.d };
+  let left = t; while (left > 0) { const dt = Math.min(0.1, left); roll(c, dt); left -= dt; }
+  return { x: c.ball.x, d: c.ball.d };
 }
 // the snowball's middle (field space, y up)
-export const centreY = (x, d) => field(x, d) + R * 0.94;
+export const centreY = (x, d) => centreAt(x, d);
 
 // what a flight (pts in the hitter's own frame, with t) does: hits the snowball in the air, or lands
 //   { kind: 'hit', at: [X, D], t, k (the point index), dir: [dx, dd], along }   a square hit has along 1
@@ -172,10 +199,10 @@ export function strike(g, seat, pts) {
   for (let k = 0; k < pts.length; k++) {
     const q = pts[k], [X, D] = toField(seat, q.p[0], q.p[2]), cur = [X, q.p[1], D];
     if (q.phase !== 'flight') return { kind: 'land', at: [X, D], t: q.t, k };
-    if (prev && !g.ball.gone) {
+    if (prev) {
       if (!from || q.t - from.t > 0.25) from = { t: q.t, c: predict(g, q.t) };
       const C = from.c;
-      if (C) {
+      {
         const cy = centreY(C.x, C.d);
         for (let s = 0; s <= 1; s += 0.2) {
           const px = prev[0] + (cur[0] - prev[0]) * s, py = prev[1] + (cur[1] - prev[1]) * s, pd = prev[2] + (cur[2] - prev[2]) * s;
@@ -202,12 +229,12 @@ export function cutAt(pts, s) {
 export const shoveOf = (m, b = 1) => (m > REACH * b ? 0 : m <= FULL * b ? 1 : (REACH * b - m) / ((REACH - FULL) * b));
 const speedFor = dist => Math.sqrt(2 * MU * G * Math.max(0, dist));
 
-// player p's shot s (from strike) reaches the snowball now. Returns { kind: 'hit' | 'shove' | 'miss' | 'gone', dir,
-// dist, m (m from the snowball's middle), toward (cos of the angle between the shove and the line to the lit ring) }
+// player p's shot s (from strike) reaches the snowball now. Returns { kind: 'hit' | 'shove' | 'miss', dir,
+// dist, m (m from the snowball's middle), toward (cos of the angle between the shove and the line to the lit ring),
+// wall (it was against a bank and went back off it) }
 export function apply(g, p, s) {
-  const P = g.players[p], b = g.ball, out = { kind: 'miss', dist: 0, m: null, dir: null, toward: null };
+  const P = g.players[p], b = g.ball, out = { kind: 'miss', dist: 0, m: null, dir: null, toward: null, wall: false };
   P.swings++;
-  if (b.gone) { out.kind = 'gone'; P.misses++; return out; }
   let dir, dist;
   if (s.kind === 'hit') { dir = s.dir; dist = HIT * s.along; out.kind = 'hit'; P.hits++; out.m = 0; }
   else {
@@ -218,6 +245,9 @@ export function apply(g, p, s) {
   const v = speedFor(dist); b.vx += dir[0] * v; b.vd += dir[1] * v; g.lastBy = p;
   const L = RINGS[g.live], ul = Math.hypot(L.x - b.x, L.d - b.d) || 1;
   out.dir = dir; out.dist = dist; out.toward = (dir[0] * (L.x - b.x) + dir[1] * (L.d - b.d)) / ul;
+  // pushed off the wall: it was against a bank and went back toward the middle
+  const ex = sdf(b.x + 0.5, b.d) - sdf(b.x - 0.5, b.d), ed = sdf(b.x, b.d + 0.5) - sdf(b.x, b.d - 0.5);
+  if (sdf(b.x, b.d) > -R && dir[0] * ex + dir[1] * ed < 0) { out.wall = true; P.walls++; }
   return out;
 }
 
@@ -238,7 +268,7 @@ export function plan(g, seat, blast = 1) {
     const m = want > 0.8 ? Math.min(STAND, full - 2) : full + (reach - full) * (1 - want);
     const A = [b.x - v[0] * m, b.d - v[1] * m], rel = [A[0] - b.x, A[1] - b.d], along = rel[0] * a[0] + rel[1] * a[1], side = Math.abs(rel[0] * -a[1] + rel[1] * a[0]);
     if (along > -R && along < SHIELD && side < R + 1.5) continue;   // the snowball is in the way
-    if (sdf(A[0], A[1]) > -2) continue;                            // keep the landing on the field
+    if (pastRim(A[0], A[1]) > 12) continue;                         // keep the landing in the pit, or just over its top
     return { kind: 'push', aim: A, why: deg ? 'Shove it round toward the ring' : 'Shove it toward the ring' };
   }
   // nothing from this side: a nudge across, for the far ledge to take on

@@ -7,11 +7,16 @@ import * as RL from '../src/minigames/roll-logic.js';
 const near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
 const game = (o = {}) => { let s = 3; return RL.createGame([{ name: 'You', blast: 1 }, { name: 'Dusty', cpu: 'regular', blast: 1 }], { rnd: () => (s = (s * 16807) % 2147483647) / 2147483647, ...o }); };
 
-test('the field: two ledges at deck height, the field 14 m below them, a crevasse round it', () => {
+test('the field: two ledges at deck height, the field 14 m below them in a pit', () => {
   assert.equal(RL.heightAt(0, -3), 0); assert.equal(RL.heightAt(0, RL.FAR + 3), 0);
   assert.ok(near(RL.field(0, RL.MID), -RL.DROP + 1 + RL.BUMPS.slice(0, 4).reduce((a, [x, d, h, r]) => a + h * Math.exp(-((0 - x) ** 2 + (RL.MID - d) ** 2) / (2 * r * r)), 0), 1e-9));
-  assert.ok(RL.sdf(0, RL.MID) < 0 && RL.sdf(0, RL.MID - RL.HALF[1] - RL.MOAT / 2) > 0);
-  assert.ok(RL.heightAt(0, RL.MID - RL.HALF[1] - RL.MOAT / 2) < -RL.DROP - 25, 'the crevasse is deep');
+  // the banks rise from the field's edge to their tops: the long sides to the ledges' height, the ends lower
+  for (const [x, d, top] of [[RL.HALF[0] + RL.BANK.side[0], RL.MID, RL.BANK.side[1]], [0, RL.MID - RL.HALF[1] - RL.BANK.end[0], RL.BANK.end[1]]]) {
+    const y = RL.heightAt(x, d) - RL.field(x, d); assert.ok(near(y, top, 0.01), `bank top ${y.toFixed(2)}`);
+    assert.ok(RL.pastRim(x + Math.sign(x) * 5, d - (x ? 0 : 5)) > 0 && RL.pastRim(0, RL.MID) < 0);
+  }
+  // nowhere round the pit is lower than the field's edge: no hole to fall in
+  for (let a = 0; a < 6.283; a += 0.1) for (const r of [0, 10, 25, 50]) { const x = Math.cos(a) * (RL.HALF[0] + r), d = RL.MID + Math.sin(a) * (RL.HALF[1] + r); assert.ok(RL.heightAt(x, d) >= -RL.DROP - 3.5, `${x.toFixed(0)}, ${d.toFixed(0)}`); }
   for (const L of RL.RINGS) assert.ok(RL.sdf(L.x, L.d) < -RL.RING_R, `ring ${L.n} inside the field`);
   // the steepest slope on the field is gentle enough that a resting snowball stays put
   let mx = 0; for (let x = -75; x <= 75; x += 3) for (let d = RL.MID - 60; d <= RL.MID + 60; d += 3) if (RL.sdf(x, d) < 0) { const g = RL.fieldGrad(x, d); mx = Math.max(mx, Math.hypot(...g)); }
@@ -63,7 +68,7 @@ test('a hit in flight: a flight that meets the snowball stops there and shoves i
   assert.equal(RL.strike(game(), 0, hi).kind, 'land');
 });
 
-test('rings: rolling through the lit ring counts it, adds time, lights the next; over the edge comes back', () => {
+test('rings: rolling through the lit ring counts it, adds time, lights the next; the banks keep it in', () => {
   const g = game(), L = RL.RINGS[g.live], before = g.clock, lit = g.live, nxt = g.next;
   // set it rolling straight at the lit ring, from 20 m short of it
   const dx = L.x - g.ball.x, dd = L.d - g.ball.d, l = Math.hypot(dx, dd);
@@ -72,13 +77,25 @@ test('rings: rolling through the lit ring counts it, adds time, lights the next;
   const r = ev.find(e => e.kind === 'ring'); assert.ok(r, 'the ring counted');
   assert.equal(r.by, 1); assert.equal(g.players[1].through, 1); assert.equal(g.rings, 1); assert.equal(g.clock, before + RL.bonusOf(g));
   assert.equal(g.live, nxt); assert.notEqual(g.next, lit); assert.deepEqual(g.home, [L.x, L.d]);
-  // now send it off the edge
-  g.ball.x = RL.HALF[0] - 3; g.ball.d = RL.MID; g.ball.vx = 8; g.ball.vd = 0;
-  let f = []; for (let i = 0; i < 40 && !f.some(e => e.kind === 'fall'); i++) f = f.concat(RL.roll(g, 0.05));
-  assert.ok(f.some(e => e.kind === 'fall')); assert.equal(g.falls, 1); assert.ok(g.ball.gone > 0);
-  assert.equal(RL.apply(g, 0, { kind: 'land', at: [0, 100], t: 1 }).kind, 'gone');
-  let back = []; for (let i = 0; i < 60; i++) back = back.concat(RL.roll(g, 0.05));
-  assert.ok(back.some(e => e.kind === 'back')); assert.ok(near(g.ball.x, L.x) && near(g.ball.d, L.d));
+  // now send it hard at each bank: it rolls up, comes back down, and never reaches the top
+  for (const [x, d, vx, vd] of [[RL.HALF[0] - 10, RL.MID, 9, 0], [0, RL.MID - RL.HALF[1] + 10, 0, -9], [-RL.HALF[0] + 20, RL.MID + RL.HALF[1] - 20, -6.5, 6.5]]) {
+    Object.assign(g.ball, { x, d, vx, vd }); let top = -1e9;
+    for (let i = 0; i < 400; i++) { RL.roll(g, 0.05); top = Math.max(top, RL.sdf(g.ball.x, g.ball.d)); }
+    assert.ok(!RL.rolling(g), 'it settles'); assert.ok(RL.pastRim(g.ball.x, g.ball.d) < -10, 'still in the pit');
+    assert.ok(top > -RL.R, `it reached the bank (${top.toFixed(1)})`); assert.ok(RL.sdf(g.ball.x, g.ball.d) < 4, `and came back off it (${RL.sdf(g.ball.x, g.ball.d).toFixed(1)})`);
+  }
+});
+
+test('the wall: a ball landed up the bank behind the snowball pushes it back off the wall', () => {
+  const g = game(), W = RL.BANK.side[0];
+  Object.assign(g.ball, { x: RL.HALF[0] - 4, d: RL.MID, vx: 0, vd: 0 });
+  const at = [RL.HALF[0] + 0.6 * W, RL.MID];                                     // up the bank, behind it
+  assert.ok(RL.heightAt(...at) > -RL.DROP + 3, 'that spot is up the bank');
+  const out = RL.apply(g, 0, { kind: 'land', at, t: 3 });
+  assert.equal(out.kind, 'shove'); assert.ok(out.wall); assert.equal(g.players[0].walls, 1); assert.ok(g.ball.vx < 0);
+  // the suggestion goes up the bank too, when that's the way to push it
+  Object.assign(g.ball, { vx: 0 }); const P = RL.plan(g, 0);
+  assert.ok(RL.pastRim(...P.aim) <= 12);
 });
 
 test('the suggestion: from either ledge, a landing on the field clear of the snowball, or a hit when the ring is straight on', () => {
@@ -88,7 +105,7 @@ test('the suggestion: from either ledge, a landing on the field clear of the sno
     for (const seat of [0, 1]) {
       const P = RL.plan(g, seat);
       if (P.kind === 'hit') { assert.deepEqual(P.aim, [g.ball.x, g.ball.d]); continue; }
-      assert.ok(RL.sdf(...P.aim) < 0, 'lands on the field');
+      assert.ok(RL.pastRim(...P.aim) <= 12, 'lands in the pit or just over it');
       const m = Math.hypot(P.aim[0] - g.ball.x, P.aim[1] - g.ball.d); assert.ok(m > RL.R && m <= RL.REACH, `${m.toFixed(1)} m from it`);
     }
   }

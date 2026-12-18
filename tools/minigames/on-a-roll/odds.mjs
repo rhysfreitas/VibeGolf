@@ -24,21 +24,21 @@ function run(seats) {
     const dt = 0.1; g.t += dt; RL.roll(g, dt);
     for (let i = air.length - 1; i >= 0; i--) {
       const A = air[i]; A.left -= dt; if (A.left > 0) continue; air.splice(i, 1);
-      const out = RL.apply(g, A.p, A.s); st.sw++; st[out.kind === 'gone' ? 'miss' : out.kind]++; if (out.toward > Math.cos(35 * Math.PI / 180)) st.toward++;
+      const out = RL.apply(g, A.p, A.s); st.sw++; st[out.kind]++; if (out.toward > Math.cos(35 * Math.PI / 180)) st.toward++;
     }
     for (let i = 0; i < seats.length; i++) {
-      if (g.t < next[i]) continue; next[i] += GAP; if (g.ball.gone) continue;
+      if (g.t < next[i]) continue; next[i] += GAP;
       const seat = seats[i], P = RL.plan(g, seat, diff.blast);
       const ball = RL.partnerBall(seat, P.aim, K, { sim: sims[seat].fly, solve: (sim, a) => solve(seat, a), miss: amateurMiss, rnd });
       const pts = sims[seat].full(ball).pts, s = RL.strike(g, seat, pts);
       air.push({ p: i, s, left: s.t });
     }
   }
-  return { rings: g.rings, min: g.t / 60, falls: g.falls, st };
+  return { rings: g.rings, min: g.t / 60, st };
 }
 for (const [name, seats] of [['Two facing (you and the partner)', [0, 1]], ['Two on one ledge', [0, 0]], ['One alone', [0]]]) {
   const r = []; for (let i = 0; i < N; i++) r.push(run(seats));
   const sum = k => r.reduce((a, q) => a + q[k], 0), sw = r.reduce((a, q) => a + q.st.sw, 0), pc = (k) => Math.round(100 * r.reduce((a, q) => a + q.st[k], 0) / sw);
   const rs = r.map(q => q.rings).sort((a, b) => a - b), at = p => rs[Math.floor((rs.length - 1) * p)];
-  console.log(`${name}: ${(sum('rings') / N).toFixed(1)} rings (${at(0.1)} to ${at(0.9)}), ${(sum('min') / N).toFixed(1)} min, ${(sw / Math.max(1, sum('rings'))).toFixed(1)} swings a ring; shove ${pc('shove')}%, hit ${pc('hit')}%, out of reach ${pc('miss')}%, toward the ring ${pc('toward')}%; over the edge ${(sum('falls') / N).toFixed(2)} a run`);
+  console.log(`${name}: ${(sum('rings') / N).toFixed(1)} rings (${at(0.1)} to ${at(0.9)}), ${(sum('min') / N).toFixed(1)} min, ${(sw / Math.max(1, sum('rings'))).toFixed(1)} swings a ring; shove ${pc('shove')}%, hit ${pc('hit')}%, out of reach ${pc('miss')}%, toward the ring ${pc('toward')}%`);
 }

@@ -1,5 +1,5 @@
 // On a Roll: render the game and play a little, headlessly (no server needed).
-//   node tools/roll/check.mjs [--sizes=844x390,667x375,1280x800] [--views=play,clean,wide,seat1,start] [--play]
+//   node tools/roll/check.mjs [--sizes=844x390,667x375,1280x800] [--views=play,clean,wide,seat1,start,bank] [--play]
 // Pictures go to tools/review/out/roll_<view>_<size>.png. --play plays a run with Ideal swings beside the computer
 // partner and a two-player game in turns, and prints how each went.
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
@@ -35,6 +35,8 @@ for (const [W, H] of sizes) {
   await pg.addStyleTag({ content: 'body > *:not(#stage){visibility:hidden!important}' });
   await pg.evaluate(() => { __world.aim(null); __advance(0); });
   if (views.includes('clean')) await pg.screenshot({ path: name('clean') });
+  // the snowball rolled hard at the right-hand bank, caught at its highest (it should sit on the slope, not in it)
+  if (views.includes('bank')) { await pg.evaluate(() => { const g = __roll.G.game; Object.assign(g.ball, { x: 48, d: 150, vx: 7.5, vd: 0 }); let top = 0; for (let i = 0; i < 60; i++) { __advance(0.05); if (g.ball.vx < 0) break; } __advance(0); }); await pg.screenshot({ path: name('bank') }); }
   if (views.includes('seat1')) { await pg.evaluate(() => { __world.setSeat(1); __advance(0); }); await pg.screenshot({ path: name('seat1') }); await pg.evaluate(() => { __world.setSeat(0); }); }
   if (views.includes('wide')) { await pg.evaluate(() => { const R = __world.renderer, o = R.render.bind(R); R.render = (s, cam) => { cam.position.set(...__widePose.pos); cam.up.set(0, 1, 0); cam.fov = __widePose.fov || cam.fov; cam.updateProjectionMatrix(); cam.lookAt(...__widePose.look); cam.updateMatrixWorld(); o(s, cam); }; __advance(0); }); await pg.screenshot({ path: name('wide') }); }
   await pg.close();

@@ -1,6 +1,7 @@
 // On a Roll: the snowfield (global THREE). Ported from the grey-box Rhys approved on 18 December 2026
 // (tools/minigames/on-a-roll/greybox/scene.html; "This looks like a good enough place to start"): a snowfield on its
-// own block of ice ringed by a crevasse between two ice ledges, seven rune rings, a 28 m snowball, seracs, a basalt crag
+// own block of ice ringed by a crevasse between two ice ledges (since 18 December the field sits in a pit instead:
+// Rhys, no hazards, banks that keep the snowball in), seven rune rings, a 28 m snowball, seracs, a basalt crag
 // with a frozen fall and spruce, the Aurora Hall behind ledge B, mountains and the aurora. Keep it looking at least as
 // good as the grey-box's tee render (tools/minigames/on-a-roll/out/greybox-tee.png).
 //
@@ -12,14 +13,14 @@
 //   W.setSeat(k)                     whose ledge the camera is on
 //   W.rings(live, next)              the lit ring (warm), the next (blue), the rest dark
 //   W.ball(x, d)                     where the snowball's middle is (field space); it rolls the right way as it moves
-//   W.fall(x, d, vx, vd)             over the edge: it tumbles into the crevasse; W.back(x, d) pops it up at (x, d)
+//   W.back(x, d, quiet)              the snowball put at (x, d) (it pops up unless quiet)
 //   W.aim(x, d, r, kind)             the gold mark where to land (r: how far the shove reaches; kind 'hit' rings the ball)
 //   W.land(x, d, kind)               a ball landing (a puff of snow); W.thud(x, y, d) a hit on the snowball
 //   W.ring(k)                        a ring cleared: its braziers flare
 //   W.animate(t, dt)
 
 import { createDuelStage, rng } from './duel-stage.js';
-import { MID, FAR, R, RINGS, DROP, field, heightAt, sdf, MOAT, toField } from '../roll-logic.js';
+import { MID, FAR, R, RINGS, DROP, field, heightAt, sdf, pastRim, bankOf, centreAt, toField } from '../roll-logic.js';
 
 export function createSnowfield(container) {
   const st = createDuelStage(container, { fog: [0x2a4068, 480, 2100], far: 8000 });
@@ -69,21 +70,26 @@ export function createSnowfield(container) {
   root.add(moon, moon.target);
   const aimSun = () => { root.updateMatrixWorld(true); const a = new THREE.Vector3(), b = new THREE.Vector3(); st.sunDir.copy(moon.getWorldPosition(a)).sub(moon.target.getWorldPosition(b)).normalize(); };
 
-  /* ---------- the ground: snow, blue ice where steep, the crevasse dark ---------- */
+  /* ---------- the ground: snow, the pit's banks blue where steep ---------- */
   {
     const X0 = -420, X1 = 420, D0 = -170, D1 = FAR + 170, s = 3, nx = Math.round((X1 - X0) / s), nd = Math.round((D1 - D0) / s), pos = [], col = [], idx = [], c = new THREE.Color();
-    const hi = new THREE.Color(0xffffff), lo = new THREE.Color(0xb5cbe6);
+    const hi = new THREE.Color(0xffffff), lo = new THREE.Color(0xb5cbe6), BANK_HI = new THREE.Color(0x8fb2da), CREST = new THREE.Color(0xf4f8fd);
     for (let j = 0; j <= nd; j++) for (let i = 0; i <= nx; i++) {
       const x = X0 + i * s, d = D0 + j * s, y = heightAt(x, d); pos.push(x, y, -d); const e = sdf(x, d);
       const sl = Math.hypot(heightAt(x + 1.5, d) - heightAt(x - 1.5, d), heightAt(x, d + 1.5) - heightAt(x, d - 1.5)) / 3;
       if (e <= 0) { const f = field(x, d) + DROP; c.setHex(0xeef3fa); c.lerp(f > 0 ? hi : lo, Math.min(1, Math.abs(f) / 3.2) * 0.8); }
-      else if (y < -DROP - 9) c.setHex(0x1f4f86); else if (sl > 0.6) c.setHex(0x86b7e2); else if (sl > 0.28) c.setHex(0xb7d4ee); else { c.setHex(0xd8e4f2); c.offsetHSL(0, 0, 0.02 * Math.sin(x * 0.07) * Math.sin(d * 0.05)); }
+      else if (pastRim(x, d) < 0) {   // the pit's banks: bluer toward the top, a white crest along it
+        const u = e / bankOf(x, d)[0]; c.setHex(0xc9d8ec); c.lerp(BANK_HI, Math.min(1, u * 1.15));
+        if (u > 0.9) c.lerp(CREST, (u - 0.9) / 0.1);
+        c.offsetHSL(0, 0, 0.02 * Math.sin(x * 0.21 + d * 0.17) * Math.sin(x * 0.07 - d * 0.11));
+      }
+      else if (sl > 0.6) c.setHex(0x86b7e2); else if (sl > 0.28) c.setHex(0xb7d4ee); else { c.setHex(0xd8e4f2); c.offsetHSL(0, 0, 0.02 * Math.sin(x * 0.07) * Math.sin(d * 0.05)); }
       col.push(c.r, c.g, c.b);
     }
     for (let j = 0; j < nd; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, cc = a + nx + 1, dd = cc + 1; idx.push(a, cc, b, b, cc, dd); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.receiveShadow = true; m.castShadow = true; m.userData.keep = true; root.add(m);
-    const far = new THREE.RingGeometry(285, 4200, 48); far.rotateX(-Math.PI / 2); const fm = new THREE.Mesh(far, L(0xd3dfee)); fm.position.set(0, -DROP + 1.6, -MID); fm.receiveShadow = true; stat.add(fm);
+    const far = new THREE.RingGeometry(285, 4200, 48); far.rotateX(-Math.PI / 2); const fm = new THREE.Mesh(far, L(0xd3dfee)); fm.position.set(0, 0.2, -MID); fm.receiveShadow = true; stat.add(fm);
   }
 
   /* ---------- mountains in two rows, seracs, the crag and its frozen fall, spruce, ice blocks, the Aurora Hall ---------- */
@@ -92,7 +98,7 @@ export function createSnowfield(container) {
     const g = new THREE.ConeGeometry(w, hh, 5 + Math.floor(rnd() * 3), 3), p = g.attributes.position, cc = [], k = new THREE.Color();
     for (let j = 0; j < p.count; j++) { p.setX(j, p.getX(j) + (rnd() - 0.5) * w * 0.16); p.setZ(j, p.getZ(j) + (rnd() - 0.5) * w * 0.16); const t = (p.getY(j) + hh / 2) / hh; k.setHex(t > 0.45 ? 0xe4ecf6 : (row ? 0x4b5a76 : 0x56657f)); cc.push(k.r, k.g, k.b); }
     g.setAttribute('color', new THREE.Float32BufferAttribute(cc, 3)); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })); m.position.set(x, -DROP + hh / 2 - 8, -d); m.rotation.y = rnd() * 6; m.userData.keep = true; root.add(m);
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })); m.position.set(x, hh / 2 - 8, -d); m.rotation.y = rnd() * 6; m.userData.keep = true; root.add(m);
   }
   const box = (w, hh, dd, c, x, y, z, ry = 0) => { const m = h.box(w, hh, dd, c, x, y, z); m.rotation.y = ry; return m; };
   function serac(x, d, s) {
@@ -107,18 +113,38 @@ export function createSnowfield(container) {
   {
     const cx = 170, cd = MID + 6;
     for (let i = 0; i < 16; i++) { const w = 16 + rnd() * 22, hh = 18 + rnd() * 50, px = cx + (rnd() - 0.3) * 80, pd = cd + (rnd() - 0.5) * 150; box(w, hh, w * (0.7 + rnd() * 0.5), [0x3f4756, 0x4a5262, 0x363d4a][i % 3], px, heightAt(px, pd) + hh / 2 - 2, -pd, rnd() * 3); }
-    for (let i = 0; i < 5; i++) box(7 - i * 0.6, 46 - i * 5, 5, 0xcfe8ff, cx - 34 + i * 1.5, -DROP + 21 - i * 2.5, -(cd - 8 + i * 6), 0.2);
-    for (let i = 0; i < 46; i++) { const px = cx - 48 + rnd() * 150, pd = cd - 110 + rnd() * 230; if (sdf(px, pd) < MOAT + 10) continue; const hh = 7 + rnd() * 8, y = heightAt(px, pd); h.add(new THREE.ConeGeometry(2.6 + rnd() * 1.4, hh, 6), 0x1f3b36, px, y + hh / 2 + 1, -pd); h.add(new THREE.CylinderGeometry(0.4, 0.5, 2, 5), 0x3a2c22, px, y + 1, -pd); }
+    for (let i = 0; i < 5; i++) box(7 - i * 0.6, 46 - i * 5, 5, 0xcfe8ff, cx - 34 + i * 1.5, heightAt(cx - 34, cd) + 21 - i * 2.5, -(cd - 8 + i * 6), 0.2);
+    for (let i = 0; i < 46; i++) { const px = cx - 48 + rnd() * 150, pd = cd - 110 + rnd() * 230; if (pastRim(px, pd) < 10) continue; const hh = 7 + rnd() * 8, y = heightAt(px, pd); h.add(new THREE.ConeGeometry(2.6 + rnd() * 1.4, hh, 6), 0x1f3b36, px, y + hh / 2 + 1, -pd); h.add(new THREE.CylinderGeometry(0.4, 0.5, 2, 5), 0x3a2c22, px, y + 1, -pd); }
   }
   for (let i = 0; i < 90; i++) {
     const a = rnd() * 6.283, rr = 150 + rnd() * 230, x = rr * Math.sin(a) * 1.25, d = MID + rr * Math.cos(a);
-    if (sdf(x, d) < MOAT + 12 || (Math.abs(x) < 150 && (d < 52 || d > FAR - 52))) continue;
+    if (pastRim(x, d) < 12 || (Math.abs(x) < 150 && (d < 52 || d > FAR - 52))) continue;
     const w = 3 + rnd() * 8; box(w, w * (0.5 + rnd()), w * (0.6 + rnd() * 0.8), [0xcfe2f5, 0xa9cdee][i % 2], x, heightAt(x, d) + w * 0.25, -d, rnd() * 3).rotation.z = (rnd() - 0.5) * 0.6;
   }
   {
     const x = 120, d = FAR + 95, y = heightAt(x, d); box(46, 10, 16, 0x5a4636, x, y + 5, -d, 0.25);
     const roof = new THREE.CylinderGeometry(0.1, 12, 10, 4, 1); roof.rotateY(Math.PI / 4); const r = h.add(roof, 0xe8eef6, x, y + 15, -d); r.rotation.y = 0.25; r.scale.set(2.3, 1, 0.95);
     for (let i = -3; i <= 3; i++) { const o = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 3.6), BM(0xffc56a, { fog: false })); o.position.set(x + i * 5.6 * Math.cos(0.25) - 8.2 * Math.sin(0.25), y + 4.6, -d - i * 5.6 * Math.sin(0.25) + 8.2 * Math.cos(0.25)); o.rotation.y = 0.25; stat.add(o); }
+  }
+
+  /* ---------- a post-and-rope fence along the top of the pit's banks ---------- */
+  {
+    const edge = a => {   // where the bank's top is, out along angle a from the middle
+      let lo = 40, hi = 260; const at = r => [Math.cos(a) * r * 1.25, MID + Math.sin(a) * r];
+      for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2, [x, d] = at(m); if (pastRim(x, d) < 1.5) lo = m; else hi = m; }
+      return at(lo);
+    };
+    const tops = [], rope = [];
+    for (let i = 0; i < 128; i++) {
+      const [x, d] = edge(i / 128 * 6.283), y = heightAt(x, d);
+      box(0.32, 1.9, 0.32, 0x4a382b, x, y + 0.85, -d, i * 0.4); tops.push([x, y, d]);
+    }
+    for (let i = 0; i < tops.length; i++) {
+      const a = tops[i], b = tops[(i + 1) % tops.length];
+      for (const hh of [1.05, 1.6]) rope.push(a[0], a[1] + hh, -a[2], b[0], b[1] + hh - 0.12, -b[2]);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(rope, 3));
+    const line = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x7a2f22 })); line.userData.keep = true; root.add(line);
   }
 
   /* ---------- braziers: a flame and a glow ---------- */
@@ -180,24 +206,22 @@ export function createSnowfield(container) {
     const pos = new Float32Array(n * 6), idx = [];
     for (let i = 0; i < n; i++) {
       const a = trackPts[Math.max(0, i - 1)], b = trackPts[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dd = b[1] - a[1], l = Math.hypot(dx, dd) || 1, px = -dd / l * 4.6, pd = dx / l * 4.6, [x, d] = trackPts[i];
-      pos.set([x - px, field(x - px, d - pd) + 0.16, -(d - pd), x + px, field(x + px, d + pd) + 0.16, -(d + pd)], i * 6);
+      pos.set([x - px, heightAt(x - px, d - pd) + 0.16, -(d - pd), x + px, heightAt(x + px, d + pd) + 0.16, -(d + pd)], i * 6);
       if (i < n - 1) { const k = i * 2; if (Math.hypot(trackPts[i + 1][0] - x, trackPts[i + 1][1] - d) < 6) idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
     }
     const g = trackMesh.geometry; g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere(); trackMesh.visible = true;
   }
-  let bx = RINGS[0].x, bd = RINGS[0].d, falling = null, popping = 0;
+  let bx = RINGS[0].x, bd = RINGS[0].d, popping = 0;
   const qa = new THREE.Quaternion(), ax3 = new THREE.Vector3();
-  function placeBall(x, d) { const y = field(x, d) + R * 0.94; snow.position.set(x, y, -d); blob.position.set(x, field(x, d) + 0.22, -d); }
+  function placeBall(x, d) { snow.position.set(x, centreAt(x, d), -d); blob.position.set(x, field(x, d) + 0.22, -d); blob.visible = sdf(x, d) < -R; }   // the flat shadow only on the field
   function ball(x, d) {
-    if (falling) return;
     const dx = x - bx, dd = d - bd, m = Math.hypot(dx, dd);
     if (m > 1e-4) { ax3.set(-dd, 0, -dx).normalize(); qa.setFromAxisAngle(ax3, m / R); snow.quaternion.premultiply(qa); }   // rolls about the axis across its way
-    bx = x; bd = d; placeBall(x, d); snow.visible = blob.visible = true;
+    bx = x; bd = d; placeBall(x, d); snow.visible = true;
     const last = trackPts[trackPts.length - 1];
     if (!last || Math.hypot(last[0] - x, last[1] - d) > 1.2) { trackPts.push([x, d]); if (trackPts.length > TRACK) trackPts.shift(); drawTrack(); }
   }
-  function fall(x, d, vx, vd) { const v = Math.hypot(vx, vd) || 1; falling = { x, d, ux: vx / v, ud: vd / v, t: 0, y: field(x, d) + R * 0.94 }; blob.visible = false; }
-  function back(x, d, quiet = false) { falling = null; trackPts.length = 0; drawTrack(); bx = x; bd = d; placeBall(x, d); snow.visible = blob.visible = true; if (quiet) { snow.scale.setScalar(1); popping = 0; return; } snow.scale.setScalar(0.2); popping = 1; const v = wp(x, field(x, d) + 2, d); st.dust(v.x, v.y, v.z, 0xeef4fb, 10, 4, 3); }
+  function back(x, d, quiet = false) { trackPts.length = 0; drawTrack(); bx = x; bd = d; placeBall(x, d); snow.visible = true; if (quiet) { snow.scale.setScalar(1); popping = 0; return; } snow.scale.setScalar(0.2); popping = 1; const v = wp(x, field(x, d) + 2, d); st.dust(v.x, v.y, v.z, 0xeef4fb, 10, 4, 3); }
 
   // a point laid out in ledge A's frame, where it is in the scene just now (the sparks and puffs live in the scene)
   const W3 = new THREE.Vector3(), wp = (x, y, d) => root.localToWorld(W3.set(x, y, -d));
@@ -208,7 +232,7 @@ export function createSnowfield(container) {
   function aim(x, d, r, kind) {
     if (x == null) { aimG.visible = false; return; }
     aimG.visible = true;
-    if (kind === 'hit') { aimSpot.visible = false; } else { aimSpot.visible = true; aimSpot.position.set(x, field(x, d) + 0.35, -d); }
+    if (kind === 'hit') { aimSpot.visible = false; } else { aimSpot.visible = true; aimSpot.position.set(x, heightAt(x, d) + 0.35, -d); }
     // 36 dashes round the snowball at the shove's reach, 0.9 m wide, a little over the snow
     const pos = [], idx = [], n = 36;
     for (let i = 0; i < n; i++) for (let j = 0; j <= 3; j++) {
@@ -232,11 +256,6 @@ export function createSnowfield(container) {
   function animate(t, dt) {
     for (const F of flames) { const k = 1 + 0.12 * Math.sin(t * 9 + F.ph) + 0.07 * Math.sin(t * 23 + F.ph * 2) + F.boost; F.f.scale.set(1, k, 1); F.gl.material.opacity = Math.min(1, 0.42 + 0.1 * Math.sin(t * 7 + F.ph) + F.boost * 0.3); if (F.boost > 0) F.boost = Math.max(0, F.boost - dt * 0.9); }
     for (const m of curtains) m.material.opacity = m.userData.base * (0.75 + 0.25 * Math.sin(t * 0.21 + m.userData.ph) * Math.sin(t * 0.13 + m.userData.ph * 1.7));
-    if (falling) {
-      const F = falling; F.t += dt; const run = Math.min(F.t, 0.7) * 9 + Math.max(0, F.t - 0.7) * 3, x = F.x + F.ux * run, d = F.d + F.ud * run;
-      F.y -= dt * (6 + F.t * 22); snow.position.set(x, F.y, -d); ax3.set(-F.ud, 0, -F.ux).normalize(); qa.setFromAxisAngle(ax3, dt * 1.6); snow.quaternion.premultiply(qa);
-      if (F.y < -DROP - 50) snow.visible = false;
-    }
     if (popping > 0) { popping = Math.max(0, popping - dt * 2.2); snow.scale.setScalar(1 - popping * 0.8 + Math.sin((1 - popping) * Math.PI) * 0.08); }
     st.tick(dt);
   }
@@ -244,7 +263,7 @@ export function createSnowfield(container) {
   st.merge(stat);
   rings(1, 2); placeBall(bx, bd); setSeat(0);
   return {
-    renderer, scene, camera, sunDir: st.sunDir, aimShadows() {}, groundAt: (x, z) => { const [X, D] = toField(seatK, x, z); return heightAt(X, D); }, setSeat, rings, ball, fall, back, aim, land, thud, ring, animate,
+    renderer, scene, camera, sunDir: st.sunDir, aimShadows() {}, groundAt: (x, z) => { const [X, D] = toField(seatK, x, z); return heightAt(X, D); }, setSeat, rings, ball, back, aim, land, thud, ring, animate,
     P, wide: { pos: [-150, 70, 10], look: [0, -DROP, -MID + 10], fov: 48 }, st,
   };
 }

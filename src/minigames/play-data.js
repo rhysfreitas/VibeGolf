@@ -18,7 +18,7 @@ export const REASONS = {
   'carnival-derby': ['short', 'long', 'left', 'right', 'high', 'low', 'other-pad'],
   'cannon-duel': ['short', 'left', 'right', 'high', 'low', 'other-piece', 'asteroid'],
   'spot-claim': ['short', 'long', 'left', 'right', 'other-spot', 'own-spot'],
-  'on-a-roll': ['out-of-reach', 'gone', 'wrong-way'],
+  'on-a-roll': ['out-of-reach', 'wrong-way'],
   'trouble-shooters': ['short', 'long', 'left', 'right', 'other-spot', 'quiet', 'reloading'],
   'island-hopper': ['short', 'long', 'left', 'right', 'rolled-off', 'stayed', 'other-island'],
   'zombie-siege': ['short', 'long', 'left', 'right', 'no-target'],
@@ -220,8 +220,8 @@ export function roll({ plan, aimYd = null, s, out, ball, land, blast = 1, live =
   return {
     ask: { yd: r1(aimYd), kind: plan ? plan.kind : null, across: !!(plan && plan.across), toBallYd: plan ? r1(Math.hypot(plan.aim[0] - ball[0], plan.aim[1] - ball[1]) / YD) : null, blast, live, seat, lit },
     outcome: { hit: moved && out.toward > 0, kind: out.kind, direct: s.kind === 'hit', fromBallYd: out.m == null ? null : r1(out.m / YD), shoveYd: r1(out.dist / YD),
-      toward: out.toward == null ? null : Math.round(out.toward * 100) / 100, offYd: r1(off), rings,
-      reason: out.kind === 'gone' ? 'gone' : out.kind === 'miss' ? 'out-of-reach' : out.toward <= 0 ? 'wrong-way' : null },
+      toward: out.toward == null ? null : Math.round(out.toward * 100) / 100, offYd: r1(off), rings, wall: !!out.wall,
+      reason: out.kind === 'miss' ? 'out-of-reach' : out.toward <= 0 ? 'wrong-way' : null },
   };
 }
 
