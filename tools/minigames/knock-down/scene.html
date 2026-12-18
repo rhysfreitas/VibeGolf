@@ -1,12 +1,15 @@
 <!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#fff;overflow:hidden}</style></head><body>
 <script src="../../../vendor/three-r147/three.min.js"></script>
 <script src="mine.js"></script>
+<script src="builds.js"></script>
 <script>
 // Knock-down game, the Cliffside mine: a dressed grey-box. Metres; the ball at the origin on your ledge, -z downrange.
-//   ?view=tee|over|close|cast   &live=bench (the pad with a structure; &all=1 puts the samples on every pad)   &on=lookout (which sample)
+//   ?view=tee|over|close|cast   &live=bench (the pad the close view looks at)   &b=spur:pair2,landing:trio4 (which build stands on which pad)   &lv=amateur
 //   &poses=NAME&f=2 (out/poses-NAME.js, a tumble from sim.mjs: frame f)   &s=1 (structure scale)   &ball=1 (draw the tumble's ball)
 const Q=new URLSearchParams(location.search), VIEW=Q.get('view')||'tee', W=innerWidth,H=innerHeight, M=MINE, YD=M.YD;
-const LIVE=Q.get('live')||'bench', ALL=+(Q.get('all')||0), SC=+(Q.get('s')||1), FR=+(Q.get('f')||0), CREATURE=Q.get('c')||'knocker';
+const LIVE=Q.get('live')||'bench', FR=+(Q.get('f')||0), CREATURE=Q.get('c')||'goblin', LVL=M.LEVELS.find(l=>l.id===(Q.get('lv')||'amateur'));
+const ONPAD=Object.fromEntries((Q.get('b')||'').split(',').filter(Boolean).map(q=>q.split(':')));
+const buildOf=id=>{const m=id.match(/^([a-z]+)(\d+)$/),S0=M.build(m[1],+m[2]),B=(window.BUILDS||[]).find(q=>q.tpl===m[1]&&q.seed===+m[2]);const st=M.sized(S0,LVL);st.weak=B?B.weak:null;return st;};
 function go(){
 const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setSize(W,H);R.setPixelRatio(1);R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.outputEncoding=THREE.sRGBEncoding;document.body.appendChild(R.domElement);
 const S=new THREE.Scene();S.fog=new THREE.Fog(0xcfdde6,320,2600);
@@ -60,15 +63,15 @@ const matFor=(p)=>{ if(p.m==='timber'){const flat=p.size[1]<p.size[0]*0.3&&p.siz
 // ---------- the creatures (three candidates; 'knocker' is the one drawn in the scenes) ----------
 function creature(kind,sc=1){const g=new THREE.Group();const A=(geo,m,x,y,z,sx=1,sy=1,sz=1)=>{const o=new THREE.Mesh(geo,typeof m==='number'?L(m):m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;o.receiveShadow=true;g.add(o);return o;};
   const lamp=B(LAMP), CY=new THREE.CylinderGeometry(1,1,1,14), CN=new THREE.ConeGeometry(1,1,12), BX=new THREE.BoxGeometry(1,1,1);
-  if(kind==='knocker'){ // a stout little mine spirit: beard, lamp helmet, lantern
+  if(kind==='knocker'){ // (not used: Rhys picked the goblin, 17 December 2026) a stout little mine spirit: beard, lamp helmet, lantern
     A(CY,0xb5522a,0,-0.55,0,0.85,1.1,0.8); A(SG,0xe8c19a,0,0.33,0,0.62,0.6,0.6); A(SG,0xf1ece2,0,0.02,-0.36,0.55,0.62,0.36); A(SG,0xd9a07a,0,0.3,-0.6,0.14,0.14,0.14);
     A(SG,0x111111,-0.24,0.44,-0.52,0.07,0.09,0.05);A(SG,0x111111,0.24,0.44,-0.52,0.07,0.09,0.05);
     A(SG,0xd8a23a,0,0.7,0,0.66,0.46,0.66);A(CY,0xd8a23a,0,0.62,0,0.84,0.06,0.84);A(SG,lamp,0,0.88,-0.58,0.17,0.17,0.12);
     A(BX,0x3a2a20,-0.4,-1.2,-0.1,0.42,0.22,0.62);A(BX,0x3a2a20,0.4,-1.2,-0.1,0.42,0.22,0.62);A(CY,0xb5522a,-0.95,-0.45,-0.1,0.17,0.8,0.17).rotation.z=-0.5;A(CY,0xb5522a,0.95,-0.45,-0.1,0.17,0.8,0.17).rotation.z=0.5;
     A(BX,IRON,1.2,-0.95,-0.2,0.32,0.42,0.32);A(BX,lamp,1.2,-0.95,-0.2,0.22,0.3,0.34);}
   else if(kind==='goblin'){ // a wiry goblin miner: long ears and nose, a pick
-    A(CY,0x6c5a8a,0,-0.6,0,0.6,1.0,0.55); A(SG,0xa7b0c8,0,0.3,0,0.6,0.56,0.56);
-    A(CN,0xa7b0c8,-0.95,0.42,0,0.2,0.9,0.12).rotation.z=1.25;A(CN,0xa7b0c8,0.95,0.42,0,0.2,0.9,0.12).rotation.z=-1.25;A(CN,0x8f99b4,0,0.25,-0.75,0.13,0.6,0.13).rotation.x=-1.57;
+    A(CY,0x8a5a34,0,-0.6,0,0.6,1.0,0.55); A(SG,0x8fc24a,0,0.3,0,0.6,0.56,0.56);
+    A(CN,0x8fc24a,-0.95,0.42,0,0.2,0.9,0.12).rotation.z=1.25;A(CN,0x8fc24a,0.95,0.42,0,0.2,0.9,0.12).rotation.z=-1.25;A(CN,0x76a83a,0,0.25,-0.75,0.13,0.6,0.13).rotation.x=-1.57;
     A(SG,0xfff2a8,-0.24,0.42,-0.48,0.13,0.15,0.08);A(SG,0xfff2a8,0.24,0.42,-0.48,0.13,0.15,0.08);A(SG,0x111111,-0.24,0.42,-0.55,0.05,0.07,0.04);A(SG,0x111111,0.24,0.42,-0.55,0.05,0.07,0.04);
     A(SG,0x7a4a2a,0,0.6,0,0.6,0.36,0.6);A(SG,lamp,0,0.74,-0.5,0.14,0.14,0.1);
     A(BX,0x33261d,-0.32,-1.2,-0.1,0.36,0.2,0.6);A(BX,0x33261d,0.32,-1.2,-0.1,0.36,0.2,0.6);
@@ -82,15 +85,22 @@ function creature(kind,sc=1){const g=new THREE.Group();const A=(geo,m,x,y,z,sx=1
   g.scale.setScalar(sc);return g;}
 
 // ---------- a structure on a pad, at rest or at a frame of a tumble ----------
-const labels={pads:[],weak:null,knockers:[],pieces:[]};
+const labels={pads:[],weak:null,goblins:[],pieces:[]};
 function structure(pad,st,frame){const k=st.k||1, par=new THREE.Group();par.position.set(pad.x,pad.y,-pad.d);par.scale.set(1,1,-1);S.add(par);   // pad frame: w back = -z
   st.pieces.forEach((p,i)=>{const f=frame?frame.items[i]:{p:p.pos,q:[0,0,0,1]}; if(!f)return; let o;
-    if(p.m==='knocker'){ if(f.out)return; o=creature(CREATURE,k*1.08); }
+    if(p.m==='goblin'){ if(f.out)return; o=creature(CREATURE,k*1.08); }
+    else if(p.m==='keg'){o=new THREE.Group();const [sx,sy]=p.size,A2=(g,m,y)=>{const q=new THREE.Mesh(g,m);q.position.y=y;q.castShadow=true;o.add(q);return q;};
+      A2(new THREE.CylinderGeometry(sx*0.42,sx*0.42,sy,14),L(0xb5332a),0);A2(new THREE.CylinderGeometry(sx*0.5,sx*0.5,sy*0.5,14),L(0xc43c30),0);for(const y of[-0.36,0.36])A2(new THREE.CylinderGeometry(sx*0.47,sx*0.47,sy*0.07,14),L(0x26262a),sy*y);
+      A2(new THREE.CylinderGeometry(sx*0.515,sx*0.515,sy*0.16,14),B(0xffd23c),0);A2(new THREE.CylinderGeometry(sx*0.05,sx*0.05,sy*0.22,6),L(0x3a2a20),sy*0.6);A2(SG,B(0xff8a1e),sy*0.73).scale.setScalar(sx*0.09);}
+    else if(p.m==='load'){o=new THREE.Group();const [sx,sy]=p.size;const b=new THREE.Mesh(new THREE.CylinderGeometry(sx*0.5,sx*0.36,sy*0.8,12),L(IRON));b.position.y=-sy*0.1;b.castShadow=true;o.add(b);
+      const ore=new THREE.Mesh(new THREE.DodecahedronGeometry(sx*0.46,0),L(0x8a8d93));ore.position.y=sy*0.3;ore.scale.y=0.5;ore.castShadow=true;o.add(ore);const rim=new THREE.Mesh(new THREE.TorusGeometry(sx*0.5,sx*0.05,6,16),L(0x1c1d20));rim.rotation.x=Math.PI/2;rim.position.y=sy*0.3;o.add(rim);
+      if(!frame||f.hung){const rp=new THREE.Mesh(new THREE.CylinderGeometry(0.16*k,0.16*k,p.rope,6),L(0xd9c39a));rp.position.y=sy/2+p.rope/2;o.add(rp);const hk=new THREE.Mesh(new THREE.TorusGeometry(sx*0.3,sx*0.035,6,12,Math.PI),L(0x1c1d20));hk.position.y=sy*0.3;o.add(hk);}}
     else if(p.m==='cart'){o=new THREE.Group();const b=new THREE.Mesh(new THREE.BoxGeometry(p.size[0],p.size[1]*0.72,p.size[2]),L(IRON));b.position.y=p.size[1]*0.14;b.castShadow=true;o.add(b);const ore=new THREE.Mesh(new THREE.DodecahedronGeometry(p.size[0]*0.42,0),L(0x7c8088));ore.position.y=p.size[1]*0.5;ore.scale.y=0.45;o.add(ore);
       for(const sx of[-1,1])for(const sz of[-1,1]){const w=new THREE.Mesh(new THREE.CylinderGeometry(p.size[1]*0.26,p.size[1]*0.26,0.3*k,12),L(0x1c1d20));w.rotation.x=Math.PI/2;w.position.set(sx*p.size[0]*0.3,-p.size[1]*0.36,sz*p.size[2]*0.5);o.add(w);}}
     else {o=new THREE.Mesh(new THREE.BoxGeometry(...p.size),matFor(p));o.castShadow=true;o.receiveShadow=true;}
     o.position.set(...f.p);o.quaternion.set(...f.q);par.add(o);});
-  if(frame&&frame.ball&&Q.get('ball')!=='0'){const b=new THREE.Mesh(SG,B(0xffffff));b.scale.setScalar(0.42*k);b.position.set(...frame.ball);par.add(b);const hl=new THREE.Mesh(SG,B(0xffffff,{transparent:true,opacity:0.35}));hl.scale.setScalar(0.8*k);hl.position.set(...frame.ball);par.add(hl);}
+  if(frame&&frame.ball&&Q.get('ball')!=='0'){const b=new THREE.Mesh(SG,B(0xffffff));b.scale.setScalar(Math.max(0.42*k,(frame.br||0)*0.55));b.position.set(...frame.ball);par.add(b);const hl=new THREE.Mesh(SG,B(0xffffff,{transparent:true,opacity:0.35}));hl.scale.setScalar(0.8*k);hl.position.set(...frame.ball);par.add(hl);}
+  if(frame&&frame.blasts)for(const bl of frame.blasts){const t=Math.min(1,bl.age/0.45),r=M.KEG.rb*M.BASE*k*(0.35+0.65*t);for(const [rr,c,op] of [[r,0xff6a10,0.5*(1-t*0.7)],[r*0.62,0xffc928,0.72*(1-t*0.7)],[r*0.3,0xffffff,0.9*(1-t*0.8)]]){const q=new THREE.Mesh(SG,B(c,{transparent:true,opacity:op,depthWrite:false}));q.scale.setScalar(rr);q.position.set(...bl.p);par.add(q);}}
   return par;}
 
 // ---------- the pads: timber-cribbed benches, lanterns, ladders ----------
@@ -102,8 +112,8 @@ for(const p of M.PADS){const t=cribT.clone();t.needsUpdate=true;t.repeat.set(5,3
   const lx=p.x+(p.x<0?1:-1)*(p.hw-3);for(let j=0;j<9;j++)box(1.8,0.18,0.18,DWOOD,lx,p.y-1-j*1.6,-(p.d-p.hd-0.25),false);for(const s of[-1,1])box(0.2,15,0.2,DWOOD,lx+s*0.9,p.y-7.5,-(p.d-p.hd-0.25),false);}
 // which structure stands where
 const POSE=window.POSES||null;
-for(const p of M.PADS){const sid=(POSE&&POSE.pad===p.id)?POSE.struct:(p.id===LIVE?(Q.get('on')||M.ON[p.id]):(ALL?M.ON[p.id]:null));
-  if(sid){const st=M.sized(M.STRUCTS[sid],SC);structure(p,st,(POSE&&POSE.pad===p.id)?POSE.frames[FR]:null);p._st=st;}
+for(const p of M.PADS){const sid=(POSE&&POSE.pad===p.id)?POSE.build:ONPAD[p.id];
+  if(sid){const st=buildOf(sid);structure(p,st,(POSE&&POSE.pad===p.id)?POSE.frames[FR]:null);p._st=st;}
   else {box(5,1.2,3,WOOD,p.x-4,p.y+0.6,-p.d);box(5,1.2,3,WOOD,p.x-3.4,p.y+1.8,-p.d-0.4).rotation.y=0.2;box(3,3,3,L(0xffffff,{map:crateT}),p.x+5,p.y+1.5,-p.d+1);cyl(0.12,0.12,7,DWOOD,p.x+9,p.y+3.5,-p.d,6);const f=add(new THREE.PlaneGeometry(2.6,1.6),L(0xc9412f,{side:THREE.DoubleSide}),p.x+10.3,p.y+6.1,-p.d,false);}}
 
 // ---------- your ledge: the mouth of your own adit, a square-set frame round the tee ----------
@@ -138,7 +148,7 @@ else if(VIEW==='cast'){S.fog=null;S.background=new THREE.Color(0xffffff);cam=new
 cam.updateMatrixWorld();cam.updateProjectionMatrix();
 const scr=(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(cam);return [+((v.x+1)/2).toFixed(4),+((1-v.y)/2).toFixed(4)];};
 for(const p of M.PADS){labels.pads.push({id:p.id,n:p.n,top:scr(p.x,p.y,-p.d),front:scr(p.x,p.y-2,-(p.d-p.hd)),left:scr(p.x-p.hw,p.y,-p.d),right:scr(p.x+p.hw,p.y,-p.d)});
-  if(p._st&&p.id===focus.id&&!POSE){const st=p._st;labels.weak=scr(...M.toWorld(p,st.weak.at));st.pieces.forEach(q=>{const a=scr(...M.toWorld(p,q.pos));if(q.m==='knocker')labels.knockers.push(a);labels.pieces.push({m:q.m,at:a});});}}
+  if(p._st&&p.id===focus.id&&!POSE){const st=p._st;if(st.weak!==null)labels.weak=scr(...M.toWorld(p,M.aimAt(st,st.weak)));labels.box=[scr(p.x-st.half*st.k,p.y,-p.d),scr(p.x+st.half*st.k,p.y+st.tall*st.k,-p.d)];st.pieces.forEach(q=>{const a=scr(...M.toWorld(p,q.pos));if(q.m==='goblin')labels.goblins.push(a);labels.pieces.push({m:q.m,at:a});});}}
 window.__labels=labels;R.render(S,cam);window.__done=true;
 }
 const pn=Q.get('poses'); if(pn){const s=document.createElement('script');s.src='out/poses-'+pn+'.js';s.onload=go;document.head.appendChild(s);} else go();

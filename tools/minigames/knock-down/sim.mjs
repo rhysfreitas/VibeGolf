@@ -1,19 +1,25 @@
-// Knock-down game concept: the tumble. A structure in its pad's frame (u across, h up, w back) as rigid bodies in cannon-es.
-// The prototype's rules, all in one place:
-//   - the ball is a heavy sphere flying at the golf ball's real speed and angle (MINE.BALL);
-//   - a crate the ball meets breaks and the ball flies on at 75% speed; a crate struck hard by anything else breaks too;
-//   - a knocker is out when the ball passes within about 2 m of it, when something strikes it at 3.5 m/s or more, or
-//     when it ends up 1.5 m below where it stood, 4 m from it, or off the pad (all at the Amateur's size);
-//   - when four fifths of the timber, crates and carts are down (dropped, shoved off or broken), the knockers left
-//     give up and run: the structure is cleared.
+// Knock-down game concept: the tumble. A build in its pad's frame (u across, h up, w back) as rigid bodies in cannon-es.
+// The prototype's rules, all in one place (the numbers are in mine.js):
+//   - the ball is a heavy sphere flying at the golf ball's real speed and angle (MINE.BALL; a level can make it bigger);
+//   - timber the ball strikes at SNAP or more breaks and the ball flies on with KEEP of its speed; timber that lands, or is
+//     struck by something heavy, at CRUSH or more breaks too;
+//   - a crate the ball meets breaks and the ball flies on at 75% speed; a crate struck hard by anything else breaks;
+//   - a powder keg blows up when the ball meets it, when something heavy strikes it, or when another keg's blast reaches it:
+//     timber and crates within KEG.rb break, goblins there are out, and everything within KEG.rp is thrown outward;
+//   - a hung load (a rock bucket on a rope under a bridge) hangs still until its rope is cut: the ball passes through the
+//     rope or strikes the bucket, a blast reaches it, or its beam breaks or drops. Then it falls, and breaks what it lands on;
+//   - a goblin is out when the ball passes within about 2 m of it, when something strikes it at 3.5 m/s or more, when a
+//     blast reaches it, or when it ends up 1.5 m below where it stood, 4 m from it, or off the pad (at the Amateur's size);
+//   - when FLAT of the timber, crates, carts and kegs is down (dropped, shoved off or broken), the goblins left give up
+//     and run: the build is cleared.
 import * as C from 'cannon-es';
 import './mine.js';
 const M = globalThis.MINE;
-const HIT = 3.5, BREAK = 6.5, NEAR = 1.9, FLAT = 0.8, DT = 1 / 90;
+const HIT = 3.5, BREAK = 6.5, NEAR = 1.9, DT = 1 / 90;
 
-export function createSim(S, { awake = false, snap = M.SNAP, keep = M.KEEP } = {}) {      // snap: the ball breaks a timber piece it strikes at this speed (m/s) or more, and flies on with `keep` of its speed
-  const k = S.k || 1, world = new C.World({ gravity: new C.Vec3(0, -9.81 * M.GRAV, 0) });
-  world.allowSleep = !awake; world.solver.iterations = 14;      // sleep only holds a structure still before the first ball (see fire) world.solver.tolerance = 1e-4;
+export function createSim(S, { awake = false, snap = M.SNAP, keep = (S.lv && S.lv.keep) || M.KEEP, flatAt = (S.lv && S.lv.flat) || M.FLAT } = {}) {
+  const k = S.k || 1, kb = k * M.BASE, RB = (S.lv && S.lv.r) || 1, world = new C.World({ gravity: new C.Vec3(0, -9.81 * M.GRAV, 0) });
+  world.allowSleep = !awake; world.solver.iterations = 14;      // sleep only holds a build still before the first ball (see fire)
   world.defaultContactMaterial.friction = 0.6; world.defaultContactMaterial.restitution = 0.04;
   world.defaultContactMaterial.contactEquationStiffness = 1e8; world.defaultContactMaterial.contactEquationRelaxation = 4;
   const slick = new C.Material('slick'), base = world.defaultMaterial;
@@ -22,66 +28,86 @@ export function createSim(S, { awake = false, snap = M.SNAP, keep = M.KEEP } = {
   const fixed = (hx, hy, hz, x, y, z) => { const b = new C.Body({ mass: 0, shape: new C.Box(new C.Vec3(hx, hy, hz)), position: new C.Vec3(x, y, z), collisionFilterGroup: G.BODY, collisionFilterMask: 7 }); world.addBody(b); return b; };
   fixed(M.HW, 6, M.HD, 0, -6, 0);                         // the pad: a bench with a sheer front and sides
   fixed(M.HW + 6, 16, 3, 0, -13, M.HD + 3);                // the rock behind it
+  const blasts = [];
   const items = S.pieces.map(p => {
-    const mat = M.MAT[p.m], [sx, sy, sz] = p.size, crate = !!mat.brittle;
-    const b = new C.Body({ mass: mat.dens * sx * sy * sz, shape: new C.Box(new C.Vec3(sx / 2, sy / 2, sz / 2)), position: new C.Vec3(...p.pos),
-      material: p.m === 'cart' ? slick : base, collisionFilterGroup: crate ? G.CRATE : G.BODY, collisionFilterMask: crate ? G.BODY | G.CRATE : 7,
-      linearDamping: 0.02, angularDamping: p.m === 'knocker' ? 0.25 : 0.05, sleepSpeedLimit: 0.25, sleepTimeLimit: 0.4 });
-    const it = { p, b, alive: true, out: false, why: '', start: p.pos.slice() };
+    const mat = M.MAT[p.m], [sx, sy, sz] = p.size, soft = !!(mat.brittle || mat.boom), mass = mat.dens * sx * sy * sz, hung = p.m === 'load';
+    const b = new C.Body({ mass: hung ? 0 : mass, shape: new C.Box(new C.Vec3(sx / 2, sy / 2, sz / 2)), position: new C.Vec3(...p.pos),
+      material: p.m === 'cart' ? slick : base, collisionFilterGroup: soft ? G.CRATE : G.BODY, collisionFilterMask: soft ? G.BODY | G.CRATE : 7,
+      linearDamping: 0.02, angularDamping: p.m === 'goblin' ? 0.25 : 0.05, sleepSpeedLimit: 0.25, sleepTimeLimit: 0.4 });
+    const it = { p, b, alive: true, out: false, why: '', start: p.pos.slice(), hung, mass };
     b.addEventListener('collide', e => {
-      const v = Math.abs(e.contact.getImpactVelocityAlongNormal()), o = e.body;
-      if (p.m === 'knocker' && !it.out) { if (o === ball.b) { it.out = true; it.why = 'ball'; } else if (v >= HIT && (o.mass === 0 || o.mass > b.mass * 0.3)) { it.out = true; it.why = 'struck'; } }
-      if (crate && it.alive && v >= BREAK && (o.mass === 0 || o.mass > b.mass)) it.broken = true;
-      if (M.CRUSH && p.m === 'timber' && it.alive && armed && o !== ball.b && v >= M.CRUSH && (o.mass === 0 || o.mass > b.mass * 0.5)) { it.broken = true; it.snappedBy = it.snappedBy || 'fall'; }
+      const v = Math.abs(e.contact.getImpactVelocityAlongNormal()), o = e.body, heavy = f => o.mass === 0 || o.mass > b.mass * f;
+      if (hung && it.hung) { if (ball.b && o === ball.b) it.cut = 'ball'; return; }
+      if (p.m === 'goblin' && !it.out) { if (o === ball.b) { it.out = true; it.why = 'ball'; } else if (v >= HIT && heavy(0.3)) { it.out = true; it.why = 'struck'; } }
+      if (mat.brittle && it.alive && v >= BREAK && heavy(1)) it.broken = true;
+      if (mat.boom && it.alive && armed && v >= BREAK && heavy(1)) it.fuse = it.fuse || time;
+      if (M.CRUSH && p.m === 'timber' && it.alive && armed && o !== ball.b && v >= M.CRUSH && heavy(0.5)) { it.broken = true; it.snappedBy = it.snappedBy || 'fall'; }
+      if (hung && !it.hung && it.pre >= M.ROPE.punch) { const q = items.find(i => i.b === o); if (q && q.alive && q.p.m === 'timber' && !q.broken) { q.broken = true; q.snappedBy = 'bucket'; it.restore = it.preV.scale(M.ROPE.keep); } }      // a falling bucket goes through timber as the ball does
     });
     world.addBody(b); if (!awake) b.sleep(); return it;
   });
-  const ball = { b: null, live: false, t: 0 }; let armed = false;      // nothing breaks before the first ball
+  const ball = { b: null, live: false, t: 0, r: M.BALL.r * k * RB }; let armed = false, time = 0;      // nothing breaks before the first ball
   function fire(pos, vel) {
     if (ball.b) world.removeBody(ball.b);
-    ball.b = new C.Body({ mass: M.BALL.mass * k ** 3, shape: new C.Sphere(M.BALL.r * k), position: new C.Vec3(...pos), velocity: new C.Vec3(...vel), collisionFilterGroup: G.BALL, collisionFilterMask: G.BODY, linearDamping: 0.01, angularDamping: 0.3 });
+    ball.b = new C.Body({ mass: M.BALL.mass * k ** 3 * RB * RB, shape: new C.Sphere(ball.r), position: new C.Vec3(...pos), velocity: new C.Vec3(...vel), collisionFilterGroup: G.BALL, collisionFilterMask: G.BODY, linearDamping: 0.01, angularDamping: 0.3 });
     ball.b.ccdSpeedThreshold = 1; world.addBody(ball.b); ball.live = true; ball.t = 0; ball.touched = false;
-    armed = true; world.allowSleep = false;                                  // a tall tower with a leg gone starts to tip slowly: its lower pieces fell asleep in 0.4 s and held it up
+    armed = true; world.allowSleep = false;                   // a tall tower with a leg gone starts to tip slowly: asleep, its lower pieces held it up
     for (const it of items) if (it.alive) it.b.wakeUp();      // a sleeping body is solved as fixed on first contact, so the ball would bounce off it
     ball.snapped = 0;
     ball.b.addEventListener('collide', e => { if (e.body.mass > 0) ball.touched = true;
       const it = items.find(i => i.b === e.body); if (!snap || !it || it.p.m !== 'timber' || it.broken) return;
       if (ball.pre >= snap) { it.broken = true; it.snappedBy = 'ball'; ball.snapped++; ball.restore = ball.preV.scale(keep); } });
   }
-  let time = 0;
+  const d2 = (a, q) => (a.x - q.x) ** 2 + (a.y - q.y) ** 2 + (a.z - q.z) ** 2;
+  function boom(it) {       // a keg goes up
+    const c = it.b.position.clone(), rb = M.KEG.rb * kb, rp = M.KEG.rp * kb, rc = M.KEG.rc * kb; it.alive = false; it.blown = true; world.removeBody(it.b); blasts.push({ p: c.toArray(), t: time });
+    for (const o of items) { if (!o.alive) continue; const d = Math.sqrt(d2(o.b.position, c));
+      if (d < rb) { if (o.p.m === 'timber' || M.MAT[o.p.m].brittle) { o.broken = true; o.snappedBy = o.snappedBy || 'blast'; } if (o.p.m === 'goblin' && !o.out) { o.out = true; o.why = 'blast'; } if (o.hung) o.cut = 'blast'; }
+      if (d < rc && o.p.m === 'keg' && o.fuse === undefined) o.fuse = time;
+      if (d < rp && !o.hung) { const f = M.KEG.kick * (1 - d / rp) * (o.p.m === 'stone' || o.p.m === 'load' ? 0.35 : 1), dir = o.b.position.vsub(c); dir.y += rp * 0.25; dir.normalize(); o.b.wakeUp(); o.b.velocity.vadd(dir.scale(f), o.b.velocity); } }
+  }
+  function release(it, why) { const b = it.b; it.hung = false; it.cutBy = why; b.mass = it.mass; b.type = C.Body.DYNAMIC; b.updateMassProperties(); b.velocity.setZero(); b.angularVelocity.setZero(); b.wakeUp(); }
   function step() {
     if (ball.live) { ball.pre = ball.b.velocity.length(); ball.preV = ball.b.velocity.clone(); ball.b.force.y += ball.b.mass * 9.81 * (M.GRAV - 1); }
+    for (const it of items) if (it.alive && it.p.m === 'load' && !it.hung) { it.pre = it.b.velocity.length(); it.preV = it.b.velocity.clone(); }
     world.step(DT); time += DT;
+    for (const it of items) if (it.restore) { if (it.alive) it.b.velocity.copy(it.restore); it.restore = null; }
     if (ball.live && ball.restore) { ball.b.velocity.copy(ball.restore); ball.restore = null; }
     if (ball.live) {
       ball.t += DT; const bp = ball.b.position;
-      for (const it of items) if (it.alive && M.MAT[it.p.m].brittle) { const q = it.b.position, r = M.BALL.r * k + it.p.size[0] * 0.6; if ((bp.x - q.x) ** 2 + (bp.y - q.y) ** 2 + (bp.z - q.z) ** 2 < r * r) { it.broken = true; ball.b.velocity.scale(0.75, ball.b.velocity); ball.touched = true; } }
-      for (const it of items) if (it.alive && it.p.m === 'knocker' && !it.out) { const q = it.b.position, r = (M.BALL.r + NEAR) * k; if ((bp.x - q.x) ** 2 + (bp.y - q.y) ** 2 + (bp.z - q.z) ** 2 < r * r) { it.out = true; it.why = 'ball'; ball.touched = true; } }
+      for (const it of items) if (it.alive && (M.MAT[it.p.m].brittle || M.MAT[it.p.m].boom)) { const r = ball.r + it.p.size[0] * 0.6; if (d2(bp, it.b.position) < r * r) { ball.touched = true; if (M.MAT[it.p.m].boom) it.fuse = it.fuse || time - 1; else { it.broken = true; ball.b.velocity.scale(0.75, ball.b.velocity); } } }
+      for (const it of items) if (it.alive && it.p.m === 'goblin' && !it.out) { const r = ball.r + NEAR * k; if (d2(bp, it.b.position) < r * r) { it.out = true; it.why = 'ball'; ball.touched = true; } }
+      for (const it of items) if (it.alive && it.hung) { const q = it.b.position, top = q.y + it.p.size[1] / 2, r = ball.r + M.ROPE.near * kb; if (bp.y > top && bp.y < top + it.p.rope + ball.r && (bp.x - q.x) ** 2 + (bp.z - q.z) ** 2 < r * r) { it.cut = 'ball'; ball.touched = true; } }
       if (bp.y < -20 || ball.t > 6) { world.removeBody(ball.b); ball.live = false; }
     }
+    if (armed) for (const it of items) if (it.alive && it.hung) { const a = items[it.p.anchor];
+      if (it.cut) release(it, it.cut); else if (!a.alive || Math.hypot(a.b.position.x - a.start[0], a.b.position.y - a.start[1], a.b.position.z - a.start[2]) > M.ROPE.slack * kb) release(it, 'beam'); }
+    for (const it of items) if (it.alive && it.fuse !== undefined && time >= it.fuse + (it.fuse < time - 0.5 ? 0 : M.KEG.fuse)) boom(it);
     for (const it of items) {
       if (it.alive && it.broken) { it.alive = false; world.removeBody(it.b); for (const o of items) if (o.alive) o.b.wakeUp(); }
       if (it.alive && it.b.position.y < -30) { it.alive = false; it.gone = true; world.removeBody(it.b); }
+      if (it.alive && it.out && it.p.m === 'goblin') { it.alive = false; it.popped = time; world.removeBody(it.b); }      // a goblin that is out pops: it is not left in the way of what is falling
     }
   }
   function run(sec) { const n = Math.round(sec / DT); let still = 0; for (let i = 0; i < n; i++) { step(); still = quiet() ? still + 1 : 0; if (i > 120 && !ball.live && still > 90) break; } judge(); }
-  const quiet = () => items.every(it => !it.alive || (it.b.velocity.length() < 0.12 && it.b.angularVelocity.length() < 0.1));
+  const quiet = () => items.every(it => !it.alive || it.hung || (it.b.velocity.length() < 0.12 && it.b.angularVelocity.length() < 0.1));
   function judge() {
-    for (const it of items) if (it.p.m === 'knocker' && !it.out) {
+    for (const it of items) if (it.p.m === 'goblin' && !it.out) {
       const q = it.b.position, s = it.start;
       if (!it.alive || q.y < s[1] - 1.5 * k || Math.hypot(q.x - s[0], q.z - s[2]) > 4 * k || Math.abs(q.x) > M.HW || Math.abs(q.z) > M.HD || q.y < -1) { it.out = true; it.why = it.why || 'fell'; }
     }
-    if (flat() >= FLAT) for (const it of items) if (it.p.m === 'knocker' && !it.out) { it.out = true; it.why = 'ran'; }
+    if (flat() >= flatAt) for (const it of items) if (it.p.m === 'goblin' && !it.out) { it.out = true; it.why = 'ran'; }
   }
-  // how much of the structure is down: the share of timber, crates and carts that have dropped 1.5 m, been shoved 3 m, or are gone
+  // how much of the build is down: the share of timber, crates, carts and kegs that have dropped 1.5 m, been shoved 3 m, or are gone
   const isDown = it => { if (!it.alive) return true; const q = it.b.position, s = it.start; return q.y < s[1] - 1.5 * k || Math.hypot(q.x - s[0], q.z - s[2]) > 3 * k; };
-  const build = items.filter(it => it.p.m !== 'knocker' && it.p.m !== 'stone');
-  const flat = () => build.filter(isDown).length / build.length;
-  const standing = () => build.filter(it => !isDown(it));
-  const left = () => items.filter(it => it.p.m === 'knocker' && !it.out);
-  // a knocker that is out is taken off the pad before the next ball
-  function clearOut() { for (const it of items) if (it.p.m === 'knocker' && it.out && it.alive) { it.alive = false; world.removeBody(it.b); } }
-  const poses = () => ({ t: +time.toFixed(3), ball: ball.live ? ball.b.position.toArray().map(v => +v.toFixed(2)) : null,
-    items: items.map(it => it.alive ? { p: it.b.position.toArray().map(v => +v.toFixed(3)), q: it.b.quaternion.toArray().map(v => +v.toFixed(4)), out: it.out || undefined } : null) });
-  return { world, items, ball, fire, step, run, judge, left, clearOut, poses, flat, standing, get time() { return time; }, DT };
+  const parts = items.filter(it => !['goblin', 'stone', 'load'].includes(it.p.m));
+  const flat = () => parts.filter(isDown).length / parts.length;
+  const standing = () => parts.filter(it => !isDown(it));
+  const left = () => items.filter(it => it.p.m === 'goblin' && !it.out);
+  // a goblin that is out is taken off the pad before the next ball
+  function clearOut() { for (const it of items) if (it.p.m === 'goblin' && it.out && it.alive) { it.alive = false; world.removeBody(it.b); } }
+  const poses = () => ({ t: +time.toFixed(3), ball: ball.live ? ball.b.position.toArray().map(v => +v.toFixed(2)) : null, br: ball.r,
+    blasts: blasts.filter(b => time - b.t < 0.45).map(b => ({ p: b.p.map(v => +v.toFixed(2)), age: +(time - b.t).toFixed(2) })),
+    items: items.map(it => it.alive ? { p: it.b.position.toArray().map(v => +v.toFixed(3)), q: it.b.quaternion.toArray().map(v => +v.toFixed(4)), out: it.out || undefined, hung: it.hung || undefined } : null) });
+  return { world, items, ball, blasts, fire, step, run, judge, left, clearOut, poses, flat, standing, isDown, get time() { return time; }, DT };
 }

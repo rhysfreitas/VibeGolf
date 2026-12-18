@@ -1,17 +1,12 @@
-// Quick checks of the tumble: does each structure stand by itself, and what does a straight hit on its weak point do?
-//   node try.mjs
+// A quick look at one build: node try.mjs TEMPLATE SEED [piece index to aim at | 'list']  → does it stand; what a ball on each way in does
 import { createSim } from './sim.mjs';
 const M = globalThis.MINE;
-for (const S of Object.values(M.STRUCTS).filter(q => q.big)) {
-  // 1. left alone, awake, for 6 s
-  const a = createSim(M.sized(S, 1), { awake: true }); for (let i = 0; i < 720; i++) a.step(); a.judge();
-  const drift = Math.max(...a.items.map(it => it.alive ? Math.hypot(it.b.position.x - it.start[0], it.b.position.y - it.start[1], it.b.position.z - it.start[2]) : 99));
-  // 2. a wedge-like ball into the weak point: 27 m/s, coming down at 42 degrees
-  const res = [];
-  for (const [sp, deg] of [[19, 36], [21, 28], [24, 20]]) {
-    const b = createSim(M.sized(S, 1)), [u, h, w] = S.weak.at, r = deg * Math.PI / 180, vy = -sp * Math.sin(r), vz = sp * Math.cos(r), T = 0.5;
-    b.fire([u, h - vy * T + 0.5 * 9.81 * T * T, w - vz * T], [0, vy, vz]); b.run(9);
-    res.push(`${sp}m/s@${deg}: ${S.knockers - b.left().length}/${S.knockers} out (${b.items.filter(it => it.p.m === 'knocker').map(it => it.why || '-').join(',')}) t=${b.time.toFixed(1)}`);
-  }
-  console.log(S.id.padEnd(8), S.pieces.length - S.knockers, 'pieces', 'stands: drift', drift.toFixed(2), 'm, out', S.knockers - a.left().length, '|', res.join(' | '));
-}
+export function stands(S) { const a = createSim(S, { awake: true }); for (let i = 0; i < 540; i++) a.step(); a.judge();
+  return { drift: Math.max(...a.items.map(it => it.alive ? Math.hypot(it.b.position.x - it.start[0], it.b.position.y - it.start[1], it.b.position.z - it.start[2]) : 99)), out: S.goblins - a.left().length }; }
+export const ways = S => S.pieces.filter(p => p.m === 'keg' || p.m === 'load' || (p.m === 'timber' && p.side && (p.storey === 0 || (p.storey === 1 && S.recipe.towers[p.tower].rock))));
+export function hit(S, i, shots = [[19, 36, -0.6], [21, 22, 0.6]]) { let out = 0, flat = 0, all = 0; const [u, h] = M.aimAt(S, i);
+  for (const [sp, deg, du] of shots) { const b = createSim(S), r = deg * Math.PI / 180, vy = -sp * Math.sin(r), vz = sp * Math.cos(r), T = 0.5;
+    b.fire([u + du, h - vy * T + 0.5 * 9.81 * T * T, -vz * T], [0, vy, vz]); b.run(10); out += S.goblins - b.left().length; flat += b.flat(); if (!b.left().length) all++; }
+  return { out: out / shots.length, flat: flat / shots.length, all, n: shots.length }; }
+if (process.argv[1].endsWith('try.mjs')) { const [tpl = 'pair', seed = 1, at] = process.argv.slice(2), S = M.sized(M.build(tpl, +seed), M.LEVELS[1]), st = stands(S); console.log(S.id, S.count, 'pieces', S.goblins, 'goblins; left alone: drift', st.drift.toFixed(2), 'm,', st.out, 'out');
+  for (const p of ways(S)) { if (at !== undefined && +at !== p.i) continue; const t0 = Date.now(), r = hit(S, p.i); console.log(`  ${p.m.padEnd(6)} #${String(p.i).padEnd(3)} u ${p.pos[0].toFixed(1).padStart(6)} h ${p.pos[1].toFixed(1).padStart(5)}: ${r.out.toFixed(1)} of ${S.goblins} out, ${(r.flat * 100).toFixed(0)}% down, cleared ${r.all} of ${r.n}  (${((Date.now() - t0) / 1000).toFixed(1)} s)`); } }
