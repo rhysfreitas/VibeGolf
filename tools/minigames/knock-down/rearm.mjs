@@ -1,0 +1,6 @@
+// Re-tests the arm builds' ways in with six balls and writes them back into builds.js (the other builds are left as they are)
+import fs from 'fs'; import { ways, hit } from './try.mjs'; import './builds.js';
+const M = globalThis.MINE, A = M.LEVELS[1], SIX = [[18.8, 37, -0.6], [19, 39, 0.6], [19.8, 24, -0.6], [19.8, 24, 0.6], [22, 18, -0.6], [22, 18, 0.6]];
+const out = globalThis.BUILDS.map(b => { if (b.tpl !== 'arm') return b; const S = M.sized(M.build(b.tpl, b.seed), A), W = ways(S).map(p => ({ i: p.i, m: p.m, tag: p.tag, leg: !!p.side, hung: p.hang !== undefined, ...hit(S, p.i, SIX) })).sort((x, y) => (y.out / S.goblins + y.flat) - (x.out / S.goblins + x.flat));
+  console.log(S.id, S.name, W.map(w => (w.tag || w.m) + ' ' + w.out.toFixed(1) + '/' + S.goblins + ' ' + (w.flat * 100).toFixed(0) + '% ' + w.all + '/6').join(' | ')); return { ...b, weak: W[0].i, ways: W }; });
+fs.writeFileSync(new URL('./builds.js', import.meta.url), '// The builds gen.mjs kept (don\'t hand-edit): template (s1 to s4 by size, set = hand-made, arm = with a counterweighted arm), seed, the way in a ball does most on, and every way in tested with six balls.\n(typeof window !== \'undefined\' ? window : globalThis).BUILDS = ' + JSON.stringify(out) + ';\n');

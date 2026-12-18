@@ -17,17 +17,17 @@ const level = S => { const s = S.sky.slice().sort((a, b) => a - b), top = s[15];
 const skyDist = (a, b) => { const ma = Math.max(...a), mb = Math.max(...b), d = f => a.reduce((t, v, i) => t + Math.abs(v / ma - f(i) / mb), 0) / 16; return Math.min(d(i => b[i]), d(i => b[15 - i])); };
 if (process.argv[2] !== 'pick') { const N = +(process.argv[2] || 8);
   for (const tpl of TPL.filter(t => !process.env.ONLY || process.env.ONLY.split(',').includes(t))) { const got = [];
-    for (let seed = 1; seed <= (tpl === 'set' ? 3 : N); seed++) { let S; try { S = M.sized(M.build(tpl, seed), A); } catch (e) { console.log(tpl + seed, 'no build'); continue; }
+    for (let seed = 1; seed <= (tpl === 'set' ? 3 : tpl === 'arm' ? 18 : N); seed++) { let S; try { S = M.sized(M.build(tpl, seed), A); } catch (e) { console.log(tpl + seed, 'no build'); continue; }
       const st = stands(S), W = ways(S).map(p => ({ i: p.i, m: p.m, tag: p.tag, leg: !!p.side, hung: p.hang !== undefined, ...hit(S, p.i) })).sort((a, b) => score(S, b) - score(S, a));
       const legs = W.filter(w => w.leg), half = legs.filter(w => w.flat >= 0.4).length / (legs.length || 1), fits = S.half <= 34.5, t1 = S.tier === 1, flatSky = S.tier > 1 && level(S) > 0.6;
       const stand = st.drift < 0.6 && !st.out, strong = W.length && W[0].flat >= [0, 0.7, 0.6, 0.5, 0.5][S.tier] && W[0].out >= (S.tier > 2 ? 0.5 : 0.6) * S.goblins && half >= 0.5 && (!t1 || W[0].all >= 1), ok = fits && stand && strong && !flatSky;
       const why = !fits ? 'wide' : !stand ? 'stand' : !strong ? 'weak' : flatSky ? 'level' : '';
-      got.push({ tpl, seed, ok, why, tier: S.tier, legsHalf: half, stand: st, ways: W, sky: S.sky, sig: S.kinds.join() + '|' + S.links.join() });
+      got.push({ tpl, seed, ok, why, arm: (S.has.arm[0] || '').split(':')[0], tier: S.tier, legsHalf: half, stand: st, ways: W, sky: S.sky, sig: S.kinds.join() + '|' + S.links.join() });
       console.log(`${S.id.padEnd(5)} ${(ok ? 'PASS' : 'fail ' + why).padEnd(10)} ${S.name.padEnd(30)} ${S.count} pieces, drift ${st.drift.toFixed(2)}${stand ? '' : ' (' + st.what + ')'}, best ${W[0] ? (W[0].tag || W[0].m) + ': ' + W[0].out.toFixed(1) + '/' + S.goblins + ' out ' + (W[0].flat * 100).toFixed(0) + '% down' : 'none'}; legs that work ${legs.filter(w => w.flat >= 0.4).length} of ${legs.length}`); }
     fs.writeFileSync(HERE + 'out/gen-' + tpl + '.json', JSON.stringify(got)); }
 } else {
   const all = TPL.flatMap(t => JSON.parse(fs.readFileSync(HERE + 'out/gen-' + t + '.json'))), pass = all.filter(g => g.ok), pick = [], part = process.argv[3]; let same = 0;
-  for (const tpl of TPL) { const mine = []; for (const g of pass.filter(q => q.tpl === tpl)) { if (mine.length >= 3) break; if (tpl !== 'set' && (pick.concat(mine).some(p => p.sig === g.sig) || mine.some(p => skyDist(p.sky, g.sky) < 0.1) || (g.sig.includes('chute') && mine.some(p => p.sig.includes('chute'))))) { same++; continue; } mine.push(g); } pick.push(...mine); }
+  for (const tpl of TPL) { const mine = []; for (const g of pass.filter(q => q.tpl === tpl)) { if (mine.length >= 3) break; if (tpl !== 'set' && (pick.concat(mine).some(p => p.sig === g.sig) || mine.some(p => skyDist(p.sky, g.sky) < 0.1) || (g.sig.includes('chute') && mine.some(p => p.sig.includes('chute'))) || (tpl === 'arm' && mine.some(p => p.arm === g.arm)))) { same++; continue; } mine.push(g); } pick.push(...mine); }
   if (part === 'dry') { console.log(pick.map(g => g.tpl + '-' + g.seed + ' ' + g.sig).join('\n'), '\ntoo alike', same); process.exit(0); }
   if (part !== 'merge') { const out = pick.map((g, j) => { if (j % 2 !== +part) return null; const S = M.sized(M.build(g.tpl, g.seed), A), W = ways(S).map(p => ({ i: p.i, m: p.m, tag: p.tag, leg: !!p.side, hung: p.hang !== undefined, ...hit(S, p.i, SIX) })).sort((a, b) => score(S, b) - score(S, a));
       console.log(`${S.id.padEnd(5)} ${S.name.padEnd(30)} W ${W[0].tag || W[0].m}: ${W[0].out.toFixed(1)}/${S.goblins} out, ${(W[0].flat * 100).toFixed(0)}% down, cleared ${W[0].all}/6; ways that bring 60% down: ${W.filter(w => w.flat >= 0.6).length} of ${W.length}`);

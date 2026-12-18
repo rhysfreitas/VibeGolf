@@ -39,10 +39,10 @@ function arrive(P, pad, S) {     // where and how fast a flight comes into the p
 // what to aim at next: the way in (the build's best one first, then a keg, a rope, a bottom leg, a corbel, a boulder's
 // block) with the most goblins still standing within reach of it; with none, a goblin itself (the one with most others near)
 function target(sim, S, weak) {
-  const I = sim.items, gob = sim.left(), kb = M.BASE * S.k, pos = it => it.hung ? [it.b.position.x, it.b.position.y + it.p.size[1] / 2 + it.p.rope / 2, 0] : it.b.position.toArray();
-  const live = it => it.alive && (it.p.hang !== undefined ? it.hung : !sim.isDown(it)), near = (it, r) => gob.filter(g => Math.abs(g.b.position.x - it.b.position.x) < r).length;
+  const I = sim.items, gob = sim.left(), kb = M.BASE * S.k, pos = it => it.p.arm ? M.aimAt(S, it.p.i) : it.hung ? [it.b.position.x, it.b.position.y + it.p.size[1] / 2 + it.p.rope / 2, 0] : it.b.position.toArray();
+  const live = it => it.alive && (it.p.hang !== undefined || it.p.arm ? it.hung : !sim.isDown(it)), near = (it, r) => gob.filter(g => Math.abs(g.b.position.x - it.b.position.x) < r).length;
   const st = sim.standing(); if (live(I[weak]) && st.length >= 0.5 * S.count) return pos(I[weak]);
-  const cand = I.filter(it => live(it) && (it.p.m === 'keg' || it.p.hang !== undefined || it.p.way)).map(it => ({ it, n: near(it, (it.p.m === 'keg' || it.p.tag === 'chock' ? 12 : 7) * kb) + (it.p.m === 'keg' ? 0.5 : 0) - (it.p.storey ? 0.2 : 0) })).sort((a, b) => b.n - a.n);
+  const cand = I.filter(it => live(it) && (it.p.m === 'keg' || it.p.hang !== undefined || it.p.way || it.p.arm)).map(it => ({ it, n: near(it, (it.p.m === 'keg' || it.p.tag === 'chock' ? 12 : 7) * kb) + (it.p.m === 'keg' ? 0.5 : 0) - (it.p.storey ? 0.2 : 0) })).sort((a, b) => b.n - a.n);
   if (cand.length && cand[0].n >= 2) return pos(cand[0].it);
   const legs = st.filter(it => it.p.side && it.p.m === 'timber'); if (legs.length && st.length >= 0.35 * S.count) { const count = {}; for (const it of st) if (it.p.tower !== undefined) count[it.p.tower] = (count[it.p.tower] || 0) + 1;
     const tw = +Object.keys(count).filter(t => legs.some(l => l.p.tower === +t)).sort((a, b) => count[b] - count[a])[0], mine = legs.filter(l => l.p.tower === tw), low = Math.min(...mine.map(l => l.p.storey)); return pos(mine.filter(l => l.p.storey === low)[0]); }

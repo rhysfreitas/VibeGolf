@@ -48,6 +48,8 @@
     keg: { name: 'Powder keg', dens: 0.5, fr: 0.6, col: 0xb5332a, boom: true },
     load: { name: 'Hanging load', dens: 2.4, fr: 0.7, col: 0x4a4f58 },
     goblin: { name: 'Goblin', dens: 0.45, fr: 0.5, col: 0x7e9a4a },
+    arm: { name: 'Arm', dens: 0.6, fr: 0.6, col: 0x5b3d24 },                 // an arm's beam: iron-bound, nothing breaks it
+    weight: { name: 'Counterweight', dens: 5, fr: 0.7, col: 0x33363d },
   };
   // ---------- the pieces ----------
   const P = (m, u, h, w, sx, sy, sz, o = {}) => ({ m, pos: [u, h + sy / 2, w], size: [sx, sy, sz], ...o });
@@ -80,8 +82,8 @@
       out.push({ m: 'timber', pos: [u, (y0 + y1) / 2 + DK / 2 / Math.cos(ang) + 0.03, 0], size: [len, DK, DP - 0.4], rot: ang || undefined, bridge: true, beam: bi });
       if (b.load && !ang) out.push(b.platform ? P('timber', u, y0 - b.load - 0.8, 0, 6.4, 0.8, 3, { hang: bi, rope: b.load, platform: true }) : P('load', u, y0 - b.load - SIZE.load[1], 0, ...SIZE.load, { hang: bi, rope: b.load })); });
     for (const [kind, u, h] of r.items || []) out.push(P(KIND[kind], u, h, 0, ...SIZE[kind]));
-    for (const e of r.extra || []) out.push({ m: e.m, pos: [e.u, e.h, 0], size: e.size, rot: e.rot || undefined, lean: !!e.rot || undefined, way: e.way, tag: e.tag, ball: e.ball, str: e.str });
-    out.forEach((p, i) => { p.i = i; }); for (const p of out) if (p.hang !== undefined) p.anchor = out.findIndex(q => q.beam === p.hang);
+    for (const e of r.extra || []) out.push({ m: e.m, pos: [e.u, e.h, 0], size: e.size, rot: e.rot || undefined, lean: !!e.rot || undefined, way: e.way, tag: e.tag, ball: e.ball, str: e.str, ...(e.x || {}) });
+    out.forEach((p, i) => { p.i = i; }); for (const p of out) { if (p.hang !== undefined) p.anchor = out.findIndex(q => q.beam === p.hang); if (p.propTag) p.anchor = out.findIndex(q => q.tag === p.propTag); }
     return out;
   }
   // ---------- the parts the templates are made from ----------
@@ -140,6 +142,40 @@
     X.push({ m: 'timber', u: x, h: yAt(x) + (big ? 1.4 : 1.25), size: big ? [2.6, 2.7, 3.6] : [2.4, 2.4, 3.4], way: true, tag: 'chock' }); x -= dir * (big ? 3.05 : 2.95);
     for (let k = 0; k < n; k++) { X.push({ m: 'stone', u: x, h: yAt(x) + 1.75, size: [3.4, 3.4, 3.4], ball: true, tag: 'boulder' }); x -= dir * 3.5; }
     I.push(['gob', x + dir * 0.4, yAt(x) + 0.05]); return half + 0.4; }
+  // ---------- counterweighted arms (book 6) ----------
+  // An arm is one rigid piece (a beam or a log, with parts fixed to it) that turns about a pivot in the plane of the build.
+  // It is held still until it is set off: its tie rope is cut, its prop is knocked out, or the ball hits its basket (or a
+  // blast reaches it). dir +1 works toward +u. Each returns { lo, hi }: how far it reaches either side of u.
+  //   x.arm 'fling' | 'tip' | 'swing'   x.pl the pivot in the piece's own frame   x.parts [{ m, off, size }] fixed to it
+  //   x.hold 'rope' | 'prop'   x.tie { u, h0, h1 } the rope   x.propTag the prop's tag   x.basket { off, r } what a ball can hit
+  const rotv = ([x, y], a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
+  let armN = 0;
+  function armPiece(X, G, P, pl, rot, size, x) { const c = rotv(pl, rot), pos = [P[0] - c[0], P[1] - c[1]], at = l => { const v = rotv(l, rot); return [pos[0] + v[0], pos[1] + v[1]]; };
+    x.pl = pl; x.armId = ++armN; X.push({ m: 'arm', u: pos[0], h: pos[1], size, rot, x }); return { at, id: armN }; }
+  function hold(X, a, x, kind, tieAt, propAt, y0, id, sag = 0) { if (kind === 'rope') { const t = a.at(tieAt); x.hold = 'rope'; x.tie = { u: t[0], h0: y0, h1: t[1] - 0.4 }; }
+    else { const t = a.at(propAt), h = t[1] - y0 - 0.06 - sag; x.hold = 'prop'; x.propTag = 'prop' + id; X.push({ m: 'timber', u: t[0], h: y0 + h / 2, size: [2, h, 1.8], way: true, tag: 'prop' + id }); } }
+  // the catapult: a boulder in a cup on the long end, a basket of ore on the short one. The basket drops and the boulder is lobbed toward dir.
+  const FLING = { La: 7.5, Ls: 5, Hp: 4.9, a: 32 * deg, ball: 2.4, dens: 24, range: 13 };
+  function fling(R, u, dir, y0, kind, I, X, G) { const F = FLING, Lb = F.La + F.Ls, P = [u, y0 + F.Hp + 0.7], x = { arm: 'fling' }, bx = dir * (Lb / 2 - 1.6);
+    x.parts = [{ m: 'weight', off: [bx, -1.9], size: [3, 3, 2.8], dens: F.dens }, { m: 'arm', off: [-dir * (Lb / 2 - 0.25), 1.2], size: [0.5, 1.6, 2.4] }];
+    x.basket = { off: [bx, -1.9], r: 1.9 }; G.push({ pos: [u, y0 + F.Hp / 2], size: [2, F.Hp, 3], arm: armN + 1 });
+    const a = armPiece(X, G, P, [dir * (F.La - F.Ls) / 2, 0], dir * F.a, [Lb, 0.8, 2.4], x), b = a.at([-dir * (Lb / 2 - 0.55 - F.ball / 2), 0.4 + F.ball / 2 + 0.03]);
+    X.push({ m: 'stone', u: b[0], h: b[1], size: [F.ball, F.ball, F.ball], ball: true, tag: 'shot' });
+    hold(X, a, x, kind, [-dir * (Lb / 2 - F.La * 0.5), -0.4], [bx, -3.4], y0, a.id, 1.5 * Math.sin(F.a));
+    return { lo: F.La * Math.cos(F.a) + 0.6, hi: F.Ls + 1.2 }; }
+  // the see-saw: goblins on the light end, a basket of ore on the other over a keg. The basket drops and they are thrown off.
+  function tip(R, u, dir, y0, kind, I, X, G) { const Hp = 7, L = 7, P = [u, y0 + Hp + 0.7], x = { arm: 'tip' }, bx = dir * (L - 1.6);
+    x.parts = [{ m: 'weight', off: [bx, -1.9], size: [3, 3, 2.8], dens: 5 }]; x.basket = { off: [bx, -1.9], r: 1.9 }; G.push({ pos: [u, y0 + Hp / 2], size: [2, Hp, 3], arm: armN + 1 });
+    const a = armPiece(X, G, P, [0, 0], 0, [2 * L, 0.8, 2.6], x); hold(X, a, x, kind, [-dir * (L - 0.2), -0.4], [bx + dir * 1.05, -3.4], y0, a.id); if (kind !== 'rope') X[X.length - 1].size[0] = 0.9;
+    I.push(['gob', u - dir * (L - 1.8), P[1] + 0.4], ['gob', u - dir * (L - 4.4), P[1] + 0.4]); I.push(['keg', u + bx - (kind === 'rope' ? 0 : dir * 0.6), y0]);
+    return { lo: L + 0.2, hi: L + 0.2 }; }
+  // the swinging log: a heavy log on a gallows that stands behind the build, drawn back and held. Let go, it swings through whatever stands toward dir.
+  const SWING = { L: 10, Hg: 13.5, a: 62 * deg };
+  function swing(R, u, dir, y0, kind, I, X, G) { const W = SWING, P = [u, y0 + W.Hg - 0.2], x = { arm: 'swing', punch: true, stem: true, dens: 5, basket: { off: [0, 0], r: 2 } };
+    G.push({ pos: [u, y0 + W.Hg / 2, 3.6], size: [2.4, W.Hg, 2.4] }, { pos: [u, y0 + W.Hg + 0.5, 1.6], size: [1.6, 1, 5.6] });
+    const a = armPiece(X, G, P, [0, W.L], -dir * W.a, [3, 3, 3], x); { const lg = a.at([0, 0]); if (kind === 'rope') { x.hold = 'rope'; x.tie = { u: lg[0], h0: y0, h1: lg[1] - 1.6 }; } else { const h = lg[1] - 2.1 - y0 - 0.06; x.hold = 'prop'; x.propTag = 'prop' + a.id; X.push({ m: 'timber', u: lg[0], h: y0 + h / 2, size: [2.6, h, 1.8], way: true, tag: 'prop' + a.id }); } }
+    return { lo: W.L * Math.sin(W.a) + 1.6, hi: 1.3, reach: W.L * Math.sin(W.a) }; }
+  const ARMS = { fling, tip, swing };
   // ---------- mix and match: a build from parts chosen separately ----------
   // tier 1 is a small build for the start of a run, tier 4 a sprawling one. Slots in a row are towers or other forms; some
   // stand on a rock step; neighbouring towers are joined by a bridge, a ramp, a beam with a bucket or a platform hung from
@@ -208,27 +244,41 @@
       return { towers: [A, B], bridges: [{ a: 0, sa: A.st.length - 1, b: 1, sb: B.st.length - 1, load: 4.8, platform: true }], items: I.filter(Boolean), extra: X, ground: G, kinds: ['wall', 'tower', 'tower', 'pyramid'], links: [], tier: 4, cap: 8 }; } },
   ];
   // the templates: s1 to s4 are mix-and-match builds by size, set the hand-made ones (seed 1, 2, 3)
+  // a build with a counterweighted arm at one end of a small mix-and-match build. Seeds 1 to 6: catapult, see-saw, swinging log, held by a rope, then by a prop.
+  const shift = (r, d) => { for (const t of r.towers) t.u += d; for (const q of r.items) q[1] += d; for (const e of r.extra) { e.u += d; if (e.x && e.x.tie) e.x.tie.u += d; } for (const g of r.ground) g.pos[0] += d; };
+  const ARMNAME = { fling: 'Catapult', tip: 'See-saw', swing: 'Swinging Log' };
+  function armBuild(R, seed) { const kind = ['fling', 'tip', 'swing'][(seed - 1) % 3], holdK = ((seed - 1) / 3 | 0) % 2 ? 'prop' : 'rope', dir = ((seed - 1) / 6 | 0) % 2 ? -1 : 1;
+    for (let k = 0; k < 60; k++) { const sub = tryCompose(R, R() < 0.5 ? 1 : 2); if (!sub || sub.kinds.includes('chute')) continue;
+      const ps = make(sub), xs = ps.flatMap(p => [p.pos[0] - p.size[0] / 2, p.pos[0] + p.size[0] / 2]).concat(sub.ground.flatMap(g => [g.pos[0] - g.size[0] / 2, g.pos[0] + g.size[0] / 2])), near = dir > 0 ? Math.min(...xs) : Math.max(...xs), far = dir > 0 ? Math.max(...xs) : Math.min(...xs);
+      const I = [], X = [], G = [], e = ARMS[kind](R, 0, dir, 0, holdK, I, X, G), tw = sub.towers.slice().sort((a, b) => dir * (a.u - b.u))[0];
+      if (kind === 'swing' && sub.ground.some(g => Math.abs(g.pos[0] - near) < SWING.L)) continue;      // the log would stop against a rock step
+      let u = kind === 'swing' ? near - dir * (e.hi + 2) : near - dir * (e.hi + (kind === 'tip' ? 1 : 2.6)); if (kind === 'fling') { const want = tw.u - dir * FLING.range; if (dir * (want - u) < 0) u = want; else if (dir * (far - (u + dir * FLING.range)) < 2) continue; }
+      const arm = { towers: [], items: I, extra: X, ground: G }; shift(arm, u); const lo = u - dir * e.lo, mid = (lo + far) / 2; if (Math.abs(far - lo) / 2 > 27) continue;
+      sub.items.push(...I); sub.extra.push(...X); sub.ground.push(...G); shift(sub, -mid);
+      return { ...sub, kinds: dir > 0 ? [kind, ...sub.kinds] : [...sub.kinds, kind], tier: sub.tier + 1, cap: CAP[sub.tier + 1], name: ARMNAME[kind] + ' and ' + sub.name.split(' and ')[0] }; }
+    throw new Error('no build'); }
   const TEMPLATES = { s1: { make: R => compose(R, 1) }, s2: { make: R => compose(R, 2) }, s3: { make: R => compose(R, 3) }, s4: { make: R => compose(R, 4) },
-    set: { make: (R, seed) => { const S = SETS[(seed - 1) % SETS.length], r = S.make(R); r.name = S.name; r.note = S.note; r.set = true; return r; } } };
+    set: { make: (R, seed) => { const S = SETS[(seed - 1) % SETS.length], r = S.make(R); r.name = S.name; r.note = S.note; r.set = true; return r; } }, arm: { make: armBuild } };
+  const scl = (p, f) => { p.pos = p.pos.map(v => v * f); p.size = p.size.map(v => v * f); if (p.rope) p.rope *= f; if (p.pl) p.pl = p.pl.map(v => v * f); if (p.parts) p.parts = p.parts.map(q => ({ ...q, off: q.off.map(v => v * f), size: q.size.map(v => v * f) })); if (p.tie) p.tie = { u: p.tie.u * f, h0: p.tie.h0 * f, h1: p.tie.h1 * f }; if (p.basket) p.basket = { off: p.basket.off.map(v => v * f), r: p.basket.r * f }; return p; };
   const BASE = 1.25;            // the drawings above are at 80%: an Amateur's build is 1.25 times them
   // a build from a template and a seed (or from a stored recipe), at the Amateur's size
   function build(tpl, seed, recipe) {
     const T = TEMPLATES[tpl], r = recipe || T.make(rng(seed * 7 + tpl.length * 131 + tpl.charCodeAt(1)), seed); { const cap = r.cap || 8, g = r.items.filter(q => q[0] === 'gob'), keep = Math.min(3, cap), drop = new Set(g.slice(keep, Math.max(keep, g.length - (cap - keep)))); r.items = r.items.filter(q => !drop.has(q)); }
-    const pieces = make(r), ground = (r.ground || []).map(q => ({ pos: q.pos.map(v => v * BASE), size: q.size.map(v => v * BASE), rot: q.rot || 0 }));
-    for (const p of pieces) { p.pos = p.pos.map(v => v * BASE); p.size = p.size.map(v => v * BASE); if (p.rope) p.rope *= BASE; }
+    const pieces = make(r), ground = (r.ground || []).map(q => ({ pos: q.pos.map(v => v * BASE), size: q.size.map(v => v * BASE), rot: q.rot || 0, arm: q.arm }));
+    for (const p of pieces) scl(p, BASE);
     const xs = pieces.flatMap(p => [p.pos[0] - p.size[0] / 2, p.pos[0] + p.size[0] / 2]).concat(ground.flatMap(q => [q.pos[0] - q.size[0] / 2, q.pos[0] + q.size[0] / 2])), n = m => pieces.filter(p => p.m === m).length;
     // the skyline: the highest thing in each of 16 columns across the build, for the sameness check
     const x0 = Math.min(...xs), x1 = Math.max(...xs), sky = Array(16).fill(0); for (const p of pieces.concat(ground)) { const a = Math.max(0, Math.floor((p.pos[0] - p.size[0] / 2 - x0) / (x1 - x0) * 16)), b = Math.min(15, Math.floor((p.pos[0] + p.size[0] / 2 - x0) / (x1 - x0) * 16 - 1e-6)); for (let c = a; c <= b; c++) sky[c] = Math.max(sky[c], p.pos[1] + p.size[1] / 2); }
     return { id: tpl + '-' + seed, tpl, seed, tier: r.tier, set: !!r.set, name: r.name, note: r.note || '', kinds: r.kinds, links: r.links, recipe: r, pieces, ground, sky, goblins: n('goblin'),
       count: pieces.length - n('goblin'), half: Math.max(...xs.map(Math.abs)), tall: Math.max(...pieces.map(p => p.pos[1] + p.size[1] / 2)),
-      has: { keg: n('keg'), rope: pieces.filter(p => p.hang !== undefined).length, platform: pieces.some(p => p.platform), rock: pieces.some(p => p.m === 'stone' && p.side), lean: pieces.filter(p => p.rot).length, crib: pieces.some(p => p.crib), ramp: pieces.some(p => p.bridge && p.rot),
-        cart: n('cart'), crate: n('crate'), boulder: pieces.filter(p => p.ball).length, step: (r.ground || []).some(q => !q.rot && q.size[1] <= 4.6), rotten: pieces.some(p => p.str === 'rotten'), tough: pieces.some(p => p.str === 'tough'), forms: (r.kinds || []).filter(k => k !== 'tower') } };
+      has: { keg: n('keg'), rope: pieces.filter(p => p.hang !== undefined).length, platform: pieces.some(p => p.platform), rock: pieces.some(p => p.m === 'stone' && p.side), lean: pieces.filter(p => p.rot && !p.arm).length, crib: pieces.some(p => p.crib), ramp: pieces.some(p => p.bridge && p.rot),
+        cart: n('cart'), crate: n('crate'), boulder: pieces.filter(p => p.ball).length, step: (r.ground || []).some(q => !q.rot && q.size[1] <= 4.6), arm: pieces.filter(p => p.arm).map(p => p.arm + ':' + p.hold), rotten: pieces.some(p => p.str === 'rotten'), tough: pieces.some(p => p.str === 'tough'), forms: (r.kinds || []).filter(k => k !== 'tower') } };
   }
   // where a ball should go to hit piece i's way in: a leg or a keg at its middle, a hung load on its rope
-  const aimAt = (S, i) => { const p = S.pieces[i]; return p.hang !== undefined ? [p.pos[0], p.pos[1] + p.size[1] / 2 + p.rope / 2, 0] : [p.pos[0], p.pos[1], 0]; };
+  const aimAt = (S, i, basket) => { const p = S.pieces[i]; if (p.arm) { if (basket || !p.tie) { const v = rotv(p.basket.off, p.rot || 0); return [p.pos[0] + v[0], p.pos[1] + v[1], 0]; } return [p.tie.u, (p.tie.h0 + p.tie.h1) / 2, 0]; } return p.hang !== undefined ? [p.pos[0], p.pos[1] + p.size[1] / 2 + p.rope / 2, 0] : [p.pos[0], p.pos[1], 0]; };
   // a build at a level's size: it grows from the middle of its pad's floor, no wider than the pad lets it
   const TIER = [1, 1.6, 1.3, 1.1, 1];      // small builds are drawn bigger: fewer, chunkier pieces at the start of a run (at x1 a one-tower build was the hardest thing to hit)
-  const sized = (S, L) => { const k = Math.min(L.s * TIER[S.set ? 4 : S.tier || 4], (HW - 2.5) / S.half); return { ...S, k, lv: L, ground: S.ground.map(q => ({ ...q, pos: q.pos.map(v => v * k), size: q.size.map(v => v * k) })), pieces: S.pieces.map(p => ({ ...p, pos: p.pos.map(v => v * k), size: p.size.map(v => v * k), rope: p.rope && p.rope * k })) }; };
+  const sized = (S, L) => { const k = Math.min(L.s * TIER[S.set ? 4 : S.tier || 4], (HW - 2.5) / S.half); return { ...S, k, lv: L, ground: S.ground.map(q => ({ ...q, pos: q.pos.map(v => v * k), size: q.size.map(v => v * k) })), pieces: S.pieces.map(p => scl({ ...p }, k)) }; };
   // ---------- the rules of the tumble (the numbers the balance run settled are in LEVELS and here) ----------
   const BALL = { r: 0.9, mass: 36 };         // how big and how heavy the ball is to the build (at Amateur size)
   const GRAV = 2, CRUSH = 10;                // the build falls under twice real gravity; timber that lands or is struck at CRUSH m/s or more breaks
@@ -248,5 +298,5 @@
   // pad frame <-> world
   const toWorld = (p, [u, h, w]) => [p.x + u, p.y + h, -(p.d + w)];
   const toPad = (p, [x, y, z]) => [x - p.x, y - p.y, -z - p.d];
-  g.MINE = { YD, GORGE, ground, hill, SPIRES, riverD, PADS, HW, HD, MAT, TEMPLATES, build, make, aimAt, sized, LEVELS, BALL, SNAP, KEEP, GRAV, CRUSH, KEG, ROPE, FLAT, LAST, TIER, BASE, CAM, toWorld, toPad, floorOf };
+  g.MINE = { YD, GORGE, ground, hill, SPIRES, riverD, PADS, HW, HD, MAT, TEMPLATES, build, make, aimAt, sized, LEVELS, BALL, SNAP, KEEP, GRAV, CRUSH, KEG, ROPE, FLAT, LAST, TIER, BASE, CAM, ARMS, FLING, SWING, tower, topOf, inT, compose, rng, rotv, toWorld, toPad, floorOf };
 })(typeof window !== 'undefined' ? window : globalThis);

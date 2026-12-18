@@ -1,1 +1,1 @@
-{"tried":51,"passed":35,"same":4,"why":{"stand":10,"weak":6},"stood":{"keg":4,"stone":2,"timber":1,"goblin":2,"crate":1},"by":{"s1":[10,7],"s2":[10,6],"s3":[18,12],"s4":[10,7],"set":[3,3]}}
+{"tried":69,"passed":44,"same":5,"why":{"stand":13,"weak":8,"level":4},"stood":{"keg":5,"stone":4,"timber":1,"goblin":2,"crate":1},"by":{"s1":[10,7],"s2":[10,6],"s3":[18,12],"s4":[10,7],"set":[3,3],"arm":[18,9]}}

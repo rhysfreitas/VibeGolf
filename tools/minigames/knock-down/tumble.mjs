@@ -5,7 +5,7 @@ import { createSim } from './sim.mjs';
 import './builds.js';
 const M = globalThis.MINE, [name, bid, pad, sp = 20, deg = 30, pi = '-', ts = '0,0.35,0.9,1.8,6', lv = 'amateur'] = process.argv.slice(2);
 const m = bid.match(/^([a-z0-9]+)-(\d+)$/), S = M.sized(M.build(m[1], +m[2]), M.LEVELS.find(l => l.id === lv)), B = globalThis.BUILDS.find(q => q.tpl === m[1] && q.seed === +m[2]);
-const at = M.aimAt(S, pi === '-' ? B.weak : +pi), r = deg * Math.PI / 180, vy = -sp * Math.sin(r), vz = sp * Math.cos(r), T = 0.45;
+const at = pi === 'basket' ? M.aimAt(S, S.pieces.find(p => p.arm).i, true) : pi === 'arm' ? M.aimAt(S, S.pieces.find(p => p.arm).i) : pi === 'prop' ? M.aimAt(S, S.pieces.find(p => p.tag && p.tag.startsWith('prop')).i) : M.aimAt(S, pi === '-' ? B.weak : +pi), r = deg * Math.PI / 180, vy = -sp * Math.sin(r), vz = sp * Math.cos(r), T = 0.45;
 const b = createSim(S); b.fire([at[0], at[1] - vy * T + 0.5 * 9.81 * T * T, at[2] - vz * T], [0, vy, vz]);
 const times = ts.split(',').map(Number), frames = []; let k = 0;
 frames.push(b.poses()); for (let i = 0; i < 12 * 90 && k < times.length; i++) { b.step(); if (b.time >= T + times[k] - 1e-6) { b.judge(); frames.push(b.poses()); k++; } }
