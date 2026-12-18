@@ -45,12 +45,19 @@ if (args.includes('--play')) {
   // you and the computer partner: Ideal swings at whatever the game suggests, for a few minutes of the clock
   let pg = await open(844, 390, () => { window.__testMode = true; }); await start(pg); await pg.waitForTimeout(400);
   let res = await pg.evaluate(async () => { const { G } = __roll; let n = 0; const kinds = {};
-    while (!G.ended && n < 30) { if (__kit.phase === 'aim' && !G.game.ball.gone) { __roll.launch(__roll.solveNow().ball, 'Ideal'); n++; } __advance(1, 0); await new Promise(r => setTimeout(r, 30));
+    while (!G.ended && n < 30) { if (__kit.phase === 'aim' && !false) { __roll.launch(__roll.solveNow().ball, 'Ideal'); n++; } __advance(1, 0); await new Promise(r => setTimeout(r, 30));
       for (let k = 0; k < 60 && __kit.phase !== 'aim' && !G.ended; k++) { __advance(0.5, 0); await new Promise(r => setTimeout(r, 30)); } __advance(4, 0); }
     const g = G.game; for (const p of g.players) kinds[p.name] = { swings: p.swings, hits: p.hits, shoves: p.shoves, misses: p.misses, through: p.through };
-    return { swings: n, rings: g.rings, falls: g.falls, t: Math.round(g.t), left: Math.round(g.clock - g.t), ended: G.ended, kinds }; });
+    return { swings: n, rings: g.rings, t: Math.round(g.t), left: Math.round(g.clock - g.t), ended: G.ended, kinds }; });
   console.log('with the partner:', JSON.stringify(res)); await pg.screenshot({ path: path.join(OUT, 'roll_after_844x390.png') });
   await pg.evaluate(() => __roll.end()); await pg.waitForTimeout(900); await pg.screenshot({ path: path.join(OUT, 'roll_end_844x390.png') }); await pg.close();
+  // solo: no partner (the start screen's Partner option set to Solo)
+  pg = await open(844, 390, () => { window.__testMode = true; }); await pg.evaluate(() => document.querySelector('[data-opt="partner"][data-val="none"]').click()); await start(pg); await pg.waitForTimeout(400);
+  res = await pg.evaluate(async () => { const { G } = __roll; let n = 0;
+    while (!G.ended && n < 24) { if (__kit.phase === 'aim') { __roll.launch(__roll.solveNow().ball, 'Ideal'); n++; } __advance(1, 0); await new Promise(r => setTimeout(r, 30));
+      for (let k = 0; k < 60 && __kit.phase !== 'aim' && !G.ended; k++) { __advance(0.5, 0); await new Promise(r => setTimeout(r, 30)); } __advance(4, 0); }
+    const g = G.game; return { players: g.players.length, partner: !!G.partner, swings: n, rings: g.rings, walls: g.players[0].walls, t: Math.round(g.t), left: Math.round(g.clock - g.t) }; });
+  console.log('solo:', JSON.stringify(res)); await pg.screenshot({ path: path.join(OUT, 'roll_solo_844x390.png') }); await pg.close();
   // two players in turns: ledge A, then ledge B
   pg = await open(844, 390, () => { window.__testMode = true; try { localStorage.setItem('vibegolf.players', JSON.stringify(['Ann', 'Bo'])); } catch (e) { /* off */ } }); await start(pg); await pg.waitForTimeout(400);
   res = await pg.evaluate(async () => { const { G } = __roll; let n = 0; const who = [];

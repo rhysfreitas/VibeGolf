@@ -20,7 +20,7 @@
 //   W.animate(t, dt)
 
 import { createDuelStage, rng } from './duel-stage.js';
-import { MID, FAR, R, RINGS, DROP, field, heightAt, sdf, pastRim, bankOf, centreAt, toField } from '../roll-logic.js';
+import { MID, FAR, R, RINGS, DROP, WALL, field, heightAt, snowAt, wallTop, sdf, pastRim, bankOf, centreAt, toField } from '../roll-logic.js';
 
 export function createSnowfield(container) {
   const st = createDuelStage(container, { fog: [0x2a4068, 480, 2100], far: 8000 });
@@ -75,8 +75,8 @@ export function createSnowfield(container) {
     const X0 = -420, X1 = 420, D0 = -170, D1 = FAR + 170, s = 3, nx = Math.round((X1 - X0) / s), nd = Math.round((D1 - D0) / s), pos = [], col = [], idx = [], c = new THREE.Color();
     const hi = new THREE.Color(0xffffff), lo = new THREE.Color(0xb5cbe6), BANK_HI = new THREE.Color(0x8fb2da), CREST = new THREE.Color(0xf4f8fd);
     for (let j = 0; j <= nd; j++) for (let i = 0; i <= nx; i++) {
-      const x = X0 + i * s, d = D0 + j * s, y = heightAt(x, d); pos.push(x, y, -d); const e = sdf(x, d);
-      const sl = Math.hypot(heightAt(x + 1.5, d) - heightAt(x - 1.5, d), heightAt(x, d + 1.5) - heightAt(x, d - 1.5)) / 3;
+      const x = X0 + i * s, d = D0 + j * s, y = snowAt(x, d); pos.push(x, y, -d); const e = sdf(x, d);   // the wall is drawn as blocks
+      const sl = Math.hypot(snowAt(x + 1.5, d) - snowAt(x - 1.5, d), snowAt(x, d + 1.5) - snowAt(x, d - 1.5)) / 3;
       if (e <= 0) { const f = field(x, d) + DROP; c.setHex(0xeef3fa); c.lerp(f > 0 ? hi : lo, Math.min(1, Math.abs(f) / 3.2) * 0.8); }
       else if (pastRim(x, d) < 0) {   // the pit's banks: bluer toward the top, a white crest along it
         const u = e / bankOf(x, d)[0]; c.setHex(0xc9d8ec); c.lerp(BANK_HI, Math.min(1, u * 1.15));
@@ -127,24 +127,27 @@ export function createSnowfield(container) {
     for (let i = -3; i <= 3; i++) { const o = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 3.6), BM(0xffc56a, { fog: false })); o.position.set(x + i * 5.6 * Math.cos(0.25) - 8.2 * Math.sin(0.25), y + 4.6, -d - i * 5.6 * Math.sin(0.25) + 8.2 * Math.cos(0.25)); o.rotation.y = 0.25; stat.add(o); }
   }
 
-  /* ---------- a post-and-rope fence along the top of the pit's banks ---------- */
+  /* ---------- the ice wall along the top of the banks (the ball meets it: WALL in roll-logic.js) ---------- */
   {
-    const edge = a => {   // where the bank's top is, out along angle a from the middle
-      let lo = 40, hi = 260; const at = r => [Math.cos(a) * r * 1.25, MID + Math.sin(a) * r];
-      for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2, [x, d] = at(m); if (pastRim(x, d) < 1.5) lo = m; else hi = m; }
+    const mid = WALL.off + WALL.thick / 2;
+    const edge = a => {   // the wall's middle line, out along angle a from the field's middle
+      let lo = 40, hi = 300; const at = r => [Math.cos(a) * r * 1.25, MID + Math.sin(a) * r];
+      for (let i = 0; i < 32; i++) { const m = (lo + hi) / 2, [x, d] = at(m); if (pastRim(x, d) < mid) lo = m; else hi = m; }
       return at(lo);
     };
-    const tops = [], rope = [];
-    for (let i = 0; i < 128; i++) {
-      const [x, d] = edge(i / 128 * 6.283), y = heightAt(x, d);
-      box(0.32, 1.9, 0.32, 0x4a382b, x, y + 0.85, -d, i * 0.4); tops.push([x, y, d]);
+    const N = 240, pts = []; for (let i = 0; i < N; i++) pts.push(edge(i / N * 6.283));
+    const ICE = [0xbfe0f8, 0xa6d0f2, 0xd6ecfb, 0x8fc0ea];
+    for (let i = 0; i < N; i++) {
+      const [x, d] = pts[i], [x2, d2] = pts[(i + 1) % N], tx = x2 - x, td = d2 - d, l = Math.hypot(tx, td) || 1, ry = Math.atan2(td, tx);
+      const cx = (x + x2) / 2, cd = (d + d2) / 2, g = snowAt(cx, cd), top = wallTop(cx, cd), low = top < 1.5;
+      const hh = top + (low ? 0.15 : 0.4) * rnd() + 0.6;            // sunk 0.6 m into the snow
+      const b1 = box(l + 0.6, hh, WALL.thick * (0.92 + 0.12 * rnd()), ICE[i % 4], cx, g + hh / 2 - 0.6, -cd, ry); b1.rotation.z = (rnd() - 0.5) * 0.04;
+      if (!low && rnd() < 0.55) {                                     // broken blocks and slabs along the top
+        const w = 1.2 + rnd() * 1.8, ht = 0.6 + rnd() * 1.3, o = (rnd() - 0.5) * (WALL.thick - w);
+        const px = cx - td / l * o, pd = cd + tx / l * o, m = box(w, ht, w * (0.6 + rnd() * 0.5), ICE[(i + 1) % 4], px, snowAt(px, pd) + top + ht / 2 - 0.2, -pd, ry + (rnd() - 0.5) * 0.6);
+        m.rotation.z = (rnd() - 0.5) * 0.3;
+      }
     }
-    for (let i = 0; i < tops.length; i++) {
-      const a = tops[i], b = tops[(i + 1) % tops.length];
-      for (const hh of [1.05, 1.6]) rope.push(a[0], a[1] + hh, -a[2], b[0], b[1] + hh - 0.12, -b[2]);
-    }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(rope, 3));
-    const line = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x7a2f22 })); line.userData.keep = true; root.add(line);
   }
 
   /* ---------- braziers: a flame and a glow ---------- */
@@ -203,13 +206,23 @@ export function createSnowfield(container) {
   const trackMesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ color: 0xb4c6de, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 })); trackMesh.receiveShadow = true; trackMesh.userData.keep = true; root.add(trackMesh);
   function drawTrack() {
     const n = trackPts.length; if (n < 2) { trackMesh.visible = false; return; }
-    const pos = new Float32Array(n * 6), idx = [];
+    const pos = new Float32Array(n * 6), nrm = new Float32Array(n * 6), idx = [], seg = []; let px = 4.6, pd = 0;
+    const up = (x, d) => { const gx = snowAt(x + 0.8, d) - snowAt(x - 0.8, d), gd = snowAt(x, d + 0.8) - snowAt(x, d - 0.8), l = Math.hypot(gx, 1.6, gd); return [-gx / l, 1.6 / l, gd / l]; };
     for (let i = 0; i < n; i++) {
-      const a = trackPts[Math.max(0, i - 1)], b = trackPts[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dd = b[1] - a[1], l = Math.hypot(dx, dd) || 1, px = -dd / l * 4.6, pd = dx / l * 4.6, [x, d] = trackPts[i];
-      pos.set([x - px, heightAt(x - px, d - pd) + 0.16, -(d - pd), x + px, heightAt(x + px, d + pd) + 0.16, -(d + pd)], i * 6);
-      if (i < n - 1) { const k = i * 2; if (Math.hypot(trackPts[i + 1][0] - x, trackPts[i + 1][1] - d) < 6) idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+      // across the way it rolled; where it turned back (the neighbours meet) keep the last width, so the strip never folds
+      const a = trackPts[Math.max(0, i - 1)], b = trackPts[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dd = b[1] - a[1], l = Math.hypot(dx, dd), [x, d] = trackPts[i];
+      if (l > 0.5) { px = -dd / l * 4.6; pd = dx / l * 4.6; }
+      pos.set([x - px, snowAt(x - px, d - pd) + 0.16, -(d - pd), x + px, snowAt(x + px, d + pd) + 0.16, -(d + pd)], i * 6);
+      nrm.set([...up(x - px, d - pd), ...up(x + px, d + pd)], i * 6);   // lit as the snow under it (computed normals went black where it folded)
+      if (i < n - 1) { const k = i * 2; if (Math.hypot(trackPts[i + 1][0] - x, trackPts[i + 1][1] - d) < 6) seg.push(k); }
     }
-    const g = trackMesh.geometry; g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere(); trackMesh.visible = true;
+    // each piece wound to face up, whichever way it rolled (a face seen from below is lit from below: dark)
+    for (const k of seg) {
+      const P = j => [pos[j * 3], pos[j * 3 + 2]], A = P(k), B = P(k + 1), C = P(k + 2), D = P(k + 3);
+      const up1 = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]) < 0, up2 = (D[0] - B[0]) * (C[1] - B[1]) - (D[1] - B[1]) * (C[0] - B[0]) < 0;
+      idx.push(...(up1 ? [k, k + 1, k + 2] : [k, k + 2, k + 1]), ...(up2 ? [k + 1, k + 3, k + 2] : [k + 1, k + 2, k + 3]));
+    }
+    const g = trackMesh.geometry; g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); g.setIndex(idx); g.computeBoundingSphere(); trackMesh.visible = true;
   }
   let bx = RINGS[0].x, bd = RINGS[0].d, popping = 0;
   const qa = new THREE.Quaternion(), ax3 = new THREE.Vector3();

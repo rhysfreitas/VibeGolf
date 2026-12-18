@@ -2,7 +2,8 @@
 // claude/status-big-push.md in the project, grey-box book 1 in tools/minigames/on-a-roll/out/). Two ice ledges face
 // each other across a snowfield sunk in a pit (no edge to fall off); a ball that lands near the snowball shoves it away from where it landed, one that
 // hits it in flight shoves it harder along the shot. You can't pull it toward yourself, so the far ledge does that.
-//   One player at this device   you on ledge A, a computer partner on ledge B, both hitting when ready
+//   One player at this device   you on ledge A, a computer partner on ledge B, both hitting when ready; or Solo (no
+//                               partner: Rhys, 18 December 2026, once the pit's walls made it playable alone)
 //   Two players                 taking turns, player 1 on ledge A and player 2 on ledge B
 // Endless: the clock starts at 3:00, every ring adds time, the run ends when it runs out (it runs only while someone
 // is over the ball or it is in the air). Rules: roll-logic.js. Scene: scenes/roll-snowfield.js. HUD: the kit.
@@ -32,10 +33,10 @@ const kit = createKit({
   id: 'on-a-roll', title: 'On a Roll', accent: '#9fd8ff', mode: 'manual', idealShot: true, clubs: CLUBS, maxPlayers: 2,
   tune: TUNE_V, logic: new URL('./roll-logic.js', import.meta.url),
   blurb: 'Roll a giant snowball through the lit rune ring. You can only shove it away from you: your partner on the far ledge pulls it back.',
-  options: [{ id: 'partner', label: 'Partner skill (one player)', def: 'regular', choices: PARTNERS.map(p => ({ id: p.id, label: p.label })) }],
+  options: [{ id: 'partner', label: 'Partner (one player)', def: 'regular', choices: [{ id: 'none', label: 'Solo' }, ...PARTNERS.map(p => ({ id: p.id, label: p.label }))] }],
   rules: ['Land near the snowball and it rolls away from where your ball landed. Hit it in flight and it rolls further, along your shot.',
     'Roll it through the lit ring; the next ring shows in blue. The field is a pit: the snowball rolls up its banks and back. Land up the bank behind it to push it off the wall.',
-    'One player: Dusty plays from the far ledge, hitting when he\'s ready. Two players: take turns, one on each ledge.',
+    'One player: Dusty plays from the far ledge, hitting when he\'s ready, or play Solo and use the walls to bring it back. Two players: take turns, one on each ledge.',
     'The clock starts at 3:00 and every ring adds time. It runs only while someone is over the ball or it\'s in the air.',
     'The gold ring on the snow is where to land; tap the map in the corner to pick your own spot.'],
   difficulties: DIFFICULTIES, challenges: CHALLENGES,
@@ -120,7 +121,28 @@ function drawMap() {
   }
   // the ledges: you at the bottom, your partner at the top
   cx.fillStyle = '#ffe9a8'; cx.beginPath(); cx.moveTo(w / 2, h - 2); cx.lineTo(w / 2 - 5, h - 9); cx.lineTo(w / 2 + 5, h - 9); cx.fill();
-  cx.fillStyle = '#ff9a3d'; cx.beginPath(); cx.moveTo(w / 2, 2); cx.lineTo(w / 2 - 5, 9); cx.lineTo(w / 2 + 5, 9); cx.fill();
+  if (g.players.length > 1) { cx.fillStyle = '#ff9a3d'; cx.beginPath(); cx.moveTo(w / 2, 2); cx.lineTo(w / 2 - 5, 9); cx.lineTo(w / 2 + 5, 9); cx.fill(); }
+  mapYards(g, w, h);
+}
+// your distances to the snowball (Rhys, 18 December 2026): its middle, and the near and far edges of where a landing
+// shoves it, measured from your ball along the line to the snowball, flat yards
+function mapYards(g, w, h) {
+  const T = RL.toField(G.seat, 0, 0), dx = g.ball.x - T[0], dd = g.ball.d - T[1], dist = Math.hypot(dx, dd) || 1, ux = dx / dist, ud = dd / dist;
+  const reach = RL.REACH * blastOf(cur()), [bx, by] = mapXY(g.ball.x, g.ball.d, w, h);
+  const near = mapXY(g.ball.x - ux * reach, g.ball.d - ud * reach, w, h), far = mapXY(g.ball.x + ux * reach, g.ball.d + ud * reach, w, h);
+  // the line from you through the snowball, ticks where the shove starts and ends
+  cx.strokeStyle = 'rgba(255,255,255,0.45)'; cx.lineWidth = 1; cx.setLineDash([2, 3]); cx.beginPath(); cx.moveTo(w / 2, h - 9); cx.lineTo(far[0], far[1]); cx.stroke(); cx.setLineDash([]);
+  const px = -(far[1] - near[1]), py = far[0] - near[0], pl = Math.hypot(px, py) || 1;
+  cx.strokeStyle = '#ffd84a'; cx.lineWidth = 2;
+  for (const q of [near, far]) { cx.beginPath(); cx.moveTo(q[0] - px / pl * 4, q[1] - py / pl * 4); cx.lineTo(q[0] + px / pl * 4, q[1] + py / pl * 4); cx.stroke(); }
+  // labels to the side with more room, kept inside the map
+  const right = bx < w / 2, yd = m => Math.round(m / YD);
+  cx.font = '700 10px system-ui, sans-serif'; cx.textAlign = right ? 'left' : 'right'; cx.textBaseline = 'middle'; cx.lineJoin = 'round';
+  const label = (t, x, y, c) => { x = Math.max(4, Math.min(w - 4, x + (right ? 7 : -7))); y = Math.max(7, Math.min(h - 7, y)); cx.lineWidth = 3; cx.strokeStyle = 'rgba(10,18,32,0.9)'; cx.strokeText(t, x, y); cx.fillStyle = c; cx.fillText(t, x, y); };
+  const fy = Math.min(far[1], by - 11), ny = Math.max(near[1], by + 11);    // keep the three apart
+  label(String(yd(dist + reach)), right ? Math.max(far[0], bx) : Math.min(far[0], bx), fy, '#ffd84a');
+  label(`${yd(dist)} yd`, right ? bx + RL.R * mapXY(0, RL.MID, w, h)[2] : bx - RL.R * mapXY(0, RL.MID, w, h)[2], by, '#ffffff');
+  label(String(Math.max(0, yd(dist - reach))), right ? Math.max(near[0], bx) : Math.min(near[0], bx), ny, '#ffd84a');
 }
 cv.addEventListener('click', e => {
   const g = G.game; if (!g || G.ended || kit.phase !== 'aim') return;
@@ -213,12 +235,12 @@ function stepPartner(dt) {
 kit.on('start', ({ players, options }) => {
   G.live = players.length === 1;
   const list = players.map(p => ({ name: p.name, blast: p.difficulty.blast }));
-  const skill = PARTNERS.find(q => q.id === options.partner) || PARTNERS[1];
-  if (G.live) list.push({ name: RL.PARTNER_NAME, cpu: skill.id, blast: 1 });
+  const solo = options.partner === 'none', skill = PARTNERS.find(q => q.id === options.partner) || PARTNERS[1];
+  if (G.live && !solo) list.push({ name: RL.PARTNER_NAME, cpu: skill.id, blast: 1 });
   G.game = RL.createGame(list, { mode: G.live ? 'live' : 'turns' }); G.solKey = ''; G.manual = null; G.plan = null;
   if (G.partner) G.partner.line.visible = false;
   G.partner = null;
-  if (G.live) { const line = sv.mkLine(2, 0.9); line.material.color.set('#ff9a3d'); G.partner = { k: skill.k, next: RL.between(RL.CPU_FIRST), flight: null, fade: 0, line }; }
+  if (G.live && !solo) { const line = sv.mkLine(2, 0.9); line.material.color.set('#ff9a3d'); G.partner = { k: skill.k, next: RL.between(RL.CPU_FIRST), flight: null, fade: 0, line }; }
   sv.resizeLines();
   world.rings(G.game.live, G.game.next); world.back(G.game.ball.x, G.game.ball.d, true);
   G.running = true; G.ended = false;

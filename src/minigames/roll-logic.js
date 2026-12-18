@@ -25,6 +25,10 @@ export const HALF = [78, 62], CORNER = 30; // the field: a rounded rectangle 156
 // the tee 14 m up still sees the floor over them. Every bank is at least TOE steep at its foot, so a snowball never
 // rests on one: it rolls back down (Claude's).
 export const BANK = { side: [30, 14], end: [32, 7] }, TOE = 0.22;
+// an ice wall along the top of the banks (Rhys, 18 December 2026: an ice wall, not the orange fence): its inner face
+// `off` m past the bank's top, `thick` m thick, `tall` high, and only a `low` kerb in front of each ledge (within
+// `gap` m of the middle) so the tee still sees the floor. A ball meets it; the snowball never gets that far.
+export const WALL = { off: 3, thick: 4, tall: 3.4, low: 0.7, gap: 64 };
 export const R = 14;                       // the snowball's radius (Rhys: "a little bigger"; it was 10)
 export const RING_R = 15;                  // a ring: 30 m across; it counts when the snowball's middle passes inside
 export const LIP = 0.5;                    // a ledge's deck ends this far in front of the ball
@@ -89,9 +93,24 @@ export function bankOf(x, d) {
 }
 // how far past the top of the bank (> 0 out on the rim; < 0 in the pit)
 export const pastRim = (x, d) => sdf(x, d) - bankOf(x, d)[0];
-// the ground everywhere: the field, the pit's banks (steepest at the top, so the floor shows over them), the snow
-// beyond, the two ledges' decks
-export function heightAt(x, d) {
+// how much (x, d) lies off an end of the field rather than a side (0 side .. 1 end)
+function endness(x, d) {
+  const qx = Math.max(Math.abs(x) - (HALF[0] - CORNER), 0), qd = Math.max(Math.abs(d - MID) - (HALF[1] - CORNER), 0), q = qx * qx + qd * qd;
+  return q > 0 ? qd * qd / q : 0;
+}
+// the wall's height at (x, d) where it stands (its full height, ignoring where its faces are)
+export const wallTop = (x, d) => WALL.tall + (WALL.low - WALL.tall) * sm((endness(x, d) - 0.6) / 0.3) * sm((WALL.gap + 15 - Math.abs(x)) / 30);
+// the wall standing on the ground at (x, d) (0 off it)
+export function wallAt(x, d) {
+  const p = pastRim(x, d), a = WALL.off, b = WALL.off + WALL.thick;
+  if (p < a - 0.6 || p > b + 0.6) return 0;
+  return wallTop(x, d) * sm((p - a + 0.6) / 1.2) * sm((b + 0.6 - p) / 1.2);
+}
+// the ground everywhere: the snow (below) with the ice wall on it
+export const heightAt = (x, d) => snowAt(x, d) + wallAt(x, d);
+// the snow: the field, the pit's banks (steepest at the top, so the floor shows over them), the snow beyond, the two
+// ledges' decks
+export function snowAt(x, d) {
   const e = sdf(x, d); if (e <= 0) return field(x, d);
   const [W, H] = bankOf(x, d), u = Math.min(1, e / W), k = Math.min(1, TOE * W / H);
   let y = field(x, d) + H * (k * u + (1 - k) * u * u);
@@ -273,7 +292,7 @@ export function plan(g, seat, blast = 1) {
   }
   // nothing from this side: a nudge across, for the far ledge to take on
   const side = [-u[1], u[0]], s2 = (side[0] * a[0] + side[1] * a[1]) > 0 ? -1 : 1, A = [b.x - side[0] * s2 * STAND, b.d - side[1] * s2 * STAND];
-  return { kind: 'push', aim: A, why: 'It\'s your partner\'s to pull: nudge it across', across: true };
+  return { kind: 'push', aim: A, why: g.players.length > 1 ? 'It\'s your partner\'s to pull: nudge it across' : 'Nudge it across: the walls bring it back', across: true };
 }
 // the computer partner's swing at an aim (its own frame): the ideal ball, scattered k times the game's amateur
 export function partnerBall(seat, aim, k, { sim, solve, miss, rnd = Math.random }) {
