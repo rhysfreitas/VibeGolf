@@ -1,0 +1,12 @@
+p-pair1;view=close&live=spur&b=spur:pair1&cu=14&ch=23&cw=-73&lh=13&fov=30;660;440
+p-pair2;view=close&live=landing&b=landing:pair2&cu=14&ch=28&cw=-93&lh=18&fov=30;660;440
+p-trio3;view=close&live=bench&b=bench:trio3&cu=14&ch=25&cw=-83&lh=15&fov=30;660;440
+p-trio4;view=close&live=terrace&b=terrace:trio4&cu=14&ch=27&cw=-90&lh=17&fov=30;660;440
+p-mill2;view=close&live=spur&b=spur:mill2&cu=14&ch=25&cw=-82&lh=15&fov=30;660;440
+p-mill4;view=close&live=landing&b=landing:mill4&cu=14&ch=27&cw=-88&lh=16&fov=30;660;440
+p-gantry1;view=close&live=bench&b=bench:gantry1&cu=14&ch=27&cw=-88&lh=16&fov=30;660;440
+p-gantry2;view=close&live=terrace&b=terrace:gantry2&cu=14&ch=28&cw=-91&lh=17&fov=30;660;440
+p-store1;view=close&live=spur&b=spur:store1&cu=14&ch=27&cw=-90&lh=17&fov=30;660;440
+p-viaduct2;view=close&live=landing&b=landing:viaduct2&cu=14&ch=24&cw=-91&lh=14&fov=30;660;440
+p-stair2;view=close&live=bench&b=bench:stair2&cu=14&ch=28&cw=-93&lh=18&fov=30;660;440
+p-crane1;view=close&live=terrace&b=terrace:crane1&cu=14&ch=23&cw=-92&lh=13&fov=30;660;440

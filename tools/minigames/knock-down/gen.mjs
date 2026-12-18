@@ -1,6 +1,7 @@
 // Makes builds from the templates and keeps the ones that pass two checks at the Amateur's size:
-//   it stands when left alone (nothing drifts 0.6 m in 6 s, no goblin out), and
-//   one ball on its best way in (a ground-floor leg, a keg or a rope) brings most of it down (60% of it, 70% of its goblins).
+//   it fits the pad and stands when left alone (nothing drifts 0.6 m in 6 s, no goblin out);
+//   one ball on its best way in (a bottom leg, a keg or a rope) brings down 60% of it and 60% of its goblins;
+//   and a ball on at least half of its bottom legs brings down 40% of it or more.
 //   ONLY=pair,trio,mill,gantry node gen.mjs [seeds] & ONLY=store,viaduct,stair,crane node gen.mjs [seeds]   → out/gen-<template>.json
 //   node gen.mjs pick   → builds.js (twelve of the passes, with every way in tested with six balls)
 import fs from 'fs';
@@ -11,9 +12,10 @@ const score = (S, w) => w.out / S.goblins + w.flat;
 if (process.argv[2] !== 'pick') { const N = +(process.argv[2] || 5);
   for (const tpl of Object.keys(M.TEMPLATES).filter(t => !process.env.ONLY || process.env.ONLY.split(',').includes(t))) { const got = [];
     for (let seed = 1; seed <= N; seed++) { const S = M.sized(M.build(tpl, seed), A), st = stands(S), W = ways(S).map(p => ({ i: p.i, m: p.m, ...hit(S, p.i) })).sort((a, b) => score(S, b) - score(S, a));
-      const ok = st.drift < 0.6 && !st.out && W[0].flat >= 0.6 && W[0].out >= 0.7 * S.goblins && W[0].all >= 1;
-      got.push({ tpl, seed, ok, stand: st, ways: W, sig: JSON.stringify([S.recipe.towers.map(t => t.n), S.has]) });
-      console.log(`${S.id.padEnd(9)} ${ok ? 'PASS' : 'fail'}  ${S.count} pieces, drift ${st.drift.toFixed(2)}, best ${W[0].m} #${W[0].i}: ${W[0].out.toFixed(1)}/${S.goblins} out ${(W[0].flat * 100).toFixed(0)}% down; ways over 60%: ${W.filter(w => w.flat >= 0.6).length} of ${W.length}`); }
+      const legs = W.filter(w => w.m === 'timber'), half = legs.filter(w => w.flat >= 0.4).length / (legs.length || 1), fits = S.half <= 34.5;
+      const stand = st.drift < 0.6 && !st.out, ok = fits && stand && W[0].flat >= 0.6 && W[0].out >= 0.6 * S.goblins && half >= 0.5;      // Rhys, 17 December: it need not all fall, but a hit at the bottom should bring it down most of the time
+      got.push({ tpl, seed, ok, why: !fits ? 'wide' : !stand ? 'stand' : ok ? '' : 'weak', legsHalf: half, stand: st, ways: W, sig: JSON.stringify([S.recipe.towers.map(t => t.n), S.has]) });
+      console.log(`${S.id.padEnd(9)} ${ok ? 'PASS' : 'fail ' + (!fits ? 'wide' : !stand ? 'stand' : 'weak')}  ${S.count} pieces, ${S.has.lean} leaning, drift ${st.drift.toFixed(2)}, best ${W[0].m} #${W[0].i}: ${W[0].out.toFixed(1)}/${S.goblins} out ${(W[0].flat * 100).toFixed(0)}% down; bottom legs that bring 40% down: ${legs.filter(w => w.flat >= 0.4).length} of ${legs.length}`); }
     fs.writeFileSync(HERE + 'out/gen-' + tpl + '.json', JSON.stringify(got)); }
 } else {
   // node gen.mjs pick 0 & node gen.mjs pick 1 (each tests half of the twelve), then node gen.mjs pick merge
@@ -26,6 +28,6 @@ if (process.argv[2] !== 'pick') { const N = +(process.argv[2] || 5);
     fs.writeFileSync(HERE + 'out/pick-' + part + '.json', JSON.stringify(out)); }
   else { const P = [0, 1].map(k => JSON.parse(fs.readFileSync(HERE + 'out/pick-' + k + '.json'))), out = pick.map((g, j) => P[j % 2][j]);
     fs.writeFileSync(HERE + 'builds.js', '// The builds that passed gen.mjs (don\'t hand-edit): template, seed, the way in a ball does most on, and every way in tested with six balls.\n(typeof window !== \'undefined\' ? window : globalThis).BUILDS = ' + JSON.stringify(out) + ';\n');
-    fs.writeFileSync(HERE + 'out/gen-summary.json', JSON.stringify({ tried: all.length, passed: pass.length, by: Object.fromEntries(Object.keys(M.TEMPLATES).map(t => [t, [all.filter(g => g.tpl === t).length, pass.filter(g => g.tpl === t).length]])) }));
+    fs.writeFileSync(HERE + 'out/gen-summary.json', JSON.stringify({ tried: all.length, passed: pass.length, why: { wide: all.filter(g => g.why === 'wide').length, stand: all.filter(g => g.why === 'stand').length, weak: all.filter(g => g.why === 'weak').length }, by: Object.fromEntries(Object.keys(M.TEMPLATES).map(t => [t, [all.filter(g => g.tpl === t).length, pass.filter(g => g.tpl === t).length]])) }));
     console.log('tried', all.length, 'passed', pass.length, 'kept', out.length, out.map(b => b.tpl + b.seed).join(' ')); }
 }

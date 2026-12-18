@@ -34,6 +34,7 @@ export function createSim(S, { awake = false, snap = M.SNAP, keep = (S.lv && S.l
     const b = new C.Body({ mass: hung ? 0 : mass, shape: new C.Box(new C.Vec3(sx / 2, sy / 2, sz / 2)), position: new C.Vec3(...p.pos),
       material: p.m === 'cart' ? slick : base, collisionFilterGroup: soft ? G.CRATE : G.BODY, collisionFilterMask: soft ? G.BODY | G.CRATE : 7,
       linearDamping: 0.02, angularDamping: p.m === 'goblin' ? 0.25 : 0.05, sleepSpeedLimit: 0.25, sleepTimeLimit: 0.4 });
+    if (p.rot) b.quaternion.setFromAxisAngle(new C.Vec3(0, 0, 1), p.rot);
     const it = { p, b, alive: true, out: false, why: '', start: p.pos.slice(), hung, mass };
     b.addEventListener('collide', e => {
       const v = Math.abs(e.contact.getImpactVelocityAlongNormal()), o = e.body, heavy = f => o.mass === 0 || o.mass > b.mass * f;

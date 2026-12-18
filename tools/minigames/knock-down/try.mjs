@@ -2,8 +2,9 @@
 import { createSim } from './sim.mjs';
 const M = globalThis.MINE;
 export function stands(S) { const a = createSim(S, { awake: true }); for (let i = 0; i < 540; i++) a.step(); a.judge();
-  return { drift: Math.max(...a.items.map(it => it.alive ? Math.hypot(it.b.position.x - it.start[0], it.b.position.y - it.start[1], it.b.position.z - it.start[2]) : 99)), out: S.goblins - a.left().length }; }
-export const ways = S => S.pieces.filter(p => p.m === 'keg' || p.m === 'load' || (p.m === 'timber' && p.side && (p.storey === 0 || (p.storey === 1 && S.recipe.towers[p.tower].rock))));
+  const d = it => it.alive ? Math.hypot(it.b.position.x - it.start[0], it.b.position.y - it.start[1], it.b.position.z - it.start[2]) : 99, worst = a.items.slice().sort((p, q) => d(q) - d(p))[0];
+  return { drift: d(worst), out: S.goblins - a.left().length, what: worst.p.rot ? (worst.p.bridge ? 'ramp' : 'lean') : worst.p.m }; }
+export const ways = S => S.pieces.filter(p => p.m === 'keg' || p.m === 'load' || p.way);
 export function hit(S, i, shots = [[19, 36, -0.6], [21, 22, 0.6]]) { let out = 0, flat = 0, all = 0; const [u, h] = M.aimAt(S, i);
   for (const [sp, deg, du] of shots) { const b = createSim(S), r = deg * Math.PI / 180, vy = -sp * Math.sin(r), vz = sp * Math.cos(r), T = 0.5;
     b.fire([u + du, h - vy * T + 0.5 * 9.81 * T * T, -vz * T], [0, vy, vz]); b.run(10); out += S.goblins - b.left().length; flat += b.flat(); if (!b.left().length) all++; }

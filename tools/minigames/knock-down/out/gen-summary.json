@@ -1,1 +1,1 @@
-{"tried":48,"passed":44,"by":{"pair":[6,6],"trio":[6,5],"mill":[6,6],"gantry":[6,6],"store":[6,5],"viaduct":[6,4],"stair":[6,6],"crane":[6,6]}}
+{"tried":50,"passed":31,"why":{"wide":1,"stand":12,"weak":6},"by":{"pair":[6,5],"trio":[6,2],"mill":[6,4],"gantry":[6,6],"store":[6,4],"viaduct":[7,3],"stair":[7,2],"crane":[6,5]}}
