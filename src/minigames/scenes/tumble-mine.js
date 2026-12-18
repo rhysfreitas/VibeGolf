@@ -170,7 +170,7 @@ export function createMine(container) {
     let top = 0; for (const p of Sb.pieces) top = Math.max(top, p.pos[1] + p.size[1] / 2);
     function pose(sim) {
       sim.items.forEach((it, i) => {
-        const o = meshes[i]; if (!o) return;
+        const o = meshes[i]; if (!o || it.flee) return;      // a goblin running off is moved by the page
         if (!it.alive) { o.visible = false; if (ties[i]) ties[i].visible = false; return; }
         if (it.arm) { armOff.set(it.arm.com[0], it.arm.com[1], 0).applyQuaternion(it.b.quaternion); o.position.set(it.b.position.x - armOff.x, it.b.position.y - armOff.y, it.b.position.z - armOff.z); }
         else o.position.copy(it.b.position);

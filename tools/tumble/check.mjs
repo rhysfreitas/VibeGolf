@@ -41,6 +41,18 @@ for (const [W, H] of sizes) {
     await pg.evaluate(async () => { for (let k = 0; k < 40 && __tt.G.step === 'tumble'; k++) __advance(0.25, 0); __advance(0.3, 2); });
     await pg.screenshot({ path: name('after') });
   }
+  if (views.includes('flee')) {
+    // play the best way in until goblins give up and run, and catch them running off (frames flee-1..3)
+    const got = await pg.evaluate(async () => { const { G } = __tt;
+      for (let n = 0; n < 30 && !G.ended; n++) {
+        for (let k = 0; k < 300 && !(G.step === 'ready' && __kit.phase === 'aim') && !G.ended; k++) { __advance(0.25, 0); await new Promise(r => setTimeout(r, 5)); }
+        __tt.launch(__tt.solveNow().ball, 'Ideal');
+        for (let k = 0; k < 400 && G.step !== 'flee' && G.step !== 'back' && !G.ended; k++) __advance(0.1, 0);
+        if (G.step === 'flee') return { n, runners: G.flee.run.length, splash: document.querySelector('.mg-splash')?.textContent || '' };
+      } return null; });
+    console.log('flee:', JSON.stringify(got));
+    if (got) for (const [i, t] of [[1, 0.5], [2, 0.6], [3, 0.5]]) { await pg.evaluate(t => __advance(t, 1), t); await pg.waitForTimeout(i === 1 ? 150 : 0); await pg.screenshot({ path: name('flee-' + i) }); }
+  }
   if (views.includes('clean')) { await ready(pg); await pg.addStyleTag({ content: 'body > *:not(#stage){visibility:hidden!important}' }); await pg.evaluate(() => { __world.mark(null); __advance(0); }); await pg.screenshot({ path: name('clean') }); }
   if (views.includes('wide')) { await pg.evaluate(() => { const R = __world.renderer, o = R.render.bind(R); R.render = (s, cam) => { cam.position.set(...__widePose.pos); cam.fov = __widePose.fov; cam.updateProjectionMatrix(); cam.lookAt(...__widePose.look); o(s, cam); }; __advance(0); }); await pg.screenshot({ path: name('wide') }); }
   await pg.close();

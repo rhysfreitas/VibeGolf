@@ -156,8 +156,57 @@ function toTumble() {
 // the fall is over: who is out, is it cleared, what's next
 function settle() {
   const C = cur(), S0 = G.shot; if (!C || !S0) return; G.shot = null;
-  if (S0.A) { C.sim.judge(); C.sim.clearOut(); }
   simBall.visible = false;
+  if (S0.A) {
+    C.sim.judge();
+    const gone = C.sim.items.filter(it => it.p.m === 'goblin' && it.out && it.alive);
+    for (const it of gone) if (it.why !== 'ran') { const p = TL.toWorld(C.pad, it.b.position.toArray()); world.puff(p, 2 * C.S.k); kit.sfx.tone(880, { len: 0.08, vol: 0.12, slide: 1.6 }); }   // fell: they pop like the others
+    const run = gone.filter(it => it.why === 'ran');
+    if (run.length) return flee(C, S0, run);
+    C.sim.clearOut();
+  }
+  finish(S0);
+}
+// the goblins that give up (most of the build down, or the last one left) are seen to go: they jump down, sprint
+// to the front of the pad, toward you, and leap off it into the gorge; then the result shows
+function flee(C, S0, run) {
+  const left = C.sim.left().length, k = C.S.k;
+  run.forEach((it, n) => {
+    it.flee = true; C.sim.world.removeBody(it.b);
+    const q = it.b.position, sh = it.b.shapes[0], half = sh && sh.halfExtents ? sh.halfExtents.y : 1.6 * k, drop = Math.max(0, q.y - half);
+    const jump = drop > 0.6 ? 0.45 + Math.min(0.45, drop / 30) : 0, x1 = q.x + (n % 2 ? 1 : -1) * (2 + 3 * n) * k * 0.5, z0 = q.z - (jump ? 2 : 0);
+    const dist = Math.hypot(x1 - q.x, (-TL.HD - 1) - z0);
+    it.run = { from: [q.x, q.y, q.z], half, jump, x1, z0, dist, speed: Math.max(9 * Math.sqrt(k), dist / 1.3), delay: n * 0.15 };
+  });
+  G.flee = { C, S0, run, t: 0, dur: Math.max(...run.map(it => it.run.delay + it.run.jump + it.run.dist / it.run.speed)) + 0.9 };
+  // say why, so the rule reads in play: the last one runs once half the build is down; all of them once most of it is
+  const last = left === 0 && run.length === 1 && C.S.goblins > 2 && C.sim.flat() < (C.S.lv && C.S.lv.flat || TL.FLAT);
+  kit.splash(last ? 'THE LAST ONE RUNS!' : run.length === 1 ? 'IT GIVES UP!' : 'THEY GIVE UP!', { sub: last ? 'Half the build is down' : 'Most of the build is down' });
+  for (let i = 0; i < 6; i++) setTimeout(() => kit.sfx.tone(620 + i * 70, { len: 0.05, vol: 0.08, type: 'square' }), i * 110);
+  G.step = 'flee';
+}
+function stepFlee(dt) {
+  const F = G.flee; if (!F) return; F.t += dt;
+  const meshes = F.C.view.meshes, k = F.C.S.k;
+  for (const it of F.run) {
+    const R = it.run, o = meshes[F.C.sim.items.indexOf(it)]; if (!o) continue;
+    const t = Math.max(0, F.t - R.delay), gy = R.half;
+    let x = R.from[0], y = R.from[1], z = R.from[2], dx = R.x1 - R.from[0], dz = -1;
+    if (t < R.jump) { const u = t / R.jump; z = R.from[2] + (R.z0 - R.from[2]) * u; y = R.from[1] + (gy - R.from[1]) * u + 4 * u * (1 - u) * 1.5; }      // a jump down off the build
+    else {
+      const s = Math.min(1, (t - R.jump) * R.speed / R.dist), fz = -TL.HD - 1;
+      x = R.from[0] + (R.x1 - R.from[0]) * s; z = R.z0 + (fz - R.z0) * s; dz = fz - R.z0;
+      y = gy + Math.abs(Math.sin((t - R.jump) * 13)) * 0.5 * k;                                                                 // hopping
+      if (s >= 1) { const f = t - R.jump - R.dist / R.speed; z = fz - R.speed * 0.6 * f; y = gy + 2.5 * f - 0.5 * 30 * f * f; }       // a leap off the front
+      o.visible = y > gy - 18;
+    }
+    o.position.set(x, y, z); o.quaternion.setFromAxisAngle(UP, Math.atan2(-dx, -dz));
+  }
+  if (F.t >= F.dur) { for (const it of F.run) it.flee = false; F.C.sim.clearOut(); G.flee = null; finish(F.S0); }
+}
+const UP = new THREE.Vector3(0, 1, 0);
+function finish(S0) {
+  const C = cur(); if (!C) return;
   const left = C.sim.left().length, outs = S0.before - left, cleared = left === 0, flat = C.sim.flat(), one = cleared && C.balls === 1;
   let pts = 0;
   if (outs) { pts += kit.award(outs * POINTS.goblin); kit.stat('goblins', outs); }
@@ -234,7 +283,7 @@ const smooth = u => { u = Math.max(0, Math.min(1, u)); return u * u * u * (u * (
 const p0 = new THREE.Vector3(), l0 = new THREE.Vector3(), dir = new THREE.Vector3();
 function applyGlide(dt) {
   const C = cur(); if (!C) return;
-  const fl = sv.flight, goingIn = (G.step === 'fly' && G.shot && G.shot.A && fl && fl.t > G.shot.dur - 1.3) || G.step === 'tumble';
+  const fl = sv.flight, goingIn = (G.step === 'fly' && G.shot && G.shot.A && fl && fl.t > G.shot.dur - 1.3) || G.step === 'tumble' || G.step === 'flee';
   glide = goingIn ? Math.min(1, glide + dt / 1.3) : Math.max(0, glide - dt / 1.1);
   if (glide <= 0) { sv.tracerFade(0); return; }
   const k = smooth(glide);
@@ -246,7 +295,7 @@ function applyGlide(dt) {
 /* ===================== turns, the start and the end ===================== */
 kit.on('start', ({ players, options }) => {
   G.L = players[0].difficulty; G.mode = options.mode === 'race' ? 'race' : 'run';
-  G.n = 0; G.cleared = 0; G.bank = BANK.start; G.lastPad = -1; G.ended = false; G.running = true; G.shot = null; glide = 0;
+  G.n = 0; G.cleared = 0; G.bank = BANK.start; G.lastPad = -1; G.ended = false; G.running = true; G.shot = null; G.flee = null; glide = 0;
   G.deck = TL.createDeck(); G.cpu = null;
   if (G.mode === 'race') {
     const builds = TL.raceBuilds(); let last = -1; const pads = builds.map(b => (last = TL.padFor(b.tier, last)));
@@ -292,6 +341,7 @@ function stepSim(dt) {
       if (b.live) { simBall.position.set(...TL.toWorld(C.pad, b.b.position.toArray())); simBall.scale.setScalar(Math.max(0.45 * C.S.k, b.r * 0.55)); }
       if (C.sim.settled()) settle();
     }
+    if (G.step === 'flee') stepFlee(dt);
   }
   if (G.running) { const ticking = kit.phase === 'aim' || kit.phase === 'flight'; stepCpu(dt, ticking); panelT -= dt; if (panelT <= 0 && G.mode === 'race') { panelT = 0.5; drawPanel(); } }
   sv.update(dt); applyGlide(dt); world.animate(clock, dt);
