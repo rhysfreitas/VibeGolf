@@ -200,11 +200,11 @@ export function derby({ scene, at, res, gain = 0, stage = 0, streak = 0, prog = 
 // at: spot-logic's spotFor (the spot aimed at, as the hitter's tee sees it); name: its name from there; why: what
 // landing in it would have done; res: judge(); out: apply(); side: the hitter's spot size (yd); held: spots held
 // after the swing; live: real time against the computer (false: turns); wasOwner: who held the aimed spot (-1 none)
-export function spot({ scene, at, name, why, res, out, side, held = 0, rivals = 0, live = true, wasOwner = -1 }) {
+export function spot({ scene, at, name, why, res, out, side, held = 0, rivals = 0, live = true, wasOwner = -1, picked = true }) {
   const aimed = out.hit && out.spot === at.i, got = out.hit && !out.kept;
   const dir = Math.abs(res.long) > Math.abs(res.right) ? (res.long > 0 ? 'long' : 'short') : (res.right > 0 ? 'right' : 'left');
   return {
-    ask: { scene, target: name, yd: r1(at.d / YD), row: at.row, col: at.col, side, why, taken: wasOwner >= 0, live },
+    ask: { scene, target: name, yd: r1(at.d / YD), row: at.row, col: at.col, side, why, taken: wasOwner >= 0, live, picked },
     outcome: { hit: got, aimed, centre: !!out.centre, stole: out.stole >= 0, won: !!out.won, long: r1(res.long), right: r1(res.right), off: r1(res.off), held, rivals,
       reason: got ? null : out.kept ? 'own-spot' : dir },
   };

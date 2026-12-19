@@ -42,7 +42,10 @@ const { renderer, scene, camera } = world;
 const STANCE = { back: 4.5, up: 1.6, ballAt: 0.8, fov: 46 };
 const sv = createShotView(world, { tracerColor: '#fff6d8', stance: STANCE });
 
-const G = { game: null, live: true, running: false, ended: false, aim: 4, manual: false, sol: null, solKey: '', shot: null, rivals: [], promptHtml: '', place: 0 };
+// aim: the spot the player picked (null: none; Rhys, 18 December 2026: the game shouldn't pick one for you, since with a
+// real swing you're looking at the ball, not the screen; any spot counts wherever you aimed); tgt: that, else the
+// suggestion, which only steers the simulated shot in test mode and the play data
+const G = { game: null, live: true, running: false, ended: false, aim: null, tgt: 4, manual: false, sol: null, solKey: '', shot: null, rivals: [], promptHtml: '', place: 0 };
 const kit = createKit({
   id: 'spot-claim', title: 'Spot Claim', accent: '#ffd257', mode: 'manual', idealShot: true, clubs: CLUBS, maxPlayers: 4,
   tune: TUNE_V, logic: new URL('./spot-logic.js', import.meta.url),
@@ -67,7 +70,7 @@ const flatSim = b => simulate(b, { groundAt: () => 0, flightOnly: true });
 const flatCarry = b => { const p = flatSim(b).pts, q = p[p.length - 1].p; return Math.hypot(q[0], q[2]) / YD; };
 const cur = () => (G.live ? 0 : kit.current);                       // whose swing it is at this device
 const seatOf = () => (G.live ? G.game.players[0].seat : 0);         // and the tee they hit from (turns: all from tee 1)
-const at = () => SL.spotFor(seatOf(), G.aim);
+const at = () => SL.spotFor(seatOf(), G.tgt);
 const SPOT_NAMES = [['Near left', 'Near middle', 'Near right'], ['Middle left', 'Centre', 'Middle right'], ['Far left', 'Far middle', 'Far right']];
 const nameOf = (seat, i) => { const s = SL.spotFor(seat, i); return SPOT_NAMES[s.row][s.col]; };
 function solveNow(s = null) {
@@ -78,11 +81,13 @@ function solveNow(s = null) {
 }
 function setAim(i, { manual = false, quiet = true } = {}) {
   G.aim = i; G.manual = manual; G.promptHtml = '';
-  const a = at(); kit.aimAt(a.x, -a.d);
+  G.tgt = i != null ? i : suggest();
+  const a = at(); if (i != null) kit.aimAt(a.x, -a.d);
   const sol = solveNow(kit.tool.settings);
-  if (!kit.tool.autoAim) kit.tool.setShot({ club: sol.club, pct: sol.k * 100 });
+  if (i != null && !kit.tool.autoAim) kit.tool.setShot({ club: sol.club, pct: sol.k * 100 });
   world.aim(i); refreshAim(); drawBoard(); if (!quiet) kit.sfx.tick();
 }
+const clearAim = () => setAim(null);
 function refreshAim() { const sol = solveNow(); kit.setClub(sol.club, true); renderPrompt(); kit.refreshAim(); }
 const suggest = () => SL.pick(G.game, cur(), { ease: SL.easeFor(seatOf()) });
 // why this spot: what landing in it would do
@@ -97,7 +102,10 @@ function reason(i) {
 function renderPrompt() {
   const g = G.game; if (!g || !G.sol) return;
   const p = cur(), a = at(), c = CLUBS[G.sol.club];
-  const html = `<span class="kick">${esc(sceneDef.label)} · ${SL.held(g, p)} held</span><span class="big">${esc(nameOf(seatOf(), G.aim))} <small>${G.sol.plays} yd</small></span>
+  const html = G.aim == null
+    ? `<span class="kick">${esc(sceneDef.label)} · ${SL.held(g, p)} held</span><span class="big">Any spot</span>
+    <span class="sub">Three in a row wins</span>`
+    : `<span class="kick">${esc(sceneDef.label)} · ${SL.held(g, p)} held</span><span class="big">${esc(nameOf(seatOf(), G.aim))} <small>${G.sol.plays} yd</small></span>
     <span class="sub">${esc(reason(G.aim))} · try <b>${c.id}</b>${G.sol.k < 0.97 ? ` <small>${Math.round(G.sol.k * 100)}%</small>` : ''}${a.col !== 1 ? ` · ${a.col === 0 ? 'left' : 'right'} of centre` : ''}</span>`;
   if (html === G.promptHtml) return; G.promptHtml = html; kit.setPrompt(html);
 }
@@ -127,14 +135,14 @@ function drawBoard() {
   // drawn as this tee sees it: the far row at the top
   for (let row = 2; row >= 0; row--) for (let col = 0; col < 3; col++) {
     let i = 0; for (let k = 0; k < 9; k++) { const s = SL.spotFor(seat, k); if (s.row === row && s.col === col) i = k; }
-    const o = g.own[i], aimed = i === G.aim && !G.ended;
+    const o = g.own[i], aimed = G.aim != null && i === G.aim && !G.ended;
     const yd = aimed && G.sol ? G.sol.plays : PLAYS[playsKey(row, col)];
     cells.push(`<button data-spot="${i}"${o >= 0 ? ` data-o="${o}" style="--c:${sceneDef.colors[o]}"` : ''} class="${aimed ? 'aim' : ''}${g.line && g.line.includes(i) ? ' win' : ''}" aria-label="${esc(nameOf(seat, i))}${yd ? `, plays ${yd} yards` : ''}">${yd ? `<span>${yd}</span>` : ''}</button>`);
   }
   const rows = g.players.map(q => `<div class="sc-row${q.i === (G.live ? 0 : -1) ? ' me' : ''}${!G.live && q.i === kit.current && !G.ended ? ' up' : ''}" style="--c:${sceneDef.colors[q.i]}"><i></i><span>${esc(q.name)}</span><b>${SL.held(g, q.i)}</b></div>`).join('');
   board.innerHTML = `<div class="hd"><span>${G.live ? clockText(g.clock - g.t) : `${Math.max(0, g.cap - Math.min(...g.players.map(q => q.swings)))} left`}</span><span>3 in a row</span></div><div class="sc-grid">${cells.join('')}</div>${rows}`;
 }
-board.addEventListener('click', e => { const b = e.target.closest('[data-spot]'); if (!b || !G.game || G.ended || kit.phase !== 'aim') return; setAim(+b.dataset.spot, { manual: true, quiet: false }); });
+board.addEventListener('click', e => { const b = e.target.closest('[data-spot]'); if (!b || !G.game || G.ended || kit.phase !== 'aim') return; const i = +b.dataset.spot; setAim(i === G.aim ? null : i, { manual: i !== G.aim, quiet: false }); });   // a second tap on it unpicks it
 
 /* ===================== your shots ===================== */
 kit.aimLine({ world, view: sv, sim: b => simulate(b, { groundAt: SL.groundAt }), ideal: s => solveNow(s).ball, seedPct: s => solveNow(s).k * 100 });
@@ -147,7 +155,7 @@ function launch(ball, src) {
   const g = G.game; if (!g || G.ended || SL.over(g)) return;
   kit.phase = 'flight';
   const p = cur(), seat = seatOf(), r = simulate(ball, { groundAt: SL.groundAt }), q = SL.landOf(r.pts), res = SL.judge(seat, q.p[0], q.p[2], g.players[p].side, G.aim);
-  G.shot = { p, seat, r, res, ball, src, aim: G.aim, at: at(), why: reason(G.aim) };
+  G.shot = { p, seat, r, res, ball, src, aim: G.aim, tgt: G.tgt, at: at(), why: reason(G.tgt) };
   const fl = sv.fly({ ...r, pts: SL.cutLanding(r.pts) }); fl.onDone = () => setTimeout(finishShot, 350);
   kit.sfx.tone(180, { len: 0.06, vol: 0.2, type: 'triangle' }); kit.sfx.noise(0.06, 3200, 0.4);
 }
@@ -159,7 +167,7 @@ function finishShot() {
   if (out.hit && !out.kept) {
     world.claim(out.spot, S.p, out.stole); audio.claim(out.stole >= 0);
     pts = kit.award((out.stole >= 0 ? POINTS.steal : POINTS.claim) * (out.centre ? 2 : 1));
-    const nm = nameOf(S.seat, out.spot), other = out.spot !== S.aim ? ' (not the one you aimed at)' : '';
+    const nm = nameOf(S.seat, out.spot), other = S.aim != null && out.spot !== S.aim ? ' (not the one you picked)' : '';
     if (out.won) { /* the ending says it */ }
     else if (out.centre) { kit.splash('PERFECT', { gold: true, sub: out.stole >= 0 ? `Stolen from ${g.players[out.stole].name}, dead centre` : `${nm} is yours, dead centre` }); kit.sfx.perfect(); }
     else if (out.stole >= 0) { kit.splash('STOLEN!', { sub: `${nm} from ${g.players[out.stole].name}${other}` }); kit.sfx.tone(520, { len: 0.1, vol: 0.2, type: 'square' }); kit.sfx.tone(780, { t: 0.1, len: 0.16, vol: 0.2, type: 'square' }); }
@@ -175,7 +183,7 @@ function finishShot() {
     const a = Math.abs(res.long) > Math.abs(res.right) ? (res.long > 0 ? 'long' : 'short') : (res.right > 0 ? 'right' : 'left'); what = `Missed ${a}`; S.reason = a;
   }
   kit.endShot(out.hit && !out.kept);
-  { const pd = PD.spot({ scene: sceneDef.id, at: S.at, name: nameOf(S.seat, S.aim), why: S.why, res, out, side: P.side, held: SL.held(g, S.p), rivals: g.players.length - 1, live: G.live, wasOwner: before[S.aim] });
+  { const pd = PD.spot({ scene: sceneDef.id, at: S.at, name: nameOf(S.seat, S.tgt), why: S.why, res, out, side: P.side, held: SL.held(g, S.p), rivals: g.players.length - 1, live: G.live, wasOwner: before[S.tgt], picked: S.aim != null });
     kit.record({ ...pd.ask, clubSuggested: G.sol ? CLUBS[G.sol.club].id : undefined }, pd.outcome); }
   kit.showResult(`
     <div class="top"><span class="lbl">${esc(pl.name)} · ${S.src}</span><span class="pts ${pts ? '' : 'zero'}">${pts ? '+' + pts : '0'}</span></div>
@@ -209,7 +217,7 @@ function stepRivals(dt) {
           if (out.won) { if (kit.phase === 'aim') endGame(); continue; }
           if (out.stole === 0) kit.toast(`${esc(R.name)} stole ${esc(nameOf(g.players[0].seat, out.spot).toLowerCase())}`, 1700);
           else if (SL.LINES.some(L => L.includes(out.spot) && L.filter(k => g.own[k] === V.i).length === 2 && L.some(k => g.own[k] !== V.i))) kit.toast(`${esc(R.name)} has two in a row`, 1600);
-          if (kit.phase === 'aim' && !G.manual) setAim(suggest()); else if (kit.phase === 'aim') renderPrompt();
+          if (kit.phase === 'aim' && !G.manual) clearAim(); else if (kit.phase === 'aim') renderPrompt();
         }
       }
     } else {
@@ -243,7 +251,7 @@ function turn(i) {
   kit.turnTo(i, { announce: !G.live, sub: G.live ? null : `swing ${P.swings + 1} of ${g.cap} · ${SL.held(g, i)} held` });
   kit.setShotLabel(G.live ? `${SL.held(g, 0)} held` : `Swing ${P.swings + 1} of ${g.cap}`); sv.address(false);
   world.setSide(P.side * YD);
-  setAim(suggest());
+  clearAim();   // nothing picked: tap a spot to pick one
 }
 const ENDING_MS = 4200;
 function endGame() {
