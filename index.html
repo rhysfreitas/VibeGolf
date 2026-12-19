@@ -100,6 +100,12 @@ footer kbd { font-family: inherit; border: 1px solid var(--line); border-radius:
 .sw-row small { display: block; color: var(--mist); font-size: 12px; line-height: 1.35; margin-top: 2px; }
 .set-note { margin: 0; font-size: 12.5px; color: var(--mist); line-height: 1.4; } .set-note a { color: var(--bone); }
 .sw-row input { width: 20px; height: 20px; accent-color: var(--flag); flex: none; }
+.scr { display: flex; flex-direction: column; gap: 6px; margin: -4px 0 2px; padding: 8px 10px; border-radius: 10px; background: rgba(242,239,230,.06); }
+.scr[hidden] { display: none; }
+.scr label { display: flex; justify-content: space-between; align-items: center; gap: 10px; font: 500 13px/1.2 var(--f-data); color: var(--bone); }
+.scr label span { color: var(--mist); font-size: 12px; }
+.scr input { width: 64px; padding: 5px 6px; border-radius: 6px; border: 1px solid rgba(242,239,230,.3); background: rgba(0,0,0,.25); color: var(--bone); font: 600 14px/1 var(--f-data); text-align: right; }
+.scr p { margin: 0; font-size: 12px; color: var(--mist); line-height: 1.35; }
 </style>
 <link rel="stylesheet" href="styles/shared.css">
 </head>
@@ -114,6 +120,12 @@ footer kbd { font-family: inherit; border: 1px solid var(--line); border-radius:
   <label class="sw-row"><span><b>Test mode</b><small>Simulated swings: the shot tool and its aim line on every screen. Off, the game takes only your R10's shots.</small></span><input type="checkbox" id="setTest"></label>
   <label class="sw-row" id="rowLefty"><span><b>Left-handed</b><small>The shot pictures show your club from your side and name your draws and fades.</small></span><input type="checkbox" id="setLefty"></label>
   <label class="sw-row"><span><b>Share play data</b><small>Your shots, game results and round scores, used to tune the games and courses. They go up to your account, never with your name.</small></span><input type="checkbox" id="setShare"></label>
+  <label class="sw-row"><span><b>Projector screen</b><small>Measure from your ball to the screen and across the projected image. The range and course views then match the angles you hit (the putting green keeps its view).</small></span><input type="checkbox" id="setScreen"></label>
+  <div class="scr" id="scrNums" hidden>
+    <label>Ball to screen <span><input type="number" id="scrDist" min="3" max="40" step="0.1" inputmode="decimal"> ft</span></label>
+    <label>Image width <span><input type="number" id="scrWidth" min="2" max="30" step="0.1" inputmode="decimal"> ft</span></label>
+    <p id="scrNote"></p>
+  </div>
   <label class="sw-row" id="rowDetail"><span><b>Detailed shot pictures</b><small>Adds the club from above (path, face, start), attack, smash, spin axis, landing angle and this club's last shots. Also on each play screen's Settings.</small></span><input type="checkbox" id="setDetail"></label>
   <div class="set-acct" id="setAcct" hidden><span>Signed in as <b id="setEmail"></b></span><button type="button" id="setOut">Sign out</button></div>
 </aside>
@@ -168,6 +180,23 @@ footer kbd { font-family: inherit; border: 1px solid var(--line); border-radius:
   $('setTest').checked = testMode(); $('setTest').onchange = e => setTestMode(e.target.checked);
   $('setLefty').checked = lefty(); $('setLefty').onchange = e => setLefty(e.target.checked);
   $('setDetail').checked = picsDetail(); $('setDetail').onchange = e => setPicsDetail(e.target.checked);
+</script>
+<script type="module">
+  // the projector screen (src/prefs.js screenFit, src/stance.js screenLens): two tape measurements, in feet
+  import { screenSettings, setScreenSettings, SCREEN_LIMITS } from './src/prefs.js';
+  const $ = id => document.getElementById(id), s = screenSettings();
+  const on = $('setScreen'), dist = $('scrDist'), width = $('scrWidth'), note = $('scrNote');
+  on.checked = s.on; dist.value = s.distFt; width.value = s.widthFt;
+  const ok = (v, [lo, hi]) => Number.isFinite(v) && v >= lo && v <= hi;
+  const show = () => {
+    $('scrNums').hidden = !on.checked;
+    const d = parseFloat(dist.value), w = parseFloat(width.value);
+    if (!ok(d, SCREEN_LIMITS.dist) || !ok(w, SCREEN_LIMITS.width)) { note.textContent = `Ball to screen ${SCREEN_LIMITS.dist[0]}–${SCREEN_LIMITS.dist[1]} ft, image width ${SCREEN_LIMITS.width[0]}–${SCREEN_LIMITS.width[1]} ft. Until then the views stay as they were.`; return; }
+    const deg = Math.round(2 * Math.atan(w / 2 / d) * 180 / Math.PI);
+    note.textContent = `Your image spans ${deg}° from the ball. The game’s ball sits just below the picture: yours is on the mat.`;
+  };
+  const save = () => { setScreenSettings({ on: on.checked, distFt: parseFloat(dist.value), widthFt: parseFloat(width.value) }); show(); };
+  on.onchange = save; dist.oninput = save; width.oninput = save; show();
 </script>
 <script type="module">
   // Players (src/profiles.js): the active-player chip in the top bar, the My game tile's faces. With profiles, the hand

@@ -32,3 +32,32 @@ export function lefty() { const p = profiles.current(); return p ? !!p.lefty : g
 export function setLefty(on) { const p = profiles.current(); if (p && p.kind === 'profile') profiles.update(p.id, { lefty: on }); else if (!p) set(KEY_LEFTY, on ? '1' : '0'); }
 export function picsDetail() { const p = profiles.current(); return p && p.kind === 'profile' ? !!p.picsDetail : get(KEY_DETAIL) === '1'; }
 export function setPicsDetail(on) { const p = profiles.current(); if (p && p.kind === 'profile') profiles.update(p.id, { picsDetail: on }); else set(KEY_DETAIL, on ? '1' : '0'); }
+
+// Projector screen (src/stance.js `screenLens`): the ball's distance to the screen and the image's width, in feet as
+// typed on the home Settings sheet, kept with the device (it's the room, not the player). Off, every view is as before.
+// ?screen=10x9.5 (ball to screen × image width, feet) on a page's address turns it on, ?screen=0 off (both remembered);
+// window.__screen = { dist, width } (metres) or false forces it for the review tools.
+const KEY_SCREEN = 'vibegolf.screen';
+export const SCREEN_LIMITS = { dist: [3, 40], width: [2, 30] }; // feet
+const okFt = (v, [lo, hi]) => Number.isFinite(v) && v >= lo && v <= hi;
+export function screenSettings() {
+  let s = null; try { s = JSON.parse(get(KEY_SCREEN) || 'null'); } catch (e) { s = null; }
+  return { on: !!(s && s.on), distFt: s && Number.isFinite(s.distFt) ? s.distFt : 10, widthFt: s && Number.isFinite(s.widthFt) ? s.widthFt : 10 };
+}
+export function setScreenSettings(s) { set(KEY_SCREEN, JSON.stringify({ on: !!s.on, distFt: +s.distFt, widthFt: +s.widthFt })); }
+{
+  try {
+    const q = new URLSearchParams(location.search).get('screen');
+    if (q === '0') setScreenSettings({ ...screenSettings(), on: false });
+    else if (q) { const m = /^([\d.]+)x([\d.]+)$/.exec(q); if (m) setScreenSettings({ on: true, distFt: +m[1], widthFt: +m[2] }); }
+  } catch (e) { /* not a page */ }
+}
+// { dist, width } in metres, or null when off or the numbers are out of range
+export function screenFit() {
+  const w = typeof window !== 'undefined' ? window : {};
+  if (w.__screen === false) return null;
+  if (w.__screen && w.__screen.dist > 0 && w.__screen.width > 0) return { dist: w.__screen.dist, width: w.__screen.width };
+  const s = screenSettings();
+  if (!s.on || !okFt(s.distFt, SCREEN_LIMITS.dist) || !okFt(s.widthFt, SCREEN_LIMITS.width)) return null;
+  return { dist: s.distFt * 0.3048, width: s.widthFt * 0.3048 };
+}

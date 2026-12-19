@@ -26,3 +26,50 @@ export function stanceView(ball, dir, vfovDeg, opts = {}) {
   look.y = pos.y - 100 * Math.tan(pitch);
   return { pos, look };
 }
+
+// Projector screen (Rhys, 18 December 2026: "my ball doesn't go as far left or right as I hit it based on the line my
+// ball takes into the screen"). The view above was made for a phone or laptop: on a 16:9 screen it spans about 79°
+// across, seen from 3.2 m behind the ball, so on a projector the left and right angles come out small (a 10 ft image
+// 10 ft from the ball spans 53° from the ball; a ball started 5° right showed about 2.4° right as it reached the screen
+// and about 3° far downrange). With a fit (src/prefs.js `screenFit`: { dist, width } in metres, the ball to the screen
+// and the image's width, from a tape) the eye stands straight over the ball at eye height, looks level down the line,
+// and the lens is cut to exactly what the image spans from there, so a spot on the screen sits at the same angle left
+// or right of the real ball as of the game's. Heights don't change a left/right angle, so the eye can stand at eye
+// height over the ball. `SCREEN_HORIZON` is where level sits on the image, as a share of its height from the top.
+// The game's ball at address is under the bottom of the image (the real one is on the mat); a shot enters at the
+// bottom where it crosses the screen.
+export const SCREEN_HORIZON = 0.4;
+
+export function screenView(ball, dir, opts = {}) {
+  const o = { ...STANCE, ...opts };
+  const pos = ball.clone();
+  pos.y += o.up;
+  if (o.groundAt) { const g = o.groundAt(pos.x, pos.z); if (g !== null && g !== undefined) pos.y = Math.max(pos.y, g + 0.5); }
+  const look = pos.clone().addScaledVector(dir, 100); // level: the screen is upright
+  return { pos, look };
+}
+
+// The lens for a view w × h pixels (the image fills the view) on a screen `fit`: a symmetric frustum about level with
+// the part the image shows cut out of it (THREE's setViewOffset). Pure numbers, tested in tests/stance.test.mjs.
+export function screenLens(w, h, fit, horizon = SCREEN_HORIZON) {
+  const D = fit.dist, W = fit.width, H = W * h / w;
+  const top = horizon * H, bottom = top - H;                       // metres above level at the screen, either edge
+  const xh = W / 2, yh = Math.max(top, -bottom);
+  return {
+    fov: 2 * Math.atan(yh / D) * 180 / Math.PI, aspect: xh / yh,
+    view: [2 * xh, 2 * yh, 0, yh - top, 2 * xh, H],             // fullWidth, fullHeight, x, y, width, height
+    hfov: 2 * Math.atan(W / 2 / D) * 180 / Math.PI,
+  };
+}
+
+// Put the camera on the screen's lens (fit) or back on the plain one (fit null, the view's own aspect).
+export function applyLens(camera, w, h, fit) {
+  if (!w || !h) return;
+  if (fit) {
+    const L = screenLens(w, h, fit);
+    camera.fov = L.fov; camera.aspect = L.aspect;
+    camera.setViewOffset(...L.view); // updates the projection
+    return;
+  }
+  if (camera.view && camera.view.enabled) { camera.clearViewOffset(); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+}

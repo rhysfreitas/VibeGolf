@@ -32,6 +32,8 @@ Without an R10 connected, every swing is simulated from tour-average launch data
 
 The layout is built for a phone held sideways (landscape), like a launch-monitor setup. The camera stands just behind the ball, which sits at the bottom center of the screen, and the controls are on the left. It also works on a desktop or tablet, and in portrait.
 
+**Projector screen.** Playing onto a screen with the ball in front of it? On the home screen's Settings, switch on **Projector screen** and type two tape measurements in feet: your ball to the screen, and the projected image's width. The range and the course then stand you straight over the ball and show exactly what the screen spans from there, so a ball goes as far left or right on the screen as the line it took into it (a 10 ft image 10 ft away spans 53°; the normal view squeezes about 79° into it, seen from 3.2 m behind the ball, so a shot started 5° right showed only about 2.4° right as it reached the screen). The game's ball sits just below the picture (your real one is on the mat), and a high shot can leave the top for a while, as it would through a window that size. The putting green and the mini games keep their own views.
+
 | | Range | Course |
 |---|---|---|
 | Hit | **Hit** (bottom left), or `Space` | **Hit** (bottom left), or `Space` |

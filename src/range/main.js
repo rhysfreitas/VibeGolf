@@ -4,7 +4,7 @@ import { createSimTool } from '../sim-tool.js';
 import { toolBall, landOf, bearingOf, turnBall, turnPts, aimTurn } from '../minigames/aim.js';
 import { createAimLine } from '../aim-line.js';
 import { launchMonitor, mountLaunchMonitorUI, parseShot } from '../launch-monitor.js';
-import { STANCE, stanceView } from '../stance.js';
+import { STANCE, stanceView, screenView, applyLens } from '../stance.js';
 import { CLUB_DELIVERY, deliveryFromBall, renderShotDetail } from './shot-detail.js';
 import { CLUBS } from '../world/clubs.js';
 import { createPracticeGround } from '../world/practice-ground.js';
@@ -14,7 +14,8 @@ import { recordDrive } from '../drives.js';
 import { recorder } from '../recorder.js';
 import { keepAwake } from '../wake.js';
 import * as SP from '../shot-pictures.js';
-import { lefty, testMode, picsDetail, setPicsDetail } from '../prefs.js';
+import { lefty, testMode, picsDetail, setPicsDetail, screenFit } from '../prefs.js';
+const SCREEN = screenFit(); // a projector screen measured on the home Settings (src/stance.js applyLens), or null
 import { clubTrust } from '../coach/trust.js';
 import { bagStats } from '../mygame/stats.js';
 import { createFeelRow } from './feel-row.js';
@@ -504,6 +505,11 @@ function cameraTarget(dt) {
   updateAddress();
   let pos = ADDRESS.pos.clone(), look = ADDRESS.look.clone(), fov = ADDRESS.fov, k = 2.2;
   const flying = state.phase === 'flight' || state.phase === 'rest';
+  // on a projector screen the fixed views stand over the ball on the screen's lens (the chosen flight cameras don't)
+  if (SCREEN && mode !== 'top' && (mode === 'tracer' || !flying || !f)) {
+    const v = screenView(addrBall, FWD);
+    return { pos: v.pos, look: v.look, fov: ADDRESS.fov, k: 3, screen: SCREEN };
+  }
   if (mode === 'tracer') {
     // fixed behind the ball: a window onto the range that doesn't follow the ball up or down
     look.copy(stance().look); k = 3;
@@ -543,6 +549,7 @@ function cameraTarget(dt) {
 }
 function updateCamera(dt) {
   const t = cameraTarget(dt);
+  if (!!t.screen !== !!camState.screen) { camState.cut = true; camState.screen = !!t.screen; } // a different lens: cut, don't swing
   const snapMode = camState.cut;
   const inLanding = state.camMode === 'auto' && state.flight && state.phase !== 'idle' && (state.t > Math.max(state.flight.r.apexT, state.flight.r.pts[state.flight.r.landIdx].t * 0.62) || state.phase === 'rest');
   if (inLanding && !camState.wasLanding) camState.cut = true; // broadcast cut to the landing camera
@@ -555,7 +562,8 @@ function updateCamera(dt) {
   camState.fov += (t.fov - camState.fov) * (camState.cut ? 1 : 1 - Math.exp(-t.k * 0.8 * dt));
   camState.cut = false;
   camera.position.copy(camState.pos); camera.lookAt(camState.look);
-  if (Math.abs(camera.fov - camState.fov) > 1e-3) { camera.fov = camState.fov; camera.updateProjectionMatrix(); }
+  applyLens(camera, fitW, fitH, t.screen || null);
+  if (!t.screen && Math.abs(camera.fov - camState.fov) > 1e-3) { camera.fov = camState.fov; camera.updateProjectionMatrix(); }
   void snapMode;
 }
 

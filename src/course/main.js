@@ -23,11 +23,12 @@ import { createSimTool } from '../sim-tool.js';
 import { cumulusBanks, skyPines, clumpGeo, clumpMat } from '../world/sky-art.js';
 import { TRAJ_MUL } from '../minigames/aim.js';
 import { attachAimDrag } from '../aim-line.js';
-import { STANCE, stanceView } from '../stance.js';
+import { STANCE, stanceView, screenView, applyLens } from '../stance.js';
 import { flyoverFor } from './flyover.js';
 import { FLYOVERS } from './flyovers.js';
 import * as PIC from '../shot-pictures.js';
-import { lefty, testMode, picsDetail } from '../prefs.js';
+import { lefty, testMode, picsDetail, screenFit } from '../prefs.js';
+const SCREEN = screenFit(); // a projector screen measured on the home Settings (src/stance.js applyLens), or null
 import { clubTrust } from '../coach/trust.js';
 import { CLUB_DELIVERY } from '../range/shot-detail.js';
 import { CLUBS } from '../world/clubs.js';
@@ -2645,6 +2646,7 @@ function camTarget(dt) {
       return { pos, look, fov, k };
     }
     // from where you stood, watching it go: the view stays put (it doesn't follow the ball up or down)
+    if (SCREEN) { const v = screenView(f.from, yawDir, { groundAt }); return { pos: v.pos, look: v.look, fov: STANCE.fov, k: 4, posHold: true, screen: SCREEN }; }
     const sv = stanceView(f.from, yawDir, baseFov(STANCE.fov), { groundAt });
     pos = sv.pos; look = sv.look; fov = STANCE.fov; k = 4;
     return { pos, look, fov, k, posHold: true };
@@ -2662,17 +2664,21 @@ function camTarget(dt) {
     if (w && w.from) {
       const from = new THREE.Vector3(w.from[0], w.from[1], w.from[2]);
       const dir = w.yaw != null ? dirFromYaw(w.yaw) : HOLE.pinPos.clone().sub(from).setY(0).normalize();
+      if (SCREEN && !w.putt) { const v = screenView(from, dir, { groundAt }); return { pos: v.pos, look: v.look, fov: STANCE.fov, k: 2.2, posHold: false, screen: SCREEN }; }
       const sv = w.putt ? stanceView(from, dir, baseFov(STANCE.fov), { back: 2.2, up: 1.35, ballAt: 0.84, groundAt }) : stanceView(from, dir, baseFov(STANCE.fov), { groundAt });
       return { pos: sv.pos, look: sv.look, fov: STANCE.fov, k: 2.2, posHold: false };
     }
   }
-  // address: standing over the ball, looking down the aim line (ball at the bottom centre)
+  // address: standing over the ball, looking down the aim line (ball at the bottom centre); on a projector screen,
+  // straight over the ball on the screen's lens (the putting green keeps its own view)
+  if (SCREEN) { const v = screenView(state.ball, yawDir, { groundAt }); camState.addressLook = v.look.clone(); return { pos: v.pos, look: v.look, fov: STANCE.fov, k: 3, screen: SCREEN }; }
   const sv = stanceView(state.ball, yawDir, baseFov(STANCE.fov), { groundAt });
   camState.addressLook = sv.look.clone();
   return { pos: sv.pos, look: sv.look, fov: STANCE.fov, k: 3 };
 }
 function updateCamera(dt) {
   const t = camTarget(dt);
+  if (!!t.screen !== !!camState.screen) { camState.cut = true; camState.screen = !!t.screen; } // a different lens: cut, don't swing
   const fov = t.hard ? baseFov(t.fov) : (state.cam === 'map' && state.phase !== 'flight' ? t.fov : baseFov(t.fov));
   if (camState.cut || t.hard) { camState.pos.copy(t.pos); camState.look.copy(t.look); camState.fov = fov; }
   else {
@@ -2682,7 +2688,8 @@ function updateCamera(dt) {
   }
   camState.cut = false;
   camera.position.copy(camState.pos); camera.lookAt(camState.look);
-  if (Math.abs(camera.fov - camState.fov) > 1e-3) { camera.fov = camState.fov; camera.updateProjectionMatrix(); }
+  applyLens(camera, fitW, fitH, t.screen || null);
+  if (!t.screen && Math.abs(camera.fov - camState.fov) > 1e-3) { camera.fov = camState.fov; camera.updateProjectionMatrix(); }
 }
 if (!camState.addressLook) camState.addressLook = new THREE.Vector3(0, -10, -100);
 
