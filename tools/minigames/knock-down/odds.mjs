@@ -7,13 +7,14 @@
 // scattered for the level; where it reaches the pad the tumble takes over.
 import fs from 'fs';
 import './mine.js';
-import './builds.js';
+const TH_ = process.env.THEME && process.env.THEME !== 'mine' ? process.env.THEME : '';
+await import(TH_ ? './builds-' + TH_ + '.js' : './builds.js'); if (TH_) globalThis.BUILDS = globalThis['BUILDS_' + TH_];
 import { createSim } from './sim.mjs';
 import { simulate } from '../../../src/physics.js';
 import { amateurMiss, toolBall } from '../../../src/minigames/aim.js';
 import { CLUBS } from '../../../src/minigames/shape-it-logic.js';
 const MERGE = process.argv[2] === 'merge';
-const M = globalThis.MINE, N = +(process.argv[2] || 40) || 40, HERE = new URL('.', import.meta.url).pathname, CAP = 10, TAG = process.env.TAG ? process.env.TAG + '-' : '';
+const M = globalThis.MINE, N = +(process.argv[2] || 40) || 40, HERE = new URL('.', import.meta.url).pathname, CAP = 10, TAG = (process.env.TAG || process.env.THEME || '') && (process.env.TAG || process.env.THEME) !== 'mine' ? (process.env.TAG || process.env.THEME) + '-' : '';
 const TUNE = JSON.parse(process.env.TUNE || '{}'), LEVELS = M.LEVELS.map(l => ({ ...l, ...(TUNE[l.id] || {}), ...(TUNE.all || {}) }));
 const PADOF = S => M.PADS[S.tier === 1 ? 0 : S.tier === 2 ? S.seed % 3 : S.tier === 3 ? 1 + S.seed % 3 : (S.seed + (S.set ? 1 : 0)) % 4];      // small builds on the near pads (as meta.mjs)
 const LIST = globalThis.BUILDS.map((b, j) => { const S = M.build(b.tpl, b.seed); return { ...b, id: S.id, tier: S.tier, set: S.set, pad: PADOF(S) }; }).filter(b => !process.env.BUILDS || process.env.BUILDS.split(',').includes(b.id));
@@ -102,4 +103,4 @@ out.race = {}; out.matchups = {};
 for (const K of [3, 5]) { const RC = {}; out.race[K] = {}; for (const L of LEVELS) { const a = RC[L.id] = race(L.id, K); out.race[K][L.id] = { mean: +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(1), p10: a[a.length * 0.1 | 0], p50: a[a.length * 0.5 | 0], p90: a[a.length * 0.9 | 0] }; }
   out.matchups[K] = {}; for (const [a, b] of [['beginner', 'tour'], ['amateur', 'pro'], ['beginner', 'amateur'], ['amateur', 'amateur']]) out.matchups[K][a + ' v ' + b] = win(RC[a], RC[b]); }
 console.error('race', JSON.stringify(out.race), JSON.stringify(out.matchups));
-fs.writeFileSync(HERE + 'odds.json', JSON.stringify(out));
+fs.writeFileSync(HERE + (TAG ? 'odds-' + TAG.slice(0, -1) + '.json' : 'odds.json'), JSON.stringify(out));

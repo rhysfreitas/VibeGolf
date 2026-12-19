@@ -51,6 +51,22 @@
     arm: { name: 'Arm', dens: 0.6, fr: 0.6, col: 0x5b3d24 },                 // an arm's beam: iron-bound, nothing breaks it
     weight: { name: 'Counterweight', dens: 5, fr: 0.7, col: 0x33363d },
   };
+  // ---------- scenes (book 7, 18 December 2026): the same roles, other materials ----------
+  // A piece's m is its role in a build (timber = what the ball breaks, stone = what it doesn't, crate, keg, load, cart);
+  // a scene says what that role is made of and how it behaves. fr: friction between everything; snap: the ball speed that
+  // breaks the breakable role; hits: how many ball hits a plain piece of it takes; keepMul: on the level's speed kept
+  // through it; crush: the landing speed that breaks it; soak: the ball stops in the solid role and that piece crumbles;
+  // crateKeep: the speed kept through a crate; keg: changes to the blast; noLean: nothing leans (too slippery);
+  // crack: the bottom legs of every tower are cracked (they break at one hit).
+  const THEMES = {
+    mine: { id: 'mine', name: 'Cliffside mine', fr: 0.6, mat: {} },
+    ice: { id: 'ice', name: 'Ice citadel', fr: 0.2, snap: 4, keepMul: 1.3, crush: 6, soak: true, crateKeep: 0.92, keg: { kick: 6, rb: 10 }, noLean: true,
+      mat: { timber: { name: 'Ice', dens: 0.9, col: 0x9fd4ee }, stone: { name: 'Packed snow', dens: 0.5, col: 0xf2f6fa }, crate: { name: 'Ice lantern', col: 0xbfeaf5 }, keg: { name: 'Frost bomb', col: 0x49d6e8 }, load: { name: 'Icicle', col: 0xc8ecf8 }, cart: { name: 'Sled' } } },
+    yard: { id: 'yard', name: 'Demolition yard', fr: 0.7, hits: 2, keepMul: 0.7, crush: 9, crateKeep: 0.95, crack: true,
+      mat: { timber: { name: 'Concrete', dens: 1.8, col: 0xb4b2ac }, stone: { name: 'Steel', dens: 2.4, col: 0x4f6f8f }, crate: { name: 'Glazing', col: 0x9fd8e0 }, keg: { name: 'Gas bottles', col: 0xe0562a }, load: { name: 'Skip', col: 0xe0b020 }, cart: { name: 'Site dumper' } } },
+  };
+  const ACTIVE = (typeof process !== 'undefined' && process.env && process.env.THEME) || (typeof location !== 'undefined' && new URLSearchParams(location.search).get('scene')) || 'mine';
+  let TH = THEMES[ACTIVE];
   // ---------- the pieces ----------
   const P = (m, u, h, w, sx, sy, sz, o = {}) => ({ m, pos: [u, h + sy / 2, w], size: [sx, sy, sz], ...o });
   const SIZE = { rock: [2.6, 2.2, 2.6], crate: [2.6, 2.6, 2.6], gob: [2.2, 2.6, 2.2], cart: [3.2, 1.8, 2.6], keg: [2.2, 2.8, 2.2], load: [3, 3, 3] };
@@ -65,7 +81,7 @@
   //   bridges [{ a, sa, b, sb, load }]     from tower a's storey-sa deck to tower b's storey-sb deck; load: a bucket hung under it
   //   items   [[kind, u, h]]               rock, crate, gob, cart, keg, standing at height h
   //   extra   [{ m, u, h, size, rot }]     anything else, rot about the line from the tee (leaning pieces)
-  const DK = 0.8, DP = 3.6, LEDGE = 2.2, TH = 1.4;
+  const DK = 0.8, DP = 3.6, LEDGE = 2.2, TQ = 1.4;
   const rng = seed => { let a = (seed * 0x9E3779B1) >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
   const pick = (R, a) => a[R() * a.length | 0], rnd = (R, a, b) => a + R() * (b - a), r1 = v => Math.round(v * 10) / 10;
   const floorOf = (t, s) => { let y = t.y0 || 0; for (let k = 0; k < s; k++) y += t.st[k].h + DK; return y; };       // the floor of storey s; s = st.length is the roof
@@ -75,7 +91,7 @@
     T.forEach((t, ti) => { const low = t.st.findIndex(q => q.mat === 'timber');
       t.st.forEach((q, s) => { const h0 = floorOf(t, s);
         if (q.mat === 'crib') { const k = Math.max(2, Math.round(q.h / 1.8)); for (let c = 0; c < k; c++) out.push(P('timber', t.u, h0 + c * q.h / k, 0, 2 * q.half + t.bw, q.h / k, 3, { tower: ti, storey: s, crib: true })); }
-        else for (const side of [-1, 1]) out.push(q.mat === 'stone' || q.rockSide === side ? P('stone', t.u + side * q.half, h0, 0, 2.8, q.h, 3, { tower: ti, storey: s, side }) : P('timber', t.u + side * q.half, h0, 0, t.bw, q.h, TH, { tower: ti, storey: s, side, str: q.str, way: s === low || undefined }));
+        else for (const side of [-1, 1]) out.push(q.mat === 'stone' || q.rockSide === side ? P('stone', t.u + side * q.half, h0, 0, 2.8, q.h, 3, { tower: ti, storey: s, side }) : P('timber', t.u + side * q.half, h0, 0, t.bw, q.h, TQ, { tower: ti, storey: s, side, str: q.crack ? 'rotten' : q.str, way: s === low || undefined }));
         const L = t.u - q.half - t.ovL - (br.some(b => b.b === ti && b.sb === s) ? LEDGE : 0), R = t.u + q.half + t.ovR + (br.some(b => b.a === ti && b.sa === s) ? LEDGE : 0);
         out.push(P('timber', (L + R) / 2, h0 + q.h, 0, R - L, DK, DP, { tower: ti, storey: s, deck: true })); }); });
     br.forEach((b, bi) => { const A = T[b.a], B = T[b.b], x0 = A.u + A.st[b.sa].half + A.ovR + 0.4, x1 = B.u - B.st[b.sb].half - B.ovL - 0.4, y0 = floorOf(A, b.sa + 1), y1 = floorOf(B, b.sb + 1), ang = Math.atan2(y1 - y0, x1 - x0), len = Math.hypot(x1 - x0, y1 - y0), u = (x0 + x1) / 2;
@@ -97,6 +113,7 @@
     if (o.rock) st[0].mat = 'stone'; else if (o.crib || (o.crib !== false && st.length > 1 && R() < 0.14)) st[0].mat = 'crib'; else if (o.lop !== false && R() < 0.2) st[0].rockSide = pick(R, [-1, 1]);      // lopsided: one rock leg, so the timber one is the way in
     st.forEach((q, s) => { if (q.mat === 'timber') { const v = R(); if (v < 0.12) q.str = 'rotten'; else if (v < 0.22 && s) q.str = 'tough'; } });
     if (st.length > 3 && R() < 0.22) st[1 + (R() * (st.length - 2) | 0)].mat = 'stone';
+    if (TH.crack) { const q = st.find(v => v.mat === 'timber'); if (q) q.crack = true; }
     const ov = () => o.slim ? r1(rnd(R, 1.1, 1.4)) : r1(rnd(R, 1.1, 2.3)); return { u: 0, y0: o.y0 || 0, half: st[0].half, bw, ovL: ov(), ovR: ov(), st }; }
   const extras = (R, n, lo = 3.5, hi = 6.8) => Array.from({ length: n }, () => r1(rnd(R, lo, hi)));
   // towers in a row: gaps[i] is the clear gap between tower i's deck and tower i+1's; then centred on the pad
@@ -106,7 +123,7 @@
   // a goblin inside a tower, as near storey s as there is room; on the roof if nowhere
   function inT(t, s, used) { const order = t.st.map((q, k) => k).sort((a, b) => Math.abs(a - s) - Math.abs(b - s)); for (const k of order) if (roomy(t, k) && !used.has(t.u + ':' + k)) { used.add(t.u + ':' + k); return ['gob', t.u, floorOf(t, k)]; } return null; }
   // what stands on a roof: a rock, a post on end, crates, a hut, an A-frame of two leaning planks with a goblin under it
-  function topOf(R, t, I, X, kind) { const y = roof(t), k = kind || pick(R, ['rock', 'rock', 'post', 'crates', 'hut', 'hut', 'aframe', 'aframe', 'none']), top = t.st[t.st.length - 1];
+  function topOf(R, t, I, X, kind) { const y = roof(t), k0 = kind || pick(R, ['rock', 'rock', 'post', 'crates', 'hut', 'hut', 'aframe', 'aframe', 'none']), k = TH.noLean && k0 === 'aframe' ? 'hut' : k0, top = t.st[t.st.length - 1];
     if (k === 'rock') I.push(['rock', t.u + r1(rnd(R, -1, 1)), y]);
     if (k === 'post') X.push({ m: 'timber', u: t.u + r1(rnd(R, -1.2, 1.2)), h: y + 1.9, size: [1.3, 3.8, 1.3] });
     if (k === 'crates') { const u = t.u + pick(R, [-1.4, 0, 1.4]); I.push(['crate', u, y], ['crate', u, y + 2.6]); if (R() < 0.6) I.push(['gob', u, y + 5.2]); }
@@ -114,7 +131,7 @@
     if (k === 'aframe') { const L = 5, a = 0.6, sx = L / 2 * Math.sin(a), cy = L / 2 * Math.cos(a), off = 0.42 / Math.cos(a) + 0.05; for (const s of [-1, 1]) { X.push({ m: 'timber', u: t.u + s * (sx + off), h: y + cy + 0.2, size: [0.8, L, 2.6], rot: s * a }); X.push({ m: 'stone', u: t.u + s * (2 * sx + off + 1.05), h: y + 0.45, size: [1, 0.9, 2.2] }); } I.push(['gob', t.u, y]); }
     return k; }
   // a plank leaning against the outside of a tower's bottom storey, its foot against a rock chock
-  function brace(R, t, side, X) { const q = t.st[0]; if (q.mat !== 'timber' || q.rockSide === side || q.h < 4.4 || t.y0) return; const a = rnd(R, 0.36, 0.5), L = Math.min(q.h * 0.92 / Math.cos(a), 8), face = t.u + side * (q.half + t.bw / 2), sx = L / 2 * Math.sin(a), off = 0.42 / Math.cos(a) + 0.06;
+  function brace(R, t, side, X) { const q = t.st[0]; if (TH.noLean) return; if (q.mat !== 'timber' || q.rockSide === side || q.h < 4.4 || t.y0) return; const a = rnd(R, 0.36, 0.5), L = Math.min(q.h * 0.92 / Math.cos(a), 8), face = t.u + side * (q.half + t.bw / 2), sx = L / 2 * Math.sin(a), off = 0.42 / Math.cos(a) + 0.06;
     X.push({ m: 'timber', u: face + side * (sx + off), h: L / 2 * Math.cos(a) + 0.2, size: [0.8, L, 2.4], rot: side * a }); X.push({ m: 'stone', u: face + side * (2 * sx + off + 1.1), h: 0.5, size: [1.1, 1, 2.2] }); }
   function dress(R, T, I, X, { bare = [], braces = 0.5 } = {}) { T.forEach((t, i) => { if (!bare.includes(i)) topOf(R, t, I, X); }); if (R() < braces) brace(R, T[0], -1, X); if (R() < braces) brace(R, T[T.length - 1], 1, X); }
   const bridgeGap = R => r1(rnd(R, 5, 8.5)), kegGap = R => r1(rnd(R, 3.2, 5));
@@ -190,7 +207,7 @@
     // links between neighbouring towers, and the deck levels they ask of each tower
     const links = [], need = kinds.map(() => []), noTop = new Set();
     for (let i = 0; i + 1 < n; i++) { if (kinds[i] !== 'tower' || kinds[i + 1] !== 'tower') { links.push(null); continue; }
-      const v = R(), kind = tier === 1 ? (v < 0.6 ? 'bridge' : 'keg') : v < 0.38 ? 'bridge' : v < 0.54 ? 'ramp' : v < 0.76 ? 'beam' : 'keg', base = Math.max(y0[i], y0[i + 1]);
+      const v = R(), kind = tier === 1 ? (v < 0.6 ? 'bridge' : 'keg') : v < 0.38 ? 'bridge' : v < 0.54 ? (TH.noLean ? 'bridge' : 'ramp') : v < 0.76 ? 'beam' : 'keg', base = Math.max(y0[i], y0[i + 1]);
       const D = r1(base + (kind === 'beam' ? (tier > 2 ? rnd(R, 14, 22) : rnd(R, 10, 14)) : tier === 1 ? rnd(R, 5.5, 9) : rnd(R, 7.5, 13))), d2 = kind === 'ramp' ? r1(D + rnd(R, 1.2, 2.2) * pick(R, [-1, 1])) : D;
       links.push({ kind, a: D, b: d2 }); if (kind !== 'keg') { need[i].push(D); need[i + 1].push(d2); if (kind === 'beam') { noTop.add(i); noTop.add(i + 1); } } }
     // the towers
@@ -262,14 +279,15 @@
   const scl = (p, f) => { p.pos = p.pos.map(v => v * f); p.size = p.size.map(v => v * f); if (p.rope) p.rope *= f; if (p.pl) p.pl = p.pl.map(v => v * f); if (p.parts) p.parts = p.parts.map(q => ({ ...q, off: q.off.map(v => v * f), size: q.size.map(v => v * f) })); if (p.tie) p.tie = { u: p.tie.u * f, h0: p.tie.h0 * f, h1: p.tie.h1 * f }; if (p.basket) p.basket = { off: p.basket.off.map(v => v * f), r: p.basket.r * f }; return p; };
   const BASE = 1.25;            // the drawings above are at 80%: an Amateur's build is 1.25 times them
   // a build from a template and a seed (or from a stored recipe), at the Amateur's size
-  function build(tpl, seed, recipe) {
-    const T = TEMPLATES[tpl], r = recipe || T.make(rng(seed * 7 + tpl.length * 131 + tpl.charCodeAt(1)), seed); { const cap = r.cap || 8, g = r.items.filter(q => q[0] === 'gob'), keep = Math.min(3, cap), drop = new Set(g.slice(keep, Math.max(keep, g.length - (cap - keep)))); r.items = r.items.filter(q => !drop.has(q)); }
+  function build(tpl, seed, recipe, theme) {
+    TH = THEMES[theme || ACTIVE];
+    const T = TEMPLATES[tpl], r = recipe || T.make(rng(seed * 7 + tpl.length * 131 + tpl.charCodeAt(1) + (TH.id === 'mine' ? 0 : TH.id.length * 977)), seed); { const cap = r.cap || 8, g = r.items.filter(q => q[0] === 'gob'), keep = Math.min(3, cap), drop = new Set(g.slice(keep, Math.max(keep, g.length - (cap - keep)))); r.items = r.items.filter(q => !drop.has(q)); }
     const pieces = make(r), ground = (r.ground || []).map(q => ({ pos: q.pos.map(v => v * BASE), size: q.size.map(v => v * BASE), rot: q.rot || 0, arm: q.arm }));
     for (const p of pieces) scl(p, BASE);
     const xs = pieces.flatMap(p => [p.pos[0] - p.size[0] / 2, p.pos[0] + p.size[0] / 2]).concat(ground.flatMap(q => [q.pos[0] - q.size[0] / 2, q.pos[0] + q.size[0] / 2])), n = m => pieces.filter(p => p.m === m).length;
     // the skyline: the highest thing in each of 16 columns across the build, for the sameness check
     const x0 = Math.min(...xs), x1 = Math.max(...xs), sky = Array(16).fill(0); for (const p of pieces.concat(ground)) { const a = Math.max(0, Math.floor((p.pos[0] - p.size[0] / 2 - x0) / (x1 - x0) * 16)), b = Math.min(15, Math.floor((p.pos[0] + p.size[0] / 2 - x0) / (x1 - x0) * 16 - 1e-6)); for (let c = a; c <= b; c++) sky[c] = Math.max(sky[c], p.pos[1] + p.size[1] / 2); }
-    return { id: tpl + '-' + seed, tpl, seed, tier: r.tier, set: !!r.set, name: r.name, note: r.note || '', kinds: r.kinds, links: r.links, recipe: r, pieces, ground, sky, goblins: n('goblin'),
+    return { id: tpl + '-' + seed, theme: TH.id, tpl, seed, tier: r.tier, set: !!r.set, name: r.name, note: r.note || '', kinds: r.kinds, links: r.links, recipe: r, pieces, ground, sky, goblins: n('goblin'),
       count: pieces.length - n('goblin'), half: Math.max(...xs.map(Math.abs)), tall: Math.max(...pieces.map(p => p.pos[1] + p.size[1] / 2)),
       has: { keg: n('keg'), rope: pieces.filter(p => p.hang !== undefined).length, platform: pieces.some(p => p.platform), rock: pieces.some(p => p.m === 'stone' && p.side), lean: pieces.filter(p => p.rot && !p.arm).length, crib: pieces.some(p => p.crib), ramp: pieces.some(p => p.bridge && p.rot),
         cart: n('cart'), crate: n('crate'), boulder: pieces.filter(p => p.ball).length, step: (r.ground || []).some(q => !q.rot && q.size[1] <= 4.6), arm: pieces.filter(p => p.arm).map(p => p.arm + ':' + p.hold), rotten: pieces.some(p => p.str === 'rotten'), tough: pieces.some(p => p.str === 'tough'), forms: (r.kinds || []).filter(k => k !== 'tower') } };
@@ -295,8 +313,33 @@
     { id: 'beginner', label: 'Beginner', k: 1.5, s: 1.4, r: 2, keep: 0.85, flat: 0.7 }, { id: 'amateur', label: 'Amateur', k: 1.0, s: 1.0, r: 1, keep: KEEP, flat: FLAT },
     { id: 'pro', label: 'Pro', k: 0.65, s: 0.62, r: 0.9, keep: 0.65, flat: 0.8 }, { id: 'tour', label: 'Tour', k: 0.42, s: 0.5, r: 0.9, keep: 0.6, flat: 0.8 }];
   const CAM = { back: 5.2, up: 1.6, fov: 46, pitch: 0.08 };
+  // ---------- the other scenes' ground and pads (book 7) ----------
+  const mkPads = (list, yAt) => list.map(([id, name, x, yd, y], i) => { const d = yd * YD; return { id, name, x, yd, d, hw: HW, hd: HD, y: y !== undefined ? y : Math.round(yAt(x, d + 4) * 2) / 2, n: i + 1 }; });
+  // The Ice citadel: your lookout on one shore of a frozen moat 30 m down; across it the glacier climbs in ice shelves to the citadel's wall.
+  const MOAT = -30;
+  function iceHill(x, d) {
+    if (d < 74) return MOAT;
+    let y = MOAT + 22 * sm((d - 74) / 14) + Math.max(0, d - 88) * 0.27;
+    y += n2(x, d) * 1.4 * sm((d - 88) / 20);
+    { const ST = 6, q = (y + 1.5 * n2(x * 2.1, d * 2.1)) / ST, f = q - Math.floor(q), led = (Math.floor(q) + sm((f - 0.7) / 0.3)) * ST; y += (led - y) * sm((d - 86) / 10); }
+    if (d > 196) y = y + (26 - y) * sm((d - 196) / 14);                            // the citadel's terrace
+    const side = sm((Math.abs(x) - 118) / 50); y += (MOAT + 3 + 2 * n2(x * 0.5, d * 0.5) - y) * side;
+    if (d > 300) y += sm((d - 300) / 300) * (140 + 90 * n2(x * 0.2 + 1, d * 0.2));    // the mountains behind
+    return y;
+  }
+  const ICEPADS = mkPads([['shelf', 'Moat shelf', -36, 102], ['gate', 'Gate terrace', 38, 121], ['ward', 'Inner ward', -32, 144], ['keep', 'Keep terrace', 36, 166]], iceHill);
+  function iceGround(x, z) { const d = -z; if (d < 4) return 0; for (const p of ICEPADS) if (Math.abs(x - p.x) <= p.hw && Math.abs(d - p.d) <= p.hd) return p.y; if (d < 20) return MOAT * sm((d - 4) / 14); return d < 74 ? MOAT + 0.15 * n2(x * 3, d * 3) : iceHill(x, d); }
+  // The Demolition yard: you are up a scaffold tower at the site's edge; the yard is flat, 14 m below, and the pads are the
+  // tops of what is left standing: a basement slab, a loading dock, a podium, a car park's deck.
+  const LOT = -14;
+  const YARDPADS = mkPads([['slab', 'Basement slab', -38, 100, -11], ['dock', 'Loading dock', 36, 118, -7], ['podium', 'Podium', -30, 141, -2], ['deck', 'Car park deck', 38, 163, 4]]);
+  const heap = (x, d, cx, cd, r, h) => h * Math.max(0, 1 - Math.hypot(x - cx, d - cd) / r) ** 1.5;
+  function yardGround(x, z) { const d = -z; for (const p of YARDPADS) if (Math.abs(x - p.x) <= p.hw && Math.abs(d - p.d) <= p.hd) return p.y;
+    return LOT + 0.5 * n2(x * 2, d * 2) + heap(x, d, -92, 150, 30, 9) + heap(x, d, 96, 96, 26, 7) + heap(x, d, 4, 205, 34, 8) + heap(x, d, -70, 62, 20, 5) + heap(x, d, 64, 44, 16, 4); }
+  const SCENES = { mine: { PADS, ground, floor: GORGE }, ice: { PADS: ICEPADS, ground: iceGround, floor: MOAT, hill: iceHill }, yard: { PADS: YARDPADS, ground: yardGround, floor: LOT } };
+  const SCN = SCENES[ACTIVE];
   // pad frame <-> world
   const toWorld = (p, [u, h, w]) => [p.x + u, p.y + h, -(p.d + w)];
   const toPad = (p, [x, y, z]) => [x - p.x, y - p.y, -z - p.d];
-  g.MINE = { YD, GORGE, ground, hill, SPIRES, riverD, PADS, HW, HD, MAT, TEMPLATES, build, make, aimAt, sized, LEVELS, BALL, SNAP, KEEP, GRAV, CRUSH, KEG, ROPE, FLAT, LAST, TIER, BASE, CAM, ARMS, FLING, SWING, tower, topOf, inT, compose, rng, rotv, toWorld, toPad, floorOf };
+  g.MINE = { ACTIVE, THEMES, SCENES, theme: () => TH, YD, GORGE, ground: SCN.ground, hill, SPIRES, riverD, PADS: SCN.PADS, HW, HD, MAT, TEMPLATES, build, make, aimAt, sized, LEVELS, BALL, SNAP, KEEP, GRAV, CRUSH, KEG, ROPE, FLAT, LAST, TIER, BASE, CAM, ARMS, FLING, SWING, tower, topOf, inT, compose, rng, rotv, toWorld, toPad, floorOf };
 })(typeof window !== 'undefined' ? window : globalThis);

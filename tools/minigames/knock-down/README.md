@@ -8,6 +8,16 @@ The first scene is the Cliffside mine. The books, of 17 and 18 December 2026, ar
 
 **The data and rules here are book 5's plus book 6's arms** (`book5.py`, `book6.py`). `builds.js`, `builds.json` and `odds.json` now also hold three arm builds (template `arm`), so `book5.py`'s tables would count them in the second size; book 5's own lists are kept as `out/builds-book5.js` and `out/odds-book5-<level>.json`. Earlier books can't be rebuilt from them: book 4's builds, odds and portraits are kept in `out/b4/`, book 3's in `out/b3/`, and the tools for books 1 and 2 are in the repo's history at commit `858bd9a` (book 1's odds are kept as `out/odds-book1.json`).
 
+**Book 7** (18 December, `book7.py`, the game is now Tumble Tower) grey-boxes two more scenes with their own materials and builds, Rhys's picks: the **Ice citadel** and the **Demolition yard**. A scene keeps the mine's roles (a piece's `m` is what it does in a build: timber is what the ball breaks, stone what it doesn't, crate, keg, load, cart) and swaps what they are made of: `THEMES` in `mine.js` (friction, the ball speed that breaks the breakable role, how many hits it takes, the speed kept through it and through a crate, the crush speed, snow that soaks the ball, the keg's kick, no leaning pieces, cracked ground floors) and `SCENES` (each scene's ground and pads). Pick one with `THEME=ice|yard` for the node tools and `&scene=ice|yard` on `scene.html`; with neither it is the mine, unchanged (its builds, odds and the game's `builds.js` are byte-identical). `sim.mjs` reads the scene from `S.theme`. A scene's tools write their own files: `out/gen-<scene>-*.json`, `builds-<scene>.js` (`BUILDS_<scene>`), `out/odds-<scene>-<level>.json` and `odds-<scene>.json`.
+
+```
+THEME=ice node gen.mjs 14; THEME=ice node gen.mjs pick 0 & THEME=ice node gen.mjs pick 1; THEME=ice node gen.mjs pick merge
+THEME=ice ONLY=beginner,amateur node odds.mjs 12 & THEME=ice ONLY=pro,tour node odds.mjs 12; THEME=ice node odds.mjs merge
+THEME=ice node tumble.mjs ice-s3-2 s3-2 ward 20 30 - 0,0.4,1.0,2.0,6
+NODE_PATH=/opt/npm-tools/node_modules node shoot.mjs "b7-ice-tee;scene=ice&view=tee&b=shelf:s1-1,gate:s2-1,ward:s3-2,keep:s4-1;844;390"
+python3 book7.py
+```
+
 ## Files
 
 - `mine.js`: the scene and the rules as data, loaded by the page and by Node (`globalThis.MINE`): the ground, the four pads (72 x 26 m at 105, 125, 147 and 168 yd), the materials, `make(recipe)` (a recipe is towers of unequal storeys on optional rock steps, bridges or ramps with an optional hung bucket or platform, items, extra pieces (leaning `rot`, boulders `ball`, `str` rotten or tough) and fixed `ground`), the forms (`gate`, `wall`, `pyramid`, `chute`), `compose(R, tier)` (mix and match), `SETS` (the hand-made set pieces), the `TEMPLATES` `s1` to `s4` (by size) and `set`, `build(template, seed)` (ids are `s2-4`, `set-1`), `sized(build, level)` (with `TIER`, the size small builds are drawn at), the rule numbers (`BALL`, `SNAP`, `KEEP`, `CRUSH`, `GRAV`, `KEG`, `ROPE`, `FLAT`) and the four `LEVELS`.
