@@ -227,7 +227,7 @@ export function createSpotTourney(container) {
       s.own = o; s.t = 0; } sp.shadows(); }
   let cheer = 0; const CD = new THREE.Object3D();
   function claim(i, p) { spots[i].t = 0; cheer = 2.6; sp.pop(i, PCOL[p], { y: 8, dust: 0xe7dab8 }); sp.pop(i, 0xfff3c4, { y: 13, dust: null, size: 1.6 }); }
-  function finish(line, winner) { win = line ? { line, t: 0 } : null; if (line) for (const i of line) sp.pop(i, 0xffe9a8, { y: 14, dust: null, size: 3 }); void winner; }
+  function finish(line, winner) { win = line ? { line, t: 0 } : null; if (!line) for (const s of spots) s.roof.position.y = PR * 1.32 + 0.2; if (line) for (const i of line) sp.pop(i, 0xffe9a8, { y: 14, dust: null, size: 3 }); void winner; }
   function animate(clock, dt) {
     let moved = false; const top = 0.2 + PR * 1.85;
     for (const s of spots) { const on = s.own >= 0, want = on ? 1 : 0; if (s.t < 1) { s.t = Math.min(1, s.t + dt * 1.8); moved = true; } s.up += (want - s.up) * Math.min(1, dt * 5); const ph = 4 + 9 * s.up; s.pole.scale.y = ph; s.pole.position.y = top + ph / 2; s.knob.position.y = top + ph + 0.2;

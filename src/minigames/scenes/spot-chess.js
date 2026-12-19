@@ -216,7 +216,7 @@ export function createSpotChess(container) {
   function aim(i) { aimed = i; sp.aim(i, side * 0.82, 0.7); }
   function show(own) { for (let i = 0; i < 9; i++) { const s = spots[i], o = own[i]; if (o === s.own) continue; s.tile.material = o >= 0 ? tileOn[o] : tilePlain; s.rim.material = o >= 0 ? inlay[o] : L(0x6d6a62); s.own = o; s.t = 0; } sp.shadows(); }
   function claim(i, p) { spots[i].t = 0; sp.pop(i, [0xfffbe8, 0x9aa0b8, 0xffb08a, 0x9af0c8][p], { y: 2, dust: 0xcfcabb, size: 2.6 }); sp.pop(i, 0xfff3c4, { y: 7, dust: null, size: 1.5 }); anim.burstT = 0; anim.burstA = Math.atan2(spotAt(i).z - CZ, spotAt(i).x) + 2.2; }
-  function finish(line) { win = line ? { line, t: 0 } : null; if (line) for (const i of line) sp.pop(i, 0xffe9a8, { y: 6, dust: null, size: 3 }); }
+  function finish(line) { win = line ? { line, t: 0 } : null; if (!line) for (const s of spots) { s.tile.position.y = 0.1; s.tile.rotation.x = 0; } if (line) for (const i of line) sp.pop(i, 0xffe9a8, { y: 6, dust: null, size: 3 }); }
   function animate(clock, dt) {
     let moved = false;
     for (let i = 0; i < 9; i++) { const s = spots[i]; if (s.t < 1) { s.t = Math.min(1, s.t + dt * 2.6); const k = s.t; s.tile.position.y = 0.1 + (s.own >= 0 ? 1.6 * Math.sin(k * Math.PI) * (1 - k * 0.3) : 0); s.tile.rotation.x = s.own >= 0 ? (1 - k) * Math.PI : 0; moved = true; }

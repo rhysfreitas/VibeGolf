@@ -226,7 +226,7 @@ kit.on('start', ({ players, options }) => {
   const list = players.map(p => ({ name: p.name, side: p.difficulty.side }));
   if (G.live) for (const nm of SL.RIVAL_NAMES.slice(0, n)) list.push({ name: nm, cpu: skill.id, side: SL.CPU_SIDE });
   G.game = SL.createGame(list, { mode: G.live ? 'live' : 'turns' }); G.solKey = '';
-  world.setSeat(0); world.setPlayers(list.length, G.live); world.setSide(list[0].side * YD); world.show(G.game.own, null);
+  world.setSeat(0); world.setPlayers(list.length, G.live); world.setSide(list[0].side * YD); world.finish(null); world.show(G.game.own, null);   // a new game: the last one's winning line stops bouncing
   for (const V of G.rivals) V.line.visible = false;
   G.rivals = G.live ? G.game.players.slice(1).map(r => { const line = sv.mkLine(2, 0.85); line.material.color.set(sceneDef.colors[r.i]); return { i: r.i, k: skill.k, next: SL.between(SL.CPU_FIRST), flight: null, fade: 0, line }; }) : [];
   sv.resizeLines();
