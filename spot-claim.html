@@ -23,15 +23,18 @@
 .sc-grid button { all: unset; cursor: pointer; border-radius: 3px; background: rgba(255,255,255,0.14); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18); position: relative; }
 .sc-grid button[data-o] { background: var(--c); box-shadow: inset 0 0 0 1px rgba(0,0,0,0.35); }
 .sc-grid button.aim { outline: 2px solid #ffd84a; outline-offset: 1px; }
-.sc-grid button.win::after { content: ""; position: absolute; inset: 30%; border-radius: 50%; background: #ffd84a; }
+.sc-grid button.win::after { content: ""; position: absolute; inset: 2px; border-radius: 2px; box-shadow: inset 0 0 0 2px #ffd84a; }
+.sc-grid button { display: grid; place-items: center; }
+.sc-grid button span { font-size: 11px; font-weight: 700; line-height: 1; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgba(0,0,0,0.75); pointer-events: none; }
+.sc-grid button.aim span { color: #ffe9a8; }
 .sc-row { display: flex; justify-content: space-between; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #fff; line-height: 1.15; }
 .sc-row i { width: 8px; height: 8px; border-radius: 2px; background: var(--c); box-shadow: 0 0 0 1px rgba(255,255,255,0.5); flex: none; }
 .sc-row span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sc-row.me span { color: #ffe9a8; }
 .sc-row.up span::after { content: " \2022"; color: #ffd84a; }
 html.mg-start .sc-board, html.mg-end .sc-board { display: none; }
-@media (min-height: 560px) and (min-width: 900px) { .sc-row { font-size: 13px; } }
-@media (max-width: 760px) and (orientation: landscape) { .sc-board { padding: 4px 5px; gap: 3px; } .sc-row { font-size: 10px; } .sc-board .hd span:last-child { display: none; } }
+@media (min-height: 560px) and (min-width: 900px) { .sc-row { font-size: 13px; } .sc-grid button span { font-size: 13px; } }
+@media (max-width: 760px) and (orientation: landscape) { .sc-board { padding: 4px 5px; gap: 3px; } .sc-row { font-size: 10px; } .sc-board .hd span:last-child { display: none; } .sc-grid button span { font-size: 10px; } }
 </style>
 
 </head>

@@ -104,14 +104,32 @@ function renderPrompt() {
 
 /* ===================== the board in the corner ===================== */
 const board = document.createElement('div'); board.className = 'sc-board vg-map glass'; board.hidden = true; document.body.appendChild(board);
+// each cell's plays-like yardage (Rhys, 18 December 2026: yardages on every spot, not only the one aimed at). Every
+// tee sees the same rows, and left and right mirror, so six solves cover the board. A solve is ~0.1 s, so they run one
+// at a time in the background and the board fills in as they land; the aimed cell shows the prompt's own number.
+const PLAYS = {};
+const playsKey = (row, col) => `${row}${col === 1 ? 'm' : 's'}`;
+(function solvePlays() {
+  const todo = [[0, 1], [0, 0], [1, 1], [1, 0], [2, 1], [2, 0]];
+  const step = () => {
+    const rc = todo.shift(); if (!rc) return;
+    const [row, col] = rc; let i = 0; for (let k = 0; k < 9; k++) { const s = SL.spotFor(0, k); if (s.row === row && s.col === col) i = k; }
+    const sol = solveLanding(fsim, CLUBS, SL.spotFor(0, i), { toolBall });
+    PLAYS[playsKey(row, col)] = Math.round(flatCarry(sol.ball) / 5) * 5;
+    if (G.game) drawBoard();
+    setTimeout(step, 60);
+  };
+  setTimeout(step, 400);
+})();
 function drawBoard() {
   const g = G.game; if (!g) { board.hidden = true; return; } board.hidden = false;
   const seat = seatOf(), cells = [];
   // drawn as this tee sees it: the far row at the top
   for (let row = 2; row >= 0; row--) for (let col = 0; col < 3; col++) {
     let i = 0; for (let k = 0; k < 9; k++) { const s = SL.spotFor(seat, k); if (s.row === row && s.col === col) i = k; }
-    const o = g.own[i];
-    cells.push(`<button data-spot="${i}"${o >= 0 ? ` data-o="${o}" style="--c:${sceneDef.colors[o]}"` : ''} class="${i === G.aim && !G.ended ? 'aim' : ''}${g.line && g.line.includes(i) ? ' win' : ''}" aria-label="${esc(nameOf(seat, i))}"></button>`);
+    const o = g.own[i], aimed = i === G.aim && !G.ended;
+    const yd = aimed && G.sol ? G.sol.plays : PLAYS[playsKey(row, col)];
+    cells.push(`<button data-spot="${i}"${o >= 0 ? ` data-o="${o}" style="--c:${sceneDef.colors[o]}"` : ''} class="${aimed ? 'aim' : ''}${g.line && g.line.includes(i) ? ' win' : ''}" aria-label="${esc(nameOf(seat, i))}${yd ? `, plays ${yd} yards` : ''}">${yd ? `<span>${yd}</span>` : ''}</button>`);
   }
   const rows = g.players.map(q => `<div class="sc-row${q.i === (G.live ? 0 : -1) ? ' me' : ''}${!G.live && q.i === kit.current && !G.ended ? ' up' : ''}" style="--c:${sceneDef.colors[q.i]}"><i></i><span>${esc(q.name)}</span><b>${SL.held(g, q.i)}</b></div>`).join('');
   board.innerHTML = `<div class="hd"><span>${G.live ? clockText(g.clock - g.t) : `${Math.max(0, g.cap - Math.min(...g.players.map(q => q.swings)))} left`}</span><span>3 in a row</span></div><div class="sc-grid">${cells.join('')}</div>${rows}`;
