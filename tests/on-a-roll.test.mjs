@@ -9,7 +9,7 @@ const game = (o = {}) => { let s = 3; return RL.createGame([{ name: 'You', blast
 
 test('the field: two ledges at deck height, the field 14 m below them in a pit', () => {
   assert.equal(RL.heightAt(0, -3), 0); assert.equal(RL.heightAt(0, RL.FAR + 3), 0);
-  assert.ok(near(RL.field(0, RL.MID), -RL.DROP + 1 + RL.BUMPS.slice(0, 4).reduce((a, [x, d, h, r]) => a + h * Math.exp(-((0 - x) ** 2 + (RL.MID - d) ** 2) / (2 * r * r)), 0), 1e-9));
+  for (const [x, d] of [[0, RL.MID], [-36, 104], [46, 100], [30, 152], [-50, 60], [50, 220]]) assert.equal(RL.field(x, d), -RL.DROP);   // a flat floor (Rhys)
   // the banks rise from the field's edge to their tops: the long sides to the ledges' height, the ends lower
   for (const [x, d, top] of [[RL.HALF[0] + RL.BANK.side[0], RL.MID, RL.BANK.side[1]], [0, RL.MID - RL.HALF[1] - RL.BANK.end[0], RL.BANK.end[1]]]) {
     const y = RL.heightAt(x, d) - RL.field(x, d); assert.ok(near(y, top, 0.01), `bank top ${y.toFixed(2)}`);

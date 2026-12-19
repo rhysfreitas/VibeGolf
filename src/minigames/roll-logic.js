@@ -16,7 +16,7 @@
 // ledge A, seat 1 ledge B, turned round). Tested in tests/on-a-roll.test.mjs.
 
 export const YD = 0.9144, G = 9.81;
-export const TUNE_V = 2;                   // bump whenever a tuning number below changes (play data)
+export const TUNE_V = 3;                   // bump whenever a tuning number below changes (play data)
 export const MID = 140 * YD;               // a ledge's ball to the field's middle
 export const FAR = 2 * MID;                // ledge A's ball to ledge B's
 export const DROP = 14;                    // the field lies this far below the ledges (Rhys's pick: 14 m, as drawn)
@@ -40,8 +40,9 @@ export const MU = 0.12;                    // rolling resistance in deep snow
 export const START = 180;                  // the clock (s) at the start (Claude's)
 export const BONUS = 120;                  // seconds a ring adds, shared by those hitting at once (Claude's)
 
-// the slopes: [x, d, height, radius] gaussian humps and hollows (book 1)
-export const BUMPS = [[-36, 104, 3.2, 34], [30, 152, 2.8, 30], [46, 100, -2.4, 28], [-34, 158, -2.6, 30], [0, MID, 1.0, 42]];
+// the floor's humps and hollows, [x, d, height, radius] gaussians: none (Rhys, 18 December 2026: "no undulation on the bottom.
+// Its already a hard enough game"; book 1 had five, up to 3.2 m, and a low crown in the middle)
+export const BUMPS = [];
 // the rune rings, point-symmetric so both ledges get the same game; ring 1 is the start in the middle
 export const RINGS = [[0, MID], [-46, 100], [44, 96], [-44, FAR - 96], [46, FAR - 100], [-2, FAR - 90], [2, 90]].map(([x, d], i) => ({ n: i + 1, x, d }));
 
