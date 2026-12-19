@@ -81,7 +81,10 @@ function refreshPlan({ force = false } = {}) {
   const P = planNow(), was = G.plan;
   G.plan = P;
   const moved = !was || force || was.kind !== P.kind || Math.hypot(was.aim[0] - P.aim[0], was.aim[1] - P.aim[1]) > 2.5;
-  world.aim(P.aim[0], P.aim[1], RL.REACH * blastOf(cur()), P.kind);
+  // only a spot the player picked is marked (Rhys, 18 December 2026: the game shouldn't pick one for you, since with a
+  // real swing you're looking at the ball, not the screen); unpicked, the plan only steers the simulated shot in test
+  // mode and the play data
+  if (G.manual) world.aim(P.aim[0], P.aim[1], RL.REACH * blastOf(cur()), P.kind); else world.aim(null);
   if (moved && kit.phase === 'aim') {
     const [x, z] = RL.toSeat(G.seat, P.aim[0], P.aim[1]); kit.aimAt(x, z);
     const sol = solveNow(kit.tool.settings); if (!kit.tool.autoAim) kit.tool.setShot({ club: sol.club, pct: sol.k * 100 });
@@ -93,8 +96,14 @@ function renderPrompt() {
   const g = G.game; if (!g || !G.plan || kit.phase !== 'aim') return;
   const sol = solveNow(); if (!sol) return;
   const c = CLUBS[sol.club], L = RINGS[g.live], P = G.plan;
+  if (!G.manual) {   // nothing picked: what the snowball plays, and the shove's reach (the map has both edges)
+    const T = RL.toField(G.seat, 0, 0), yd = Math.round(Math.hypot(g.ball.x - T[0], g.ball.d - T[1]) / YD), reach = Math.round(RL.REACH * blastOf(cur()) / YD);
+    const html = `<span class="kick">Ring ${L.n} lit · ${g.rings} through</span><span class="big">${esc(NOUN[0].toUpperCase() + NOUN.slice(1))} <small>${yd} yd</small></span>
+    <span class="sub">Land within ${reach} yd of it to shove it</span>`;
+    if (html !== G.promptHtml) { G.promptHtml = html; kit.setPrompt(html); } return;
+  }
   const big = P.kind === 'hit' ? `Hit the ${NOUN} <small>${sol.plays} yd</small>` : `Land on the gold ring <small>${sol.plays} yd</small>`;
-  const why = G.manual ? 'Your pick' : P.why;
+  const why = 'Your pick';
   const html = `<span class="kick">Ring ${L.n} lit · ${g.rings} through</span><span class="big">${big}</span>
     <span class="sub">${esc(words(why))} · try <b>${c.id}</b>${sol.k < 0.97 ? ` <small>${Math.round(sol.k * 100)}%</small>` : ''}</span>`;
   if (html === G.promptHtml) return; G.promptHtml = html; kit.setPrompt(html);
@@ -132,7 +141,7 @@ function drawMap() {
     const [bx, by] = mapXY(g.ball.x, g.ball.d, w, h);
     if (G.plan && kit.phase === 'aim') { cx.setLineDash([3, 3]); cx.strokeStyle = 'rgba(255,216,74,0.8)'; cx.lineWidth = 1; cx.beginPath(); cx.arc(bx, by, RL.REACH * blastOf(cur()) * s, 0, 7); cx.stroke(); cx.setLineDash([]); }
     cx.fillStyle = MAP.ball; cx.strokeStyle = MAP.edge; cx.lineWidth = 1.2; cx.beginPath(); cx.arc(bx, by, RL.R * s, 0, 7); cx.fill(); cx.stroke();
-    if (G.plan && kit.phase === 'aim' && G.plan.kind === 'push') { const [ax, ay] = mapXY(G.plan.aim[0], G.plan.aim[1], w, h); cx.strokeStyle = '#ffd84a'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(ax - 4, ay - 4); cx.lineTo(ax + 4, ay + 4); cx.moveTo(ax + 4, ay - 4); cx.lineTo(ax - 4, ay + 4); cx.stroke(); }
+    if (G.manual && G.plan && kit.phase === 'aim' && G.plan.kind === 'push') { const [ax, ay] = mapXY(G.plan.aim[0], G.plan.aim[1], w, h); cx.strokeStyle = '#ffd84a'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(ax - 4, ay - 4); cx.lineTo(ax + 4, ay + 4); cx.moveTo(ax + 4, ay - 4); cx.lineTo(ax - 4, ay + 4); cx.stroke(); }
   }
   // the ledges: you at the bottom, your partner at the top
   cx.fillStyle = '#ffe9a8'; cx.beginPath(); cx.moveTo(w / 2, h - 2); cx.lineTo(w / 2 - 5, h - 9); cx.lineTo(w / 2 + 5, h - 9); cx.fill();

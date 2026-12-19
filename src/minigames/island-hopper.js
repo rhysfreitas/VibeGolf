@@ -51,9 +51,9 @@ function drawMap() {
   for (const yd of [100, 200]) { const y = H - 8 - yd * YD * k; g.fillRect(3, y, W - 6, 0.6); g.fillText(yd, 4, y - 2); }
   for (const I of [G.current, ...G.options]) {
     const [x, y] = mapXY(I.x, I.z, W, H);
-    g.fillStyle = I === G.current ? 'rgba(169,188,194,0.55)' : I === G.target ? BCOL[I.band] : BCOL[I.band] + '99';
+    g.fillStyle = I === G.current ? 'rgba(169,188,194,0.55)' : G.picked && I === G.target ? BCOL[I.band] : BCOL[I.band] + '99';
     g.beginPath(); g.arc(x, y, Math.max(3, I.r * k), 0, 7); g.fill();
-    if (I === G.target) { g.strokeStyle = '#fff'; g.lineWidth = 1.4; g.beginPath(); g.arc(x, y, Math.max(4, I.r * k) + 2, 0, 7); g.stroke(); }
+    if (G.picked && I === G.target) { g.strokeStyle = '#fff'; g.lineWidth = 1.4; g.beginPath(); g.arc(x, y, Math.max(4, I.r * k) + 2, 0, 7); g.stroke(); }
   }
   if (G.track && G.track.length > 1) { g.strokeStyle = '#fff3c4'; g.lineWidth = 1.4; g.beginPath(); G.track.forEach((p, i) => { const [x, y] = mapXY(p[0] + G.from.x, p[2] + G.from.z, W, H); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); }
   const [bx, by] = mapXY(G.from.x, G.from.z, W, H); g.fillStyle = '#fff'; g.beginPath(); g.arc(bx, by, 2.4, 0, 7); g.fill();
@@ -90,7 +90,10 @@ function optLabel(I) { const b = band(I.band); return [String(b.points), `${b.na
 function spawnOptions(rise) {
   G.options = makeOptions(G.from, G.hop, diff, Math.random, [G.current]);
   G.optionObjs = G.options.map(I => world.addIsland(I, { labelText: optLabel(I), rise: rise ? 70 + Math.random() * 30 : 0 }));
-  G.target = G.options.find(I => I.band === 'mid') || G.options[0];
+  // nothing picked (Rhys, 18 December 2026: the game shouldn't pick one for you, since with a real swing you're looking
+  // at the ball, not the screen; any island counts). G.target is the game's own choice until you tap one, which only
+  // steers the simulated shot in test mode and the play data.
+  G.target = defaultIsland(); G.picked = false;
 }
 function resetRun() {
   for (const o of [...world.islands]) world.removeIsland(o, false);
@@ -108,11 +111,22 @@ function solveFor(I) {
   if (!solveCache.has(I.id)) solveCache.set(I.id, solveHop(simulate, CLUBS, G.from, I, [G.current, ...G.options]));
   return solveCache.get(I.id);
 }
-function selectTarget(I) { G.target = I; kit.sfx.tick(); kit.aimAt(I.x - G.from.x, I.z - G.from.z); renderPrompt(); }
+const defaultIsland = () => G.options.find(I => I.band === 'mid') || G.options[0];
+function selectTarget(I) {
+  if (G.picked && I === G.target) { G.picked = false; I = defaultIsland(); } else G.picked = true;   // tap it again: unpicked
+  G.target = I; kit.sfx.tick(); kit.aimAt(I.x - G.from.x, I.z - G.from.z); renderPrompt();
+}
 function renderPrompt() {
   const I = G.target; if (!I) return;
   G.solve = solveFor(I); kit.setClub(G.solve.club, true);
   const b = band(I.band), dy = I.y - G.from.y;
+  if (!G.picked) {
+    kit.setPrompt(`<span class="kick">Hop to</span><span class="big">Any island</span>
+    <span class="sub">The farther, the more points</span>
+    <span class="ih-opts">${G.options.map(o => `<button data-opt="${o.id}" style="--c:${BCOL[o.band]}">${band(o.band).name}</button>`).join('')}</span>`);
+    kit.els.prompt.querySelectorAll('[data-opt]').forEach(btn => btn.onclick = () => selectTarget(G.options.find(o => o.id === +btn.dataset.opt)));
+    drawMap(); return;
+  }
   kit.setPrompt(`<span class="kick">Hop to</span><span class="big" style="color:${BCOL[I.band]}">${b.name} · ${b.points}</span>
     <span class="sub">${Math.round(distYd(G.from, I))} yd${Math.abs(dy) > 2 ? ` · ${dy > 0 ? '↑' : '↓'}${Math.round(Math.abs(dy))} m` : ''} · try <b>${CLUBS[G.solve.club].id}</b>${G.solve.k < 0.97 ? ` <small>${Math.round(G.solve.k * 100)}%</small>` : ''}</span>
     <span class="ih-opts">${G.options.map(o => `<button data-opt="${o.id}" class="${o === I ? 'on' : ''}" style="--c:${BCOL[o.band]}">${band(o.band).name}</button>`).join('')}</span>`);
