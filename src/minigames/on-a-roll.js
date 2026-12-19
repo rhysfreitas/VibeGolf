@@ -7,7 +7,8 @@
 //   Two players                 taking turns, player 1 on ledge A and player 2 on ledge B
 // Endless: the clock starts at 3:00, every ring adds time, the run ends when it runs out (it runs only while someone
 // is over the ball or it is in the air). Rules: roll-logic.js. Scene: scenes/roll-snowfield.js. HUD: the kit.
-// Not built yet: friends online in real time (the rooms take turns only), other scenes.
+// Scenes (look only): the snowfield, the pinball table, the hamster's tank. Not built yet: friends online in real time
+// (the rooms take turns only).
 
 import { simulate } from '../physics.js';
 import { createKit } from './kit.js';
@@ -17,29 +18,43 @@ import { toolBall, amateurMiss } from './aim.js';
 import { solveLanding } from './trouble-logic.js';
 import * as RL from './roll-logic.js';
 import * as PD from './play-data.js';
-import { createSnowfield } from './scenes/roll-snowfield.js';
 
 const { YD, DIFFICULTIES, PARTNERS, CHALLENGES, TUNE_V, POINTS, RINGS } = RL;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const clockText = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
+// the scenes: look only, the same rules everywhere so bests compare (Rhys, 18 December 2026: the pinball table and the
+// hamster's tank beside the snowfield, grey-box book 2). The start screen's choice reloads the page into ?scene=<id>.
+const SCENES = [
+  { id: 'snow', label: 'The Snowfield', draw: './scenes/roll-snowfield.js', make: 'createSnowfield', noun: 'snowball', tracer: '#fff6d8' },
+  { id: 'pinball', label: 'The Pinball Table', draw: './scenes/roll-pinball.js', make: 'createPinballTable', noun: 'pinball', tracer: '#fff6d8' },
+  { id: 'hamster', label: "The Hamster's Tank", draw: './scenes/roll-hamster.js', make: 'createHamsterTank', noun: 'hamster ball', tracer: '#5a3a14' },
+];
+const SCENE_KEY = 'vibegolf.mg.on-a-roll.opt.scene';
+let storedScene = null; try { storedScene = JSON.parse(localStorage.getItem(SCENE_KEY)); } catch (e) { /* private mode */ }
+const sceneDef = SCENES.find(q => q.id === new URLSearchParams(location.search).get('scene')) || SCENES.find(q => q.id === storedScene) || SCENES[0];
+try { localStorage.setItem(SCENE_KEY, JSON.stringify(sceneDef.id)); } catch (e) { /* private mode */ }
+const NOUN = sceneDef.noun, words = t => t.replace(/snowball/g, NOUN);
+const MAP = { banks: ['#8fa9c9', '#a9c0db', '#c4d5e9'], field: '#e6eef8', ball: '#ffffff', edge: '#33415a' };
+
 const stage = document.getElementById('stage');
-const world = createSnowfield(stage);
+const world = (await import(sceneDef.draw))[sceneDef.make](stage);
+Object.assign(MAP, world.mapLook || {});
 const { renderer, scene, camera } = world;
-const sv = createShotView(world, { tracerColor: '#fff6d8', stance: { back: 4.5, up: 1.6, ballAt: 0.8, fov: 34 } });
+const sv = createShotView(world, { tracerColor: sceneDef.tracer, stance: { back: 4.5, up: 1.6, ballAt: 0.8, fov: 34 } });
 
 const G = { game: null, live: true, running: false, ended: false, seat: 0, plan: null, manual: null, sol: null, solKey: '', shot: null, partner: null, promptHtml: '', planT: 0 };
 const kit = createKit({
   id: 'on-a-roll', title: 'On a Roll', accent: '#9fd8ff', mode: 'manual', idealShot: true, clubs: CLUBS, maxPlayers: 2,
   tune: TUNE_V, logic: new URL('./roll-logic.js', import.meta.url),
-  blurb: 'Roll a giant snowball through the lit rune ring. You can only shove it away from you: your partner on the far ledge pulls it back.',
-  options: [{ id: 'partner', label: 'Partner (one player)', def: 'regular', choices: [{ id: 'none', label: 'Solo' }, ...PARTNERS.map(p => ({ id: p.id, label: p.label }))] }],
+  blurb: words('Roll a giant snowball through the lit ring. You can only shove it away from you: your partner on the far ledge pulls it back.'),
+  options: [{ id: 'scene', label: 'Scene', def: sceneDef.id, choices: SCENES.map(q => ({ id: q.id, label: q.label })) }, { id: 'partner', label: 'Partner (one player)', def: 'regular', choices: [{ id: 'none', label: 'Solo' }, ...PARTNERS.map(p => ({ id: p.id, label: p.label }))] }],
   rules: ['Land near the snowball and it rolls away from where your ball landed. Hit it in flight and it rolls further, along your shot.',
     'Roll it through the lit ring; the next ring shows in blue. The field is a pit: the snowball rolls up its banks and back. Land up the bank behind it to push it off the wall.',
     'One player: Dusty plays from the far ledge, hitting when he\'s ready, or play Solo and use the walls to bring it back. Two players: take turns, one on each ledge.',
     'The clock starts at 3:00 and every ring adds time. It runs only while someone is over the ball or it\'s in the air.',
-    'The gold ring on the snow is where to land; tap the map in the corner to pick your own spot.'],
-  difficulties: DIFFICULTIES, challenges: CHALLENGES,
+    'The gold ring on the ground is where to land; tap the map in the corner to pick your own spot.'].map(words),
+  difficulties: DIFFICULTIES.map(d => ({ ...d, note: words(d.note) })), challenges: CHALLENGES.map(c => ({ ...c, text: words(c.text) })),
   summary: p => { const g = G.game; return g && g.players[p.i] ? `${g.rings} ring${g.rings === 1 ? '' : 's'} · ${g.players[p.i].swings} swings` : ''; },
 });
 
@@ -78,10 +93,10 @@ function renderPrompt() {
   const g = G.game; if (!g || !G.plan || kit.phase !== 'aim') return;
   const sol = solveNow(); if (!sol) return;
   const c = CLUBS[sol.club], L = RINGS[g.live], P = G.plan;
-  const big = P.kind === 'hit' ? `Hit the snowball <small>${sol.plays} yd</small>` : `Land on the gold ring <small>${sol.plays} yd</small>`;
+  const big = P.kind === 'hit' ? `Hit the ${NOUN} <small>${sol.plays} yd</small>` : `Land on the gold ring <small>${sol.plays} yd</small>`;
   const why = G.manual ? 'Your pick' : P.why;
   const html = `<span class="kick">Ring ${L.n} lit · ${g.rings} through</span><span class="big">${big}</span>
-    <span class="sub">${esc(why)} · try <b>${c.id}</b>${sol.k < 0.97 ? ` <small>${Math.round(sol.k * 100)}%</small>` : ''}</span>`;
+    <span class="sub">${esc(words(why))} · try <b>${c.id}</b>${sol.k < 0.97 ? ` <small>${Math.round(sol.k * 100)}%</small>` : ''}</span>`;
   if (html === G.promptHtml) return; G.promptHtml = html; kit.setPrompt(html);
 }
 
@@ -105,8 +120,8 @@ function drawMap() {
   cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, w, h);
   const [ox, oy, s] = mapXY(0, RL.MID, w, h);
   // the pit's banks, darker toward the top, then the field
-  for (const [k, c] of [[22, '#8fa9c9'], [14, '#a9c0db'], [6, '#c4d5e9']]) { cx.fillStyle = c; rrect(ox - (RL.HALF[0] + k) * s, oy - (RL.HALF[1] + k) * s, (RL.HALF[0] + k) * 2 * s, (RL.HALF[1] + k) * 2 * s, (RL.CORNER + k) * s); cx.fill(); }
-  cx.fillStyle = '#e6eef8'; rrect(ox - RL.HALF[0] * s, oy - RL.HALF[1] * s, RL.HALF[0] * 2 * s, RL.HALF[1] * 2 * s, RL.CORNER * s); cx.fill();
+  for (const [k, c] of [[22, MAP.banks[0]], [14, MAP.banks[1]], [6, MAP.banks[2]]]) { cx.fillStyle = c; rrect(ox - (RL.HALF[0] + k) * s, oy - (RL.HALF[1] + k) * s, (RL.HALF[0] + k) * 2 * s, (RL.HALF[1] + k) * 2 * s, (RL.CORNER + k) * s); cx.fill(); }
+  cx.fillStyle = MAP.field; rrect(ox - RL.HALF[0] * s, oy - RL.HALF[1] * s, RL.HALF[0] * 2 * s, RL.HALF[1] * 2 * s, RL.CORNER * s); cx.fill();
   RINGS.forEach((L, k) => {
     const [x, y] = mapXY(L.x, L.d, w, h), lit = k === g.live, nx = k === g.next;
     cx.lineWidth = lit ? 2.4 : 1.4; cx.strokeStyle = lit ? '#ff9a2e' : nx ? '#46c6f0' : '#8c97ab';
@@ -116,7 +131,7 @@ function drawMap() {
   {
     const [bx, by] = mapXY(g.ball.x, g.ball.d, w, h);
     if (G.plan && kit.phase === 'aim') { cx.setLineDash([3, 3]); cx.strokeStyle = 'rgba(255,216,74,0.8)'; cx.lineWidth = 1; cx.beginPath(); cx.arc(bx, by, RL.REACH * blastOf(cur()) * s, 0, 7); cx.stroke(); cx.setLineDash([]); }
-    cx.fillStyle = '#ffffff'; cx.strokeStyle = '#33415a'; cx.lineWidth = 1.2; cx.beginPath(); cx.arc(bx, by, RL.R * s, 0, 7); cx.fill(); cx.stroke();
+    cx.fillStyle = MAP.ball; cx.strokeStyle = MAP.edge; cx.lineWidth = 1.2; cx.beginPath(); cx.arc(bx, by, RL.R * s, 0, 7); cx.fill(); cx.stroke();
     if (G.plan && kit.phase === 'aim' && G.plan.kind === 'push') { const [ax, ay] = mapXY(G.plan.aim[0], G.plan.aim[1], w, h); cx.strokeStyle = '#ffd84a'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(ax - 4, ay - 4); cx.lineTo(ax + 4, ay + 4); cx.moveTo(ax + 4, ay - 4); cx.lineTo(ax - 4, ay + 4); cx.stroke(); }
   }
   // the ledges: you at the bottom, your partner at the top
@@ -180,7 +195,7 @@ function finishShot() {
   if (out.wall) kit.stat('wall');
   kit.endShot(out.kind === 'hit' || out.kind === 'shove');
   { const pd = PD.roll({ plan: S.plan, aimYd: S.aimYd, s: S.s, out, ball: b, land: S.s.at, blast: blastOf(S.p), live: G.live, seat: S.seat, rings: g.rings, lit: S.lit });
-    kit.record({ ...pd.ask, clubSuggested: G.sol ? CLUBS[G.sol.club].id : undefined }, pd.outcome); }
+    kit.record({ ...pd.ask, scene: sceneDef.id, clubSuggested: G.sol ? CLUBS[G.sol.club].id : undefined }, pd.outcome); }
   kit.showResult(`
     <div class="top"><span class="lbl">${esc(pl.name)} · ${S.src}</span><span class="pts ${pts ? '' : 'zero'}">${pts ? '+' + pts : '0'}</span></div>
     <div class="items"><span><b>${esc(what)}</b></span><span>${g.rings} ring${g.rings === 1 ? '' : 's'}</span></div>`);
@@ -292,7 +307,7 @@ function stepSim(dt) {
 function frame(now) { const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; fitToScreen(); stepSim(dt); renderer.render(scene, camera); requestAnimationFrame(frame); }
 window.__advance = (sec, n) => { for (let i = 0; i < sec * 30; i++) { stepSim(1 / 30); if (n && i % n === 0) renderer.render(scene, camera); } renderer.render(scene, camera); };
 window.__roll = { G, RL, launch, solveNow, refreshPlan, sv, end: () => endGame(), aimAt: (X, D) => { const g = G.game; G.manual = { bx: g.ball.x, bd: g.ball.d, plan: { kind: 'push', aim: [X, D], why: 'Your pick' } }; refreshPlan({ force: true }); } };
-window.__kit = kit; window.__world = world;
+window.__kit = kit; window.__world = world; window.__scene = sceneDef.id;
 window.__widePose = world.wide;      // the review tools' wide view (games.mjs, the menu background)
 
 resize(); sv.address(false);
@@ -300,3 +315,10 @@ resize(); sv.address(false);
 world.rings(4, 2); world.ball(-8, RL.MID + 10);
 kit.showStart();
 requestAnimationFrame(t => { last = t; frame(t); });
+
+// a tap on another scene on the start screen: remember it and reload into it
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-opt="scene"]'); if (!b || b.dataset.val === sceneDef.id) return;
+  try { localStorage.setItem(SCENE_KEY, JSON.stringify(b.dataset.val)); } catch (err) { /* private mode */ }
+  const u = new URL(location.href); u.searchParams.set('scene', b.dataset.val); location.replace(u);
+}, true);

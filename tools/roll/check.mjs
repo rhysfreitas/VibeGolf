@@ -1,5 +1,5 @@
 // On a Roll: render the game and play a little, headlessly (no server needed).
-//   node tools/roll/check.mjs [--sizes=844x390,667x375,1280x800] [--views=play,clean,wide,seat1,start,bank] [--play]
+//   node tools/roll/check.mjs [--scene=snow|pinball|hamster] [--sizes=844x390,667x375,1280x800] [--views=play,clean,wide,seat1,start,bank] [--play]
 // Pictures go to tools/review/out/roll_<view>_<size>.png. --play plays a run with Ideal swings beside the computer
 // partner and a two-player game in turns, and prints how each went.
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
@@ -9,6 +9,7 @@ let chromium; try { ({ chromium } = require('playwright')); } catch (e) { ({ chr
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), OUT = path.join(REPO, 'tools/review/out'); fs.mkdirSync(OUT, { recursive: true });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/json' };
 const args = process.argv.slice(2), flag = (k, d) => ((args.find(a => a.startsWith(`--${k}=`)) || '').split('=')[1] || d);
+const SCENE = flag('scene', ''), TAG = SCENE ? SCENE + '_' : '';
 const sizes = flag('sizes', '844x390').split(',').map(s => s.split('x').map(Number)), views = flag('views', 'play,clean,wide').split(',');
 const b = await chromium.launch({ channel: fs.existsSync('/usr/bin/google-chrome') ? 'chrome' : undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const errs = [];
@@ -19,12 +20,12 @@ async function open(W, H, init = () => {}) {
     const f = path.join(REPO, decodeURIComponent(u.pathname)); try { return r.fulfill({ body: fs.readFileSync(f), contentType: MIME[path.extname(f)] || 'application/octet-stream' }); } catch (e) { return r.fulfill({ status: 404, body: '' }); } });
   await pg.addInitScript(() => { window.__lowq = true; window.__endingMs = 300; try { localStorage.clear(); } catch (e) { /* off */ } });
   await pg.addInitScript(init);
-  await pg.goto('http://vibegolf.local/on-a-roll.html'); await pg.waitForFunction(() => window.__advance && window.__kit, null, { timeout: 120000 }); await pg.waitForTimeout(800);
+  await pg.goto('http://vibegolf.local/on-a-roll.html' + (SCENE ? '?scene=' + SCENE : '')); await pg.waitForFunction(() => window.__advance && window.__kit, null, { timeout: 120000 }); await pg.waitForTimeout(800);
   return pg;
 }
 const start = pg => pg.evaluate(() => { const b2 = [...document.querySelectorAll('.mg-go')].find(x => /start/i.test(x.textContent)); b2.click(); });
 for (const [W, H] of sizes) {
-  const pg = await open(W, H), name = v => path.join(OUT, `roll_${v}_${W}x${H}.png`);
+  const pg = await open(W, H), name = v => path.join(OUT, `roll_${TAG}${v}_${W}x${H}.png`);
   if (views.includes('start')) { await pg.evaluate(() => __advance(0.5, 3)); await pg.screenshot({ path: name('start') }); }
   await start(pg); await pg.waitForTimeout(600); await pg.evaluate(() => __advance(1, 3));
   if (views.includes('play')) await pg.screenshot({ path: name('play') });
