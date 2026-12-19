@@ -73,3 +73,12 @@ export function applyLens(camera, w, h, fit) {
   }
   if (camera.view && camera.view.enabled) { camera.clearViewOffset(); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 }
+
+// The part of the view a camera shows at distance D in front of it, in metres (left, right, top, bottom), honouring
+// a view offset; for laying things out against the screen (Shape It's monitor) whichever lens is on.
+export function viewRect(camera, D = 1) {
+  let top = D * Math.tan(camera.fov * Math.PI / 360) / (camera.zoom || 1), height = 2 * top, width = camera.aspect * height, left = -0.5 * width;
+  const v = camera.view;
+  if (v && v.enabled) { left += v.offsetX * width / v.fullWidth; top -= v.offsetY * height / v.fullHeight; width *= v.width / v.fullWidth; height *= v.height / v.fullHeight; }
+  return { left, right: left + width, top, bottom: top - height };
+}

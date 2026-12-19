@@ -20,7 +20,7 @@ const games = args.filter(a => !a.startsWith('--')).length ? args.filter(a => !a
 const only = (flag('only') || 'play,clean,wide,flight,land').split(','), tag = flag('tag') ? '_' + flag('tag') : '';
 const W = +(flag('w') || 844), H = +(flag('h') || 390); // --w=1600 --h=900 for the Mini games menu's background
 
-const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const b = await chromium.launch({ ...(process.env.CHROME ? { executablePath: process.env.CHROME } : {}), args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const errs = [];
 for (const g of games) {
   const t0 = Date.now(), pg = await b.newPage({ viewport: { width: W, height: H } }); pg.setDefaultTimeout(900000);
@@ -32,7 +32,10 @@ for (const g of games) {
     try { return r.fulfill({ body: fs.readFileSync(f), contentType: MIME[path.extname(f)] || 'application/octet-stream' }); } catch (e) { return r.fulfill({ status: 404, body: '' }); }
   });
   await pg.addInitScript(() => { window.__lowq = true; try { localStorage.clear(); } catch (e) { /* off */ } });
-  await pg.goto(`http://vibegolf.local/${g.replace('?', '.html?')}${g.includes('?') ? '' : '.html'}`);   // a scene: spot-claim?scene=chess await pg.waitForTimeout(2500);
+  // --screen=10x10: the projector screen's lens (ball to screen x image width, feet; src/prefs.js screenFit)
+  if (flag('screen')) await pg.addInitScript(s => { const [d, w] = s.split('x').map(Number); window.__screen = { dist: d * 0.3048, width: w * 0.3048 }; }, flag('screen'));
+  await pg.goto(`http://vibegolf.local/${g.replace('?', '.html?')}${g.includes('?') ? '' : '.html'}`);   // a scene: spot-claim?scene=chess
+  await pg.waitForTimeout(2500);
   await pg.evaluate(() => document.querySelector('[data-go]')?.click()); await pg.waitForTimeout(1500);
   await pg.evaluate(() => __advance(1.5, 3));
   const shot = async v => { if (only.includes(v)) await pg.screenshot({ path: path.join(OUT, `game_${g.replace(/[?=&]/g, '_')}_${v}${tag}.png`) }); };

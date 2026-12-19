@@ -13,7 +13,9 @@ import { createKit } from '../minigames/kit.js';
 import { createShotView } from '../world/shot-view.js';
 import { CLUBS } from '../minigames/shape-it-logic.js';
 import { makeToolShot } from '../minigames/aim.js';
-import { stanceView } from '../stance.js';
+import { stanceView, screenView, applyLens } from '../stance.js';
+import { screenFit } from '../prefs.js';
+const SCREEN = screenFit(); // a projector screen measured on the home Settings (src/stance.js applyLens), or null
 import { createAmbience } from '../minigames/night-ambience.js';
 import { createParkSounds } from './park-audio.js';
 import { PARK, YD, station, windowOf, facing, nodePos, route, fieldOf, itemPose, roomWindow } from './park-map.js';
@@ -114,7 +116,7 @@ const diff = () => kit.player ? kit.player.difficulty : DIFFICULTIES[1];
 
 /* ---------------- the camera: standing over the ball, or walking ---------------- */
 const vfov = f => (camera.aspect >= 1 ? f : Math.max(f, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(31)) / camera.aspect))));
-function stancePose(fov) { const v = stanceView(ORIGIN, FWD, vfov(fov), {}); const m = new THREE.Matrix4().lookAt(v.pos, v.look, UP); return { pos: v.pos, q: new THREE.Quaternion().setFromRotationMatrix(m) }; }
+function stancePose(fov) { const v = SCREEN ? screenView(ORIGIN, FWD) : stanceView(ORIGIN, FWD, vfov(fov), {}); const m = new THREE.Matrix4().lookAt(v.pos, v.look, UP); return { pos: v.pos, q: new THREE.Quaternion().setFromRotationMatrix(m) }; }
 // The loft is the long-shot floor (Rhys's pick): a scope-like view framing the far field, not the ball at your
 // feet (a lens narrow enough to make a 200 yd zombie readable can't hold both); the ball flies up into view.
 function scopePose(st) {
@@ -135,6 +137,7 @@ function camWorld() { // the camera's current pose in the park's frame
 }
 function setCam(posW, qW, fov) {
   camera.position.copy(P.toScene(posW.clone())); camera.quaternion.copy(rootQ()).multiply(qW);
+  applyLens(camera, fitW, fitH, null); // walking, at an item or the ending: the plain lens
   camera.fov = vfov(fov); camera.updateProjectionMatrix();
 }
 const fovFor = st => (st.upper ? tune.loftFov : tune.fov);
@@ -999,7 +1002,10 @@ function step(dt) {
   else if (G.walk) stepWalk(dt);
   else if (G.item && G.itemCam) setCam(G.itemCam.pos, G.itemCam.q, tune.fov); // at an item, facing it
   else if (G.at) {
-    const s = viewPose(G.st, fovFor(G.st)); camera.position.copy(s.pos); camera.quaternion.copy(s.q); camera.fov = vfov(fovFor(G.st)); camera.updateProjectionMatrix();
+    const s = viewPose(G.st, fovFor(G.st)); camera.position.copy(s.pos); camera.quaternion.copy(s.q);
+    // at a ground-floor window on a projector screen, the screen's lens (the loft keeps its scope)
+    if (SCREEN && !G.st.upper) applyLens(camera, fitW, fitH, SCREEN);
+    else { applyLens(camera, fitW, fitH, null); camera.fov = vfov(fovFor(G.st)); camera.updateProjectionMatrix(); }
     const shake = FX.takeShake(dt); if (shake > 0) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; }
   }
   stepShot();

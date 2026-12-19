@@ -10,6 +10,7 @@
 // launchShip() and resetShips().
 
 import { createStage, rng, hash2, GLSL_NOISE, signTexture } from '../../world/stage.js';
+import { viewRect } from '../../stance.js';
 
 const YD = 0.9144;
 export const BAY = { door: -45, back: 26, half: 34, height: 36, doorHalf: 24, doorTop: 30, deckHalf: 23, deckEnd: -45 - 345 };
@@ -518,10 +519,10 @@ export function createFlightPlanMonitor({ renderer, camera }, opts = {}) {
       const dpr = Math.min(devicePixelRatio || 1, 2), cw = Math.round(w * dpr), ch = Math.round(h * dpr);
       if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; tex.dispose(); tex = mkTex(); screen.material.map = tex; screen.material.needsUpdate = true; }
       W = w; Hh = h;
-      const vh = el.clientHeight || innerHeight, vw = el.clientWidth || innerWidth, D = 1;
-      const wpp = 2 * D * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / vh;
+      const vh = el.clientHeight || innerHeight, D = 1;
+      const F = viewRect(camera, D), wpp = (F.top - F.bottom) / vh; // the projector screen's lens is off centre
       const cx = left + w / 2, cy = tp + h / 2, yaw = body ? opts.body.yaw ?? -0.16 : -0.16;
-      grp.position.set((cx - vw / 2) * wpp, (vh / 2 - cy) * wpp, -D);
+      grp.position.set(F.left + cx * wpp, F.top - cy * wpp, -D);
       grp.rotation.set(0.03, yaw, 0);
       const sw = w * wpp / Math.cos(yaw), sh = h * wpp, pad = 6 * wpp;
       screen.scale.set(sw, sh, 1); glare.scale.set(sw, sh, 1); glare.position.z = 0.0005;

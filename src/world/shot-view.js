@@ -7,14 +7,16 @@
 //   per frame: sv.update(dt) then render  // advances the ball, tracer and camera
 // The camera is fixed (src/stance.js): it doesn't follow the ball up or down.
 
-import { STANCE, stanceView } from '../stance.js';
+import { STANCE, stanceView, screenView, applyLens } from '../stance.js';
+import { screenFit } from '../prefs.js';
 
 export const BALL_RADIUS = 0.02135;
 
 export function createShotView(world, opts = {}) {
   const { renderer, scene, camera, groundAt, sunDir } = world;
   const color = opts.tracerColor || '#f5c542';
-  const stanceOpts = opts.stance || {};   // e.g. { back, up, ballAt, fov } to stand a little higher for a game
+  const stanceOpts = opts.stance || {};
+  const SCREEN = screenFit(); // a projector screen measured on the home Settings, or null   // e.g. { back, up, ballAt, fov } to stand a little higher for a game
   const PR = () => renderer.getPixelRatio();
 
   const ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_RADIUS, 24, 16), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, envMapIntensity: 0.9 }));
@@ -91,10 +93,13 @@ export function createShotView(world, opts = {}) {
     const bs = BALL_RADIUS * 3.2 * ball.scale.x * (1 + h * 0.02);
     shadow.scale.set(bs, bs, 1); shadow.material.opacity = flight ? Math.max(0, 0.75 - h / 40) : 0;
     // camera: standing over the ball, fixed (a window into the world, not a chase cam)
-    const v = stanceView(addrBall, FWD, vfov(), stanceOpts);
+    // on a projector screen (src/prefs.js screenFit, src/stance.js applyLens) the eye stands straight over the ball
+    // at the game's eye height and the lens is the screen's, so angles left and right come out true
+    const v = SCREEN ? screenView(addrBall, FWD, stanceOpts) : stanceView(addrBall, FWD, vfov(), stanceOpts);
     if (!cam.init) { cam.pos.copy(v.pos); cam.look.copy(v.look); cam.init = true; }
     cam.pos.lerp(v.pos, 1 - Math.exp(-6 * dt)); cam.look.lerp(v.look, 1 - Math.exp(-3 * dt));
-    camera.fov = vfov(); camera.updateProjectionMatrix();
+    if (SCREEN) applyLens(camera, renderer.domElement.clientWidth, renderer.domElement.clientHeight, SCREEN);
+    else { camera.fov = vfov(); camera.updateProjectionMatrix(); }
     camera.position.copy(cam.pos); camera.lookAt(cam.look);
     world.aimShadows(flight ? tmp.copy(camera.position).lerp(ball.position, 0.5) : tmp.set(0, 0, -45));
   }
