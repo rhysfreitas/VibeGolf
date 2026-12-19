@@ -3,3 +3,4 @@ node_modules/
 *.log
 tools/*/out/
 __pycache__/
+tools/minigames/on-a-roll/greybox2/out/
