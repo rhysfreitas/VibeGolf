@@ -1,5 +1,5 @@
 // Tumble Tower: render the game and play it headlessly (no server needed).
-//   node tools/tumble/check.mjs [--sizes=844x390,667x375,1280x800] [--views=start,play,clean,wide,fall] [--play] [--race]
+//   node tools/tumble/check.mjs [--scene=mine|ice|yard] [--sizes=844x390,667x375,1280x800] [--views=start,play,clean,wide,fall] [--play] [--race]
 // Pictures go to tools/review/out/tumble_<view>_<size>.png. --play plays a run with Ideal swings and prints each ball;
 // --race plays a race against Grub. The fall view stops a tumble part way, with the camera in close.
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
@@ -9,6 +9,7 @@ let chromium; try { ({ chromium } = require('playwright')); } catch (e) { ({ chr
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), OUT = path.join(REPO, 'tools/review/out'); fs.mkdirSync(OUT, { recursive: true });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/json' };
 const args = process.argv.slice(2), flag = (k, d) => ((args.find(a => a.startsWith(`--${k}=`)) || '').split('=')[1] || d);
+const SCENE = flag('scene', 'mine'), TAG = SCENE === 'mine' ? '' : SCENE + '_';
 const sizes = flag('sizes', '844x390').split(',').map(s => s.split('x').map(Number)), views = flag('views', 'start,play,clean,fall').split(',');
 const b = await chromium.launch({ channel: fs.existsSync('/usr/bin/google-chrome') ? 'chrome' : undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const errs = [];
@@ -20,13 +21,13 @@ async function open(W, H, init = () => {}) {
     const f = path.join(REPO, decodeURIComponent(u.pathname)); try { return r.fulfill({ body: fs.readFileSync(f), contentType: MIME[path.extname(f)] || 'application/octet-stream' }); } catch (e) { return r.fulfill({ status: 404, body: '' }); } });
   await pg.addInitScript(() => { window.__lowq = true; window.__endingMs = 300; try { localStorage.clear(); } catch (e) { /* off */ } });
   await pg.addInitScript(init);
-  await pg.goto('http://vibegolf.local/tumble-tower.html'); await pg.waitForFunction(() => window.__advance && window.__kit, null, { timeout: 120000 }); await pg.waitForTimeout(800);
+  await pg.goto('http://vibegolf.local/tumble-tower.html?scene=' + SCENE); await pg.waitForFunction(() => window.__advance && window.__kit, null, { timeout: 120000 }); await pg.waitForTimeout(800);
   return pg;
 }
 const start = pg => pg.evaluate(() => { const b2 = [...document.querySelectorAll('.mg-go')].find(x => /start/i.test(x.textContent)); b2.click(); });
 const ready = pg => pg.evaluate(async () => { for (let k = 0; k < 200 && !(__tt.G.step === 'ready' && __kit.phase === 'aim') && !__tt.G.ended; k++) { __advance(0.5, 0); await new Promise(r => setTimeout(r, 20)); } });
 for (const [W, H] of sizes) {
-  const pg = await open(W, H), name = v => path.join(OUT, `tumble_${v}_${W}x${H}.png`);
+  const pg = await open(W, H), name = v => path.join(OUT, `tumble_${TAG}${v}_${W}x${H}.png`);
   if (views.includes('start')) { await pg.evaluate(() => __advance(0.5, 3)); await pg.screenshot({ path: name('start') }); }
   await start(pg); await ready(pg); await pg.evaluate(() => __advance(0.5, 3));
   if (views.includes('play')) await pg.screenshot({ path: name('play') });
@@ -53,6 +54,11 @@ for (const [W, H] of sizes) {
     console.log('flee:', JSON.stringify(got));
     if (got) for (const [i, t] of [[1, 0.5], [2, 0.6], [3, 0.5]]) { await pg.evaluate(t => __advance(t, 1), t); await pg.waitForTimeout(i === 1 ? 150 : 0); await pg.screenshot({ path: name('flee-' + i) }); }
   }
+  if (views.includes('creature')) {      // a portrait of the scene's creature: the camera 9 m in front of the first one on the build
+    await ready(pg); await pg.addStyleTag({ content: 'body > *:not(#stage){visibility:hidden!important}' });
+    await pg.evaluate(() => { const C = __tt.G.cur, o = C.view.meshes.find((m, i) => C.S.pieces[i].m === 'goblin'), p = new THREE.Vector3(); o.getWorldPosition(p); __world.mark(null);
+      window.__pose = { pos: [p.x - 3.5, p.y + 1.8, p.z + 9], look: [p.x, p.y + 0.2, p.z], fov: 24 }; __advance(0.1); });
+    await pg.screenshot({ path: name('creature') }); }
   if (views.includes('clean')) { await ready(pg); await pg.addStyleTag({ content: 'body > *:not(#stage){visibility:hidden!important}' }); await pg.evaluate(() => { __world.mark(null); __advance(0); }); await pg.screenshot({ path: name('clean') }); }
   if (views.includes('wide')) { await pg.evaluate(() => { const R = __world.renderer, o = R.render.bind(R); R.render = (s, cam) => { cam.position.set(...__widePose.pos); cam.fov = __widePose.fov; cam.updateProjectionMatrix(); cam.lookAt(...__widePose.look); o(s, cam); }; __advance(0); }); await pg.screenshot({ path: name('wide') }); }
   await pg.close();
@@ -70,11 +76,11 @@ async function play(pg, max) {
 }
 if (args.includes('--play')) {
   const pg = await open(844, 390, () => { window.__testMode = true; }); await start(pg);
-  const res = await play(pg, 18); console.log('run:', JSON.stringify(res, null, 1)); await pg.screenshot({ path: path.join(OUT, 'tumble_run_844x390.png') });
-  await pg.evaluate(() => __tt.end()); await pg.waitForTimeout(900); await pg.evaluate(() => __advance(1)); await pg.screenshot({ path: path.join(OUT, 'tumble_end_844x390.png') }); await pg.close();
+  const res = await play(pg, 18); console.log('run:', JSON.stringify(res, null, 1)); await pg.screenshot({ path: path.join(OUT, `tumble_${TAG}run_844x390.png`) });
+  await pg.evaluate(() => __tt.end()); await pg.waitForTimeout(900); await pg.evaluate(() => __advance(1)); await pg.screenshot({ path: path.join(OUT, `tumble_${TAG}end_844x390.png`) }); await pg.close();
 }
 if (args.includes('--race')) {
   const pg = await open(844, 390, () => { window.__testMode = true; }); await pg.evaluate(() => document.querySelector('[data-opt="mode"][data-val="race"]').click()); await start(pg);
-  const res = await play(pg, 20); console.log('race:', JSON.stringify(res, null, 1)); await pg.screenshot({ path: path.join(OUT, 'tumble_race_844x390.png') }); await pg.close();
+  const res = await play(pg, 20); console.log('race:', JSON.stringify(res, null, 1)); await pg.screenshot({ path: path.join(OUT, `tumble_${TAG}race_844x390.png`) }); await pg.close();
 }
 console.log('errors', JSON.stringify(errs, null, 1)); await b.close(); process.exit(errs.length ? 1 : 0);

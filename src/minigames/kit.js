@@ -87,7 +87,7 @@ export function createKit(cfg) {
     rules = [], accent, idealShot = false, mode = 'shots', summary = null,
     minPlayers = 1, maxPlayers = 4, cpu = null, rankBy = null, options = [], board = true,
     multiplier = true, badge = null, clubLabel = true, recordClub = true, pictures = true,
-    tune = 1, logic = null, fair: fairOn = true,
+    tune = 1, logic = null, fair: fairOn = true, bestId = id,      // bestId: where bests are kept (a game with scenes that keep their own bests: Tumble Tower)
   } = cfg;
   // tune: the game's tuning version (its logic file's TUNE); logic: the logic file's URL, for the build fingerprint;
   // fair: false → never judge a swing fair (a game exempt from bag tracking, like the zombies game)
@@ -545,7 +545,7 @@ export function createKit(cfg) {
   }
   function renderStart() {
     const used = usedDiffs(), all = used.length === 1 ? used[0] : null;
-    const bests = [...new Set(S.roster.filter(r => !r.cpu).map(r => r.diff))].map(d => ({ d: findDiff(d), b: store.get(`best.${id}.${d}`, null) }));
+    const bests = [...new Set(S.roster.filter(r => !r.cpu).map(r => r.diff))].map(d => ({ d: findDiff(d), b: store.get(`best.${bestId}.${d}`, null) }));
     R.startPanel.innerHTML = `
       <div class="mg-sTitle"><span class="lbl">Mini game</span><h1>${esc(title)}</h1><p>${esc(blurb)}</p></div>
       <div class="mg-sGrid">
@@ -644,7 +644,7 @@ export function createKit(cfg) {
     // bests are kept per difficulty; each player can set one on their own level (not the computer)
     ranked.forEach(p => {
       if (p.cpu || p.remote) { p.newBest = false; return; }
-      const key = `best.${id}.${p.difficulty.id}`, best = store.get(key, null);
+      const key = `best.${bestId}.${p.difficulty.id}`, best = store.get(key, null);
       p.newBest = !best || p.score > best.score;
       p.prevBest = best;
       if (p.newBest || (best && p.stars > (best.stars || 0))) store.set(key, { score: Math.max(p.score, best ? best.score : 0), stars: Math.max(p.stars, best ? best.stars || 0 : 0), name: p.name });

@@ -62,7 +62,7 @@
     mine: { id: 'mine', name: 'Cliffside mine', fr: 0.6, mat: {} },
     ice: { id: 'ice', name: 'Ice citadel', fr: 0.2, snap: 4, keepMul: 1.3, crush: 6, soak: true, crateKeep: 0.92, keg: { kick: 6, rb: 10 }, noLean: true,
       mat: { timber: { name: 'Ice', dens: 0.9, col: 0x9fd4ee }, stone: { name: 'Packed snow', dens: 0.5, col: 0xf2f6fa }, crate: { name: 'Ice lantern', col: 0xbfeaf5 }, keg: { name: 'Frost bomb', col: 0x49d6e8 }, load: { name: 'Icicle', col: 0xc8ecf8 }, cart: { name: 'Sled' } } },
-    yard: { id: 'yard', name: 'Demolition yard', fr: 0.7, hits: 2, keepMul: 0.7, crush: 9, crateKeep: 0.95, crack: true,
+    yard: { id: 'yard', name: 'Demolition yard', fr: 0.7, hits: 2, keepMul: 0.7, crush: 9, crateKeep: 0.95, crack: true, crackMore: 0.4, sets: 'yard',
       mat: { timber: { name: 'Concrete', dens: 1.8, col: 0xb4b2ac }, stone: { name: 'Steel', dens: 2.4, col: 0x4f6f8f }, crate: { name: 'Glazing', col: 0x9fd8e0 }, keg: { name: 'Gas bottles', col: 0xe0562a }, load: { name: 'Skip', col: 0xe0b020 }, cart: { name: 'Site dumper' } } },
   };
   const ACTIVE = (typeof process !== 'undefined' && process.env && process.env.THEME) || (typeof location !== 'undefined' && new URLSearchParams(location.search).get('scene')) || 'mine';
@@ -113,7 +113,7 @@
     if (o.rock) st[0].mat = 'stone'; else if (o.crib || (o.crib !== false && st.length > 1 && R() < 0.14)) st[0].mat = 'crib'; else if (o.lop !== false && R() < 0.2) st[0].rockSide = pick(R, [-1, 1]);      // lopsided: one rock leg, so the timber one is the way in
     st.forEach((q, s) => { if (q.mat === 'timber') { const v = R(); if (v < 0.12) q.str = 'rotten'; else if (v < 0.22 && s) q.str = 'tough'; } });
     if (st.length > 3 && R() < 0.22) st[1 + (R() * (st.length - 2) | 0)].mat = 'stone';
-    if (TH.crack) { const q = st.find(v => v.mat === 'timber'); if (q) q.crack = true; }
+    if (TH.crack) { const q = st.find(v => v.mat === 'timber'); if (q) q.crack = true; const up = st.filter(v => v.mat === 'timber' && !v.crack); if (up.length && R() < (TH.crackMore || 0)) up[R() * up.length | 0].crack = true; }
     const ov = () => o.slim ? r1(rnd(R, 1.1, 1.4)) : r1(rnd(R, 1.1, 2.3)); return { u: 0, y0: o.y0 || 0, half: st[0].half, bw, ovL: ov(), ovR: ov(), st }; }
   const extras = (R, n, lo = 3.5, hi = 6.8) => Array.from({ length: n }, () => r1(rnd(R, lo, hi)));
   // towers in a row: gaps[i] is the clear gap between tower i's deck and tower i+1's; then centred on the pad
@@ -260,6 +260,24 @@
       pyramid(R, 19, 0, I, X); wall(R, -21, 0, I, X); for (const t of [A, B]) I.push(inT(t, 0, used), inT(t, 2, used)); topOf(R, A, I, X, 'rock'); topOf(R, B, I, X, 'post');
       return { towers: [A, B], bridges: [{ a: 0, sa: A.st.length - 1, b: 1, sb: B.st.length - 1, load: 4.8, platform: true }], items: I.filter(Boolean), extra: X, ground: G, kinds: ['wall', 'tower', 'tower', 'pyramid'], links: [], tier: 4, cap: 8 }; } },
   ];
+  // the Demolition yard's own hand-made set pieces (book 7, Rhys's pick: hand-make some), then the mine's three
+  const YARD_SETS = [
+    { name: 'The Car Park', note: 'Three concrete frames with slabs across between them, gas bottles under each slab and the gremlins on the decks.', make(R) { const I = [], X = [], G = [], used = new Set();
+      const A = tower(R, [4.4, 4.4, 4.4], { half: 3.2, crib: false, lop: false }), B = tower(R, [4.4, 4.4, 4.4, 4.4], { half: 3.2, crib: false, lop: false }), C = tower(R, [4.4, 4.4, 4.4], { half: 3.2, crib: false, lop: false });
+      A.u = -19; B.u = 0; C.u = 19; for (const t of [A, B, C]) { t.ovL = t.ovR = 1.2; for (const q of t.st) q.crack = false; t.st[0].crack = true; }
+      I.push(['keg', gapMid(A, B), 0], ['keg', gapMid(B, C), 0]); for (const t of [A, B, C]) I.push(inT(t, 1, used), inT(t, t.st.length - 1, used)); topOf(R, B, I, X, 'post');
+      return { towers: [A, B, C], bridges: [{ a: 0, sa: 1, b: 1, sb: 1 }, { a: 1, sa: 1, b: 2, sb: 1 }, { a: 0, sa: 2, b: 1, sb: 2 }], items: I.filter(Boolean), extra: X, ground: G, kinds: ['tower', 'tower', 'tower'], links: ['bridge', 'bridge'], tier: 4, cap: 8 }; } },
+    { name: 'The Skip Hoist', note: 'Two tall frames with a beam across the top and a skip of rubble hung under it over the gas bottles; a glazed lobby and a wall of blocks either side.', make(R) { const I = [], X = [], G = [], used = new Set(), D = 17.6;
+      const A = tower(R, split(R, D, 3), { half: 3, crib: false, lop: false }), B = tower(R, split(R, D, 3), { half: 3, crib: false, lop: false }); for (const t of [A, B]) t.st[1].crack = true; A.u = -8; B.u = 8; A.ovR = B.ovL = 1.3;
+      const m = gapMid(A, B); I.push(['keg', m, 0], ['keg', m + 2.8, 0]); for (const t of [A, B]) I.push(inT(t, 0, used), inT(t, 2, used), inT(t, t.st.length - 1, used));
+      pyramid(R, 21, 0, I, X); wall(R, -21, 0, I, X);
+      return { towers: [A, B], bridges: [{ a: 0, sa: A.st.length - 1, b: 1, sb: B.st.length - 1, load: 4.2 }], items: I.filter(Boolean), extra: X, ground: G, kinds: ['wall', 'tower', 'tower', 'pyramid'], links: ['load'], tier: 4, cap: 8 }; } },
+    { name: 'The Tower Block', note: 'One tall concrete block in the middle, cracked low down, with a shorter frame leaning on it from each side; gas bottles at its foot.', make(R) { const I = [], X = [], G = [], used = new Set();
+      const C = tower(R, [5, 4.4, 4.4, 4.4, 4.4], { half: 3.4, crib: false, lop: false }), A = tower(R, [4.4, 4.4], { half: 3, crib: false, lop: false }), B = tower(R, [4.4, 4.4, 4.4], { half: 3, crib: false, lop: false });
+      A.u = -17; C.u = 0; B.u = 17; for (const t of [A, B, C]) t.ovL = t.ovR = 1.1; C.st[1].crack = true; B.st[1].crack = true;
+      I.push(['keg', gapMid(A, C), 0], ['keg', gapMid(C, B), 0]); for (const t of [A, C, B]) I.push(inT(t, 0, used), inT(t, t.st.length - 1, used)); I.push(inT(C, 2, used)); topOf(R, C, I, X, 'hut');
+      return { towers: [A, C, B], bridges: [{ a: 0, sa: 1, b: 1, sb: 1 }, { a: 1, sa: 2, b: 2, sb: 2 }], items: I.filter(Boolean), extra: X, ground: G, kinds: ['tower', 'tower', 'tower'], links: ['bridge', 'bridge'], tier: 4, cap: 8 }; } },
+  ];
   // the templates: s1 to s4 are mix-and-match builds by size, set the hand-made ones (seed 1, 2, 3)
   // a build with a counterweighted arm at one end of a small mix-and-match build. Seeds 1 to 6: catapult, see-saw, swinging log, held by a rope, then by a prop.
   const shift = (r, d) => { for (const t of r.towers) t.u += d; for (const q of r.items) q[1] += d; for (const e of r.extra) { e.u += d; if (e.x && e.x.tie) e.x.tie.u += d; } for (const g of r.ground) g.pos[0] += d; };
@@ -275,7 +293,7 @@
       return { ...sub, kinds: dir > 0 ? [kind, ...sub.kinds] : [...sub.kinds, kind], tier: sub.tier + 1, cap: CAP[sub.tier + 1], name: ARMNAME[kind] + ' and ' + sub.name.split(' and ')[0] }; }
     throw new Error('no build'); }
   const TEMPLATES = { s1: { make: R => compose(R, 1) }, s2: { make: R => compose(R, 2) }, s3: { make: R => compose(R, 3) }, s4: { make: R => compose(R, 4) },
-    set: { make: (R, seed) => { const S = SETS[(seed - 1) % SETS.length], r = S.make(R); r.name = S.name; r.note = S.note; r.set = true; return r; } }, arm: { make: armBuild } };
+    set: { make: (R, seed) => { const L = TH.sets === 'yard' ? YARD_SETS.concat(SETS) : SETS, S = L[(seed - 1) % L.length], r = S.make(R); r.name = S.name; r.note = S.note; r.set = true; return r; } }, arm: { make: armBuild } };
   const scl = (p, f) => { p.pos = p.pos.map(v => v * f); p.size = p.size.map(v => v * f); if (p.rope) p.rope *= f; if (p.pl) p.pl = p.pl.map(v => v * f); if (p.parts) p.parts = p.parts.map(q => ({ ...q, off: q.off.map(v => v * f), size: q.size.map(v => v * f) })); if (p.tie) p.tie = { u: p.tie.u * f, h0: p.tie.h0 * f, h1: p.tie.h1 * f }; if (p.basket) p.basket = { off: p.basket.off.map(v => v * f), r: p.basket.r * f }; return p; };
   const BASE = 1.25;            // the drawings above are at 80%: an Amateur's build is 1.25 times them
   // a build from a template and a seed (or from a stored recipe), at the Amateur's size

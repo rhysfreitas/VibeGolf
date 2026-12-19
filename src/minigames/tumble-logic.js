@@ -8,8 +8,41 @@
 // The tumble itself is tumble/sim.js (cannon-es). The builds are tumble/builds.js (generated). Rhys's picks, 18 December
 // 2026: the name, a solo run and a race in the first version, the book-3 ball bank, the camera gliding in for the fall.
 // The numbers marked "Claude's" are proposals, to tune from play.
-import { BUILDS } from './tumble/builds.js';
-export { BUILDS };
+import { BUILDS as MINE_BUILDS } from './tumble/builds.js';
+import { BUILDS as ICE_BUILDS } from './tumble/builds-ice.js';
+import { BUILDS as YARD_BUILDS } from './tumble/builds-yard.js';
+
+// ---------- the scenes (book 7, 18 December 2026; Rhys's picks: each scene its own materials, builds, creatures and bests) ----------
+// A piece's m is its role in a build (timber: what the ball breaks; stone: what it doesn't; crate, keg, load, cart); a scene says
+// what each role is made of and how it behaves (sim.js reads it). fr: friction; snap: the ball speed that breaks the breakable
+// role; hits: ball hits a plain piece takes; keepMul: on the level's speed kept through it; crush: the landing speed that breaks it;
+// soak: the ball buries itself in the solid role, which crumbles; crateKeep: the speed kept through a crate; keg: changes to the blast.
+// The same numbers as the prototype's THEMES (tools/minigames/knock-down/mine.js); keep the two in step.
+export const THEMES = {
+  mine: { id: 'mine', fr: 0.6, mat: {} },
+  ice: { id: 'ice', fr: 0.2, snap: 4, keepMul: 1.3, crush: 6, soak: true, crateKeep: 0.92, keg: { kick: 6, rb: 10 }, mat: { timber: { dens: 0.9 }, stone: { dens: 0.5 } } },
+  yard: { id: 'yard', fr: 0.7, hits: 2, keepMul: 0.7, crush: 9, crateKeep: 0.95, mat: { timber: { dens: 1.8 }, stone: { dens: 2.4 } } },
+};
+// what each scene calls its creature and its pieces (the words players see)
+export const SCENES = {
+  mine: { id: 'mine', name: 'Cliffside mine', who: 'goblin', whos: 'goblins', Who: 'Goblin', rival: 'Grub', builds: MINE_BUILDS,
+    blurb: 'The goblins have built towers across the gorge. Knock them down: hit a build low and the whole thing comes over.',
+    words: { timber: 'timber', leg: 'leg', keg: 'the keg', kegs: 'powder kegs', crates: 'the crates', rope: 'the rope', block: 'the block' } },
+  ice: { id: 'ice', name: 'Ice citadel', who: 'yeti', whos: 'yetis', Who: 'Yeti', rival: 'Frost', builds: ICE_BUILDS,
+    blurb: 'Little yetis have built ice towers up the glacier. Ice shatters at a touch, but packed snow swallows your ball.',
+    words: { timber: 'the ice', leg: 'pillar', keg: 'the frost bomb', kegs: 'frost bombs', crates: 'the lanterns', rope: 'the icicle\'s rope', block: 'the block' } },
+  yard: { id: 'yard', name: 'Demolition yard', who: 'gremlin', whos: 'gremlins', Who: 'Gremlin', rival: 'Grit', builds: YARD_BUILDS,
+    blurb: 'Gremlins have taken over the demolition site. Concrete takes two hits unless it is cracked (the red X); steel never breaks.',
+    words: { timber: 'the concrete', leg: 'column', keg: 'the gas bottles', kegs: 'sets of gas bottles', crates: 'the glass', rope: 'the skip\'s rope', block: 'the block' } },
+};
+export const SCENE_IDS = Object.keys(SCENES);
+let SC = SCENES.mine;
+// the page picks its scene once, before a run (the start screen's Scene choice reloads the page)
+export let BUILDS = MINE_BUILDS;
+export function useScene(id) { SC = SCENES[id] || SCENES.mine; BUILDS = SC.builds; return SC; }
+export const scene = () => SC;
+// the run's challenges in the scene's words
+export const challengesFor = sc => CHALLENGES.map(c => c.id === 'gob25' ? { ...c, text: `Knock out 25 ${sc.whos}` } : c.id === 'keg3' ? { ...c, text: `Set off 3 ${sc.words.kegs}` } : c);
 
 export const YD = 0.9144;
 export const TUNE_V = 1;                   // bump whenever a tuning number below changes (play data)
@@ -60,12 +93,12 @@ export const CHALLENGES = [
   { id: 'gob25', text: 'Knock out 25 goblins', key: 'goblins', goal: 25 },
 ];
 const byTier = t => BUILDS.filter(b => !b.set && b.tier === t);
-export const SETS = BUILDS.filter(b => b.set);
+const setsOf = () => BUILDS.filter(b => b.set);
 // a run's builds: 1-3 small, 4-6 the second size, 7-9 the third, then the biggest, a set piece every fifth from the 10th
 export const tierAt = n => (n >= 9 && (n + 1) % 5 === 0 ? 5 : Math.min(4, 1 + Math.floor(n / 3)));
 export function createDeck(rnd = Math.random) {
   const bags = {}, last = { id: null };
-  const draw = t => { const pool = t === 5 ? SETS : byTier(t); if (!bags[t] || !bags[t].length) { bags[t] = pool.slice(); for (let i = bags[t].length - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; [bags[t][i], bags[t][j]] = [bags[t][j], bags[t][i]]; } if (bags[t].length > 1 && bags[t][bags[t].length - 1].id === last.id) bags[t].unshift(bags[t].pop()); } const b = bags[t].pop(); last.id = b.id; return b; };
+  const draw = t => { const pool = t === 5 ? setsOf() : byTier(t); if (!bags[t] || !bags[t].length) { bags[t] = pool.slice(); for (let i = bags[t].length - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; [bags[t][i], bags[t][j]] = [bags[t][j], bags[t][i]]; } if (bags[t].length > 1 && bags[t][bags[t].length - 1].id === last.id) bags[t].unshift(bags[t].pop()); } const b = bags[t].pop(); last.id = b.id; return b; };
   return { next: n => draw(tierAt(n)) };
 }
 export const raceBuilds = (rnd = Math.random) => { const d = createDeck(rnd), a = d.next(3), b = d.next(4), c = d.next(6); return [a, b, c]; };   // second, second, third size
@@ -83,7 +116,7 @@ const scl = (p, f) => { p.pos = p.pos.map(v => v * f); p.size = p.size.map(v => 
 // grows from the middle of its pad's floor, no wider than the pad lets it
 export function sized(B, L) {
   const k = Math.min(L.s * TIER[B.set ? 4 : B.tier || 4], (HW - 2.5) / B.half);
-  return { ...B, k, lv: L, ground: B.ground.map(q => ({ ...q, pos: q.pos.map(v => v * k), size: q.size.map(v => v * k) })), pieces: B.pieces.map(p => scl(JSON.parse(JSON.stringify(p)), k)) };
+  return { ...B, theme: B.theme || SC.id, k, lv: L, ground: B.ground.map(q => ({ ...q, pos: q.pos.map(v => v * k), size: q.size.map(v => v * k) })), pieces: B.pieces.map(p => scl(JSON.parse(JSON.stringify(p)), k)) };
 }
 // where to aim to hit piece i's way in: a leg or keg at its middle, a hung load on its rope, an arm on its rope or basket
 export function aimAt(S, i, basket = false) {
@@ -93,18 +126,19 @@ export function aimAt(S, i, basket = false) {
 }
 const ARMNAME = { fling: 'the catapult', tip: 'the see-saw', swing: 'the log' };
 export function wayName(p) {
+  const W = SC.words;
   if (!p) return 'the build';
   if (p.arm) return ARMNAME[p.arm] || 'the arm';
   if ((p.tag || '').startsWith('prop')) return 'the prop';
-  if (p.m === 'keg') return 'the keg';
-  if (p.hang !== undefined) return p.platform ? 'the camp\'s rope' : 'the rope';
-  if (p.tag === 'chock') return 'the block';
+  if (p.m === 'keg') return W.keg;
+  if (p.hang !== undefined) return p.platform ? 'the camp\'s rope' : W.rope;
+  if (p.tag === 'chock') return W.block;
   if (p.tag === 'corbel') return 'a corbel';
   if (p.tag === 'block' || p.tag === 'log') return 'the bottom row';
-  if (p.m === 'goblin') return 'a goblin';
-  if (p.m === 'crate') return 'the crates';
-  if (p.side) return p.storey ? 'a leg' : 'a bottom leg';
-  return 'the timber';
+  if (p.m === 'goblin') return 'a ' + SC.who;
+  if (p.m === 'crate') return W.crates;
+  if (p.side) return p.storey ? 'a ' + W.leg : 'a bottom ' + W.leg;
+  return W.timber;
 }
 
 // pad frame <-> world (the scene's pads: { x, y, d })
@@ -122,16 +156,17 @@ export function arrive(P, pad, S) {
 // then the way in with most goblins near it, then the bottom leg of the tower with most standing, then a goblin.
 // sim: tumble/sim.js's object. Returns the piece index.
 export function target(sim, S) {
+  const sk = sim.skip || new Set();      // ways in already tried with nothing to show (the page adds them: a snow block in front, say)
   const I = sim.items, gob = sim.left(), kb = BASE * S.k;
   const live = it => it.alive && (it.p.hang !== undefined || it.p.arm ? it.hung : !sim.isDown(it)), near = (it, r) => gob.filter(g => Math.abs(g.b.position.x - it.b.position.x) < r).length;
-  const st = sim.standing(); if (I[S.weak] && live(I[S.weak]) && st.length >= 0.5 * S.count) return S.weak;
-  const cand = I.filter(it => live(it) && (it.p.m === 'keg' || it.p.hang !== undefined || it.p.way || it.p.arm)).map(it => ({ it, n: near(it, (it.p.m === 'keg' || it.p.tag === 'chock' ? 12 : 7) * kb) + (it.p.m === 'keg' ? 0.5 : 0) - (it.p.storey ? 0.2 : 0) })).sort((a, b) => b.n - a.n);
+  const st = sim.standing(); if (I[S.weak] && !sk.has(S.weak) && live(I[S.weak]) && st.length >= 0.5 * S.count) return S.weak;
+  const cand = I.filter(it => live(it) && !sk.has(it.p.i) && (it.p.m === 'keg' || it.p.hang !== undefined || it.p.way || it.p.arm)).map(it => ({ it, n: near(it, (it.p.m === 'keg' || it.p.tag === 'chock' ? 12 : 7) * kb) + (it.p.m === 'keg' ? 0.5 : 0) - (it.p.storey ? 0.2 : 0) })).sort((a, b) => b.n - a.n);
   if (cand.length && cand[0].n >= 2) return cand[0].it.p.i;
-  const legs = st.filter(it => it.p.side && it.p.m === 'timber');
+  const legs = st.filter(it => it.p.side && it.p.m === 'timber' && !sk.has(it.p.i));
   if (legs.length && st.length >= 0.35 * S.count) { const count = {}; for (const it of st) if (it.p.tower !== undefined) count[it.p.tower] = (count[it.p.tower] || 0) + 1;
     const tw = +Object.keys(count).filter(t => legs.some(l => l.p.tower === +t)).sort((a, b) => count[b] - count[a])[0], mine = legs.filter(l => l.p.tower === tw), low = Math.min(...mine.map(l => l.p.storey)); return mine.filter(l => l.p.storey === low)[0].p.i; }
   if (!gob.length) return S.weak;
-  const g = gob.slice().sort((a, b) => near(b, 5 * kb) - near(a, 5 * kb))[0];
+  const g = (gob.some(q => !sk.has(q.p.i)) ? gob.filter(q => !sk.has(q.p.i)) : gob).slice().sort((a, b) => near(b, 5 * kb) - near(a, 5 * kb))[0];
   if (cand.length && cand[0].n >= 1 && Math.abs(cand[0].it.b.position.x - g.b.position.x) < 5 * kb && cand[0].it.p.m !== 'timber') return cand[0].it.p.i;
   return g.p.i;
 }

@@ -20,8 +20,15 @@ const { YD, DIFFICULTIES, RIVALS, CHALLENGES, TUNE_V, POINTS, BANK, RACE_TO } = 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
+// the scene (book 7, Rhys's picks: each scene its own materials, builds, creatures and bests): the start screen's Scene
+// choice reloads the page into it, as Photo Finish does
+const SCENE_KEY = 'vibegolf.mg.tumble-tower.opt.scene';
+const stored = (() => { try { return JSON.parse(localStorage.getItem(SCENE_KEY)); } catch (e) { return null; } })();
+const SCENE_ID = [new URLSearchParams(location.search).get('scene'), stored, 'mine'].find(v => TL.SCENES[v]);
+try { localStorage.setItem(SCENE_KEY, JSON.stringify(SCENE_ID)); } catch (e) { /* private mode */ }
+const SC = TL.useScene(SCENE_ID);
 const stage = document.getElementById('stage');
-const world = createMine(stage);
+const world = createMine(stage, SCENE_ID);
 const { renderer, scene, camera } = world;
 const sv = createShotView(world, { tracerColor: '#fff3c4', stance: { back: 5.2, up: 1.6, fov: 46 } });
 
@@ -30,19 +37,21 @@ const G = {
   cur: null, target: -1, manual: -1, sol: null, solKey: '', shot: null, step: 'idle', cpu: null, promptHtml: '', goblins: 0,
 };
 const kit = createKit({
-  id: 'tumble-tower', title: 'Tumble Tower', accent: '#f0a24a', mode: 'manual', idealShot: true, clubs: CLUBS, maxPlayers: 1, multiplier: false,
+  id: 'tumble-tower', title: 'Tumble Tower', bestId: SCENE_ID === 'mine' ? 'tumble-tower' : 'tumble-tower.' + SCENE_ID, accent: '#f0a24a', mode: 'manual', idealShot: true, clubs: CLUBS, maxPlayers: 1, multiplier: false,
   tune: TUNE_V, logic: new URL('./tumble-logic.js', import.meta.url),
-  blurb: 'The goblins have built towers across the gorge. Knock them down: hit a build low and the whole thing comes over.',
+  blurb: SC.blurb,
   options: [
+    { id: 'scene', label: 'Scene', def: SCENE_ID, choices: TL.SCENE_IDS.map(id => ({ id, label: TL.SCENES[id].name })) },
     { id: 'mode', label: 'Game', def: 'run', choices: [{ id: 'run', label: 'Endless run' }, { id: 'race', label: 'Race to 3' }] },
     { id: 'rival', label: 'Race against', def: 'regular', choices: RIVALS.map(r => ({ id: r.id, label: r.label })) },
   ],
-  rules: ['A goblin is out when your ball passes close to it, something heavy hits it, or it falls. Every goblin out clears the build.',
-    'Hit low: knock out a leg and what it carries comes down. Powder kegs blow up, ropes drop what they hold, arms and boulders swing into the rest.',
+  rules: [`A ${SC.who} is out when your ball passes close to it, something heavy hits it, or it falls. Every ${SC.who} out clears the build.`,
+    `Hit low: knock out a ${SC.words.leg} and what it carries comes down. ${SC.words.kegs[0].toUpperCase() + SC.words.kegs.slice(1)} blow up, ropes drop what they hold, arms and boulders swing into the rest.`,
+    ...(SCENE_ID === 'ice' ? ['Ice shatters at a touch and your ball carries on through it. Packed snow swallows the ball. Everything is slippery.'] : SCENE_ID === 'yard' ? ['Concrete takes two hits, but a red X marks cracked concrete that breaks at one. Steel never breaks. Your ball goes through glass.'] : []),
     'Endless run: builds start small and grow. You have 8 balls; a clear gives 2 back (3 for a one-ball clear), from the 6th build 1 fewer. The run ends when the balls run out.',
-    'Race to 3: you and Grub knock down the same three builds, each on your own copy. First to clear all three wins.',
+    `Race to 3: you and ${SC.rival} knock down the same three builds, each on your own copy. First to clear all three wins.`,
     'The game picks the best way in; tap a piece of the build to aim at it yourself.'],
-  difficulties: DIFFICULTIES, challenges: CHALLENGES,
+  difficulties: DIFFICULTIES, challenges: TL.challengesFor(SC),
   summary: () => (G.mode === 'race' ? `${G.cleared} of ${RACE_TO} builds` : `${plural(G.cleared, 'build')} cleared`),
 });
 
@@ -108,7 +117,7 @@ function drawPanel() {
     const R = G.cpu, rl = R && R.sim ? R.sim.left().length : 0, track = n => Array.from({ length: RACE_TO }, (_, i) => `<i class="${i < n ? 'done' : ''}"></i>`).join('');
     panel.innerHTML = `<div class="hd"><span>Race to ${RACE_TO}</span></div>
       <div class="who"><b>You</b><span class="track">${track(G.cleared)}</span></div><div class="row">${gobDots(left, C.S.goblins)}</div>
-      <div class="who cpu"><b>${TL.RIVAL_NAME}</b><span class="track">${track(R ? R.cleared : 0)}</span></div><div class="row">${R && R.S ? gobDots(rl, R.S.goblins) : ''}</div>`;
+      <div class="who cpu"><b>${SC.rival}</b><span class="track">${track(R ? R.cleared : 0)}</span></div><div class="row">${R && R.S ? gobDots(rl, R.S.goblins) : ''}</div>`;
   }
 }
 
@@ -205,14 +214,17 @@ function stepFlee(dt) {
   if (F.t >= F.dur) { for (const it of F.run) it.flee = false; F.C.sim.clearOut(); G.flee = null; finish(F.S0); }
 }
 const UP = new THREE.Vector3(0, 1, 0);
+// a way in a ball has reached twice with nothing to show (a snow block in front, say) isn't suggested again on this build
+function skipAfter(sim, i) { sim.tries = sim.tries || {}; sim.tries[i] = (sim.tries[i] || 0) + 1; if (sim.tries[i] >= 2) (sim.skip = sim.skip || new Set()).add(i); }
 function finish(S0) {
   const C = cur(); if (!C) return;
   const left = C.sim.left().length, outs = S0.before - left, cleared = left === 0, flat = C.sim.flat(), one = cleared && C.balls === 1;
+  if (S0.A && !outs && flat - S0.flat0 < 0.05 && S0.target >= 0 && G.manual < 0) skipAfter(C.sim, S0.target);      // the suggestion did nothing twice: suggest something else
   let pts = 0;
   if (outs) { pts += kit.award(outs * POINTS.goblin); kit.stat('goblins', outs); }
   if (S0.booms) kit.stat('keg', S0.booms); if (S0.ropes) kit.stat('rope', S0.ropes); if (S0.arms) kit.stat('arm', S0.arms);
-  const what = !S0.A ? missWords(S0) : outs ? `${plural(outs, 'goblin')} out` : flat - S0.flat0 > 0.15 ? 'It shook, but they held on' : 'Nothing came down';
-  { const pd = PD.tumble({ way: S0.way, piece: C.S.pieces[S0.target], aimYd: S0.aimYd, build: C.B, pad: C.pad, mode: G.mode, reached: !!S0.A, touched: !!(S0.A && C.sim.ball.touched), outs, down: flat - S0.flat0, cleared, miss: S0.A ? null : missOf(S0) });
+  const what = !S0.A ? missWords(S0) : outs ? `${plural(outs, SC.who)} out` : flat - S0.flat0 > 0.15 ? 'It shook, but they held on' : 'Nothing came down';
+  { const pd = PD.tumble({ way: S0.way, piece: C.S.pieces[S0.target], aimYd: S0.aimYd, build: C.B, pad: C.pad, mode: G.mode, scene: SCENE_ID, reached: !!S0.A, touched: !!(S0.A && C.sim.ball.touched), outs, down: flat - S0.flat0, cleared, miss: S0.A ? null : missOf(S0) });
     kit.record({ ...pd.ask, clubSuggested: S0.club != null ? CLUBS[S0.club].id : undefined }, pd.outcome); }
   if (cleared) {
     G.cleared++; pts += kit.award(POINTS.clear + (one ? POINTS.one : 0)); kit.stat('cleared');
@@ -223,7 +235,7 @@ function finish(S0) {
   } else if (outs) kit.sfx.tone(520, { len: 0.12, vol: 0.15 }); else kit.sfx.miss();
   kit.endShot(outs > 0);
   kit.showResult(`<div class="top"><span class="lbl">${S0.src}</span><span class="pts ${pts ? '' : 'zero'}">${pts ? '+' + pts : '0'}</span></div>
-    <div class="items"><span><b>${esc(what)}</b></span>${left && !cleared ? `<span>${plural(left, 'goblin')} left</span>` : ''}</div>`);
+    <div class="items"><span><b>${esc(what)}</b></span>${left && !cleared ? `<span>${plural(left, SC.who)} left</span>` : ''}</div>`);
   G.step = 'back'; drawPanel();
   setTimeout(() => {
     if (G.ended) return;
@@ -264,7 +276,7 @@ function drainEvents(C, mine) {
 /* ===================== the race: Grub, on his own copy of the same builds ===================== */
 function cpuBuild(R) { const B = G.race.builds[R.cleared]; R.S = TL.sized(B, DIFFICULTIES[1]); R.sim = createSim(R.S); R.pad = world.pads[G.race.pads[R.cleared]]; }
 function cpuSwing(R) {
-  const i = TL.target(R.sim, R.S), P = TL.toWorld(R.pad, TL.aimNow(R.sim, R.S, i)), sol = solveThrough(P), m = amateurMiss(sol.ball, Math.random), b = { ...sol.ball };
+  const i = TL.target(R.sim, R.S); R.tried = { i, left: R.sim.left().length, flat: R.sim.flat() }; const P = TL.toWorld(R.pad, TL.aimNow(R.sim, R.S, i)), sol = solveThrough(P), m = amateurMiss(sol.ball, Math.random), b = { ...sol.ball };
   for (const f of ['HLA', 'SpinAxis', 'Speed', 'VLA', 'TotalSpin']) b[f] = sol.ball[f] + (m[f] - sol.ball[f]) * R.k;
   const A = TL.arrive(flyFree(b), R.pad, R.S); R.swings++;
   if (A) { R.sim.fire(A.pos, A.vel); R.state = 'tumble'; } else { R.state = 'wait'; R.next = TL.between(TL.CPU_GAP); }
@@ -272,8 +284,8 @@ function cpuSwing(R) {
 function stepCpu(dt, ticking) {
   const R = G.cpu; if (!R || G.ended) return;
   R.sim.tick(dt, 4); R.sim.events.length = 0;
-  if (R.state === 'tumble') { if (R.sim.settled()) { R.sim.judge(); R.sim.clearOut(); R.state = 'wait'; R.next = TL.between(TL.CPU_GAP);
-    if (!R.sim.left().length) { R.cleared++; kit.toast(`${TL.RIVAL_NAME} cleared build ${R.cleared}`, 2000); if (R.cleared >= RACE_TO) { endGame('lose'); return; } cpuBuild(R); } drawPanel(); } }
+  if (R.state === 'tumble') { if (R.sim.settled()) { R.sim.judge(); R.sim.clearOut(); if (R.tried && R.sim.left().length === R.tried.left && R.sim.flat() - R.tried.flat < 0.05) skipAfter(R.sim, R.tried.i); R.state = 'wait'; R.next = TL.between(TL.CPU_GAP);
+    if (!R.sim.left().length) { R.cleared++; kit.toast(`${SC.rival} cleared build ${R.cleared}`, 2000); if (R.cleared >= RACE_TO) { endGame('lose'); return; } cpuBuild(R); } drawPanel(); } }
   else if (ticking) { R.next -= dt; if (R.next <= 0) cpuSwing(R); }
 }
 
@@ -315,8 +327,8 @@ function turn() {
 const ENDING_MS = 2400;
 function endGame(why) {
   if (G.ended) return; G.ended = true; G.running = false; world.mark(null);
-  if (why === 'win') { kit.award(POINTS.race); kit.sfx.fanfare(); kit.splash('YOU WIN THE RACE!', { big: true, gold: true, sub: `${TL.RIVAL_NAME} had cleared ${G.cpu.cleared}` }); }
-  else if (why === 'lose') kit.splash(`${TL.RIVAL_NAME.toUpperCase()} WINS`, { big: true, sub: `You cleared ${G.cleared} of ${RACE_TO}` });
+  if (why === 'win') { kit.award(POINTS.race); kit.sfx.fanfare(); kit.splash('YOU WIN THE RACE!', { big: true, gold: true, sub: `${SC.rival} had cleared ${G.cpu.cleared}` }); }
+  else if (why === 'lose') kit.splash(`${SC.rival.toUpperCase()} WINS`, { big: true, sub: `You cleared ${G.cleared} of ${RACE_TO}` });
   else kit.splash('OUT OF BALLS', { big: true, gold: G.cleared > 0, sub: `${plural(G.cleared, 'build')} cleared` });
   kit.sfx.tone(196, { len: 0.5, vol: 0.18, type: 'triangle' });
   setTimeout(() => { panel.hidden = true; kit.finishGame(); }, window.__endingMs || ENDING_MS);
@@ -346,8 +358,10 @@ function stepSim(dt) {
   if (G.running) { const ticking = kit.phase === 'aim' || kit.phase === 'flight'; stepCpu(dt, ticking); panelT -= dt; if (panelT <= 0 && G.mode === 'race') { panelT = 0.5; drawPanel(); } }
   sv.update(dt); applyGlide(dt); world.animate(clock, dt);
 }
-function frame(now) { const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; fitToScreen(); stepSim(dt); renderer.render(scene, camera); requestAnimationFrame(frame); }
-window.__advance = (sec, n) => { for (let i = 0; i < sec * 30; i++) { stepSim(1 / 30); if (n && i % n === 0) renderer.render(scene, camera); } renderer.render(scene, camera); };
+// window.__pose = { pos, look, fov }: a fixed camera for the review tools (check.mjs's creature portrait)
+const posed = () => { const P = window.__pose; if (!P) return; camera.position.set(...P.pos); camera.lookAt(...P.look); if (P.fov && camera.fov !== P.fov) { camera.fov = P.fov; camera.updateProjectionMatrix(); } };
+function frame(now) { const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; fitToScreen(); stepSim(dt); posed(); renderer.render(scene, camera); requestAnimationFrame(frame); }
+window.__advance = (sec, n) => { for (let i = 0; i < sec * 30; i++) { stepSim(1 / 30); if (n && i % n === 0) renderer.render(scene, camera); } posed(); renderer.render(scene, camera); };
 window.__tt = { G, TL, launch, solveNow, refreshAim, end: why => endGame(why || 'out'), pick: i => { G.manual = i; G.promptHtml = ''; refreshAim(); } };
 window.__kit = kit; window.__world = world;
 window.__widePose = world.wide; window.__wideHide = o => !!o.userData.aimMark;      // the review tools' wide view (games.mjs, the menu background)
@@ -357,3 +371,10 @@ resize(); sv.address(false);
 setBuild(TL.BUILDS.find(b => b.id === 's2-4') || TL.BUILDS[3], 1); G.cur.view.rise(1);
 kit.showStart();
 requestAnimationFrame(t => { last = t; frame(t); });
+
+// a tap on another scene on the start screen: remember it and reload into it
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-opt="scene"]'); if (!b || b.dataset.val === SCENE_ID) return;
+  try { localStorage.setItem(SCENE_KEY, JSON.stringify(b.dataset.val)); } catch (err) { /* private mode */ }
+  const u = new URL(location.href); u.searchParams.set('scene', b.dataset.val); location.replace(u);
+}, true);

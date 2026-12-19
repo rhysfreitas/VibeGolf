@@ -222,7 +222,8 @@ Knock down the goblins' timber builds. Rhys's idea (16-18 December 2026; the pro
 - **Difficulty** scales the build and the ball: Beginner builds are bigger and the ball breaks through more timber; Tour builds are small.
 - **Points:** 100 a goblin, 250 a clear, 250 more for a one-ball clear, 1,000 for winning a race.
 - **Challenges:** clear a build with one ball · set off 3 powder kegs · cut a rope · set off an arm or a boulder · clear 5 builds · knock out 25 goblins.
-- **Not built:** other scenes (the game is made for several; the tile shows none), friends online, several players at one device, sounds of its own, tuning from play.
+- **Scenes** (Rhys's picks, 18 December 2026; grey-box book 7): each has its own materials, builds, creature and bests, chosen on the start screen. **Cliffside mine**: timber, rock, crates, powder kegs; goblins; Grub in the race. **Ice citadel**: ice shatters at a touch and the ball carries on through it, packed snow swallows the ball, everything is slippery, frost bombs; little yetis; Frost in the race. The gentle scene (Rhys's pick: keep it easy). **Demolition yard**: concrete takes two hits unless it's marked cracked (a red X), steel never breaks, the ball goes through glass, gas bottles; gremlins in hard hats; Grit in the race.
+- **Not built:** the other scenes on the shortlist (Ancient ruins, Container port; the Haunted manor later), Online boards per scene, friends online, several players at one device, sounds of its own, tuning from play.
 
 ## 4. Island Hopper
 Hop across floating islands of The Aerie without falling into the clouds.
