@@ -15,6 +15,7 @@ import * as TL from './tumble-logic.js';
 import * as PD from './play-data.js';
 import { createSim } from './tumble/sim.js';
 import { createMine } from './scenes/tumble-mine.js';
+import { createYardTags } from './yard-tags.js';
 
 const { YD, DIFFICULTIES, RIVALS, CHALLENGES, TUNE_V, POINTS, BANK, RACE_TO } = TL;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -50,7 +51,7 @@ const kit = createKit({
     ...(SCENE_ID === 'ice' ? ['Ice shatters at a touch and your ball carries on through it. Packed snow swallows the ball. Everything is slippery.'] : SCENE_ID === 'yard' ? ['Concrete takes two hits, but a red X marks cracked concrete that breaks at one. Steel never breaks. Your ball goes through glass.'] : []),
     'Endless run: builds start small and grow. You have 8 balls; a clear gives 2 back (3 for a one-ball clear), from the 6th build 1 fewer. The run ends when the balls run out.',
     `Race to 3: you and ${SC.rival} knock down the same three builds, each on your own copy. First to clear all three wins.`,
-    'The game picks the best way in; tap a piece of the build to aim at it yourself.'],
+    'The tag over the build says what it plays. Tap a piece to aim at it yourself; tap it again to let it go.'],
   difficulties: DIFFICULTIES, challenges: TL.challengesFor(SC),
   summary: () => (G.mode === 'race' ? `${G.cleared} of ${RACE_TO} builds` : `${plural(G.cleared, 'build')} cleared`),
 });
@@ -85,20 +86,27 @@ function pickTarget() {
   G.target = it && it.alive && !(it.p.m === 'goblin' && it.out) ? G.manual : TL.target(C.sim, C.S);
   if (G.target !== G.manual) G.manual = -1;
 }
+// picked(): the player tapped a piece (Rhys, 18 December 2026: the game shouldn't pick one for you, since with a real
+// swing you're looking at the ball, not the screen; the whole build is the target). Unpicked, G.target is the best way
+// in, which only steers the simulated shot in test mode and the play data, and nothing is marked.
+const picked = () => G.manual >= 0 && G.target === G.manual;
 function refreshAim() {
   if (!cur() || G.ended || kit.phase !== 'aim') return;
   pickTarget(); const P = aimPoint(); if (!P) return;
-  kit.aimAt(P[0], P[2]);
+  kit.aimAt(P[0], P[2]);   // the simulated shot's line (test mode only) goes to it either way
   const sol = solveNow(kit.tool.settings); if (!kit.tool.autoAim) kit.tool.setShot({ club: sol.club, pct: sol.k * 100 });
-  kit.setClub(sol.club, true); kit.refreshAim(); renderPrompt(); drawPanel(); world.mark(G.target >= 0 ? cur().view.meshes[G.target] : null);
+  kit.setClub(sol.club, true); kit.refreshAim(); renderPrompt(); drawPanel(); world.mark(picked() ? cur().view.meshes[G.target] : null);
 }
 function renderPrompt() {
   const C = cur(); if (!C || kit.phase !== 'aim') return;
   const sol = solveNow(); if (!sol) return;
   const p = C.S.pieces[G.target], c = CLUBS[sol.club];
   const kick = G.mode === 'race' ? `Build ${G.cleared + 1} of ${RACE_TO} · ${esc(C.pad.name)}` : `Build ${G.n + 1} · ${esc(C.pad.name)}`;
-  const html = `<span class="kick">${kick}</span><span class="big">Hit ${esc(TL.wayName(p))} <small>${sol.plays} yd</small></span>
-    <span class="sub">${G.manual >= 0 ? 'Your pick' : 'The best way in'} · try <b>${c.id}</b>${sol.k < 0.97 ? ` <small>${Math.round(sol.k * 100)}%</small>` : ''}${G.mode === 'run' ? ` · ${plural(G.bank, 'ball')} left` : ''}</span>`;
+  const left = G.mode === 'run' ? ` · ${plural(G.bank, 'ball')} left` : '';
+  const html = !picked() ? `<span class="kick">${kick}</span><span class="big">Knock it down <small>plays ${C.yd} yd</small></span>
+    <span class="sub">Hit it low${left}</span>`
+  : `<span class="kick">${kick}</span><span class="big">Hit ${esc(TL.wayName(p))} <small>${sol.plays} yd</small></span>
+    <span class="sub">Your pick · try <b>${c.id}</b>${sol.k < 0.97 ? ` <small>${Math.round(sol.k * 100)}%</small>` : ''}${G.mode === 'run' ? ` · ${plural(G.bank, 'ball')} left` : ''}</span>`;
   if (html === G.promptHtml) return; G.promptHtml = html; kit.setPrompt(html);
 }
 
@@ -122,11 +130,26 @@ function drawPanel() {
 }
 
 /* ===================== a build: up on its pad ===================== */
+// what the build plays: the swing through its middle, low down (a third of the way up, 5 m at most), and where its tag
+// stands (over its top)
+function buildYards(S, pad) {
+  let u0 = Infinity, u1 = -Infinity, top = 0;
+  for (const p of S.pieces) { u0 = Math.min(u0, p.pos[0] - p.size[0] / 2); u1 = Math.max(u1, p.pos[0] + p.size[0] / 2); top = Math.max(top, p.pos[1] + p.size[1] / 2); }
+  const cu = (u0 + u1) / 2;
+  return { yd: solveThrough(TL.toWorld(pad, [cu, Math.min(top * 0.33, 5), 0])).plays, tagAt: TL.toWorld(pad, [cu, top + 2, 0]) };
+}
+const tags = createYardTags(camera, stage);
+function placeTags() {
+  const C = cur();
+  if (!C || !G.running || G.ended || G.step !== 'ready' || kit.phase !== 'aim') { tags.set([]); return; }
+  if (picked()) { const P = aimPoint(), sol = solveNow(); tags.set(P && sol ? [{ p: [P[0], P[1] + 1.2, P[2]], text: `${sol.plays}`, on: true }] : []); }
+  else tags.set([{ p: C.tagAt, text: `${C.yd} yd` }]);
+}
 function setBuild(B, padIndex) {
   if (G.cur) G.cur.view.remove();
   const pad = world.pads[padIndex], S = TL.sized(B, G.L), sim = createSim(S), view = world.build(S, padIndex);
   view.pose(sim); view.rise(0);
-  G.cur = { B, S, sim, view, pad, padIndex, close: world.closeView(pad, S), balls: 0, rise: 0 };
+  G.cur = { B, S, sim, view, pad, padIndex, close: world.closeView(pad, S), balls: 0, rise: 0, ...buildYards(S, pad) };
   G.lastPad = padIndex; G.manual = -1; G.target = -1; G.solKey = '';
   G.goblins = S.goblins;
 }
@@ -269,7 +292,7 @@ function drainEvents(C, mine) {
     const C = cur(); if (!C || kit.phase !== 'aim' || G.step !== 'ready') return;
     const r = renderer.domElement.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
     ray.setFromCamera(ndc, camera); const hits = ray.intersectObject(C.view.group, true);
-    for (const h of hits) { let o = h.object; while (o && o.userData.piece === undefined) o = o.parent; if (o && C.sim.items[o.userData.piece] && C.sim.items[o.userData.piece].alive) { G.manual = o.userData.piece; G.promptHtml = ''; kit.sfx.tick(); refreshAim(); return; } }
+    for (const h of hits) { let o = h.object; while (o && o.userData.piece === undefined) o = o.parent; if (o && C.sim.items[o.userData.piece] && C.sim.items[o.userData.piece].alive) { G.manual = o.userData.piece === G.manual && picked() ? -1 : o.userData.piece; G.promptHtml = ''; kit.sfx.tick(); refreshAim(); return; } }
   });
 }
 
@@ -356,7 +379,7 @@ function stepSim(dt) {
     if (G.step === 'flee') stepFlee(dt);
   }
   if (G.running) { const ticking = kit.phase === 'aim' || kit.phase === 'flight'; stepCpu(dt, ticking); panelT -= dt; if (panelT <= 0 && G.mode === 'race') { panelT = 0.5; drawPanel(); } }
-  sv.update(dt); applyGlide(dt); world.animate(clock, dt);
+  sv.update(dt); applyGlide(dt); world.animate(clock, dt); placeTags();
 }
 // window.__pose = { pos, look, fov }: a fixed camera for the review tools (check.mjs's creature portrait)
 const posed = () => { const P = window.__pose; if (!P) return; camera.position.set(...P.pos); camera.lookAt(...P.look); if (P.fov && camera.fov !== P.fov) { camera.fov = P.fov; camera.updateProjectionMatrix(); } };

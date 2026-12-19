@@ -18,6 +18,7 @@ import { toolBall } from './aim.js';
 import * as TL from './trouble-logic.js';
 import { worldOf } from './trouble/ground.js';
 import * as PD from './play-data.js';
+import { createYardTags } from './yard-tags.js';
 
 const { DIFFICULTIES, CHALLENGES, TUNE_V, YD, GOAL, NONE } = TL;
 const clockText = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -56,6 +57,15 @@ const G = { st: null, running: false, ended: false, aim: -1, shot: null, sol: nu
 const fsim = b => simulate(b, { groundAt: SC.groundAt, flightOnly: true });
 const flat = b => { const p = simulate(b, { groundAt: () => 0, flightOnly: true }).pts, q = p[p.length - 1].p; return Math.hypot(q[0], q[2]) / YD; };
 const spot = i => (i === N ? { ...SC.BEACON, beacon: true, i: N } : SC.SPOTS[i]);
+// yardage tags over every spot with trouble on it (or a trail heading for it), and the beacon while it's ready (Rhys,
+// 18 December 2026: with a real swing nothing is picked for you, so the yardages are in the view). PLAYS: each spot's
+// plays-like yards to its middle, solved one at a time in the background; the picked one shows the prompt's own number.
+const PLAYS = [];
+(function solvePlays() {
+  let i = 0;
+  const step = () => { if (i > N || (i === N && !SC.BEACON)) return; const g = spot(i); PLAYS[i] = Math.round(flat(TL.solveLanding(fsim, CLUBS, { x: g.x, d: g.d }, { toolBall }).ball) / 5) * 5; i++; setTimeout(step, 40); };
+  setTimeout(step, 300);
+})();
 // where to land for spot i: on its trouble's heart when it has one, else its middle
 function aimPoint(i) {
   const g = spot(i), s = i < N && G.st ? G.st.spots[i] : null;
@@ -67,10 +77,14 @@ function solveNow(s = null) { // s: the simulated-shot tool's settings
   if (key !== G.solKey) { G.sol = TL.solveLanding(fsim, CLUBS, at, o); G.sol.plays = Math.round(flat(G.sol.ball) / 5) * 5; G.solKey = key; }
   return G.sol;
 }
-function pickTarget(i, { quiet = false } = {}) {
+// G.picked: the player picked this spot (Rhys, 18 December 2026: the game shouldn't pick one for you, since with a real
+// swing you're looking at the ball, not the screen; a landing anywhere counts). Unpicked, G.aim is the game's own choice
+// (the most urgent), which only steers the simulated shot in test mode and the play data, and nothing is marked.
+function pickTarget(i, { quiet = false, auto = false, keep = false } = {}) {
   if (i < 0 || i > N || (i === N && !SC.BEACON)) return;
-  G.aim = i; G.promptHtml = ''; world.setAim(i, G.scale);
-  const at = aimPoint(i); kit.aimAt(at.x, -at.d);
+  if (!auto && !keep && G.picked && i === G.aim) { G.picked = false; pickTarget(defaultTarget(false), { quiet: true, auto: true }); if (!quiet) kit.sfx.tick(); return; }   // tap it again: unpicked
+  G.aim = i; G.picked = !auto; G.promptHtml = ''; world.setAim(G.picked ? i : null, G.scale);
+  const at = aimPoint(i); kit.aimAt(at.x, -at.d);   // the simulated shot's line (test mode only) goes to it either way
   // aimAt sets the club and swing for flat ground; the valley is well below the tee, so take the solver's instead
   const sol = solveNow(kit.tool.settings);
   if (!kit.tool.autoAim) kit.tool.setShot({ club: sol.club, pct: sol.k * 100 });
@@ -80,7 +94,7 @@ function refreshAim() { const sol = solveNow(); kit.setClub(sol.club, true); ren
 // what to aim at when the choice is the game's: the most urgent trouble (keeping your own pick while it still matters)
 function defaultTarget(keep = true) {
   const st = G.st; if (!st) return 0;
-  if (keep && G.aim >= 0 && G.aim < N && TL.urgency(SC, st, G.aim) > 0) return G.aim;
+  if (keep && G.picked && G.aim >= 0 && G.aim < N && TL.urgency(SC, st, G.aim) > 0) return G.aim;
   const u = TL.mostUrgent(SC, st); return u >= 0 ? u : G.aim >= 0 ? G.aim : (SC.GOAL.spot >= 0 ? SC.GOAL.spot : 0);
 }
 const STAGE = ['', 'small', 'growing', 'big'];
@@ -97,7 +111,11 @@ function renderPrompt() {
   if (G.aim < 0 || !G.st) return;
   const g = spot(G.aim), c = CLUBS[G.sol.club];
   const calm = !G.st.spots.some(s => s.stage) && G.st.calm != null ? ` · next wave in ${Math.ceil(G.st.calm)} s` : '';
-  const html = `<span class="kick">${esc(SC.NAME)} · wave ${G.st.wave}${calm}</span><span class="big">${esc(g.name)} <small>plays ${G.sol.plays} yd</small></span>
+  const out = G.st.spots.filter(s => s.stage).length;
+  const html = !G.picked ? `<span class="kick">${esc(SC.NAME)} · wave ${G.st.wave}${calm}</span><span class="big">${out ? `Any ${esc(W.thing)}` : 'All clear'}</span>
+    <span class="sub">${out ? `${out} out there · land on its heart to clear it` : 'Each sign says what that spot plays'}</span>
+    <span class="ts-pick"><button data-step="-1" aria-label="Pick a spot">‹</button><button data-step="1" aria-label="Pick a spot">›</button>${SC.BEACON ? `<button data-beacon="1">${BW.button}</button>` : ''}<span class="hint">or tap one to pick it</span></span>`
+  : `<span class="kick">${esc(SC.NAME)} · wave ${G.st.wave}${calm}</span><span class="big">${esc(g.name)} <small>plays ${G.sol.plays} yd</small></span>
     <span class="sub">${statusOf(G.aim)} · try <b>${c.id}</b>${G.sol.k < 0.97 ? ` <small>${Math.round(G.sol.k * 100)}%</small>` : ''}</span>
     <span class="ts-pick"><button data-step="-1" aria-label="Previous">‹</button><button data-step="1" aria-label="Next">›</button>${SC.BEACON ? `<button data-beacon="1">${BW.button}</button>` : ''}<span class="hint">or tap a ${W.spot}</span></span>`;
   if (html === G.promptHtml) return;          // only touch the prompt when it changes, so its buttons stay tappable
@@ -110,7 +128,7 @@ function step(dir) {
   if (kit.phase !== 'aim') return;
   let L = SC.SPOTS.filter(g => TL.urgency(SC, G.st, g.i) > 0); if (!L.length) L = SC.SPOTS.slice();
   L.sort((a, b) => a.x / a.d - b.x / b.d);
-  const k = L.findIndex(g => g.i === G.aim); pickTarget(L[((k < 0 ? (dir > 0 ? -1 : 0) : k) + dir + L.length) % L.length].i);
+  const k = G.picked ? L.findIndex(g => g.i === G.aim) : -1; pickTarget(L[((k < 0 ? (dir > 0 ? -1 : 0) : k) + dir + L.length) % L.length].i);
 }
 // tap a spot in the scene
 let down = null;
@@ -144,7 +162,7 @@ function drawMap() {
     const [x, y, k] = P(q), s = st ? st.spots[q.i].stage : 0, r = Math.max(3.2, Math.min(q.rx, q.rd * 1.6) * k * 1.25);   // the dam's bays are wide and touch: keep their dots apart
     g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = SC.GOAL.spot === q.i && !s ? '#ffffff' : STAGE_COL[s]; g.fill();
     if (SC.GOAL.spot === q.i) { g.lineWidth = 1.6; g.strokeStyle = '#ffd257'; g.stroke(); }
-    if (q.i === G.aim) { g.lineWidth = 1.6; g.strokeStyle = '#fff'; g.beginPath(); g.arc(x, y, r + 2.4, 0, 7); g.stroke(); }
+    if (G.picked && q.i === G.aim) { g.lineWidth = 1.6; g.strokeStyle = '#fff'; g.beginPath(); g.arc(x, y, r + 2.4, 0, 7); g.stroke(); }
   }
   if (SC.BEACON) { const [x, y] = P(SC.BEACON), on = !st || st.beacon.ready; g.fillStyle = on ? '#e8402c' : '#77706a'; g.beginPath(); g.arc(x, y, 4.4, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 2.4, 0, 7); g.fill(); g.fillStyle = on ? '#e8402c' : '#77706a'; g.beginPath(); g.arc(x, y, 1, 0, 7); g.fill(); if (G.aim === N) { g.strokeStyle = '#fff'; g.lineWidth = 1.6; g.beginPath(); g.arc(x, y, 6.8, 0, 7); g.stroke(); } }
   { const [x, y] = mapXY(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,0.85)'; g.fillRect(x - 4, y - 1.5, 8, 3); }
@@ -239,7 +257,7 @@ function turn(i) {
   const p = G.players[i]; G.scale = p.difficulty.s || 1;
   kit.turnTo(i, { sub: G.players.length > 1 ? `Wave ${G.st.wave || 1} · ${p.difficulty.label}` : null });
   kit.setShotLabel(waveLabel()); sv.address(false);
-  pickTarget(defaultTarget(), { quiet: true });
+  { const t = defaultTarget(); if (G.picked && t === G.aim && G.aim < N) pickTarget(t, { quiet: true, auto: false, keep: true }); else { G.picked = false; pickTarget(t, { quiet: true, auto: true }); } }
 }
 const waveLabel = () => (G.st.wave ? `Wave ${G.st.wave}` : 'Get ready');
 
@@ -262,7 +280,15 @@ function onEvents(ev) {
     else if (e.type === 'over') { if (kit.phase === 'aim') endGame(); }
   }
   // move the aim for you only when what you were aiming at no longer matters
-  if (kit.phase === 'aim' && !G.ended && G.aim < N && (retarget || TL.urgency(SC, st, G.aim) === 0)) { const t = defaultTarget(!retarget || TL.urgency(SC, st, G.aim) >= 100); if (t !== G.aim && TL.urgency(SC, st, t) > 0) pickTarget(t, { quiet: true }); }
+  if (kit.phase === 'aim' && !G.ended && G.aim < N && (retarget || TL.urgency(SC, st, G.aim) === 0)) { const t = defaultTarget(!retarget || TL.urgency(SC, st, G.aim) >= 100); if (t !== G.aim && TL.urgency(SC, st, t) > 0) { G.picked = false; pickTarget(t, { quiet: true, auto: true }); } else if (!G.picked) { G.promptHtml = ''; renderPrompt(); } }
+}
+const tags = createYardTags(camera, stage);
+function placeTags() {
+  if (!G.running || G.ended || kit.phase !== 'aim' || !G.st) { tags.set([]); return; }
+  const list = [], tag = (i, g) => { const on = G.picked && G.aim === i, yd = on && G.sol ? G.sol.plays : PLAYS[i]; if (yd != null) list.push({ p: [g.x, SC.groundAt(g.x, -g.d) + 4, -g.d], text: `${yd}`, on }); };
+  for (let i = 0; i < N; i++) if (G.st.spots[i].stage || G.st.spots.some(q => q.stage === 3 && q.to === i) || (G.picked && G.aim === i)) tag(i, SC.SPOTS[i]);
+  if (SC.BEACON && (G.st.beacon.ready || (G.picked && G.aim === N))) tag(N, SC.BEACON);
+  tags.set(list);
 }
 function stepSim(dt) {
   clock += dt;
@@ -274,7 +300,7 @@ function stepSim(dt) {
   sv.update(dt);
   // the last stretch of a shot that is going to land on trouble: the scene's fix in place of the ball
   if (G.shot && G.shot.fix >= 0 && G.shot.fl && !G.shot.fl.done) { const left = sv.ball.position.distanceTo(G.shot.end), from = Math.min(45, Math.max(18, G.shot.end.length() * 0.3)); if (left < from) { sv.ball.visible = false; world.fix.ball(sv.ball.position, 1 - left / from); } }
-  world.animate(clock, dt);
+  world.animate(clock, dt); placeTags();
 }
 function frame(now) { const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; fitToScreen(); stepSim(dt); renderer.render(scene, camera); requestAnimationFrame(frame); }
 window.__advance = (sec, n) => { for (let i = 0; i < sec * 30; i++) { stepSim(1 / 30); if (n && i % n === 0) renderer.render(scene, camera); } renderer.render(scene, camera); };

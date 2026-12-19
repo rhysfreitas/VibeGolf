@@ -69,10 +69,14 @@ function solveFor(i, s = null) {
   if (plain) G.sols[i] = sol; return sol;
 }
 const solveNow = (s = null) => solveFor(G.target, s && (s.traj && s.traj !== 'normal' || s.axis || !s.clubAuto) ? s : null);
+// shown(): a target the player picked, or the gun when it's all that's left (Rhys, 18 December 2026: the game shouldn't
+// pick one for you, since with a real swing you're looking at the ball, not the screen; any piece counts). Unpicked,
+// G.target is the game's own choice, which only steers the simulated shot in test mode and the play data.
+const shown = () => G.picked || G.target === GUN;
 function pick(i, { quiet = true, byHand = false } = {}) {
   if (!G.duel || !CD.canAim(them().mask, i)) return false;
   G.target = i; if (byHand) G.picked = true; G.promptHtml = '';
-  const p = G.S.pieces[i]; kit.aimAt(p.x, -p.d);
+  const p = G.S.pieces[i]; kit.aimAt(p.x, -p.d);   // the simulated shot's line (test mode only) goes to it either way
   const sol = solveFor(i);                        // the kit's aimAt solves for a landing spot; a piece is hit in the air
   if (!kit.tool.autoAim) kit.tool.setShot({ club: sol.club, pct: sol.k * 100 });
   refreshAim(); if (!quiet) kit.sfx.tick(); drawMap(); return true;
@@ -81,6 +85,11 @@ function refreshAim() { const sol = solveNow(); kit.setClub(sol.club, true); ren
 function renderPrompt() {
   if (!G.duel) return;
   const sol = solveNow(), p = G.S.pieces[G.target], c = CLUBS[sol.club], n = CD.left(them());
+  if (!shown()) {
+    const html = `<span class="kick">You ${CD.left(me())} standing · them ${n}</span><span class="big">Any piece</span>
+    <span class="sub">Each tag says what it plays</span>`;
+    if (html !== G.promptHtml) { G.promptHtml = html; kit.setPrompt(html); } return;
+  }
   const state = G.target === GUN ? 'Hit it to win' : `${n} of 6 standing · tap another piece to change`;
   const warn = G.blocked ? ' · <b style="color:#ffc24a">asteroid on the line</b>' : '';
   const html = `<span class="kick">You ${CD.left(me())} standing · them ${n}</span><span class="big">${esc(p.name)} <small>${sol.plays} yd</small></span>
@@ -99,7 +108,7 @@ function placeTags() {
     const top = world.pieceTop(i); V3.set(top[0] + (G.S.pieces[i].sway ? CD.sway(SC, t) : 0), top[1] + hv + 1.5, top[2]).project(camera);
     const x = (V3.x + 1) / 2 * w, y = (1 - V3.y) / 2 * h; scr[i] = [x, y];
     e.style.display = ''; e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
-    const cls = (i === G.target ? 'on' : '') + (i === G.target && G.blocked ? ' warn' : ''); if (e.className !== cls) e.className = cls;
+    const lit = shown() && i === G.target, cls = (lit ? 'on' : '') + (lit && G.blocked ? ' warn' : ''); if (e.className !== cls) e.className = cls;
     const txt = String(solveFor(i).plays); if (e.textContent !== txt) e.textContent = txt;
   }
 }
@@ -107,8 +116,10 @@ stage.addEventListener('click', e => {
   if (!G.duel || G.ended || kit.phase !== 'aim') return;
   const r = stage.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best = -1, bd = 70;
   for (let i = 0; i < 7; i++) { if (!scr[i]) continue; const p = G.S.pieces[i]; V3.set(p.x, p.y + CD.heave(SC, G.duel.t), -p.d).project(camera); const d = Math.hypot((V3.x + 1) / 2 * r.width - x, (1 - V3.y) / 2 * r.height - y); if (d < bd) { bd = d; best = i; } }
-  if (best >= 0 && best !== G.target) pick(best, { quiet: false, byHand: true });
+  if (best >= 0) tapPick(best);
 });
+// a tap picks a piece; a tap on the picked one unpicks it
+function tapPick(i) { if (G.picked && i === G.target) { G.picked = false; G.target = CD.suggest(SC, them().mask); pick(G.target, { quiet: false }); } else pick(i, { quiet: false, byHand: true }); }
 
 /* ===================== the corner map: both forts from above, a block a piece ===================== */
 const mapBox = document.createElement('div'); mapBox.className = 'cdu-map vg-map glass'; const map = document.createElement('canvas'); mapBox.appendChild(map); document.body.appendChild(mapBox);
@@ -124,7 +135,7 @@ function drawMap() {
   const blockOf = (p, cy, f) => { const bw = Math.max(5, p.w * k * 0.8), bh = Math.max(5, p.dp * k); return [cx + f * (p.x - mx) * k - bw / 2, cy - f * (p.d - md) * k - bh / 2, bw, bh]; };
   const fort = (cy, f, mask, col, gunOn, mine) => {
     for (let i = 0; i < 6; i++) { const [x, y, bw, bh] = blockOf(P[i], cy, f), up = mask >> i & 1;
-      if (up) { c.fillStyle = col; c.fillRect(x, y, bw, bh); if (!mine && duel && i === G.target) { c.strokeStyle = '#fff'; c.lineWidth = 1.6; c.strokeRect(x - 1.5, y - 1.5, bw + 3, bh + 3); } }
+      if (up) { c.fillStyle = col; c.fillRect(x, y, bw, bh); if (!mine && duel && shown() && i === G.target) { c.strokeStyle = '#fff'; c.lineWidth = 1.6; c.strokeRect(x - 1.5, y - 1.5, bw + 3, bh + 3); } }
       else { c.strokeStyle = 'rgba(255,255,255,0.32)'; c.lineWidth = 1; c.strokeRect(x + 0.5, y + 0.5, bw - 1, bh - 1); c.beginPath(); c.moveTo(x, y + bh); c.lineTo(x + bw, y); c.stroke(); } }
     if (gunOn) { const [x, y, bw, bh] = blockOf(P[6], cy, f); c.fillStyle = '#ffd257'; c.beginPath(); c.arc(x + bw / 2, y + bh / 2, 3.2, 0, 7); c.fill(); if (!mine && G.target === GUN) { c.strokeStyle = '#fff'; c.lineWidth = 1.6; c.beginPath(); c.arc(x + bw / 2, y + bh / 2, 5.6, 0, 7); c.stroke(); } }
   };
@@ -138,7 +149,7 @@ function drawMap() {
 mapBox.addEventListener('click', e => {
   if (!G.duel || G.ended || kit.phase !== 'aim' || !mapGeo) return; const r = mapBox.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, { k, cx, cyT, mx, md } = mapGeo; let best = -1, bd = 18;
   for (let i = 0; i < 7; i++) { if (!CD.canAim(them().mask, i)) continue; const p = G.S0.pieces[i], d = Math.hypot(cx + (p.x - mx) * k - x, cyT - (p.d - md) * k - y); if (d < bd) { bd = d; best = i; } }
-  if (best >= 0) pick(best, { quiet: false, byHand: true });
+  if (best >= 0) tapPick(best);
 });
 
 /* ===================== your shots ===================== */

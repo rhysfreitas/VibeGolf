@@ -82,9 +82,9 @@ function solveNow(s = null) {
 function setAim(i, { manual = false, quiet = true } = {}) {
   G.aim = i; G.manual = manual; G.promptHtml = '';
   G.tgt = i != null ? i : suggest();
-  const a = at(); if (i != null) kit.aimAt(a.x, -a.d);
+  const a = at(); kit.aimAt(a.x, -a.d);   // the simulated shot's line (test mode only) goes to the target either way
   const sol = solveNow(kit.tool.settings);
-  if (i != null && !kit.tool.autoAim) kit.tool.setShot({ club: sol.club, pct: sol.k * 100 });
+  if (!kit.tool.autoAim) kit.tool.setShot({ club: sol.club, pct: sol.k * 100 });
   world.aim(i); refreshAim(); drawBoard(); if (!quiet) kit.sfx.tick();
 }
 const clearAim = () => setAim(null);

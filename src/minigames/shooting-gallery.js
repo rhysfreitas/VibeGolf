@@ -80,10 +80,14 @@ function defaultTarget(p) {
   if (!L.length) return G.aimI;
   return (free.length ? free : L).sort((a, b) => Math.abs(a.x / a.d) + a.d / 400 - (Math.abs(b.x / b.d) + b.d / 400))[0].i;
 }
-function pickTarget(i, { quiet = false } = {}) {
+// G.picked: the player picked a target (Rhys, 18 December 2026: the game shouldn't pick one for you, since with a real
+// swing you're looking at the ball, not the screen; any target counts). Unpicked, G.aimI is the game's own choice, which
+// only steers the simulated shot in test mode and the play data, and nothing is marked.
+function pickTarget(i, { quiet = false, auto = false } = {}) {
   if (i < 0 || !G.lay.targets[i] || G.lay.targets[i].hidden || (G.lay.spent && G.lay.spent[i] && !quiet)) return;
-  G.aimI = i; world.setAim(i);
-  const t = T(); kit.aimAt(t.x, t.z);
+  if (!auto && G.picked && i === G.aimI) { pickTarget(defaultTarget(kit.current), { quiet: true, auto: true }); if (!quiet) kit.sfx.tick(); return; }   // tap it again: unpicked
+  G.aimI = i; G.picked = !auto; world.setAim(G.picked ? i : null);
+  const t = T(); kit.aimAt(t.x, t.z);   // the simulated shot's line (test mode only) goes to it either way
   // aimAt sets the club and swing length to land at a spot; a plate is hit in the air, so take the solver's instead
   const sol = solveNow(kit.tool.settings);
   if (!kit.tool.autoAim) kit.tool.setShot({ club: sol.club, pct: sol.k * 100 });
@@ -100,6 +104,12 @@ function holder(t) {
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function renderPrompt() {
+  if (!G.picked) {
+    kit.setPrompt(`<span class="kick">${esc(SC.NAME || 'The gallery')}</span><span class="big">Any target</span>
+    <span class="sub">The sign under each says what it plays · the dot pays double</span>
+    <span class="sg-pick"><button data-step="-1" aria-label="Pick a target">‹</button><button data-step="1" aria-label="Pick a target">›</button><span class="hint">or tap one to pick it</span></span>`);
+    kit.els.prompt.querySelectorAll('[data-step]').forEach(b => b.onclick = () => step(+b.dataset.step)); return;
+  }
   const t = T(), c = CLUBS[G.sol.club], yd = signOf(t.x, t.y, t.z) ?? Math.round(Math.hypot(t.x, t.z) / YD);   // what it plays like, as on its sign
   kit.setPrompt(`<span class="kick">${esc(SC.SETS[t.set])}</span><span class="big">${esc(t.name)} <small>${yd} yd</small></span>
     <span class="sub">${t.points} · dot ${t.points * 2} · try <b>${c.id}</b>${G.sol.k < 0.97 ? ` <small>${Math.round(G.sol.k * 100)}%</small>` : ''}${holder(t)}</span>
@@ -110,7 +120,7 @@ function renderPrompt() {
 function step(dir) {
   if (kit.phase !== 'aim') return;
   const L = G.lay.targets.filter(open).sort((a, b) => a.x / a.d - b.x / b.d || b.y - a.y); if (!L.length) return;
-  const k = L.findIndex(t => t.i === G.aimI);
+  const k = G.picked ? L.findIndex(t => t.i === G.aimI) : (dir > 0 ? -1 : 0);
   pickTarget(L[(k + dir + L.length) % L.length].i);
 }
 
@@ -218,7 +228,7 @@ function turn(i) {
   kit.turnTo(i, { sub: G.mode === 'room' ? `${clockText(G.left[i])} left · ${p.difficulty.label}` : null });
   G.shown = clockText(G.left[i]); kit.setShotLabel(G.shown);
   sv.address(false);
-  pickTarget(defaultTarget(i), { quiet: true });
+  pickTarget(defaultTarget(i), { quiet: true, auto: true });
 }
 
 /* ===================== loop ===================== */
@@ -234,7 +244,7 @@ function relay() {
   const keep = G.lay && G.aimI; G.lay = GL.layout(SC, G.diff || DIFFICULTIES[1], clock); G.solKey = ''; world.setLayout(G.lay);
   if (G.running) { G.lay.spent = spentFor(G.cur ?? kit.current); G.lay.spent.forEach((s, i) => world.setSpent(i, s)); }
   signs();
-  if (keep != null && kit.phase === 'aim') world.setAim(G.aimI);
+  if (keep != null && kit.phase === 'aim') world.setAim(G.picked ? G.aimI : null);
 }
 function stepSim(dt) {
   clock += dt;
@@ -249,7 +259,7 @@ function stepSim(dt) {
   if (SC.LIVE && G.lay) {
     if (kit.phase === 'aim' && clock - G.lay.step > 0.5) {
       relay();
-      if (T().away) pickTarget(defaultTarget(kit.current), { quiet: true }); else if (T().moving) refreshAim();
+      if (T().away) pickTarget(defaultTarget(kit.current), { quiet: true, auto: true }); else if (T().moving) refreshAim();
     }
     world.moveTargets(G.lay, clock - G.lay.step);
     for (const t of G.lay.targets) if (t.at && !t.hidden) { const c = t.at(clock - G.lay.step); world.setYards(t.i, c.away ? null : signOf(c.x, c.y, c.z)); }

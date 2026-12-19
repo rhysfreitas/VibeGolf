@@ -243,3 +243,13 @@ html:not(.zg) .mg-prompt button:not(.on) { background: rgba(10,14,18,.55); -webk
 
 /* online (stage 3, part B): a friend's turn: the shot tool steps aside (src/minigames/kit.js, html.mg-away) */
 html.mg-away .mg-hitrow { visibility: hidden; }
+
+/* Yardage tags over targets in the view (src/minigames/yard-tags.js; Rhys, 18 December 2026): what each target plays,
+   gold for the one the player picked */
+.vg-yards { position: fixed; inset: 0; pointer-events: none; z-index: 3; overflow: hidden; }
+.vg-yards span { position: absolute; left: 0; top: 0; font: 700 12px "Saira Semi Condensed", "Arial Narrow", sans-serif; color: #fff; padding: 1px 6px 2px; border-radius: 9px; background: rgba(12,16,22,0.55); text-shadow: 0 1px 2px rgba(0,0,0,0.9); white-space: nowrap; will-change: transform; }
+.vg-yards span.on { background: #ffd257; color: #1b1608; text-shadow: none; font-size: 14px; box-shadow: 0 0 0 2px rgba(0,0,0,0.35); }
+.vg-yards span.on.warn { background: #ff9d2e; }
+html.mg-start .vg-yards, html.mg-end .vg-yards { display: none; }
+@media (min-height: 560px) and (min-width: 900px) { .vg-yards span { font-size: 14px; } .vg-yards span.on { font-size: 17px; } }
+@media (max-width: 760px) and (orientation: landscape) { .vg-yards span { font-size: 11px; padding: 0 5px 1px; } .vg-yards span.on { font-size: 12.5px; } }
