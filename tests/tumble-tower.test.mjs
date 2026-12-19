@@ -107,6 +107,6 @@ test('the ice: the ball breaks ice at low speed and packed snow stops it dead', 
     { i: 0, m: 'timber', pos: [-3, 2, 0], size: [1.6, 4, 2] }, { i: 1, m: 'stone', pos: [3, 2, 0], size: [3, 4, 3] }, { i: 2, m: 'goblin', pos: [0, 0.9, 6], size: [1.2, 1.8, 1.2] }] };
   const S = { ...B, k: 1, lv: AM };
   assert.ok(TL.THEMES.ice.snap < TL.SNAP);
-  { const sim = createSim(S); sim.run(0.3); fireAt(sim, S, 0, 25); sim.run(1.0); assert.equal(sim.items[0].broken, true); assert.ok(sim.ball.b.velocity.length() > 12); }
+  { const sim = createSim(S); sim.run(0.3); fireAt(sim, S, 0, 25); sim.run(1.0); assert.equal(sim.items[0].broken, true); assert.ok(sim.ball.b.velocity.length() > 10.5); } // the mine's timber leaves about 8 (fired from 4 m in front of the 18 m pad)
   { const sim = createSim(S); sim.run(0.3); fireAt(sim, S, 1, 30); sim.run(0.8); assert.equal(sim.items[1].broken, true); assert.ok(sim.ball.soaked); }
 });

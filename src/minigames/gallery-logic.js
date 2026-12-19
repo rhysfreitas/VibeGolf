@@ -11,7 +11,7 @@
 
 // The tuning version (play data, claude/brief-play-data.md): bump it whenever a tuning number in this game changes,
 // so a review never mixes results from before and after.
-export const TUNE_V = 4;   // 4: a timed game, a hit target is spent, the carnival's coaster (12 December 2026); 3: targets that keep moving
+export const TUNE_V = 5;   // 5: every target within 30 degrees, the Old West and the carnival squeezed sideways (18 December 2026); 4: a timed game, a hit target is spent, the carnival's coaster (12 December 2026); 3: targets that keep moving
 export const YD = 0.9144;
 export const BULL = 0.35;           // the dot: a circle 35% of the plate's mean size across (Proposed, brief)
 export const BALL = 0.0214;

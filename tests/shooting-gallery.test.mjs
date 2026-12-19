@@ -166,7 +166,7 @@ test('the Old West: 50 targets on seven set pieces, four surprises, one hidden, 
   // the left is high and close, the right is open: the mine's targets are nearer and higher than the open range's
   const mine = W.TARGETS.filter(t => t.set === 'mine'), range = W.TARGETS.filter(t => t.set === 'range');
   assert.ok(mine.every(t => t.x < -10 && t.d < 80) && Math.max(...mine.map(t => t.y)) > 22);
-  assert.ok(range.every(t => t.x > 60 && t.d > 135));
+  assert.ok(range.every(t => t.x > 60 * W.SQUEEZE && t.d > 135));   // the town is squeezed sideways for a projector's view
 });
 
 test('the Old West: a cliff ledge is square-cornered rock, and the trestle’s deck stops a ball', () => {
@@ -301,7 +301,7 @@ test('the carnival: the coaster swoops across the whole wall, round a loop, and 
   const K = C.COASTER, cars = C.TARGETS.filter(t => t.ride === 'coaster');
   assert.equal(cars.length, 4);
   const us = K.pts.map(p => p[0] / (p[2] + 4.5)), ys = K.pts.map(p => p[1]);
-  assert.ok(Math.min(...us) < -0.6 && Math.max(...us) > 0.6, 'from one side of the view to the other');
+  assert.ok(Math.min(...us) < -0.6 * C.SQUEEZE && Math.max(...us) > 0.6 * C.SQUEEZE, 'from one side of the view to the other');
   assert.ok(Math.max(...ys) - Math.min(...ys) > 18, 'a real drop');
   assert.ok(K.pts.some((p, i) => i > 0 && p[0] < K.pts[i - 1][0] - 0.3), 'it goes backwards over the top of the loop');
   assert.ok(Math.max(...ys) < 27, 'never higher than a swing reaches');

@@ -1,7 +1,7 @@
 // Tumble Tower's Ice citadel, as data (pure: no DOM, no Three.js). Metres; your ball at the origin on your lookout,
 // x right, y up, -z downrange. From the grey-box (tools/minigames/knock-down/mine.js SCENES.ice, book 7, 18 December 2026).
 // Across a frozen moat 30 m down the glacier climbs in ice shelves to the citadel's wall; the four pads are shelves of cut
-// ice blocks (72 x 26 m) at 102 to 166 yd.
+// ice blocks (72 x 18 m) at 102 to 166 yd.
 export const YD = 0.9144, MOAT = -30, FLOOR = MOAT;
 const sm = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 const n2 = (x, z) => Math.sin(x * 0.031 + 1.3) * Math.cos(z * 0.027 - 0.4) + 0.5 * Math.sin(x * 0.067 - z * 0.059 + 2.1);
@@ -15,8 +15,8 @@ export function hill(x, d) {
   if (d > 300) y += sm((d - 300) / 300) * (140 + 90 * n2(x * 0.2 + 1, d * 0.2));    // the mountains behind
   return y;
 }
-export const HW = 36, HD = 13;
-export const PADS = [['shelf', 'Moat shelf', -36, 102], ['gate', 'Gate terrace', 38, 121], ['ward', 'Inner ward', -32, 144], ['keep', 'Keep terrace', 36, 166]]
+export const HW = 36, HD = 9; // pads 72 x 18 m, nearly straight ahead so a build fits a projector's view (Rhys, 18 December 2026)
+export const PADS = [['shelf', 'Moat shelf', -6, 102], ['gate', 'Gate terrace', 6, 121], ['ward', 'Inner ward', -6, 144], ['keep', 'Keep terrace', 6, 166]]
   .map(([id, name, x, yd], i) => { const d = yd * YD; return { id, name, x, yd, d, hw: HW, hd: HD, y: Math.round(hill(x, d + 4) * 2) / 2, n: i + 1 }; });
 export function ground(x, z) {
   const d = -z; if (d < 4) return 0;

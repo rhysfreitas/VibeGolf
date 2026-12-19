@@ -62,11 +62,12 @@ export function screenLens(w, h, fit, horizon = SCREEN_HORIZON) {
   };
 }
 
-// Put the camera on the screen's lens (fit) or back on the plain one (fit null, the view's own aspect).
-export function applyLens(camera, w, h, fit) {
+// Put the camera on the screen's lens (fit) or back on the plain one (fit null, the view's own aspect). horizon (where
+// level sits, from the top; SCREEN_HORIZON by default) is only the vertical framing: left and right stay true.
+export function applyLens(camera, w, h, fit, horizon = SCREEN_HORIZON) {
   if (!w || !h) return;
   if (fit) {
-    const L = screenLens(w, h, fit);
+    const L = screenLens(w, h, fit, horizon);
     camera.fov = L.fov; camera.aspect = L.aspect;
     camera.setViewOffset(...L.view); // updates the projection
     return;

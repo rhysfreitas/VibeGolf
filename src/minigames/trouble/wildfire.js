@@ -25,7 +25,7 @@ export const DIRECT = false;
 export const WATER = -25.7;
 export const PITCH = -0.03;
 
-const HILLS = [[-58, 94, 22, 13, 12], [56, 98, 20, 13, 11], [-70, 150, 24, 17, 14], [74, 154, 24, 17, 15], [-6, 170, 19, 10, 6.5],
+const HILLS = [[-49, 94, 22, 13, 12], [50, 98, 20, 13, 11], [-70, 150, 24, 17, 14], [74, 154, 24, 17, 15], [-6, 170, 19, 10, 6.5],
   [-120, 70, 36, 60, 34], [124, 80, 36, 60, 36], [-140, 200, 44, 70, 50], [146, 210, 44, 70, 54], [0, 340, 170, 46, 70], [50, 208, 15, 10, 5]];
 const onShelf = shelf(12, 1.2);
 export function base(x, d) {
@@ -43,9 +43,9 @@ export function base(x, d) {
 const RAW = [
   ['Trailhead', -19, 46, 6.5, 5.6, 0.3, 1.0],
   ['Picnic Ground', 17, 55, 7, 6, -0.25, 1.0],
-  ["Miner's Spur", -52, 92, 10, 8, 0.35, null],
+  ["Miner's Spur", -43, 92, 10, 8, 0.35, null],   // 9 m in (and The Ranch 6 m) to fit a projector's view (18 December 2026)
   ['The Orchard', -25, 114, 11, 9, 0.15, null],
-  ['The Ranch', 50, 96, 10, 8, -0.3, null],
+  ['The Ranch', 44, 96, 10, 8, -0.3, null],
   ['Mill Road', 25, 140, 12, 9.5, -0.15, null],
   ['Powerline Cut', -62, 146, 12.5, 10, 0.4, null],
   ['The Quarry', 66, 150, 13, 10, -0.4, null],

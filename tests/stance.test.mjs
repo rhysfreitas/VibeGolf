@@ -51,3 +51,14 @@ test('any angle left or right comes out true, near or far', () => {
     assert.ok(Math.abs(Math.atan2(xOnScreen, fit.dist) / DEG - deg) < 1e-6, `${deg}° at ${dist} m`);
   }
 });
+
+test('a game\'s own horizon moves level down the image and leaves left and right alone', () => {
+  const fit = { dist: 2.74, width: 3.66 }, H = fit.width * 720 / 1280;
+  const plain = frustum(screenLens(1280, 720, fit)), low = frustum(screenLens(1280, 720, fit, 0.72));
+  const lv = onImage(low, fit.dist, 0, 0), top = onImage(low, fit.dist, 0, 0.72 * H);
+  assert.ok(Math.abs(lv.v - 0.72) < 1e-9 && Math.abs(top.v) < 1e-9);
+  for (const deg of [-25, 4, 29]) {
+    const a = onImage(plain, 40 * Math.cos(deg * DEG), 40 * Math.sin(deg * DEG), 3), b = onImage(low, 40 * Math.cos(deg * DEG), 40 * Math.sin(deg * DEG), 3);
+    assert.ok(Math.abs(a.u - b.u) < 1e-9, `${deg}°`);
+  }
+});

@@ -33,7 +33,7 @@ const stage = document.getElementById('stage');
 const world = (await import(sceneDef.draw))[sceneDef.make](stage, SC);
 const { renderer, scene, camera } = world;
 const physGround = GL.groundFor(SC);
-const sv = createShotView(world, { tracerColor: '#fff1c8', stance: { back: 4.5, up: 1.6, ballAt: 0.95, fov: 46 } });
+const sv = createShotView(world, { tracerColor: '#fff1c8', stance: { back: 4.5, up: 1.6, ballAt: 0.95, fov: 46, screenHorizon: 0.64 } });   // on a projector, level 64% of the way down: the targets reach 24 degrees up and 11 down
 const PLAYER_COL = ['#e0503a', '#3a86e0', '#e0b83a', '#3ac07a'];
 
 const kit = createKit({

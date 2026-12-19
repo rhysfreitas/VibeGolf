@@ -89,7 +89,7 @@ export const bay = (col, tier) => SPOTS.find(z => z.col === col && z.tier === ti
 for (const z of SPOTS) z.twin = bay(5 - z.col, z.tier);
 
 /* ---- the cement barge: mid-stream on the centre line, its hopper 9 m across (Rhys, 13 December 2026: "fine for now") ---- */
-const BQ = 54, bp = at(CH / 2, BQ);
+const BQ = 42, bp = at(CH / 2, BQ);   // 12 m nearer the dam than first built, so the hopper is 27 deg right, inside a projector's view (18 December 2026)
 export const BARGE = { x: bp[0], d: bp[1], rot: Math.atan2(N[1], N[0]), deck: 1.4, half: [16, 6.1], hopper: [-4.35, 0] };   // hull half-size along and across; the hopper's place on it
 const hop = [bp[0] + BARGE.hopper[0] * N[0], bp[1] + BARGE.hopper[0] * N[1]];
 export const BEACON = { name: 'Cement barge', x: hop[0], d: hop[1], rx: 4.5, rd: 4.5, rot: 0, bench: 0, tilt: 0, y: WATER + BARGE.deck, reload: 180 };

@@ -9,6 +9,9 @@
 export const ID = 'oldwest';
 export const NAME = 'Old West town';
 export const GY = -6;
+// every x and width in the town is the grey-box's times this (the projector's view, 18 December 2026); the plates keep
+// their size. The scene draws its own scenery squeezed the same way.
+export const SQUEEZE = 0.84;
 export const BLURB = 'A mining town under a cliff, full of targets. Hit anything in the air to set off its gag; hit the glowing dot for the big points.';
 export const STOPS = 'Rock, the buildings and the trestle stop the ball. The ore carts keep rolling, slowly, and pay extra: aim a little ahead.';
 
@@ -19,56 +22,56 @@ export const SETS = {
 
 // [name, size, set, where, x, y, d, w, h, points, gag kind, when hit, surprise, moving]
 const T = [
-  ["Ore bin", "L", "mine", "Cliff: the foot", -28.3, -1.6, 50, 5.4, 4.2, 150,"swing", "The chute door drops; ore pours out"],
-  ["Ore bucket", "M", "mine", "Cliff: the foot", -20.2, -2.2, 50, 3.9, 3, 175,"flip", "Tips over; a marmot looks out"],
-  ["Pack mule", "M", "mine", "Cliff: the foot", -15, -2.2, 50, 3.8, 2.9, 175,"rock", "Kicks, brays, settles"],
-  ["Pickaxe", "M", "mine", "Cliff: first ledge", -34.5, 3.1, 56, 4.7, 3.7, 200,"swing", "Swings and strikes a spark"],
-  ["Dynamite crate", "S", "mine", "Cliff: first ledge", -28.4, 2.8, 56, 3.4, 2.7, 300,"flip", "The lid lifts; a fuse fizzes and goes out"],
-  ["Miner’s lamp", "M", "mine", "Cliff: first ledge", -22.4, 2.8, 56, 4.3, 3.4, 175,"swing", "Lights and swings"],
-  ["Lower adit", "M", "mine", "Cliff: first ledge", -16.6, 2.8, 56, 4.2, 3.3, 175,"swing", "A lamp swings in the dark; bats pour out"],
-  ["Assay shack door", "M", "mine", "Cliff: second ledge", -37.9, 9.2, 62, 5.3, 4.1, 225,"pop", "Bangs open; a prospector’s hat sails out"],
-  ["Shack window", "M", "mine", "Cliff: second ledge", -31.3, 8.9, 62, 5, 3.9, 200,"swing", "The shutter drops; a packrat peeks out"],
-  ["Ore chute", "L", "mine", "Cliff: second ledge", -22.6, 9.5, 62, 6.2, 4.9, 150,"shake", "Rattles; nuggets tumble down to the bin"],
-  ["Wanted poster", "S", "mine", "Cliff: second ledge", -16.5, 8.9, 62, 3.4, 2.7, 300,"flip", "Rolls up with a snap"],
-  ["Hoist bucket", "M", "mine", "Cliff: third ledge", -41.3, 16.1, 68, 5.8, 4.6, 225,"pop", "Runs up the cable and down again"],
-  ["Signal bell", "S", "mine", "Cliff: third ledge", -34.1, 16.1, 68, 4, 3.1, 325,"shake", "Clangs three times"],
-  ["Canary cage", "S", "mine", "Cliff: third ledge", -27.9, 16.1, 68, 3.9, 3, 325,"shake", "The canary sings"],
-  ["Tunnel lantern", "S", "mine", "Cliff: the tunnel mouth", -21.8, 16.1, 68, 3.8, 3, 325,"pop", "Flares; the next cart rolls out"],
-  ["Town flag", "S", "mine", "Cliff: the top", -47.5, 24.4, 74, 4.7, 3.7, 375,"pop", "Runs up the pole and snaps in the wind"],
-  ["Headframe wheel", "L", "mine", "Cliff: the top", -39.3, 24.9, 74, 8.2, 6.4, 200,"spin", "Spins up; the cable runs"],
-  ["Vulture", "S", "mine", "Cliff: the top", -30.6, 23.4, 74, 4.3, 3.4, 350,"swing", "Flaps up, circles once, lands again"],
-  ["Stovepipe", "S", "mine", "Cliff: the top", -24.3, 25.5, 74, 4.2, 3.3, 350,"shake", "Puffs smoke rings"],
-  ["Ore cart 1", "M", "train", "The trestle", -7.9, 22.1, 76.7, 5.8, 4.5, 450,"flip", "Tips its load; nuggets rain down", "", 1],
-  ["Ore cart 2", "M", "train", "The trestle", 5.4, 21.6, 87.3, 6.5, 5.1, 500,"flip", "Tips its load; nuggets rain down", "", 1],
-  ["Ore cart 3", "M", "train", "The trestle", 18.1, 21.2, 97.4, 7.3, 5.7, 550,"flip", "Tips its load; nuggets rain down", "", 1],
-  ["Ore cart 4", "M", "train", "The trestle", 30.2, 20.8, 107, 8.1, 6.4, 600,"flip", "Tips its load; nuggets rain down", "", 1],
-  ["Cactus", "S", "front", "Foreground", -6.9, -3.3, 33, 3.4, 2.7, 200,"pop", "Sprouts a flower; a wren pops out"],
-  ["Rattlesnake", "S", "front", "The corral", -4.4, -3.5, 44, 3.4, 2.7, 225,"shake", "Coils up and rattles"],
-  ["Stagecoach", "L", "front", "The corral", 1.6, -3.9, 50, 4.7, 3.7, 125,"rock", "Rocks on its springs", "The team bolts: the coach rattles up the street"],
-  ["Dynamite plunger", "L", "front", "Foreground", 8.5, -3.7, 38, 3.7, 2.9, 125,"shake", "Clicks down", "Blows the mine: three gold targets show in the cliff for 30 seconds"],
-  ["Tumbleweed", "S", "front", "The open range", 16.7, -3.5, 46, 3.4, 2.7, 250,"rock", "Bounces away and back"],
-  ["Longhorn steer", "M", "front", "The open range", 27.4, -3.8, 55, 4.4, 3.5, 200,"rock", "Tosses its horns and bellows"],
-  ["Town well", "L", "street", "The street", -5.2, -0.8, 82, 7.7, 6, 175,"spin", "The windlass spins; a frog rides up in the bucket"],
-  ["Hay wagon", "L", "street", "The street", 2.3, -1.1, 72, 6.7, 5.3, 175,"flip", "Tips; a rooster bursts out of the hay"],
-  ["Anvil", "S", "street", "The street", 9.3, -1.6, 76, 4, 3.1, 325,"shake", "Rings and throws sparks"],
-  ["Piano", "M", "saloon", "Saloon: the porch", -12.2, 6.3, 112, 8.1, 6.3, 300,"shake", "Plays a rag by itself"],
-  ["Swinging doors", "L", "saloon", "Saloon: the porch", -2.4, 7.4, 115, 10.8, 8.4, 250,"swing", "Flap open and shut; a hat sails out"],
-  ["Bottle crate", "S", "saloon", "Saloon: the porch", 7.8, 6.5, 116, 6.1, 4.8, 475,"pop", "Corks pop one after another"],
-  ["Left balcony window", "M", "saloon", "Saloon: the balcony", -11.8, 14.2, 113, 8.2, 6.4, 300,"swing", "Shutters fly open; a cat leaps out"],
-  ["Saloon sign", "S", "saloon", "Saloon: the balcony", -2.4, 15.6, 116, 6.1, 4.7, 450,"swing", "Swings on one chain and lights up"],
-  ["Right balcony window", "M", "saloon", "Saloon: the balcony", 8.2, 15.1, 116, 8.7, 6.8, 300,"swing", "Curtains part; a coyote looks out"],
-  ["Longhorn skull", "S", "saloon", "Saloon: the false front", -9.3, 23.8, 120, 6.3, 4.9, 475,"flip", "Eyes glow; the jaw drops"],
-  ["Rooster", "S", "saloon", "Saloon: the roof", 2.8, 23.4, 123, 6.5, 5.1, 475,"shake", "Crows"],
-  ["Bank safe", "L", "mesa", "Mesa: the foot", 27.7, -1.1, 104, 10.1, 7.9, 225,"swing", "The door swings; coins pour out"],
-  ["Strongbox", "S", "mesa", "Mesa: the foot", 38.7, -1.7, 106, 5.9, 4.6, 450,"flip", "The lid flips; a jackrabbit hops out"],
-  ["The shy one", "S", "mesa", "Mesa: a cave at the foot", 45.3, -1.3, 106, 6.2, 4.8, 475,"flip", "No dot: two eyes in the dark. Steps out, tips a hat, walks off", "hidden"],
-  ["Jail door", "M", "mesa", "Mesa: the ledge", 28.9, 6.9, 110, 8.2, 6.4, 300,"shake", "Clangs open; a raccoon in stripes scampers out"],
-  ["Sheriff’s star", "M", "mesa", "Mesa: the ledge", 40.9, 7, 113, 8.7, 6.8, 325,"spin", "Spins and flashes"],
-  ["Ranch gate", "M", "range", "Far right: the bench", 71.1, 3.3, 140, 11.3, 8.8, 400,"swing", "The gate swings; a longhorn ambles through"],
-  ["Covered wagon", "L", "range", "Far right: the bench", 92.7, 3.8, 150, 13.5, 10.5, 350,"swing", "The canvas flaps up; pots and pans clatter"],
-  ["Perched hawk", "S", "range", "Far right: a rock spire", 73.2, 15.6, 160, 9.2, 7.1, 650,"pop", "Lifts off, circles, lands again"],
-  ["Water tank", "L", "range", "Far right: the water tower", 90.4, 17.2, 166, 13.5, 10.5, 375,"shake", "Groans", "Bursts: a flood runs in from the right and sets off every street target"],
-  ["Church bell", "S", "range", "Far right: the church", 106.6, 18.7, 166, 12.1, 9.4, 825,"shake", "Rings out", "Jackpot: every lamp in town lights and the piano, the bell and the band all play"],
+  ["Ore bin", "L", "mine", "Cliff: the foot", -23.8, -1.6, 50, 5.4, 4.2, 150,"swing", "The chute door drops; ore pours out"],
+  ["Ore bucket", "M", "mine", "Cliff: the foot", -16.9, -2.2, 50, 3.9, 3, 175,"flip", "Tips over; a marmot looks out"],
+  ["Pack mule", "M", "mine", "Cliff: the foot", -12.6, -2.2, 50, 3.8, 2.9, 175,"rock", "Kicks, brays, settles"],
+  ["Pickaxe", "M", "mine", "Cliff: first ledge", -29, 3.1, 56, 4.7, 3.7, 200,"swing", "Swings and strikes a spark"],
+  ["Dynamite crate", "S", "mine", "Cliff: first ledge", -23.9, 2.8, 56, 3.4, 2.7, 300,"flip", "The lid lifts; a fuse fizzes and goes out"],
+  ["Miner’s lamp", "M", "mine", "Cliff: first ledge", -18.8, 2.8, 56, 4.3, 3.4, 175,"swing", "Lights and swings"],
+  ["Lower adit", "M", "mine", "Cliff: first ledge", -14, 2.8, 56, 4.2, 3.3, 175,"swing", "A lamp swings in the dark; bats pour out"],
+  ["Assay shack door", "M", "mine", "Cliff: second ledge", -31.8, 9.2, 62, 5.3, 4.1, 225,"pop", "Bangs open; a prospector’s hat sails out"],
+  ["Shack window", "M", "mine", "Cliff: second ledge", -26.3, 8.9, 62, 5, 3.9, 200,"swing", "The shutter drops; a packrat peeks out"],
+  ["Ore chute", "L", "mine", "Cliff: second ledge", -19, 9.5, 62, 6.2, 4.9, 150,"shake", "Rattles; nuggets tumble down to the bin"],
+  ["Wanted poster", "S", "mine", "Cliff: second ledge", -13.9, 8.9, 62, 3.4, 2.7, 300,"flip", "Rolls up with a snap"],
+  ["Hoist bucket", "M", "mine", "Cliff: third ledge", -34.7, 16.1, 68, 5.8, 4.6, 225,"pop", "Runs up the cable and down again"],
+  ["Signal bell", "S", "mine", "Cliff: third ledge", -28.6, 16.1, 68, 4, 3.1, 325,"shake", "Clangs three times"],
+  ["Canary cage", "S", "mine", "Cliff: third ledge", -23.4, 16.1, 68, 3.9, 3, 325,"shake", "The canary sings"],
+  ["Tunnel lantern", "S", "mine", "Cliff: the tunnel mouth", -18.3, 16.1, 68, 3.8, 3, 325,"pop", "Flares; the next cart rolls out"],
+  ["Town flag", "S", "mine", "Cliff: the top", -39.9, 24.4, 74, 4.7, 3.7, 375,"pop", "Runs up the pole and snaps in the wind"],
+  ["Headframe wheel", "L", "mine", "Cliff: the top", -33, 24.9, 74, 8.2, 6.4, 200,"spin", "Spins up; the cable runs"],
+  ["Vulture", "S", "mine", "Cliff: the top", -25.7, 23.4, 74, 4.3, 3.4, 350,"swing", "Flaps up, circles once, lands again"],
+  ["Stovepipe", "S", "mine", "Cliff: the top", -18.5, 24.6, 74, 4.2, 3.3, 350,"shake", "Puffs smoke rings"],
+  ["Ore cart 1", "M", "train", "The trestle", -6.7, 22.1, 76.7, 5.8, 4.5, 450,"flip", "Tips its load; nuggets rain down", "", 1],
+  ["Ore cart 2", "M", "train", "The trestle", 4.5, 21.6, 87.3, 6.5, 5.1, 500,"flip", "Tips its load; nuggets rain down", "", 1],
+  ["Ore cart 3", "M", "train", "The trestle", 15.2, 21.2, 97.4, 7.3, 5.7, 550,"flip", "Tips its load; nuggets rain down", "", 1],
+  ["Ore cart 4", "M", "train", "The trestle", 25.4, 20.8, 107, 8.1, 6.4, 600,"flip", "Tips its load; nuggets rain down", "", 1],
+  ["Cactus", "S", "front", "Foreground", -5.8, -3.3, 33, 3.4, 2.7, 200,"pop", "Sprouts a flower; a wren pops out"],
+  ["Rattlesnake", "S", "front", "The corral", -3.7, -3.5, 44, 3.4, 2.7, 225,"shake", "Coils up and rattles"],
+  ["Stagecoach", "L", "front", "The corral", 1.4, -3.9, 50, 4.7, 3.7, 125,"rock", "Rocks on its springs", "The team bolts: the coach rattles up the street"],
+  ["Dynamite plunger", "L", "front", "Foreground", 7.1, -3.7, 38, 3.7, 2.9, 125,"shake", "Clicks down", "Blows the mine: three gold targets show in the cliff for 30 seconds"],
+  ["Tumbleweed", "S", "front", "The open range", 14, -3.5, 46, 3.4, 2.7, 250,"rock", "Bounces away and back"],
+  ["Longhorn steer", "M", "front", "The open range", 23, -3.8, 55, 4.4, 3.5, 200,"rock", "Tosses its horns and bellows"],
+  ["Town well", "L", "street", "The street", -4.4, -0.8, 82, 7.7, 6, 175,"spin", "The windlass spins; a frog rides up in the bucket"],
+  ["Hay wagon", "L", "street", "The street", 1.9, -1.1, 72, 6.7, 5.3, 175,"flip", "Tips; a rooster bursts out of the hay"],
+  ["Anvil", "S", "street", "The street", 7.8, -1.6, 76, 4, 3.1, 325,"shake", "Rings and throws sparks"],
+  ["Piano", "M", "saloon", "Saloon: the porch", -10.3, 6.3, 112, 8.1, 6.3, 300,"shake", "Plays a rag by itself"],
+  ["Swinging doors", "L", "saloon", "Saloon: the porch", -2, 7.4, 115, 10.8, 8.4, 250,"swing", "Flap open and shut; a hat sails out"],
+  ["Bottle crate", "S", "saloon", "Saloon: the porch", 6.6, 6.5, 116, 6.1, 4.8, 475,"pop", "Corks pop one after another"],
+  ["Left balcony window", "M", "saloon", "Saloon: the balcony", -9.9, 14.2, 113, 8.2, 6.4, 300,"swing", "Shutters fly open; a cat leaps out"],
+  ["Saloon sign", "S", "saloon", "Saloon: the balcony", -2, 15.6, 116, 6.1, 4.7, 450,"swing", "Swings on one chain and lights up"],
+  ["Right balcony window", "M", "saloon", "Saloon: the balcony", 6.9, 15.1, 116, 8.7, 6.8, 300,"swing", "Curtains part; a coyote looks out"],
+  ["Longhorn skull", "S", "saloon", "Saloon: the false front", -7.8, 23.8, 120, 6.3, 4.9, 475,"flip", "Eyes glow; the jaw drops"],
+  ["Rooster", "S", "saloon", "Saloon: the roof", 2.4, 23.4, 123, 6.5, 5.1, 475,"shake", "Crows"],
+  ["Bank safe", "L", "mesa", "Mesa: the foot", 23.2, -1.1, 104, 10.1, 7.9, 225,"swing", "The door swings; coins pour out"],
+  ["Strongbox", "S", "mesa", "Mesa: the foot", 32.5, -1.7, 106, 5.9, 4.6, 450,"flip", "The lid flips; a jackrabbit hops out"],
+  ["The shy one", "S", "mesa", "Mesa: a cave at the foot", 38.4, -1.4, 107, 6.2, 4.8, 475,"flip", "No dot: two eyes in the dark. Steps out, tips a hat, walks off", "hidden"],
+  ["Jail door", "M", "mesa", "Mesa: the ledge", 24.2, 6.9, 110, 8.2, 6.4, 300,"shake", "Clangs open; a raccoon in stripes scampers out"],
+  ["Sheriff’s star", "M", "mesa", "Mesa: the ledge", 34.3, 7, 113, 8.7, 6.8, 325,"spin", "Spins and flashes"],
+  ["Ranch gate", "M", "range", "Far right: the bench", 59.7, 3.3, 140, 11.3, 8.8, 400,"swing", "The gate swings; a longhorn ambles through"],
+  ["Covered wagon", "L", "range", "Far right: the bench", 77.9, 3.8, 150, 13.5, 10.5, 350,"swing", "The canvas flaps up; pots and pans clatter"],
+  ["Perched hawk", "S", "range", "Far right: a rock spire", 61.5, 15.6, 160, 9.2, 7.1, 650,"pop", "Lifts off, circles, lands again"],
+  ["Water tank", "L", "range", "Far right: the water tower", 76.4, 17.3, 167, 13.5, 10.5, 375,"shake", "Groans", "Bursts: a flood runs in from the right and sets off every street target"],
+  ["Church bell", "S", "range", "Far right: the church", 89.5, 18.7, 166, 12.1, 9.4, 825,"shake", "Rings out", "Jackpot: every lamp in town lights and the piano, the bell and the band all play"],
 ];
 
 export const TARGETS = T.map(([name, size, set, where, x, y, d, w, h, points, gag, says, surprise, moving], i) => ({
@@ -90,7 +93,7 @@ export const SURPRISES = {
 // ball flies: out of the near cliff, across the view, into the ore shed on the mesa, and round again.
 // place(t, seconds) is where cart t's plate stands, its foot on the deck; away while it is in the cliff or the shed.
 export const LIVE = true;
-export const TRESTLE = { a: [-16.4,19.3,70], b: [44.1,17.2,118], from: -0.5, rise: 13, shed: 0.86 };
+export const TRESTLE = { a: [-13.78,19.3,70], b: [37.04,17.2,118], from: -0.5, rise: 13, shed: 0.86 };
 // a point on the deck line at f (0 = a, 1 = b; under 0 is the climb out of the scene)
 export const deckAt = f => { const A = TRESTLE.a, B = TRESTLE.b; return [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f + (f < 0 ? TRESTLE.rise * f / TRESTLE.from : 0), A[2] + (B[2] - A[2]) * f]; };
 const CARTS = [0.14, 0.5075, 0.875, -0.2275], RUN = [-0.5, 0.97], SPEED = 1.0 / 77.2;   // evenly round the loop, so two or three are always in play; the loop; 1 m/s
@@ -115,7 +118,7 @@ export const SLABS = [
   [38, 119, 15.5, 11, B, 3.5, 2, 3], [47, 125, 9.5, 8, 3.5, 17.0, 3, 3],
   // low foreground rocks, and the hawk's spire on the far bench
   [26, 25, 3.5, 3, B, -4.4, 0], [40, 36, 3, 2.6, B, -4.6, 3], [77, 163, 4.6, 4.4, -1.7, 12, 1],
-].map(([x, d, rx, rz, y0, y1, tone, p], i) => ({ i, x, d, rx, rz, y0, y1, tone, p: p || 2 }));
+].map(([x, d, rx, rz, y0, y1, tone, p], i) => ({ i, x: x * SQUEEZE, d, rx: rx * SQUEEZE, rz, y0, y1, tone, p: p || 2 }));
 
 // Built solids: oriented boxes { id, x, d, hw, hd, y0, y1, rot } (rot: radians the long axis turns from +x toward +d)
 export const BOXES = [
@@ -128,7 +131,7 @@ export const BOXES = [
   // bell was 256 yd away on the diagonal, past what a full driver reaches at that height
   { id: 'church', x: 110, d: 178.5, hw: 6, hd: 7.7, y0: 10.5, y1: 18.2, rot: 0 },
   { id: 'church', x: 107.2, d: 170.3, hw: 2.4, hd: 2.4, y0: 10.5, y1: 23.3, rot: 0 },            // its steeple
-];
+].map(b => ({ ...b, x: b.x * SQUEEZE, hw: b.hw * SQUEEZE }));
 
 // The booth: four bays 3.5 m apart (at 3 m a neighbour stood in front of the near-right targets), you in the second.
 export const BOOTH = {

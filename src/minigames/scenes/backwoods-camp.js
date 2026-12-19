@@ -56,14 +56,14 @@ function scenery({ scene, SC, GY, R, std, glow, shadowed, prop, beam, wood, dark
   }
   let windHub = null;
   { // the windmill tower: a splayed timber tower behind its targets, four decks, a boom, the wheel on top facing you
-    const cx = 33, cd = 59;
+    const cx = 27, cd = 59;   // 6 m nearer the middle (18 December 2026, the projector's view)
     for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) beam([cx + sx * 5, GY, -cd + sz * 5], [cx + sx * 1.5, 21.5, -cd + sz * 1.5], 0.6);
     for (const [y, hw] of [[1.8, 4.3], [7.6, 3.5], [13.3, 2.7], [19, 1.9]]) prop(hw * 2 + 0.6, 0.4, hw * 2 + 0.6, wood, cx, y, -cd);
     prop(11, 0.35, 0.35, darkWood, cx + 3.5, 8.6, -cd - 2);
     const hub = new THREE.Group(); hub.position.set(cx - 0.5, 23.2, -cd + 2.2); hub.lookAt(0, 10, 0); scene.add(hub);
     for (let k = 0; k < 12; k++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(0.9, 4.6, 0.12), pale); bl.position.y = 2.9; bl.castShadow = true; const arm = new THREE.Group(); arm.rotation.z = k / 12 * Math.PI * 2; arm.add(bl); hub.add(arm); }
     windHub = hub;
-    prop(2.4, 2.2, 2.4, 0x9a8468, 28.7, -5, -55.5, 0.3); prop(2.4, 2, 2.4, 0x9a8468, 37.7, -5.1, -62.5, 0.5);   // the rain barrel's and the well's stands
+    prop(2.4, 2.2, 2.4, 0x9a8468, 22.7, -5, -55.5, 0.3); prop(2.4, 2, 2.4, 0x9a8468, 31.7, -5.1, -62.5, 0.5);   // the rain barrel's and the well's stands
   }
   { // the lookout tower on the ridge, under the bell
     const x = 29.2, z = -191.5;

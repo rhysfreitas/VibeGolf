@@ -164,7 +164,7 @@ test('The Dam: a ball on the keystone does nothing; the barge pumps grout like t
   assert.equal(TL.spotAt(DM, DM.GOAL.x, DM.GOAL.d, 1.3), -1); assert.equal(TL.land(DM, st, DM.GOAL.x, DM.GOAL.d).kind, 'miss'); assert.equal(st.spots[from].to, TL.GOAL);
   // the barge: mid-stream on the centre line, the hopper 9 m across, its deck above the pool
   const p = DM.pq(DM.BARGE.x, DM.BARGE.d); assert.ok(Math.abs(p.p - DM.CH / 2) < 1e-6);
-  assert.equal(DM.BEACON.rx * 2, 9); const by = Math.hypot(DM.BEACON.x, DM.BEACON.d) / YD; assert.ok(by > 105 && by < 118, `the hopper is ${by.toFixed(0)} yd out`);
+  assert.equal(DM.BEACON.rx * 2, 9); const by = Math.hypot(DM.BEACON.x, DM.BEACON.d) / YD; assert.ok(by > 105 && by < 124, `the hopper is ${by.toFixed(0)} yd out`);
   assert.equal(DM.heightAt(DM.BEACON.x, DM.BEACON.d), DM.WATER + DM.BARGE.deck); assert.equal(DM.heightAt(DM.BARGE.x + 30 * DM.U[0], DM.BARGE.d + 30 * DM.U[1]), DM.WATER, 'a ball in the pool stops on the water');
   st.spots[from].stage = 3; st.spots[DM.bay(0, 1)].stage = 1; st.spots[DM.bay(5, 0)].stage = 2;
   const r = TL.land(DM, st, DM.BEACON.x, DM.BEACON.d);

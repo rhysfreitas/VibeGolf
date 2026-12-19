@@ -14,6 +14,8 @@ export const ID = 'backwoods';
 export const NAME = 'Backwoods camp';
 export const GY = -6;
 
+// 18 December 2026: the windmill tower 6 m nearer the middle and the lantern and the tackle box a little along their ledges, so every target
+// is inside 30 degrees of straight ahead and fits a projector's view (Rhys's screen shows 33.7 either side)
 // the seven set pieces (the "hit one on every set piece" challenge reads these)
 export const SETS = {
   bluff: 'The bluff', windmill: 'The windmill tower', front: 'The foreground', creek: 'The creek and camp',
@@ -25,9 +27,9 @@ export const SETS = {
 // [name, size, set, where, x, y, d, w, h, points, gag kind, when hit, surprise]
 const T = [
   ['Bullfrog', 'M', 'bluff', 'The pool', -20.7, -2.4, 53.0, 4.1, 3.2, 175, 'pop', 'Croaks and leaps into the pool'],
-  ['Tackle box', 'M', 'bluff', 'First ledge', -31.1, 2.5, 57.0, 4.7, 3.6, 200, 'flip', 'Lid flips; lures spring up on wires'],
+  ['Tackle box', 'M', 'bluff', 'First ledge', -30.4, 2.5, 57.0, 4.7, 3.6, 200, 'flip', 'Lid flips; lures spring up on wires'],
   ['Turtle on a log', 'M', 'bluff', 'First ledge', -26.1, 2.6, 60.0, 4.7, 3.7, 200, 'rock', 'Ducks into its shell; the log rolls'],
-  ['Lantern', 'S', 'bluff', 'Second ledge', -35.2, 7.9, 62.0, 3.7, 2.9, 325, 'shake', 'Lights up; moths circle it'],
+  ['Lantern', 'S', 'bluff', 'Second ledge', -33.7, 7.9, 62.0, 3.7, 2.9, 325, 'shake', 'Lights up; moths circle it'],
   ['Hound dog', 'M', 'bluff', 'Second ledge', -30.3, 8.3, 66.0, 5.3, 4.1, 225, 'pop', 'Lifts its head, howls, flops back asleep'],
   ['Barn owl', 'S', 'bluff', 'Third ledge', -35.8, 14.1, 67.0, 4.0, 3.1, 325, 'spin', 'Head turns all the way round; hoots'],
   ['Woodpecker', 'S', 'bluff', 'Third ledge', -29.8, 14.6, 70.0, 4.0, 3.1, 325, 'shake', 'Drums; pinecones rain down'],
@@ -65,13 +67,13 @@ const T = [
   ['Treehouse', 'M', 'mesa', 'Second ledge', 45.6, 15.6, 118.0, 9.2, 7.2, 325, 'flip', 'Trapdoor drops; an avalanche of acorns'],
   ['Bighorn ram', 'S', 'mesa', 'The top', 37.8, 24.0, 121.5, 6.7, 5.2, 500, 'rock', 'Rears and butts the air'],
   ['Buck', 'S', 'mesa', 'The top', 49.1, 24.3, 123.0, 7.0, 5.4, 525, 'pop', 'Rears and bugles'],
-  ['Rain barrel', 'M', 'windmill', 'The foot', 28.7, -2.5, 54.0, 4.4, 3.4, 200, 'shake', 'Springs three leaks'],
-  ['Well bucket', 'M', 'windmill', 'The foot', 37.7, -2.7, 61.0, 5.2, 4.0, 200, 'pop', 'Drops, splashes, winds back up full'],
-  ['Cooler', 'M', 'windmill', 'Lower deck', 31.3, 3.8, 58.0, 4.8, 3.7, 200, 'flip', 'Lid pops; a raccoon peeks out with a sandwich'],
-  ['Tire swing', 'M', 'windmill', 'The boom', 37.9, 4.5, 61.0, 5.2, 4.0, 200, 'swing', 'Swings a full loop'],
-  ['Frying pan', 'M', 'windmill', 'Upper deck', 32.8, 9.5, 58.0, 4.8, 3.8, 200, 'flip', 'Flips a flapjack that lands back in the pan'],
-  ['Crow', 'S', 'windmill', 'The crossbar', 34.1, 14.8, 58.0, 3.6, 2.8, 300, 'shake', 'Caws and flaps to the next post'],
-  ['Windmill wheel', 'L', 'windmill', 'The top', 32.5, 23.2, 58.0, 6.6, 5.1, 175, 'spin', 'Spins up; water gushes from the pump'],
+  ['Rain barrel', 'M', 'windmill', 'The foot', 22.7, -2.5, 54.0, 4.4, 3.4, 200, 'shake', 'Springs three leaks'],
+  ['Well bucket', 'M', 'windmill', 'The foot', 31.7, -2.7, 61.0, 5.2, 4.0, 200, 'pop', 'Drops, splashes, winds back up full'],
+  ['Cooler', 'M', 'windmill', 'Lower deck', 25.3, 3.8, 58.0, 4.8, 3.7, 200, 'flip', 'Lid pops; a raccoon peeks out with a sandwich'],
+  ['Tire swing', 'M', 'windmill', 'The boom', 31.9, 4.5, 61.0, 5.2, 4.0, 200, 'swing', 'Swings a full loop'],
+  ['Frying pan', 'M', 'windmill', 'Upper deck', 26.8, 9.5, 58.0, 4.8, 3.8, 200, 'flip', 'Flips a flapjack that lands back in the pan'],
+  ['Crow', 'S', 'windmill', 'The crossbar', 28.1, 14.8, 58.0, 3.6, 2.8, 300, 'shake', 'Caws and flaps to the next post'],
+  ['Windmill wheel', 'L', 'windmill', 'The top', 26.5, 23.2, 58.0, 6.6, 5.1, 175, 'spin', 'Spins up; water gushes from the pump'],
 ];
 
 export const TARGETS = T.map(([name, size, set, where, x, y, d, w, h, points, gag, says, surprise], i) => ({

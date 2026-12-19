@@ -14,11 +14,16 @@ const gagOf = s => (GAG.find(([re]) => re.test(s)) || [0, 'pop'])[1];
 // n: { x?, y?, d? } moved from the grey-box (see the check below)
 // (a plate moves toward the tee along its own line of sight, so it stays where it was in the view: FIX[n] is metres nearer)
 // TRY[n] counts the tries: the first five lift it 0.3 m each (a foot just under its ledge), then it comes nearer a metre a try.
-const TRY = {}, MAN = { 30: { du: 0.02 }, 50: { dn: 29 }, 18: { dy: -1.0 } };   // the vulture a metre lower, under the track's climb; the well 1.7 m right, clear of the cliff's foot; the church bell in with its church (below)
+const TRY = {}, MAN = { 30: { du: 0.02 }, 50: { dn: 29 }, 18: { dy: -1.0 }, 19: { du: 0.03 } };   // the vulture a metre lower, under the track's climb; the stovepipe along the top, clear of the trestle's climb once squeezed; the well 1.7 m right, clear of the cliff's foot; the church bell in with its church (below)
+// Squeezed sideways (Rhys, 18 December 2026: on a projector the view shows only about 34 degrees either side of the
+// ball, and the cliff's mine and the far right reached 34): every x and width in the town (plates' places, rock,
+// buildings, the trestle) times SQUEEZE, so every target sits inside 30 degrees. The plates keep their size.
+const SQUEEZE = 0.84;
 const fixOf = n => { const k = TRY[n] || 0; return { dy: (k <= 5 ? 0.3 * k : 0.6) + ((MAN[n] || {}).dy || 0), dn: Math.max(0, k - 5) + ((MAN[n] || {}).dn || 0), du: (MAN[n] || {}).du || 0 }; };
 
+const sq = p => [+(p[0] * SQUEEZE).toFixed(2), p[1], p[2]];
 const build = () => { const rows = targets.map(t => {
-  const f = fixOf(t.n), d = t.d - f.dn, Z = d + 4.5, x = +((t.u + f.du) * Z).toFixed(1), y = +(1.6 + t.v * Z + f.dy).toFixed(1);
+  const f = fixOf(t.n), d = t.d - f.dn, Z = d + 4.5, x = +(SQUEEZE * (t.u + f.du) * Z).toFixed(1), y = +(1.6 + t.v * Z + f.dy).toFixed(1);
   const sur = t.sur === 'Hidden target' ? 'hidden' : t.sur || '';
   // a target that keeps moving pays more (Rhys, 12 December 2026)
   const pts = t.moving ? t.pts * 2 : t.pts;
@@ -38,6 +43,9 @@ return `// The Old West town: the Shooting Gallery's second scene, as data (pure
 export const ID = 'oldwest';
 export const NAME = 'Old West town';
 export const GY = -6;
+// every x and width in the town is the grey-box's times this (the projector's view, 18 December 2026); the plates keep
+// their size. The scene draws its own scenery squeezed the same way.
+export const SQUEEZE = ${SQUEEZE};
 export const BLURB = 'A mining town under a cliff, full of targets. Hit anything in the air to set off its gag; hit the glowing dot for the big points.';
 export const STOPS = 'Rock, the buildings and the trestle stop the ball. The ore carts keep rolling, slowly, and pay extra: aim a little ahead.';
 
@@ -70,7 +78,7 @@ export const SURPRISES = {
 // ball flies: out of the near cliff, across the view, into the ore shed on the mesa, and round again.
 // place(t, seconds) is where cart t's plate stands, its foot on the deck; away while it is in the cliff or the shed.
 export const LIVE = true;
-export const TRESTLE = { a: ${JSON.stringify(TRESTLE.a)}, b: ${JSON.stringify(TRESTLE.b)}, from: -0.5, rise: 13, shed: 0.86 };
+export const TRESTLE = { a: ${JSON.stringify(sq(TRESTLE.a))}, b: ${JSON.stringify(sq(TRESTLE.b))}, from: -0.5, rise: 13, shed: 0.86 };
 // a point on the deck line at f (0 = a, 1 = b; under 0 is the climb out of the scene)
 export const deckAt = f => { const A = TRESTLE.a, B = TRESTLE.b; return [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f + (f < 0 ? TRESTLE.rise * f / TRESTLE.from : 0), A[2] + (B[2] - A[2]) * f]; };
 const CARTS = [0.14, 0.5075, 0.875, -0.2275], RUN = [-0.5, 0.97], SPEED = 1.0 / 77.2;   // evenly round the loop, so two or three are always in play; the loop; 1 m/s
@@ -95,7 +103,7 @@ export const SLABS = [
   [38, 119, 15.5, 11, B, 3.5, 2, 3], [47, 125, 9.5, 8, 3.5, 17.0, 3, 3],
   // low foreground rocks, and the hawk's spire on the far bench
   [26, 25, 3.5, 3, B, -4.4, 0], [40, 36, 3, 2.6, B, -4.6, 3], [77, 163, 4.6, 4.4, -1.7, 12, 1],
-].map(([x, d, rx, rz, y0, y1, tone, p], i) => ({ i, x, d, rx, rz, y0, y1, tone, p: p || 2 }));
+].map(([x, d, rx, rz, y0, y1, tone, p], i) => ({ i, x: x * SQUEEZE, d, rx: rx * SQUEEZE, rz, y0, y1, tone, p: p || 2 }));
 
 // Built solids: oriented boxes { id, x, d, hw, hd, y0, y1, rot } (rot: radians the long axis turns from +x toward +d)
 export const BOXES = [
@@ -108,7 +116,7 @@ export const BOXES = [
   // bell was 256 yd away on the diagonal, past what a full driver reaches at that height
   { id: 'church', x: 110, d: 178.5, hw: 6, hd: 7.7, y0: 10.5, y1: 18.2, rot: 0 },
   { id: 'church', x: 107.2, d: 170.3, hw: 2.4, hd: 2.4, y0: 10.5, y1: 23.3, rot: 0 },            // its steeple
-];
+].map(b => ({ ...b, x: b.x * SQUEEZE, hw: b.hw * SQUEEZE }));
 
 // The booth: four bays 3.5 m apart (at 3 m a neighbour stood in front of the near-right targets), you in the second.
 export const BOOTH = {

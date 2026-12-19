@@ -28,12 +28,16 @@ export const ROWS = [
   { d: 80, v: 0.105, name: 'The third shelf' }, { d: 94, v: 0.158, name: 'The fourth shelf' }, { d: 108, v: 0.205, name: 'The top shelf' },
 ];
 const CAMB = 4.5, CAMU = 1.6;
+// Squeezed sideways (Rhys, 18 December 2026: on a projector the view shows only about 34 degrees either side of the
+// ball): every place across the wall (u, the shelves, the wall, the towers, the ducks' belt, the coaster, the wheel's
+// hub) times SQUEEZE, so every target sits inside 30 degrees. The plates keep their size.
+export const SQUEEZE = 0.8;
 const SIZE = { S: 1.5, M: 1, L: 0.75 };
 // points: farther and higher pays more, a small target more than a big one (the other scenes' scale), to the nearest 25
 const pay = (d, y, size) => Math.max(75, Math.round((40 + d * 1.5 + Math.max(0, y) * 5) * SIZE[size] / 25) * 25);
 
 // the big wheel: its hub as seen from the tee, its radius, and the gondolas a full swing can reach (the upper half)
-export const WHEEL = { u: 0.4, v: 0.13, d: 101, r: 10, at: [20, 55, 90, 125, 160] };
+export const WHEEL = { u: 0.4 * SQUEEZE, v: 0.13, d: 101, r: 10, at: [20, 55, 90, 125, 160] };
 const wheelXY = a => { const Z = WHEEL.d + CAMB, r = a * Math.PI / 180; return [WHEEL.u * Z + WHEEL.r * Math.cos(r), CAMU + WHEEL.v * Z + WHEEL.r * Math.sin(r)]; };
 
 // [name, size, set, row (0-5) or [x, y, d], u, w, h, gag kind, when hit, extra]
@@ -73,7 +77,7 @@ const T = [
   ['Swing chair 4', 'S', 'carousel', 5, -0.22, 3.8, 4.2, 'swing', 'Swings out wide on its chains'],
   ['Big bell', 'M', 'boards', 4, -0.07, 5.0, 4.2, 'shake', 'Clangs; every bulb on the wall flashes'],
   ['Jackpot star', 'M', 'coaster', 4, 0.08, 5.0, 4.2, 'spin', 'Spins and showers sparks', { surprise: 'Jackpot: the whole machine goes off' }],
-  ['Striker bell', 'S', 'boards', [0.6 * (96 + CAMB), CAMU + 0.2 * (96 + CAMB), 96], 0, 4.0, 3.6, 'shake', 'Dings; the tower lights top to bottom'],
+  ['Striker bell', 'S', 'boards', [0.6 * SQUEEZE * (96 + CAMB), CAMU + 0.2 * (96 + CAMB), 96], 0, 4.0, 3.6, 'shake', 'Dings; the tower lights top to bottom'],
   // the top shelf: the swing ride on the left, the coaster cars, the calliope
   ['Calliope', 'L', 'coaster', 5, 0.0, 6.2, 4.4, 'shake', 'Wheezes into a waltz', { surprise: 'The calliope plays: the carousel and the swings go round' }],
   ['Pennant', 'S', 'coaster', 4, 0.2, 4.0, 4.2, 'swing', 'Runs up its pole and snaps'],
@@ -91,7 +95,7 @@ const WIDE = name => (name.startsWith('Gondola') ? 1.22 : 1.5);
 export const TARGETS = T.map(([name, size, set, row, u, w0, h, gag, says, extra = {}], i) => {
   const w = +(w0 * WIDE(name)).toFixed(1);
   const R = Array.isArray(row) ? null : ROWS[row], d = R ? R.d : row[2], Z = d + CAMB;
-  const x = R ? +(u * Z).toFixed(1) : +row[0].toFixed(1), y = R ? +(CAMU + R.v * Z).toFixed(1) : +row[1].toFixed(1);
+  const x = R ? +(u * SQUEEZE * Z).toFixed(1) : +row[0].toFixed(1), y = R ? +(CAMU + R.v * Z).toFixed(1) : +row[1].toFixed(1);
   const points = extra.ride === 'coaster' ? 500 : pay(d, y, size) * (extra.moving ? 2 : 1);
   return { i, no: i + 1, name, size, set, where: R ? R.name : set === 'wheel' ? 'The big wheel' : extra.ride === 'coaster' ? 'The coaster' : 'The striker tower', x, y, d, w, h, points, gag, says,
     surprise: extra.surprise || '', hidden: !!extra.hidden, moving: !!extra.moving, ride: extra.ride || null };
@@ -107,7 +111,7 @@ export const SURPRISES = {
 // The duck row: six ducks on a belt that never stops, 1.2 m/s left to right across the third row, out of one end
 // cabinet and into the other and round again behind the shelf. place(t, seconds) is where duck t's plate stands, its
 // foot on the belt; away while it is inside a cabinet.
-export const DUCKS = { d: ROWS[2].d, u0: -0.72, u1: 0.72, show: 0.62, speed: 1.2 };
+export const DUCKS = { d: ROWS[2].d, u0: -0.72 * SQUEEZE, u1: 0.72 * SQUEEZE, show: 0.62 * SQUEEZE, speed: 1.2 };
 const duckFoot = CAMU + ROWS[2].v * (ROWS[2].d + CAMB) - 3.4 / 2;
 export function duckU(k, sec) { const L = DUCKS.u1 - DUCKS.u0, Z = DUCKS.d + CAMB; return DUCKS.u0 + (((k / 6) * L + (DUCKS.speed / Z) * sec) % L + L) % L; }
 
@@ -121,7 +125,7 @@ const lerp = (a, b, f) => a + (b - a) * f;
 const rowY = k => CAMU + ROWS[k].v * (ROWS[k].d + CAMB);
 // how far out the track runs at a height: 7 m in front of the row whose plates stand at that height
 const dAt = y => { let k = 0; while (k < 4 && y > rowY(k + 1)) k++; const f = Math.max(-0.4, Math.min(1.25, (y - rowY(k)) / (rowY(k + 1) - rowY(k)))); return lerp(ROWS[k].d, ROWS[k + 1].d, f) - 7; };
-const P3 = (u, y) => { const d = dAt(y); return [u * (d + CAMB), y, d]; };
+const P3 = (u, y) => { const d = dAt(y); return [u * SQUEEZE * (d + CAMB), y, d]; };
 const crom = (p0, p1, p2, p3, t) => p1.map((_, j) => 0.5 * ((2 * p1[j]) + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t * t + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t * t * t));
 const spline = (K) => { const out = []; for (let i = 0; i < K.length - 1; i++) { const p0 = K[Math.max(0, i - 1)], p1 = K[i], p2 = K[i + 1], p3 = K[Math.min(K.length - 1, i + 2)]; for (let t = 0; t < 1; t += 1 / 24) out.push(crom(p0, p1, p2, p3, t)); } out.push(K[K.length - 1]); return out; };
 export const COASTER = (() => {
@@ -164,12 +168,13 @@ export const SLABS = [];
 // end, and the two cabinets the ducks run between.
 const shelf = (k, hw, x = 0) => {
   const R = ROWS[k], Z = R.d + CAMB, hh = [2.8, 3.2, 3.4, 4.2, 4.2, 4.4][k], foot = CAMU + R.v * Z - hh / 2;
-  return { id: 'shelf', x, d: R.d + 1, hw, hd: 3.5, y0: GY, y1: +(foot - 0.25).toFixed(2), rot: 0, row: k };
+  return { id: 'shelf', x: x * SQUEEZE, d: R.d + 1, hw: hw * SQUEEZE, hd: 3.5, y0: GY, y1: +(foot - 0.25).toFixed(2), rot: 0, row: k };
 };
+// (the towers stand a little wider than the squeeze would put them, so the right one clears the striker's bell)
 export const BOXES = [
   shelf(0, 36), shelf(1, 42), shelf(2, 52), shelf(3, 60), shelf(4, 46, -18), shelf(5, 68),   // the fourth stops short of the big wheel, which stands on the third
-  { id: 'back wall', x: 0, d: 119, hw: 72, hd: 2, y0: GY, y1: 36, rot: 0 },
-  { id: 'tower', x: -66, d: 86, hw: 5, hd: 5, y0: GY, y1: 34, rot: 0 }, { id: 'tower', x: 70, d: 92, hw: 5, hd: 5, y0: GY, y1: 30, rot: 0 },
+  { id: 'back wall', x: 0, d: 119, hw: 72 * SQUEEZE, hd: 2, y0: GY, y1: 36, rot: 0 },
+  { id: 'tower', x: -58, d: 86, hw: 5, hd: 5, y0: GY, y1: 34, rot: 0 }, { id: 'tower', x: 62, d: 92, hw: 5, hd: 5, y0: GY, y1: 30, rot: 0 },
   { id: 'cabinet', x: -(DUCKS.show + 0.075) * (DUCKS.d + CAMB), d: DUCKS.d + 0.5, hw: 3.6, hd: 2.6, y0: duckFoot - 0.6, y1: duckFoot + 5.4, rot: 0 },
   { id: 'cabinet', x: (DUCKS.show + 0.075) * (DUCKS.d + CAMB), d: DUCKS.d + 0.5, hw: 3.6, hd: 2.6, y0: duckFoot - 0.6, y1: duckFoot + 5.4, rot: 0 },
 ];

@@ -11,7 +11,7 @@
 
 import { local, worldOf, YD } from './trouble/ground.js';
 
-export const TUNE_V = 1;
+export const TUNE_V = 2;   // 2: the outer spots and the barge moved within 30 degrees, for a projector (18 December 2026)
 export { YD };
 export const STAGE_S = 25;        // a stage, and the time a trail takes to arrive
 export const STAGE_MIN = 15;      // from wave 6 the stages shorten by 2 s a wave, down to this

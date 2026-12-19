@@ -98,7 +98,8 @@ export function createShotView(world, opts = {}) {
     const v = SCREEN ? screenView(addrBall, FWD, stanceOpts) : stanceView(addrBall, FWD, vfov(), stanceOpts);
     if (!cam.init) { cam.pos.copy(v.pos); cam.look.copy(v.look); cam.init = true; }
     cam.pos.lerp(v.pos, 1 - Math.exp(-6 * dt)); cam.look.lerp(v.look, 1 - Math.exp(-3 * dt));
-    if (SCREEN) applyLens(camera, renderer.domElement.clientWidth, renderer.domElement.clientHeight, SCREEN);
+    // stance.screenHorizon: where level sits on a projector's image, for a game whose targets stand high (Tumble Tower)
+    if (SCREEN) applyLens(camera, renderer.domElement.clientWidth, renderer.domElement.clientHeight, SCREEN, stanceOpts.screenHorizon);
     else { camera.fov = vfov(); camera.updateProjectionMatrix(); }
     camera.position.copy(cam.pos); camera.lookAt(cam.look);
     world.aimShadows(flight ? tmp.copy(camera.position).lerp(ball.position, 0.5) : tmp.set(0, 0, -45));

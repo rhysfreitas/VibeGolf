@@ -1,6 +1,6 @@
 // Tumble Tower's first scene, the Cliffside mine, as data (pure: no DOM, no Three.js). Metres; your ball at the origin
 // on your ledge, x right, y up, -z downrange. From the grey-box (tools/minigames/knock-down/mine.js, books 1 to 6).
-// Across a gorge stands a crag with four building pads (benches 72 x 26 m with a sheer front) at 105 to 168 yd.
+// Across a gorge stands a crag with four building pads (benches 72 x 18 m with a sheer front) at 105 to 168 yd.
 export const YD = 0.9144, GORGE = -42;
 const sm = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 const n2 = (x, z) => Math.sin(x * 0.031 + 1.3) * Math.cos(z * 0.027 - 0.4) + 0.5 * Math.sin(x * 0.067 - z * 0.059 + 2.1);
@@ -20,9 +20,9 @@ export function hill(x, d) {
   if (d > 340) y += sm((d - 340) / 260) * (95 + 70 * n2(x * 0.22 + 3, d * 0.22));
   return y;
 }
-export const HW = 36, HD = 13;
+export const HW = 36, HD = 9; // pads 72 x 18 m, nearly straight ahead so a build fits a projector's view (Rhys, 18 December 2026)
 export const PADS = [
-  ['spur', 'Lower spur', -38, 105], ['landing', 'Landing', 36, 125], ['bench', 'High bench', -30, 147], ['terrace', 'Top terrace', 38, 168],
+  ['spur', 'Lower spur', -6, 105], ['landing', 'Landing', 6, 125], ['bench', 'High bench', -6, 147], ['terrace', 'Top terrace', 6, 168],
 ].map(([id, name, x, yd], i) => { const d = yd * YD; return { id, name, x, yd, d, hw: HW, hd: HD, y: Math.round(hill(x, d + 4) * 2) / 2, n: i + 1 }; });
 export const riverD = x => 44 + 7 * Math.sin(x / 60);
 export function ground(x, z) {

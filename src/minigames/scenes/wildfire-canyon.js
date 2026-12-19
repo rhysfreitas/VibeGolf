@@ -33,7 +33,7 @@ export function createWildfireCanyon(container, SC) {
       B.decalA.add(ribbonGeo([[-95, 118], [-60, 120], [-30, 126], [-8, 130], [14, 128], [30, 124], [58, 114], [90, 120]], 3.2, 0.2), 0xbfb3a0);
       B.decalA.add(ribbonGeo([[-8, 130], [-6, 148], [-2, 160]], 2.6, 0.22), 0xbfb3a0);
       B.decalA.add(ribbonGeo([[10, 128], [20, 100], [14, 70], [17, 58]], 2.2, 0.2), 0xc9bda8);
-      B.decalA.add(ribbonGeo([[-30, 126], [-40, 104], [-52, 94]], 2.2, 0.2), 0xc9bda8);
+      B.decalA.add(ribbonGeo([[-30, 126], [-36, 104], [-43, 94]], 2.2, 0.2), 0xc9bda8);
       for (const z of Z) B.decalA.add(patchGeo(z.x, z.d, z.rx, z.rd, z.rot, liftAt(z.x, z.d, 1.4), 0.04), 0xe6d48e);
 
       /* ---- the air-attack beacon: a bullseye pad on a far shelf, a mast with a bullseye, the tanker beside it ---- */
@@ -81,11 +81,11 @@ export function createWildfireCanyon(container, SC) {
         { const x = 13, d = 146, y = h(x, d); for (const [ox, oz] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) box(0.3, 9, 0.3, 0x8a8f96, x + ox, y + 4.5, -d + oz); add(new THREE.CylinderGeometry(3, 3, 4.2, 12), 0xd8dde2, x, y + 11, -d); add(new THREE.ConeGeometry(3.3, 1.6, 12), 0x8a8f96, x, y + 13.9, -d); }   // water tower
         { const x = -12, d = 152, y = h(x, d); box(7, 6, 12, 0xf4efe2, x, y + 3, -d, 0.2); box(3.4, 13, 3.4, 0xf4efe2, x + 0.8, y + 6.5, -d + 7, 0.2); add(new THREE.ConeGeometry(3.1, 7, 4), 0x59636e, x + 0.8, y + 16.5, -d + 7, 0.2 + Math.PI / 4); }   // the church
         { // the ranch: house, long shed, corral
-          const x = 62, d = 92, y = h(x, d); box(9, 3.6, 6, 0xe6dcc6, x, y + 1.8, -d, -0.4); add(new THREE.ConeGeometry(6.6, 2.4, 4), 0x8a4a3c, x, y + 4.8, -d, -0.4 + Math.PI / 4); box(14, 3, 5, 0xb9a98c, x + 4, y + 1.5, -d - 12, -0.4);
+          const x = 56, d = 92, y = h(x, d); box(9, 3.6, 6, 0xe6dcc6, x, y + 1.8, -d, -0.4); add(new THREE.ConeGeometry(6.6, 2.4, 4), 0x8a4a3c, x, y + 4.8, -d, -0.4 + Math.PI / 4); box(14, 3, 5, 0xb9a98c, x + 4, y + 1.5, -d - 12, -0.4);
           for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28, px = x - 14 + Math.cos(a) * 5, pd = d + 4 + Math.sin(a) * 4; box(0.25, 1.4, 0.25, 0x8a6f52, px, h(px, pd) + 0.7, -pd); }
         }
         { // the mine headframe on Miner's Spur
-          const x = -64, d = 90, y = h(x, d); for (const s of [-1, 1]) box(0.6, 15, 0.6, 0x7a6248, x + s * 2.6, y + 7, -d, 0, { rz: s * 0.2 }); box(7, 0.6, 0.8, 0x7a6248, x, y + 13.4, -d); box(6, 4, 5, 0x8f8474, x + 7, y + 2, -d - 2, 0.3); add(new THREE.TorusGeometry(1.6, 0.25, 6, 14), 0x55595e, x, y + 12, -d);
+          const x = -55, d = 90, y = h(x, d); for (const s of [-1, 1]) box(0.6, 15, 0.6, 0x7a6248, x + s * 2.6, y + 7, -d, 0, { rz: s * 0.2 }); box(7, 0.6, 0.8, 0x7a6248, x, y + 13.4, -d); box(6, 4, 5, 0x8f8474, x + 7, y + 2, -d - 2, 0.3); add(new THREE.TorusGeometry(1.6, 0.25, 6, 14), 0x55595e, x, y + 12, -d);
         }
         for (const [x, d] of [[-46, 128], [-78, 150], [-98, 176], [-118, 206]]) { const y = h(x, d); for (const s of [-1, 1]) box(0.45, 20, 0.45, 0x7b8088, x + s * 2.2, y + 10, -d, 0, { rz: s * 0.11 }); for (const yy of [14, 17.5, 21]) box(11 - (yy - 14) * 0.8, 0.35, 0.35, 0x7b8088, x, y + yy, -d, 0.5); }   // pylons up Powerline Cut
         { const x = 80, d = 150; for (let i = 0; i < 3; i++) box(20 - i * 4, 3.5, 10, 0xbdb6aa, x + i * 3, h(x, d) + 1.5 + i * 3.5, -d - i * 3, -0.4); }   // the quarry's benches

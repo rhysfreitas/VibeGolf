@@ -45,8 +45,9 @@ export const scene = () => SC;
 export const challengesFor = sc => CHALLENGES.map(c => c.id === 'gob25' ? { ...c, text: `Knock out 25 ${sc.whos}` } : c.id === 'keg3' ? { ...c, text: `Set off 3 ${sc.words.kegs}` } : c);
 
 export const YD = 0.9144;
-export const TUNE_V = 1;                   // bump whenever a tuning number below changes (play data)
-export const HW = 36, HD = 13;             // every scene's pads are 72 x 26 m
+export const TUNE_V = 2;                   // 2: pads straight ahead and 18 m deep, for a projector (18 December 2026). Bump whenever a tuning number below changes (play data)
+export const HW = 36, HD = 9;              // every scene's pads are 72 x 18 m (26 deep until 18 December 2026, when they
+                                           // moved nearly straight ahead to fit a projector's view; the builds are about 10 m deep)
 export const BASE = 1.25;                  // the builds' drawings were at 80%; an Amateur's build is 1.25 times them
 
 // ---------- the tumble's rules (book 5 and 6; the numbers sim.js reads) ----------

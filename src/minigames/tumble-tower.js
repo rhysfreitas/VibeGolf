@@ -31,7 +31,7 @@ const SC = TL.useScene(SCENE_ID);
 const stage = document.getElementById('stage');
 const world = createMine(stage, SCENE_ID);
 const { renderer, scene, camera } = world;
-const sv = createShotView(world, { tracerColor: '#fff3c4', stance: { back: 5.2, up: 1.6, fov: 46 } });
+const sv = createShotView(world, { tracerColor: '#fff3c4', stance: { back: 5.2, up: 1.6, fov: 46, screenHorizon: 0.72 } });   // on a projector, level 72% of the way down: the pads sit a few degrees below it and the tallest builds reach 33 above
 
 const G = {
   mode: 'run', L: DIFFICULTIES[1], running: false, ended: false, n: 0, cleared: 0, bank: BANK.start, deck: null, race: null, lastPad: -1,
