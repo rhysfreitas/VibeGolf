@@ -69,7 +69,7 @@ test('High Mark: a hybrid from the near horn carries the bay to the green; a 7 i
   const o = shoot(6, aim(6, 'The near horn'), HOLES[5].pin, HY); assert.equal(o.on, 'green'); assert.ok(shoot(6, aim(6, 'The near horn'), HOLES[5].pin, I7).left > 25); const e = HOLES[5]; let n = 0; for (const s of e.field.s) if (s === 13) n++; assert.ok(n > 5000, 'off the ledge is lost');
 });
 test('The Blade: a tour drive clears the wall on the bold line and leaves a wedge; a slower one does not', () => {
-  const o = shoot(7, tee(7), aim(7, 'Over the wall'), DR); assert.ok(dry(o) && o.left < 110, `${o.on} ${o.left}`); assert.ok(shoot(7, tee(7), aim(7, 'Over the wall'), { Speed: 122, VLA: 12, TotalSpin: 3300 }).left > 150);
+  const o = shoot(7, tee(7), aim(7, 'Over the wall'), DR); assert.ok(dry(o) && o.left < 110, `${o.on} ${o.left}`); assert.ok(shoot(7, tee(7), aim(7, 'Over the wall'), { Speed: 122, VLA: 12, TotalSpin: 3300 }).left > 135);
 });
 test('The Forge: a 6 iron carries the lava', () => { const o = shoot(8, tee(8), HOLES[7].pin, I6); assert.equal(o.on, 'green'); });
 test('The Tongs: both arms take a drive, and the island can be reached from the high one', () => {

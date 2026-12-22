@@ -2,6 +2,9 @@ import numpy as np,cv2,ctypes,json
 from scipy.ndimage import distance_transform_edt as edt,gaussian_filter as gf,map_coordinates
 from scipy.interpolate import PchipInterpolator as PI,CubicSpline
 from spec import H
+import sys;sys.path.insert(0,'../greens')
+import greens as GRN
+GD=GRN.load('greens.json');GR={}     # each green and the sand beside it: greens.json, drawn by tools/greens/greens.py
 nz=ctypes.CDLL('./nz.so');F32=np.float32
 def _p(a): return a.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
 def fbm(x,y,o=3):
@@ -43,8 +46,13 @@ CONE=(1450,602)
 for h in H:
     for P in h['fw']: dF=np.minimum(dF,band(P))
     g=None
-    for e in h['green']: q=ell(*e);g=q if g is None else smin(g,q,5)
-    if g is not None: dG=np.minimum(dG,g+.8*(fbm(GX/8,GY/8,2)-.5))
+    def own(x,y,h=h):
+        g=None
+        for e in h['green']: q=ell(*e,x=x,y=y);g=q if g is None else smin(g,q,5)
+        return g+.8*(fbm(np.asarray(x)/8,np.asarray(y)/8,2)-.5)
+    if h['n'] in GD:
+        q=GR[h['n']]=GRN.Green(GD[h['n']],own=own,seed=h['n']);dG=np.minimum(dG,q.sd(GX,GY).astype(F32));dB=np.minimum(dB,q.sdb(GX,GY).astype(F32))
+    elif h['green']: dG=np.minimum(dG,own(GX,GY))
     for b in h['bk']:
         d=None
         for e in b: q=ell(*e);d=q if d is None else smin(d,q,2.2)
@@ -195,13 +203,10 @@ def mow(Z,keep=99.):      # no steps in mown ground: wherever it is steep it is 
     return Z
 isc_=((blade>-1)|(rc<60)).astype(F32);Z=mow(Z);gz={};
 for h in H:
-    if h['n']==4: continue
+    if h['n'] not in GR: continue
     g=h['green'][0];L=np.array(h['line'],float);u=L[-1]-L[-2];u/=np.hypot(*u);r=np.hypot(GX-g[0],GY-g[1]);b=(r<13);z0=float(np.median(Z[b]));lim={1:15.5,3:62.5,5:None,8:61.2}.get(h['n']);z0=lim or z0
-    k=1-ss(15,30,r);p=(GX-g[0])*u[0]+(GY-g[1])*u[1];s=-(GX-g[0])*u[1]+(GY-g[1])*u[0];sg=(-1)**h['n']
-    if h['n']==5: k=k*0
-    if h['n']==9: k=1-ss(14,22,r)
-    if h['n']==6: k=1-ss(14,20,r)
-    Z=Z*(1-k)+(z0+.017*p+.006*sg*s+.40*np.tanh((p-7.5)/2.2)+.30*np.exp(-((s*sg-6)/4.)**2-((p+4)/9)**2))*k;gz[h['n']]=z0
+    q=GR[h['n']];sd=q.sd(GX,GY);a,b_={5:(.5,5),6:(2,8),9:(2,9)}.get(h['n'],(5,17));k=1-ss(a,b_,sd);sb=q.sdb(GX,GY);k=np.maximum(k,1-ss(1.5,7,sb)) if h['n'] not in(5,) else k
+    Z=Z*(1-k)+(z0+q.z(GX,GY))*k;gz[h['n']]=z0
 TZ={1:{0:21,1:17.5},2:{0:37,1:34},3:{0:28.5,1:26.5},4:{0:143,1:142,2:126,3:117},5:{0:75.5,1:70.5,2:67.5,3:66.5},6:{0:104,1:102.5},7:{0:74.5,1:70},8:{0:66},9:{0:73,1:70,2:68,3:64}}
 for k,v in {1:23,2:38,3:30,4:143.6,5:77,6:105.5,7:76,8:67,9:74}.items(): TZ[k][4]=v
 tz=[]
@@ -213,7 +218,7 @@ for h in H:
         if h['n'] in(4,1) and (i<2 or i==4): f=(X>(3.4 if i<4 else 8))&(X<75)&(np.abs(Y)<12+X*.45);Z=np.where(f,np.minimum(Z,z-(.6+.12*(X-3.4) if h['n']==1 else 2.2+.62*(X-3.4))*ss(3.2,7,X)),Z)
 keep=np.min([np.hypot(GX-h['green'][0][0],GY-h['green'][0][1]) for h in H if h['green']]+[rc-6],0);Z=mow(Z,keep)
 Z=np.where((GX>1100)&(Z<6),6+0*Z,Z)      # the far side comes down to a plain, not under the sea
-bd=ss(.15,-2.2,dB);Z=Z-1.35*bd*(.75+.25*ss(0,-3,dB))+.30*np.exp(-((dB-1.1)/1.)**2)*(dB<4)
+bd=ss(.15,-2.2,dB);Z=Z-(1.35+sum(q.deeper(GX,GY) for q in GR.values()))*bd*(.75+.25*ss(0,-3,dB))+.30*np.exp(-((dB-1.1)/1.)**2)*(dB<4)
 Z=Z+(np.minimum(Z,20.)-Z)*ss(.5,-1.5,dK)            # the skylights: straight down into the tube
 Z=np.where((turf>0)&(turf<3),Z,Z).astype(F32)
 # ---------------------------------------------------------------- basalt: every cliff becomes columns
@@ -233,7 +238,7 @@ save('H',Hh);save('Z1',Z)
 for n,a in dict(dF=dF,dG=dG,dB=dB,dT=dT,turf=turf,lav=lav,LL=LLs,crk=crk,vent=vent,dK=dK,dSea=dSea,cinder=cinder,steep=steep,dC=dC,dRf=dRf,riv=riv,lake=lake,hump=hump,isl=isl,pm=pm).items(): save(n,a)
 col=samp(m[::2,::2].astype(F32),GX,GY);save('col',col)
 def z(x,y): return float(samp(Z,x,y)[0])
-json.dump(dict(gz=gz,tz=tz),open('data/fin.json','w'))
+json.dump(dict(gz=gz,flags={k:q.flags() for k,q in GR.items()},sand={k:q.bunkers() for k,q in GR.items()},tz=tz),open('data/fin.json','w'))
 np.save('data/kids.npy',np.stack([c1x,c1y,zc,m,idc],0)[:, ::2, ::2].astype(np.float32))   # the columns, for bake.py
 if __name__=='__main__':
     print(tz)

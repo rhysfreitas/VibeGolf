@@ -16,6 +16,7 @@ Working files go to `data/` (not in git).
 | `textures.py`, `sky.py`, `plume.py` | The sky, the smoke, the lava's crust; and the rock, ground, turf and tuft scans (Poly Haven, CC0) from `tex/`, which is not in git |
 | `nz.c`, `light.c`, `land_lib.py` | Noise, light, helpers |
 | `steps.py` | Abrupt steps left in mown ground |
+| `greens.json` | Every green's outline, surface and flags and the sand beside it, but the 4th's ring (`tools/greens/`) |
 | `exp.py` then `node shots.mjs` | Flies the shots each hole is built round, with the game's physics |
 | `node look.mjs [holes] [--v=game,tee,land,green]`, `sh sheet.sh game` | Pictures in the game, with the tee view's draws; nine on a sheet |
 

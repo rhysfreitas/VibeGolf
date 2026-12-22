@@ -38,6 +38,8 @@ dline=cv2.resize(dl.astype(F),(W,Hh),interpolation=cv2.INTER_LINEAR)
 q=np.where((turf<3)&(k>0),1,np.where(dline<120,4,np.where(dline<300,8,16)));G=np.clip(G,-12,None);Gc=np.where(isc,np.round(cm(G)/10)*10,np.round(cm(G)/q)*q);G=(Gc/100-40).astype(F)
 # ---------- the holes ----------
 r2=lambda v:round(float(v),2);OUT=[]
+sys.path.insert(0,'../greens');import greens as GRN
+FIN=json.load(open('data/fin.json'))
 def contours(A,cx,cy,r):
     i0,j0=int(cx-r-X0),int(cy-r-Y0);a=A[j0:j0+2*r,i0:i0+2*r]
     for c in find_contours(a,0.):
@@ -57,15 +59,11 @@ for h in H:
     yy,xx=np.mgrid[g[1]-28:g[1]+28:.5,g[0]-28:g[0]+28:.5];xx=xx.ravel();yy=yy.ravel();ins=samp(dG,xx,yy)<-3.4;xx=xx[ins];yy=yy[ins];z=samp(G,xx,yy);sl=np.zeros(len(xx))
     for a in np.arange(8)/8*2*np.pi:
         for e in(1.,2.): sl=np.maximum(sl,abs(samp(G,xx+e*np.cos(a),yy+e*np.sin(a))-z)/e)
-    ok=np.argsort(sl);ok=ok[sl[ok]<.027] if (sl<.027).sum()>12 else ok[:12];C=np.c_[xx,yy][ok];first=g+([-17,4] if n==4 else [0,0]);pins=[C[np.argmin(np.hypot(*(C-first).T))]]
-    while len(pins)<4:
-        d=np.min([np.hypot(*(C-p).T) for p in pins],0);j=np.argmax(d)
-        if d[j]<3.5: break
-        pins.append(C[j])
+    ok=np.argsort(sl);ok=ok[sl[ok]<.027] if (sl<.027).sum()>12 else ok[:12];C=np.c_[xx,yy][ok];pins=GRN.pins(C,FIN['flags'].get(str(n)),first=g+([-17,4] if n==4 else [0,0]))
     pin=pins[0];u=pin-t0;L=np.hypot(*u);u/=L;base=float(samp(G,*t0)[0]);rx,ry=u[1],-u[0]
     toH=lambda x,y:[r2((x-t0[0])*rx+(y-t0[1])*ry),r2(-((x-t0[0])*u[0]+(y-t0[1])*u[1]))]
     ol=lambda q:[toH(*v) for v in q];bks=[];seen=[]
-    for grp in h['bk']:
+    for grp in h['bk']+[[c] for c in FIN['sand'].get(str(n),[])]:
         for c in grp:
             for q in contours(dB,c[0],c[1],24):
                 m=q.mean(0)
