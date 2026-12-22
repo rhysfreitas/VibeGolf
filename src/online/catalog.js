@@ -3,7 +3,7 @@
 // difficulties, so a new course or game that's missing here fails the suite. A course carries its tee sets (back to
 // front), for the room screen's tee picker.
 export const COURSES = [
-  ['aerie', 'The Aerie', 36, 'eagle Eagle #2f5fa8|hawk Hawk #f2efe6|swift Swift #c94a3a|wren Wren #e0b84a'],
+  ['aerie', 'Glenn Aerie', 36, 'eagle Eagle #2f5fa8|hawk Hawk #f2efe6|swift Swift #c94a3a|wren Wren #e0b84a'],
   ['redmesa', 'Red Mesa', 36, 'canyon Canyon #b5532f|mesa Mesa #d9a521|sage Sage #6f9a5a|lizard Lizard #dcc79c'],
   ['hollowmere', 'Hollowmere', 36, 'eagle Eagle #2f5fa8|hawk Hawk #f2efe6|swift Swift #c94a3a|wren Wren #e0b84a'],
   ['rimeholm', 'Rimeholm', 36, 'mammoth Mammoth #2f5fa8|raven Raven #f2efe6|lynx Lynx #c94a3a|hare Hare #e0b84a'],

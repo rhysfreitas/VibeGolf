@@ -1,0 +1,8 @@
+out/
+data/
+mesh
+light
+vis
+node_modules/
+__pycache__/
+*.pyc

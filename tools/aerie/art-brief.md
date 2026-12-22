@@ -1,5 +1,7 @@
 # The Aerie: art brief
 
+(The first Aerie, retired on 22 December 2026 for Glenn Aerie, `tools/aerie/tableland/`. Island Hopper still wears this look.)
+
 Researched for its first art pass (10 November 2026; no reference photos yet), per `docs/ART-PASS.md`.
 
 **Feel.** High, calm and bright: a links-like course on islands of pale sandstone that float above a sea

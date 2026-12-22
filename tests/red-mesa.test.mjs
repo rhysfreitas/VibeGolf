@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { simulate } from '../src/physics.js';
 import { createTerrain } from '../src/course/terrain.js';
 import { HOLES, COURSE } from '../src/course/red-mesa.js';
-import { HOLES as AERIE, COURSE as AERIE_COURSE } from '../src/course/aerie.js';
 import { windVector, windInShot, suggestTee, teeYards, rollWind, holeWind } from '../src/course/conditions.js';
 
 const YD = 0.9144;
@@ -121,14 +120,6 @@ test('box canyon walls on 2 kick a long approach back', () => {
   const long = shoot(t, [2, -230], [0, -460], { Speed: 132, VLA: 12, TotalSpin: 5000 });
   assert.ok(long.r.rockHits >= 1);
   assert.ok(long.end.z > -400, `finishes in front of the back wall (${long.end.z.toFixed(0)})`);
-});
-
-test('the Aerie keeps its holes, with four bird-named tee sets', () => {
-  assert.deepEqual(AERIE_COURSE.teeSets.map(t => t.name), ['Eagle', 'Hawk', 'Swift', 'Wren']);
-  AERIE.forEach(h => {
-    const t = createTerrain(h);
-    for (const s of AERIE_COURSE.teeSets) { const p = h.tees[s.id]; assert.equal(t.surfaceAt(p[0], p[1]), 'tee', `${h.name} ${s.id}`); }
-  });
 });
 
 test('wind: bearings map into the hole and the shot frames', () => {
