@@ -1,0 +1,214 @@
+[
+{
+"n": 1,
+"card": "The tree tore this pit out when its roots came up. The fairway runs down one side of it to a green at the bottom, under a wall of roots taller than a church.",
+"targets": [
+{
+"name": "The shoulder",
+"at": [
+-476.0,
+-20.0
+]
+}
+],
+"idea": [
+"The brow",
+"Two bunkers sit on the right where the ground tips into the pit; a drive that shaves them runs on down toward the green."
+]
+},
+{
+"n": 2,
+"card": "Along the back of the fallen tree, higher than the forest roofs, to where it snapped. Bark stands along both edges and holds a ball that only just misses. Then off the end, almost thirty metres down.",
+"targets": [
+{
+"name": "Past the knothole",
+"so": [
+268,
+0
+]
+},
+{
+"name": "The lay-up",
+"so": [
+430,
+-1
+]
+}
+],
+"idea": [
+"The knothole",
+"One hole in the wood, a little left of centre, just past where a long drive stops: long hitters pick a side."
+]
+},
+{
+"n": 3,
+"card": "The tree's own limbs stand in rows like ribs. Drive up the middle of them, or through the gap on the left where one is missing, for a wedge instead of a mid-iron.",
+"targets": [
+{
+"name": "The corner",
+"at": [
+556.0,
+-112.0
+]
+},
+{
+"name": "The missing rib",
+"at": [
+586.0,
+-54.0
+],
+"bold": true
+}
+],
+"idea": [
+"Inside and out",
+"Sand past the far corner for the drive that runs through, and sand on the inside for the one that took the short way and faded."
+]
+},
+{
+"n": 4,
+"card": "A lake full of drowned trees, and one stump wide enough for a green.",
+"targets": [],
+"idea": [
+"None",
+"No sand: the water all round the stump is enough, and the green tilts back toward you."
+]
+},
+{
+"n": 5,
+"card": "A horseshoe along the old shore of the lake. Each stroke, cut off as much water as you dare.",
+"targets": [
+{
+"name": "Along the shore",
+"at": [
+96.6,
+522.0
+]
+},
+{
+"name": "The bunkers",
+"at": [
+40.0,
+540.4
+]
+},
+{
+"name": "The far shore",
+"at": [
+-20.4,
+525.2
+]
+},
+{
+"name": "The stream",
+"at": [
+-66.0,
+505.1
+]
+},
+{
+"name": "Round the bend",
+"at": [
+-107.6,
+477.6
+]
+},
+{
+"name": "Over the lake",
+"at": [
+26.3,
+529.9
+],
+"bold": true
+}
+],
+"idea": [
+"Stepping stones",
+"Four bunkers step along the water's edge, each a little further on, so the bolder the line the later you clear them."
+]
+},
+{
+"n": 6,
+"card": "Down into the breach the water made. The green is on the far side of the fallen tree, and the way there is under it.",
+"targets": [
+{
+"name": "The breach",
+"at": [
+-8.0,
+92.0
+]
+}
+],
+"idea": [
+"The gateposts",
+"Bunkers either side of the landing area, staggered, so the middle is a gate you pass at two different lengths."
+]
+},
+{
+"n": 7,
+"card": "A tree that grew on top of a log; the log rotted and left it standing on its roots. Go round it, or straight between its legs at the green.",
+"targets": [
+{
+"name": "Round the corner",
+"at": [
+-309.0,
+-224.0
+]
+},
+{
+"name": "Through the legs",
+"at": [
+-229.0,
+-300.0
+],
+"bold": true
+}
+],
+"idea": [
+"The divide",
+"A bunker between the two fairways: it catches a drive through the legs that leaks right, and a second from the long way that comes up short."
+],
+"goGreen": true
+},
+{
+"n": 8,
+"card": "Tees grown on the limbs of the heart tree, out over the gorge, to a shelf that slid off the far wall.",
+"targets": [],
+"idea": [
+"The catch",
+"One bunker on the low side, where a ball that missed the shelf's slope would otherwise be gone."
+]
+},
+{
+"n": 9,
+"card": "Up the gorge, back to the falls and the tree. Keep near the river and you see the flag; play away from it and a root the size of a train is in the way.",
+"targets": [
+{
+"name": "The gorge floor",
+"at": [
+-26.0,
+-296.0
+]
+},
+{
+"name": "Beside the river",
+"at": [
+-36.0,
+-266.0
+],
+"bold": true
+},
+{
+"name": "Below the green",
+"at": [
+24.0,
+-150.0
+]
+}
+],
+"idea": [
+"The sleeper",
+"Two bunkers on the side away from the river: the drive that is afraid of the water finds them."
+]
+}
+]

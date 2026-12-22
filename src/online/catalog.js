@@ -16,6 +16,7 @@ export const COURSES = [
   ['eldergrove', 'Eldergrove', 36, 'redwood Redwood #7a2e1f|cedar Cedar #b5762e|rowan Rowan #c9402f|hazel Hazel #d9c27a'],
   ['cloudrest', 'Cloudrest', 36, 'summit Summit #7b2d26|ridge Ridge #c8962e|ledge Ledge #2f6f6a|terrace Terrace #e8e2d0'],
   ['emeraldbay', 'Emerald Bay', 36, 'marlin Marlin #1f4e79|manta Manta #2a8c8c|turtle Turtle #5f8f3a|clownfish Clownfish #e8772e'],
+  ['fallenking', 'The Fallen King', 36, 'king King #7a2e1f|root Root #b5762e|bough Bough #4f7f3a|twig Twig #d9c27a'],
   ['canyon', 'Red Mesa Canyon', 36, 'canyon Canyon #b5532f|mesa Mesa #d9a521|sage Sage #6f9a5a|lizard Lizard #dcc79c'],
 ].map(([id, name, par, tees]) => ({ id, name, par, tees: tees.split('|').map(t => { const [tid, tname, color] = t.split(' '); return { id: tid, name: tname, color }; }) }));
 

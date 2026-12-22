@@ -15,6 +15,7 @@ or up from tee to green.
 | The Aerie | 4R | 3 | 5 | 4L d | 4R | 3 | 4L | 4 | 5 | 36 |
 | Red Mesa | 4R | 4 ↓ | 3 ↓ | 4L | 5S | 3 | 4R d | 4 | 5S ↑ | 36 |
 | Red Mesa Canyon (first build, 22 December 2026; `?c=canyon`) | 4R | 5R ↓ | 4R d | 3 | 4L ↓ | 4 ↑ | 5R ↓ | 3 | 4R | 36 |
+| The Fallen King (Eldergrove land first, first build, 22 December 2026; `?c=fallenking`) | 4R ↓ | 5S ↓ | 4L d | 3 ↓ | 5L d | 4R ↓ | 4L d | 3 ↓ | 4R d ↑ | 36 |
 | Hollowmere | 4R ↓ | 3 | 5L ↑ | 4L ↓ | 3 | 4R | 5S | 4R | 4R | 36 |
 | The Reclaim | 4R | 4L d | 3 | 5S | 3 ↓ | 4 d | 5L | 4R | 4 ↑ | 36 |
 | Rimeholm | 4R ↓ | 4L | 3 | 5S | 4 d ↓ | 3 | 4R | 5L | 4L ↑ | 36 |
@@ -62,6 +63,14 @@ build"); Emberfell's row stays here until its layout is approved. Check a new co
   climb with no sand, high side or low side then under the arch, a kettle, a cape round the gorge with a rockslide as
   the way across. Sand ideas used: the saver and the deceiver, the centre bunker, the dry wash, the one deep bunker,
   the great waste, none, the diagonal string, the mouth, the cape of sand.
+
+- The Fallen King (Rhys's go-ahead on the nine ideas, 22 December 2026; `tools/eldergrove/king/`): Eldergrove from the
+  land up. One cause, the biggest tree falling across a valley, and what it did: a root pit, a trunk to walk on, a dammed
+  lake and its drowned trees, a breach and a gorge under the trunk. Holes: down into a crater under a wall of roots, along
+  the trunk's back and off its broken end, up an avenue of limbs with one missing, a green on a drowned stump, a horseshoe
+  round the old shore, a second shot under the trunk, a drive between the legs of a tree on stilts, tees on the limbs of the
+  heart tree, up the gorge to the falls. Sand ideas used: the brow, the knothole, inside and out, none,
+  stepping stones, the gateposts, the divide, the catch, the sleeper.
 
 - Smallhaven (Rhys's idea and picks, 2-6 December 2026; `claude/smallhaven-layout.md`, `claude/brief-smallhaven.md`
   and `claude/house-course-house-plan.md` in the project; `tools/smallhaven/`): the Toy Room grown into a course, "a

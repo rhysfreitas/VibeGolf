@@ -7,6 +7,6 @@
 
 export const COURSE_TUNES = {
   aerie: 1, redmesa: 6, hollowmere: 1, reclaim: 1, rimeholm: 1, emberfell: 1, lostvalley: 1,
-  halcyon: 1, buriedkingdom: 1, wreckersreach: 1, eldergrove: 1, cloudrest: 1, emeraldbay: 1, canyon: 1,
+  halcyon: 1, buriedkingdom: 1, wreckersreach: 1, eldergrove: 1, cloudrest: 1, emeraldbay: 1, canyon: 1, fallenking: 1,
 };
 export const courseTune = id => COURSE_TUNES[id] || 1;

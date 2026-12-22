@@ -42,7 +42,7 @@ import { createCourseRoom, COURSE_ROOM_CSS } from './online.js';
 
 THREE.ColorManagement.legacyMode = false;
 
-const COURSES = { canyon: './canyon.js', emeraldbay: './emeraldbay.js', cloudrest: './cloudrest.js', aerie: './aerie.js', redmesa: './red-mesa.js', aerie2: './aerie.js', hollowmere: './hollowmere.js', reclaim: './reclaim.js', rimeholm: './rimeholm.js', emberfell: './emberfell.js', lostvalley: './lostvalley.js', halcyon: './halcyon.js', buriedkingdom: './buriedkingdom.js', wreckersreach: './wreckersreach.js', eldergrove: './eldergrove.js' };
+const COURSES = { fallenking: './fallenking.js', canyon: './canyon.js', emeraldbay: './emeraldbay.js', cloudrest: './cloudrest.js', aerie: './aerie.js', redmesa: './red-mesa.js', aerie2: './aerie.js', hollowmere: './hollowmere.js', reclaim: './reclaim.js', rimeholm: './rimeholm.js', emberfell: './emberfell.js', lostvalley: './lostvalley.js', halcyon: './halcyon.js', buriedkingdom: './buriedkingdom.js', wreckersreach: './wreckersreach.js', eldergrove: './eldergrove.js' };
 const CID = COURSES[new URLSearchParams(location.search).get('c')] ? new URLSearchParams(location.search).get('c') : 'aerie';
 const { COURSE, HOLES, LANDMARKS } = await import(COURSES[CID]);
 addBuildFiles([import.meta.url, new URL(COURSES[CID], import.meta.url)]); // play data: the code behind each record
@@ -68,7 +68,9 @@ const CLOUD = COURSE.theme === 'cloud';
 // a bay of limestone islands (Emerald Bay): a sampled field, sand that always plays, water a stroke, the tide rolled each round (versions.js); bay-world.js draws the bay
 const BAY = COURSE.theme === 'bay';
 // one river canyon (Red Mesa Canyon): a sampled field, scanned rock and ground baked ahead of time; canyon-world.js draws all of it, its ground included
-const CANYON = COURSE.theme === 'canyon';
+// The Fallen King (Eldergrove, land first) is made and drawn the same way: KING is CANYON with its own world module
+const KING = COURSE.theme === 'king';
+const CANYON = COURSE.theme === 'canyon' || KING;
 const FIELD = CITY || ICE || EMBER || VALLEY || RING || KINGDOM || LINKS || GROVE || CLOUD || BAY || CANYON;   // ground from a sampled field
 const MESA = COURSE.theme === 'mesa' || CAVE || FIELD;
 const DESERT = MESA && !FIELD; // the red-rock colours (fog, the ground shader's native earth)
@@ -90,7 +92,7 @@ const LW = LINKS ? await import('./links-world.js') : null;
 const GW = GROVE ? await import('./grove-world.js') : null;
 const CDW = CLOUD ? await import('./cloud-world.js') : null;
 const BW = BAY ? await import('./bay-world.js') : null;
-const CYW = CANYON ? await import('./canyon-world.js') : null;
+const CYW = KING ? await import('./king-world.js') : CANYON ? await import('./canyon-world.js') : null;
 const SP = SHAPED ? await import('./sky-props.js') : null;
 const VOID_TEXT = COURSE.voidText || ['Into the clouds', 'Ends in the clouds'];
 document.title = COURSE.name;
@@ -221,7 +223,8 @@ function lightPreset() {
   // warm bounce off the sand, clear salt air with a pale haze far out
   if (BAY && t !== 'night') Object.assign(P, t === 'midday' ? { sun: 0xfff1dc, si: 3.3, hs: 0x9fc4e6, hg: 0x8c9a6a, hi: 0.62, exp: 0.6, turb: 1.4, ray: 2.6, mie: 0.003 } : {}, { fog: w === 'overcast' ? 0xb5bcc0 : 0xc4dcec, near: w === 'haze' ? 400 : 1100, far: w === 'haze' ? 3600 : 9000 });
   // the canyon on a clear morning: the sun behind one shoulder at 34 degrees raking the walls, a deep sky, blue haze between the walls
-  if (CANYON) Object.assign(P, t === 'night' ? { near: 300, far: 5200 } : { ...(t === 'golden' ? { sun: 0xffb070, si: 3.1, hs: 0xa9b4dc, hg: 0xa85c38, hi: 0.55 } : { sun: t === 'midday' ? 0xfff0dc : 0xffdcb0, si: 3.35, hs: 0x9cbcf0, hg: 0xb06a3c, hi: 0.6 }), exp: 0.74, fog: t === 'golden' ? 0xc4a08c : 0x9fb4d8, near: w === 'haze' ? 150 : 300, far: w === 'haze' ? 4200 : 7600 });
+  if (KING) Object.assign(P, t === 'night' ? { near: 200, far: 3200 } : { ...(t === 'golden' ? { sun: 0xffb070, si: 3.2, hs: 0xb4b4c8, hg: 0x6b6040, hi: 1.15 } : { sun: t === 'midday' ? 0xfff0dc : 0xffdfb0, si: 3.3, hs: 0xbcd2e6, hg: 0x6b7448, hi: 1.42 }), exp: 0.92, fog: t === 'golden' ? 0xb39980 : 0xa9bfc9, near: w === 'haze' ? 60 : 110, far: w === 'haze' ? 900 : 1700 });   // a soft, hazy morning (king-world.js has its own mist; this is for the ball, flags and mirror)
+  else if (CANYON) Object.assign(P, t === 'night' ? { near: 300, far: 5200 } : { ...(t === 'golden' ? { sun: 0xffb070, si: 3.1, hs: 0xa9b4dc, hg: 0xa85c38, hi: 0.55 } : { sun: t === 'midday' ? 0xfff0dc : 0xffdcb0, si: 3.35, hs: 0x9cbcf0, hg: 0xb06a3c, hi: 0.6 }), exp: 0.74, fog: t === 'golden' ? 0xc4a08c : 0x9fb4d8, near: w === 'haze' ? 150 : 300, far: w === 'haze' ? 4200 : 7600 });
   if (CITY && w === 'haze' && t !== 'night') { P.fog = 0xd2cdbf; P.near = 70; P.far = 1500; P.turb = 7; P.ray = 1.2; P.si = 2.6; P.hi = 0.5; }
   if (CITY && w === 'clear' && t !== 'night') { P.near = 160; P.far = 2600; }
   if (w === 'overcast') { P.turb = 14; P.ray = 0.5; P.si *= 0.32; P.hi *= 1.9; P.near *= 0.5; P.far *= 0.5; P.fog = t === 'night' ? 0x0c1018 : DESERT ? 0xa89c92 : CITY ? 0xb4b8b6 : 0xa9b0b6; P.exp *= 1.05; }
@@ -1367,6 +1370,7 @@ const trunkGeo = new THREE.CylinderGeometry(0.12, 0.22, 1, 6); trunkGeo.translat
 const foliageMat = new THREE.MeshStandardMaterial({ roughness: 0.92, envMapIntensity: 0.5 });
 const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3a2c, roughness: 1 });
 function buildTrees(list, group) {
+  if (KING) return;   // king-world.js draws every tree
   list = list.filter(t => t.type !== 'mushroom' && t.type !== 'ohia' && !(VALLEY && VW.TYPES.has(t.type)) && !(KINGDOM && KW.TYPES.has(t.type)) && !(LINKS && LW.TYPES.has(t.type)) && !(GROVE && GW.TYPES.has(t.type)) && !t.ringFar);   // ring-world.js draws Halcyon's trees well off the line (ringFar) // cave-world.js draws the giant mushrooms, ember-world.js the ohia, valley-world.js the valley's trees (they still play)
   if (!MESA) return skyPines(list, group);
   const pines = list.filter(t => t.type === 'pine'), oaks = list.filter(t => t.type !== 'pine');
@@ -1491,7 +1495,7 @@ function canyonNote(err, wait) {
   let el = document.getElementById('canyonNote');
   if (!wait && !err) { el?.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'canyonNote'; el.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;padding:10px 16px;border-radius:10px;background:rgba(20,14,10,.72);color:#f4ede0;font:600 14px/1.3 system-ui,sans-serif;pointer-events:none'; document.body.appendChild(el); }
-  el.textContent = err ? 'The canyon could not be loaded. Check the connection and reopen the course.' : 'Loading the canyon…';
+  el.textContent = err ? `${KING ? 'The forest' : 'The canyon'} could not be loaded. Check the connection and reopen the course.` : `Loading ${KING ? 'the forest' : 'the canyon'}…`;
 }
 function buildHole(h) {
   if (holeGroup) { scene.remove(holeGroup); holeGroup.traverse(o => { if (o.geometry && o.geometry !== coneGeo && o.geometry !== blobGeo && o.geometry !== clumpGeo && !(LAYERS && o.geometry === ML.leafy().geo) && o.geometry !== trunkGeo && o.geometry !== poleGeo && !o.geometry.userData.keep) o.geometry.dispose(); }); }
@@ -1540,7 +1544,8 @@ function buildHole(h) {
     if (!CANYON) MW.buildPlayfield(GROVE ? GW.drawTerrain(T, h) : T, box, playMat, coarse, holeGroup, { steepFine: CAVE || FIELD, snapEdges: CAVE || FIELD, levels: LEVELS, keepSteep: FIELD, ...(BAY ? { steepStep: 2, deep: (Number.isFinite(h.sea) ? h.sea : 0) - 1.5 } : {}) });   // the Stair's decks are grown wood: the playfield draws the floor under them
     if (!CANYON) MW.buildWater(T, holeGroup);
     if (!ICE && !EMBER && !CANYON) MW.buildRocks(T, h, islandMat, holeGroup);   // ice-world.js and ember-world.js draw their own rocks
-    if (CANYON) { mesaCtx = CYW.buildCanyon(h, T, { group: holeGroup, coarse, renderer, onReady: e => { canyonNote(e); } }); canyonNote(null, true); }
+    if (KING) { mesaCtx = CYW.buildKingWorld(h, T, { group: holeGroup, coarse, renderer, onReady: e => canyonNote(e), lake: m => { mirror = makeMirror(m); } }); canyonNote(null, true); }
+    else if (CANYON) { mesaCtx = CYW.buildCanyon(h, T, { group: holeGroup, coarse, renderer, onReady: e => { canyonNote(e); } }); canyonNote(null, true); }
     else if (CAVE) mesaCtx = CW.buildCave(h, T, box, { group: holeGroup, coarse, sunDir });
     else if (ICE) { mesaCtx = IW.buildIce(h, T, box, COURSE.ice, HOLES.indexOf(h), { group: holeGroup, coarse, groundMat: playMat, rockMat: islandMat, sunDir, night: !!TIMES[cond.time]?.night }); trees.push(...mesaCtx.trees);
       iceU.uWind.value.set(windVec.x, windVec.z); if (iceU.uWind.value.lengthSq() < 1e-4) iceU.uWind.value.set(0.6, 0.8);

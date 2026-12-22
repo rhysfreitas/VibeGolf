@@ -208,7 +208,8 @@ export function rockNormal(R, x, y, z) {
     const a = p[0] * R.S[0] + p[1] * R.S[1] + p[2] * R.S[2], b = p[0] * R.U[0] + p[1] * R.U[1] + p[2] * R.U[2];
     if (Math.abs(a) > hw || Math.abs(b) > hh) return null;
     const da = hw - Math.abs(a), db = hh - Math.abs(b), dt = R.len + 1 - t; // the nearest face pushes it out
-    const n = db <= da && db <= dt ? R.U.map(v => v * Math.sign(b || 1)) : da <= dt ? R.S.map(v => v * Math.sign(a || 1)) : R.T;
+    const n = db <= da && db <= dt ? R.U.map(v => v * Math.sign(b || 1)) : da <= dt ? R.S.map(v => v * Math.sign(a || 1)) : R.T.slice();
+    if (R.soak) n.soak = R.soak;   // wood (The Fallen King's roots and limbs) can stop a ball dead
     return n;
   }
   if (R.type === 'float') {
