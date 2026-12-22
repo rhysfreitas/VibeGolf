@@ -22,7 +22,7 @@ or up from tee to green.
 | The Reclaim | 4R | 4L d | 3 | 5S | 3 ↓ | 4 d | 5L | 4R | 4 ↑ | 36 |
 | Rimeholm | 4R ↓ | 4L | 3 | 5S | 4 d ↓ | 3 | 4R | 5L | 4L ↑ | 36 |
 | Emberfell (playable blockout, round 7) | 5L | 4 | 4L | 3 ↓ | 4R d | 5L | 4R | 3 | 4R | 36 |
-| The Lost Valley (playable blockout, reshaped 12 November) | 4R | 5R | 4L | 3 | 5L | 4 ↑ | 3 ↓ | 4 d | 5L | 37 |
+| The Lost Valley (redrawn land first, 22 December 2026) | 4L | 3 ↓ | 4 ↑ | 4R d | 5 | 4L ↓ | 5S | 3 ↓ | 5 | 37 |
 
 What repeats (11 November 2026):
 
@@ -648,25 +648,22 @@ A bold target out of reach from the tee is now scored as a second-shot choice (1
 - **Reveal:** has one (the Notch), the model for the rule.
 - **Not audited until it is in the engine:** gate, carries, view.
 
-### The Lost Valley (playable blockout, 11 November 2026)
+### The Lost Valley (redrawn land first, 22 December 2026; the rows about it above this date describe the old course)
 
-- **Skeleton:** re-laid to Rhys's pick (par 37, 4 5 4 3 5 4 3 4 5): shares a par with another course on four holes
-  at most; no set-piece slot shared. Its finish (down to the shelf green under the Great Falls) and its mid-round
-  climb are new.
-- **Gate:** passes. Long hitter from Titan / short hitter from Compy, to par a hole: 1 −0.2/−0.2, 2 −0.1/−0.2,
-  3 +0.5/+0.4, 4 −0.2/−0.2, 5 0.0/0.0, 6 +0.8/0.0, 7 +0.3/−0.2 (0.2 penalties, the creek long), 8 −0.2/−0.2,
-  9 −1.0/−0.6. The first build failed the 3rd (+2.6/+3.8, never finished): from the old safe target the bluff stood
-  29 m tall 25 m in front of the approach; the target moved to the right half of its lane (232 m, 44 right), where
-  the green shows past the rock.
-- **View:** two blind tee shots by the check (the 2nd, 3.2 m; the 3rd, 3.8 m), at the limit.
-- **Decisions:** four, each a different type, bold targets on 3, 5, 8 and 9 (the 9th's Green). Under the arch (8)
-  pays both players about half a stroke to two thirds. The stepping stones (5, a second shot) cost the long hitter
-  0.25 and pay the short one 0.25. Left of the bluff (3) gains 29 yd and makes no difference to either: the bold
-  side wants more reward (a better angle into the ring's opening, or a shorter lane). The 9th is scored as out of
-  reach from the tee; the tool doesn't yet score a par 5's second-shot go at a Green target.
-- **Rhythm:** four straight holes (both par 3s, the 6th and the 8th), par 4s 300–425, par 3s 145 and 215, all
-  four quarters of the compass.
-- **Classics:** four (Long, Short, Eden, Leven), all new to the register.
+- **The cause:** a tableland cracked along two sets of joints and weathered, and a waterfall walking backwards through it.
+  Winding gorges, a wedge, broken blocks, blades. No hole laid out as a circle or semicircle (Rhys's ask).
+- **Skeleton:** par 37, 4 3 4 4 5 4 5 3 5: no other course has it; five holes at most shared with any one.
+- **Levels:** valley floor (1, 2, 7), up a slab (3), the tabletop (4, 5), down the blocks (6), into the gorge (8, 9).
+- **Ideas used:** two fairways either side of a standing blade, with open lanes to the green from one of them only (1); a sliver green on a slant between tar seams (2); a
+  fairway that is one tipped slab with a step across it (3); two canyons crossing, tee and green in opposite corners (4);
+  a fairway that narrows to a green on a cliff's point (5); block to block with no fairway joined (6); a straight hole
+  over a winding gorge, fairways from alternate sides (7); a par 3 down a slot (8); a green on a spear of rock
+  in a plunge pool (9).
+- **Sand ideas:** the guard, none, the savers, the gateposts, the centre blade, the kerb, the wide ends, the far side,
+  the gravel bars.
+- **Gate:** passes from the back and front tees (`design.mjs`). No blind tee shot by the check. It flags five straight
+  holes, and par 4s all between about 380 and 420 yd.
+- **Tips:** the Brachio tee is designed on every hole, in the data and switched off.
 
 ### What I'd do first
 

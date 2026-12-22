@@ -1,10 +1,10 @@
 // node tools/review/forms.mjs
 // Draws docs/fairway-forms.svg: the fairway forms in docs/COURSE-DESIGN.md "Fairway forms", each built with the plan
-// tools' makeFairway (tools/lostvalley/shapes.mjs: ribbons `e`, free shapes `lobes`, cut-outs `bite`) and named by
+// tools' makeFairway (too../halcyon/shapes.mjs: ribbons `e`, free shapes `lobes`, cut-outs `bite`) and named by
 // tools/review/alike.mjs, so the picture, the builder and the check agree. The data here is the worked example for
 // each form: copy a piece list into a hole's `fw` and adjust.
 import fs from 'fs'; import path from 'path';
-import { makeFairway } from '../lostvalley/shapes.mjs';
+import { makeFairway } from '../halcyon/shapes.mjs';
 import { signature } from './alike.mjs';
 import { REPO } from './page.mjs';
 

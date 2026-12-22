@@ -1,8 +1,8 @@
-// The Overlook's pterosaur (The Lost Valley): where it is and how it holds itself, second by second, from the moment
-// the round's first tee shot on the 7th is struck. Pure: no DOM, no THREE. valley-world.js draws the animal from
+// The 6th's pterosaur (The Lost Valley): where it is and how it holds itself, second by second, from the moment
+// the round's first tee shot on the 6th is struck. Pure: no DOM, no THREE. valley-world.js draws the animal from
 // what at(t) returns; tests/ptero-flight.test.mjs checks the flight.
 //
-// It perches on the spire just off the 7th tee, wings folded, standing on its knuckles. When the shot is struck it
+// It perches on a pillar just off the 6th tees, wings folded, standing on its knuckles. When the shot is struck it
 // crouches, springs off with a big downstroke, beats three times to get going, then glides out ahead and left of
 // the line, dropping below the tee, and banks slowly away left toward the herd across the floor. Scenery only:
 // it keeps well clear of the line of play and well above the ground.
@@ -22,7 +22,12 @@ const ease = t => t * t * (3 - 2 * t);
 const ROUTE = [[0, 0, 0], [1, 2.4, -7], [2, -3, -25], [1, -12, -55], [0, -18, -90], [4, -20, -120], [10, -21, -150], [11, -22, -175], [-4, -23, -198], [-50, -24, -216], [-120, -24, -224], [-300, -22, -226], [-600, -18, -214], [-900, -8, -200]];
 const T_CROUCH = 0.35, T_LEAP = 1.3, T_BEAT = 4.6;
 
-export function makeFlight({ perch, floor = null, clear = 12 } = {}) {
+// side: -1 flies the mirror image (off to the right: the pillar stands right of the 6th's line).
+export function makeFlight({ perch, floor = null, clear = 12, side = 1 } = {}) {
+  if (side < 0) {
+    const F = makeFlight({ perch: [-perch[0], perch[1], perch[2]], floor: floor && ((x, z) => floor(-x, z)), clear });
+    return { ...F, at: t => { const s = F.at(t); return { ...s, p: [-s.p[0], s.p[1], s.p[2]], yaw: -s.yaw, bank: -s.bank }; } };
+  }
   const [px, py, pz] = perch;
   // the control points, lifted where the ground (or its trees) would come within `clear` of them
   const C = ROUTE.map(([dx, dy, dz], i) => {

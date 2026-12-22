@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeFairway } from '../tools/lostvalley/shapes.mjs';
+import { makeFairway } from '../tools/halcyon/shapes.mjs';
 import { makeFairway as makeE } from '../tools/emberfell/shapes.mjs';
 import { signature, distance } from '../tools/review/alike.mjs';
 import { FORMS } from '../tools/review/forms.mjs';
