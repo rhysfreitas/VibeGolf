@@ -31,7 +31,7 @@ export const MYGAME_SHOT = 'myA';
 // the world drawers each course theme is drawn by (every course runs through mesa-world's playfield)
 const THEME_FILES = {
   tableland: ['aerie-world.js', 'aerie-plants.js'], mesa: [], cave: ['cavern-world.js'], ice: ['ice-world.js'],
-  ember: ['ember-world.js', 'ember-land.js', 'ember-shaders.js'], valley: ['valley-world.js', 'valley-plants.js', 'karst-plants.js'], ring: ['ring-world.js'], dune: ['dune-world.js', 'dune-land.js', 'dune-shaders.js'],
+  ember: ['ember-world.js', 'ember-land.js', 'ember-shaders.js'], valley: ['valley-world.js', 'valley-plants.js', 'karst-plants.js'], ring: ['ring-world.js', 'ring-land.js', 'ring-shaders.js'], dune: ['dune-world.js', 'dune-land.js', 'dune-shaders.js'],
   links: ['links-world.js'], cloud: ['cloud-world.js'], bay: ['bay-world.js'], canyon: ['canyon-world.js'], karst: ['karst-world.js', 'karst-plants.js'], king: ['king-world.js'],
   sunken: ['sunken-world.js', 'sunken-land.js', 'sunken-shaders.js'],
 };

@@ -47,7 +47,7 @@ build"); Emberfell's row stays here until its layout is approved. Check a new co
 | Course | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | Par |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Emberfell (drawn in round 6; the row above) | 5 Kipuka | 4 Barranco | 4 Lava Tube | 3 ↓ The Crown | 4 d Terraces | 5 Lavafall | 4 The Lake | 3 Cinder Cone (now inside the caldera) | 4 The Heart | 36 |
-| Halcyon Ring (plan book round 5) | 4 Promenade | 3 Walled Garden | 4 Terminator | 5 ↑ Long Window | 3 ↓ Balcony | 4 Long Lake | 4 d Spoke | 5 Aqueduct | 3 the Great Window | 35 |
+| Halcyon Ring (redone land first, 22 December 2026; replaced the first one, which is in git before that date) | 4L The Keys | 5L The Banked Turn | 3 The Glasshouse | 4L The Gate | 4 ↓ The Checkerboard | 3 ↓ The Cradle | 5S ↑ The Louvres | 4R d The Weir | 3 ↓ The Great Window | 35 |
 | The Buried Kingdom (redone land first, 22 December 2026; replaced the first one, which is in git before that date) | 3 The Hall | 4R The Canal | 5R ↑ The Builders' Ramp | 4S The Knife Edge | 4 ↓ The Giant's Stair | 5S The Lightning Bolt | 3 ↓ Between the Paws | 4 The Combed Ground | 4 ↓ The Cleft | 36 |
 | Wrecker's Reach (art pass 1, 15 November 2026) | 5 The Hauling Ground | 3 The False Light | 4R d The Galleon | 4L Man-of-War | 5R The Cauldron | 3 The Dell | 3 The Ribs | 5R The Graveyard | 4L The Wrecker's Inn | 36 |
 | Eldergrove (the old course, blockout 15 November 2026; retired 22 December 2026, in git at `fbdfd74`) | 4L The Eaves | 5 \| The Avenue | 4R The Fallen Giant | 4L The Mirror | 4L The Glade | 3 ↓ The Stair | 5L The Brook | 3 The Hollow | 4R The Hall | 36 |
@@ -295,25 +295,11 @@ build"); Emberfell's row stays here until its layout is approved. Check a new co
   golf on it, unusual hole shapes welcome, and no circles or semicircles. It replaced the first Buried Kingdom
   (November 2026: The Landing, The River Bank, The Causeway, Sahara, The Sphinx, Hog's Back, The Quarry, The Gate, The
   Colossi), which is in git before this date.
-- Halcyon Ring (Rhys's picks, 11 November 2026; `claude/brief-halcyon-ring.md`): a pristine garden colony
-  inside a ring space station; floor windows onto space are the penalty area; the ball flies as on Earth. The
-  first par 35, the first with three par 3s, the first par-3 finish (across the Great Window to the clubhouse).
-  Same par as another course on four holes at most (Hollowmere, The Reclaim, Rimeholm).
-  Routing check sent 11 November 2026 (`tools/halcyon/`, page "Halcyon Ring Routing"); plan book round 1
-  12 November 2026; round 2 the same day (`out/halcyon-plan-book-r2.pdf`), from the height-forms and dials
-  addenda, every change Rhys's pick; rounds 3–5 the same day (`out/halcyon-plan-book-r5.pdf`): the rim glass a band
-  24 m wide round both rims segmented every 120 m by beams on the wall's ribs, a sill at the wall (Rhys's idea, rounds 3–5), the 1st's green one piece: R = 5 km, 900 m wide; the curve plays as it looks; windows are glass, a
-  penalty area. Zenith 3,105 yd: 1 The Promenade 4 380 (a 90 m half-pipe lawn, Double Plateau), 2 The Walled
-  Garden 3 115 (the postage stamp, a 290 m² green; an Eden until it shrank), 3 The Terminator 4 430 (Road, the
-  church pews in the pinch, eleven bunkers), 4 The Long Window 5 545 (cape over a floor window, +26 m in three
-  terraces), 5 The Balcony 3 230 (−15, off the high terrace's lip to a green over the rim glass), 6 The Long Lake 4
-  455 (a 10% hillside bench), 7 The Spoke 4 310 (drivable up a table top round the spoke's foot, Leven, a
-  1,400 m² green: the hole past real golf), 8 The Aqueduct 5 490 (Channel, reachable, go or lay up at the canal),
-  9 The Great Window 3 150 (across the window sunk in an amphitheatre, tee and green level on its rims). Forms
-  fan, hourglass, hook, scalloped, island, split (`alike.mjs halcyon`: 0 of 15 alike, none like another
-  course's). Classics Double Plateau, Short, Road, Leven, Channel (all new); decisions 4, 7, 8; set pieces the
-  postage stamp and the church pews. Tees Zenith, Meridian, Horizon, Nadir; Kingfisher tips (switched off) 3,330
-  yd. A playable blockout since 12 November 2026 (`?c=halcyon`). Three from the over-used list (one over): a waterfall, a bridge and the 4th's terraces.
+- Halcyon Ring (land first, 22 December 2026; `claude/halcyon-ring-land-first.md` in the project; `tools/halcyon/`): one
+  cause, a glass hull with a garden hung inside it on white ribs, its middle never closed: a zigzag chasm with stars at the
+  bottom down the whole course. Straight-edged on purpose (keys, squares, slats, a V). It replaced the first Halcyon Ring
+  (November 2026: Promenade, Walled Garden, Terminator, Long Window, Balcony, Long Lake, Spoke, Aqueduct, Great Window),
+  which is in git before this date; counts lower down that name those holes are from that course.
 - Emberfell: a par 5 opens (first course to); three holes outside, the drop off the rim 4th, five inside; the
   island finish stays. Same par as another course on four holes at most (Rimeholm). Drawn in round 6 (11 November):
   3,550 yd from the Obsidian tees (3,435 before the variety changes of 12 November), 3,795 from the Magma tips (switched off in the data; round 7 moved the Lake's spot off the Lavafall's approach, and the Terraces went from 300 to 340 yd so a hybrid no longer reaches the green).
