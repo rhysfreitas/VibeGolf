@@ -252,7 +252,7 @@ export function lineProj(L, x, z) {
   }
   return best;
 }
-// hole.field: ground sampled on a grid (a course generated from plan data, like The Reclaim): { x0, z0, cell,
+// hole.field: ground sampled on a grid (a course generated from plan data): { x0, z0, cell,
 // nx, nz, h (heights, NaN = open air; `pred: 1` when packed as differences, field-code.js), s (surface codes), codes (names) }. Outside the grid the edge carries on.
 export function prepField(F) {
   if (F.ready) return F;

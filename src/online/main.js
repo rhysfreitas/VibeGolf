@@ -24,7 +24,7 @@ let prefs = {}; try { prefs = JSON.parse(localStorage.getItem(PREF) || '{}') || 
 const keep = () => { try { localStorage.setItem(PREF, JSON.stringify(prefs)); } catch (e) { /* blocked */ } };
 const S = {
   tab: 'play', code: null, friends: [], online: {}, feed: null,
-  board: { kind: prefs.kind || 'course', course: prefs.course || 'redmesa', game: prefs.game || 'shape-it', diff: prefs.diff || {} },
+  board: { kind: prefs.kind || 'course', course: courseById(prefs.course) ? prefs.course : 'redmesa', game: prefs.game || 'shape-it', diff: prefs.diff || {} },
   rows: null, busy: false,
   link: null, roomBusy: false,      // the room this device is in (room-link.js), part B
 };
@@ -204,7 +204,7 @@ function drawBoards() {
   const b = S.board, isC = b.kind === 'course';
   const chips = isC ? COURSES.map(c => `<button type="button" class="on-chip" data-course="${c.id}" aria-pressed="${c.id === b.course}">${esc(c.name)}</button>`).join('')
     : GAMES.map(g => `<button type="button" class="on-chip" data-game="${g.id}" aria-pressed="${g.id === b.game}">${esc(g.title)}</button>`).join('');
-  const c = courseById(b.course), g = gameById(b.game), d = diffOf(b.game);
+  const c = courseById(b.course) || { name: 'A retired course', par: 36 }, g = gameById(b.game), d = diffOf(b.game);   // an old round in Activity can lead to a course that has gone
   let body;
   if (!S.rows) body = '<p class="on-empty">Loading&hellip;</p>';
   else if (S.rows.why) body = '<p class="on-empty">The board needs the internet.</p>';

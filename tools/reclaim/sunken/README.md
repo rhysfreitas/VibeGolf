@@ -1,6 +1,7 @@
 # The Reclaim: Sunken City
 
-The land-first Reclaim (`course.html?c=sunken`), built beside the old one on 22 December 2026. One city for all nine
+The land-first Reclaim (`course.html?c=sunken`), built on 22 December 2026 (the old Reclaim was retired
+the same day; its tools and module are in git at `c02f8f8`). One city for all nine
 holes: a buried river came back up under it, and the golf is laid through what that did. The ideas and the hole notes are
 in the project's `claude/reclaim-land-first.md`.
 
@@ -15,6 +16,12 @@ Course axes: x east, y north, z up, metres; streets are at about 5, the river at
 | `python3 city.py` | Buildings, billboard, trees and plants (kept off every tee's line), and the light (about 95 s) |
 | `python3 bake.py` | Writes `src/course/sunken.js` and `assets/sunken/*.bin` (about 15 s); `python3 bake.py module` the module only |
 | `node look.mjs [holes] [--v=game,tee,land,green] [--ui=1] [--w= --h=]` | Pictures in the game, to `out/`, with the tee view's draws and triangles (`CHROME=` the browser) |
+
+The tips tees (Skyline) are `TIPS` in `spec.py`: planned, checked by `node tools/review/tips.mjs sunken`, and switched
+off. To turn them on, add each spot last in its hole's `tees` (the first is the hole's own zero), the set last in `bake.py`'s
+`SETS` and first in its `teeSets`, and a fifth angle for the 8th's yards; have `land.py` skip the levelled pad for the ones
+that stand on a deck (1, 4, 7, 9), as it does for the back tees; then run land, city and bake: the mown pad, the level
+ground and the trees kept off its line all come from `tees`.
 
 Don't hand-edit the module or the assets. `data/` and `out/` are not kept in git. The textures in `assets/sunken/*.webp`
 are not made by these scripts.

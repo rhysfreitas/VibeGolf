@@ -1,5 +1,5 @@
 // Geometry helpers for the Rimeholm plan data (metres; local hole frame: tee at the origin, the hole runs
-// toward -z, x is right of the line; y up). Pure, no DOM. (A copy of tools/reclaim/geo.mjs.)
+// toward -z, x is right of the line; y up). Pure, no DOM.
 export const YD = 0.9144;
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
