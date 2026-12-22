@@ -8,7 +8,7 @@
 import { hash2, vnoise, fbm, rng, sstep } from './noise.js';
 import { prepFeatures } from './features.js';
 import { groveTrees } from './trees.js';
-import { createCave } from './cave.js';
+import { cavernRock, twoLevels } from './cavern.js';
 import { unpackHeights } from './field-code.js';
 export { hash2, vnoise, fbm, rng, sstep };
 
@@ -144,19 +144,6 @@ export function wedgeParts(m) {
   return out;
 }
 // where a drifting island sits at u (0..1 along its path)
-// the ore cart: its size, and a route it runs along (s: metres from the start)
-export const CART = { l: 2.6, w: 1.5, h: 1.5 };
-export function makeCart(route) {
-  const seg = []; let L = 0;
-  for (let k = 0; k < route.length - 1; k++) { const [ax, az] = route[k], [bx, bz] = route[k + 1], l = Math.hypot(bx - ax, bz - az); seg.push({ ax, az, bx, bz, l, s0: L }); L += l; }
-  const at = s => { s = Math.max(0, Math.min(L, s)); const g = seg.find(q => s <= q.s0 + q.l) || seg[seg.length - 1], t = (s - g.s0) / g.l;
-    return { x: g.ax + (g.bx - g.ax) * t, z: g.az + (g.bz - g.az) * t, yaw: Math.atan2(g.bz - g.az, g.bx - g.ax) }; };
-  const C = { length: L, s: L * 0.35, at, pose: () => at(C.s),
-    // roll on 25 to 60 m, turning back at either end of the line
-    next(rand = Math.random) { const d = 25 + rand() * 35; let n = C.s + (C.dir || 1) * d; if (n > L || n < 0) { C.dir = -(C.dir || 1); n = C.s + C.dir * d; } C.from = C.s; C.s = Math.max(0, Math.min(L, n)); return C.s; } };
-  return C;
-}
-
 export function driftTo(R, u) {
   const [a, b] = R.path; R.u = u;
   R.I.x = R.x = a[0] + (b[0] - a[0]) * u; R.I.z = R.z = a[1] + (b[1] - a[1]) * u;
@@ -339,7 +326,10 @@ export function createTerrain(hole) {
   const aimFrom = ([x, z]) => { const pin = hole.pin || [0, -100]; if (!hole.line) return pin; const L = hole.line, here = lineProj(L, x, z).s; let acc = 0; for (let i = 1; i < L.length; i++) { acc += Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1]); if (acc > here + 30) return L[i]; } return pin; };
   const sceneryAt = (x, z) => { const t = topAt(x, z); if (!t || !t.I.scenery) return null; const fl = floorAt(x, z); return fl !== null && fl > t.h ? null : { top: t.h, floor: fl }; };
   const FT = prepFeatures(hole, baseGroundAt, teeSpots, teeSpots.map(aimFrom), sceneryAt);
-  const groundAt = FT.groundAt;
+  // a hole with ground at two levels (Hollowmere's 7th: a green tucked under a roof you can land on): given a height y,
+  // the level the ball is on; without one, the level the hole is played on there
+  const TWO = hole.cavern && hole.levels ? twoLevels(hole.cavern, hole) : null;
+  const groundAt = TWO ? (x, z, y) => (y === undefined ? FT.groundAt(x, z) : TWO.groundAt(x, z, y) ?? FT.groundAt(x, z)) : FT.groundAt;
   // the corridor: rough along the playing line, native desert outside it and across the carry
   const corridor = hole.corridor ?? 32, roughW = hole.roughW ?? 12;
   // the rough line wanders: in to a few metres off the fairway in places, out to half again as far in others, in
@@ -368,7 +358,8 @@ export function createTerrain(hole) {
     if (many) { const t = topAt(x, z); return { I: t.I, h: t.h }; }
     return one ? { I: one, h: null } : null;
   }
-  function surfaceAt(x, z) {
+  function surfaceAt(x, z, y) {
+    if (TWO && y !== undefined) { const t = TWO.surfaceAt(x, z, y); if (t) return t; }
     if (FLD) { // features first; a fairway mown up to a green or bunker keeps its fairway (their outer rough gives way)
       if (groundAt(x, z) === null) return 'void';
       const fs = FT.surfaceAt(x, z, () => groundAt(x, z)), own = fieldSurf(FLD, x, z, SEA);
@@ -393,7 +384,6 @@ export function createTerrain(hole) {
     if (onFloor && washD(x, z) < 0) return 'waste'; // a dry wash: desert waste
     if (I && I.ledge && !(fairways.length && fairwayD(x, z) < 0)) return 'desert';   // a bench part-way up a wall is bare rock, never rough
     if (fairways.length) { const d = fairwayD(x, z); if (d < 0) return 'fairway'; if (hole.line && d < 2.2) return 'firstcut'; if (hole.line && d < roughAt(x, z)) return 'rough'; }
-    if (cave && cave.wallDepth(x, z) < 9) return 'desert';  // broken rock at a cave wall's foot: a bad lie
     if (onFloor && !floorPlays) return 'desert';
     if (hole.line) { // rough down the corridor, except across the carry; native beyond
       const p = lineProj(hole.line, x, z);
@@ -446,21 +436,9 @@ export function createTerrain(hole) {
     curtains.push({ I, th: best.th, w, top, x: best.e.x + nx / nl * 1.5, z: best.e.z + nz / nl * 1.5, tx: -nz / nl, tz: nx / nl });
   }
   const rocks = [...(hole.rocks || []), ...fallen, ...wedges, ...floats].map(R => prepRock(R.type === 'float' ? R : { ...R }, groundAt)).filter(R => R.solid !== false);
-  // caverns (cave.js): the roof, its walls and stalactites are rock too
-  const cave = hole.cave ? createCave(hole.cave) : null;
-  // an ore cart on rails (hole.cave.cart: { route: [[x, z], ...] }): it sits somewhere along the route and
-  // moves between shots (cart.next()); while a shot flies it is a solid box the ball bounces off
-  const cart = hole.cave?.cart ? makeCart(hole.cave.cart.route) : null;
-  function cartNormal(x, y, z) {
-    if (!cart) return null;
-    const P = cart.pose(), dx = x - P.x, dz = z - P.z; if (dx * dx + dz * dz > 9) return null;
-    const g = groundAt(P.x, P.z) ?? 0, h = y - g; if (h < 0 || h > CART.h) return null;
-    const c = Math.cos(P.yaw), s = Math.sin(P.yaw), u = dx * c + dz * s, v = -dx * s + dz * c; // u along the rails
-    const ou = CART.l / 2 - Math.abs(u), ov = CART.w / 2 - Math.abs(v), oy = CART.h - h; if (ou < 0 || ov < 0) return null;
-    if (oy < ou && oy < ov) return [0, 1, 0];
-    return ou < ov ? [Math.sign(u) * c, 0, Math.sign(u) * s] : [-Math.sign(v) * s, 0, Math.sign(v) * c];
-  }
-  function solidAt(x, y, z) { for (const R of rocks) { const n = rockNormal(R, x, y, z); if (n) return n; } const k = cartNormal(x, y, z); if (k) return k; return cave ? cave.solidAt(x, y, z) : null; }
+  // a cave (cavern.js): its walls, roof and columns are rock too, read from the course's volume
+  const cave = hole.cavern ? cavernRock(hole.cavern, hole, groundAt) : null;
+  function solidAt(x, y, z) { for (const R of rocks) { const n = rockNormal(R, x, y, z); if (n) return n; } return cave ? cave.solidAt(x, y, z) : null; }
   // inside a waterfall's sheet (it widens a little as it falls)
   function curtainAt(x, y, z) {
     for (const C of curtains) {
@@ -479,10 +457,10 @@ export function createTerrain(hole) {
   if (FLD) { let lo = Infinity; for (const v of FLD.h) if (v < lo) lo = v; lows.push(lo); }
   const voidY = hole.voidY ?? Math.min(...lows) - 70;   // hole.voidY: a course whose drop has a floor in sight (the canyon) ends the fall there
   // slope of the ground (rise per metre along x and z), for lies and green reading
-  function slopeAt(x, z, e = 0.5) {
-    const a = groundAt(x + e, z), b = groundAt(x - e, z), c = groundAt(x, z + e), d = groundAt(x, z - e);
+  function slopeAt(x, z, e = 0.5, y) {
+    const a = groundAt(x + e, z, y), b = groundAt(x - e, z, y), c = groundAt(x, z + e, y), d = groundAt(x, z - e, y);
     if (a === null || b === null || c === null || d === null) return { x: 0, z: 0 };
     return { x: (a - b) / (2 * e), z: (c - d) / (2 * e) };
   }
-  return { ISL, floor: F, cave, cart, rocks, trees, floats, curtains, curtainAt, features: FT, groundAt, baseGroundAt, floorAt, floorShape, inGorge, islandAt, topAt, surfaceAt, solidAt, slopeAt, fairwayD, washD, voidY, native, corridor };
+  return { ISL, floor: F, cave, rocks, trees, floats, curtains, curtainAt, features: FT, groundAt, baseGroundAt, floorAt, floorShape, inGorge, islandAt, topAt, surfaceAt, solidAt, slopeAt, fairwayD, washD, voidY, native, corridor };
 }

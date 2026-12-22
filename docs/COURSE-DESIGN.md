@@ -934,26 +934,20 @@ What the engine and the tools taught us. Read the part for the kind of course yo
 
 ## Gotchas in the pipeline (Hollowmere)
 
-- `tools/hollowmere/emit.mjs` turns world-frame data into each hole's frame. **Every new field must be
-  carried and transformed**: we lost mark positions, rock rotations, a geode's `back`, and a hall's
-  `wall` this way. After adding a field, check the emitted module.
-- Cave playfield tiles go fine wherever the ground is steep (`steepFine`), or tall cells drop and leave
-  jagged holes.
-- **Openings and chasms need their own edges.** A grid cut cell by cell round a skylight or along a chasm
-  leaves a staircase you can see through (and coarse far-floor cells laid fairway paint down into the
-  Deep). The roof is pulled onto each opening's rim and the shafts sealed to it; chasms get rock walls from
-  their own outline. Check with a magenta background and the fog off: anything magenta that isn't sky is a
-  hole. Check a chasm drawn as a bite of another really joins it: the inlet on the Falls stood 6–29 m of
-  ground apart from the Deep until three neck gorges (`HOLLOW.gorges`) opened it in.
-- **Speed in caves.** Real point and spot lights cost every pixel on screen, every frame: Hollowmere's
-  15–19 per hole made play crawl on phones. Its lanterns, beams and glows are baked into the meshes
-  (`bakeLights` in `cave-world.js`), and only the green's and the fairway's spotlights are real. Add new
-  cave lights to `ctx.baked`. And anything sampled per texel or per vertex (the paint texture, the roof
-  sheet) runs a few hundred thousand times a hole: `wallDepth` and `ceilingAt` cull halls for that reason.
-- The renders are slow (software GL: about 10–15 minutes a hole for three views). The page caches the
-  course module: restart a render after changing the data or the renderer.
-- The book: `node sample.mjs`, `python3 plans.py`, `node views.mjs`, `python3 color.py`,
-  `python3 board.py`, `node printb.mjs` (scripts in the session scratchpad; check `overflow []`).
+From the cave drawn as one solid volume (22 December 2026; `tools/hollowmere/README.md`). The first cave's notes are
+in git before that date.
+
+- **A drop hides what is below it.** From the tee camera (3.2 m back, 1.55 m up) nothing steeper than about 11
+  degrees below a lip 5 m ahead can be seen. The 7th's green is 27 degrees down: it needed the tee out on the lip and
+  `hole.stance`.
+- **Two grounds at one spot** (a green under a roof you can land on): `hole.levels`; everything that asks for the
+  ground under a ball in flight must pass the ball's height.
+- **Things that share a map position but not a height** get mixed up when they are placed by x and z alone: jungle on
+  the plateau became trees in the cave until the emitter checked heights. A play-through showed it at once ("In the
+  trees" on every stroke).
+- **Keep stalactites out of the drive's window:** the height left under them must clear the driver's apex from the
+  highest tee, not from the floor.
+- **Light a cave ahead of time, expose it like an eye.** One fixed exposure is either black inside or white outside.
 
 ## Where the guidelines came from
 

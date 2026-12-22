@@ -15,7 +15,7 @@ or up from tee to green.
 | The Aerie | 4R | 3 | 5 | 4L d | 4R | 3 | 4L | 4 | 5 | 36 |
 | Red Mesa | 4R | 4 ↓ | 3 ↓ | 4L | 5S | 3 | 4R d | 4 | 5S ↑ | 36 |
 | Red Mesa Canyon (first build, 22 December 2026; `?c=canyon`) | 4R | 5R ↓ | 4R d | 3 | 4L ↓ | 4 ↑ | 5R ↓ | 3 | 4R | 36 |
-| Hollowmere | 4R ↓ | 3 | 5L ↑ | 4L ↓ | 3 | 4R | 5S | 4R | 4R | 36 |
+| Hollowmere (redrawn 22 December 2026) | 4 | 3 | 5L ↓ | 4L d | 4R ↓ | 5S ↓ | 3 ↓ | 4R | 4L d | 36 |
 | The Reclaim | 4R | 4L d | 3 | 5S | 3 ↓ | 4 d | 5L | 4R | 4 ↑ | 36 |
 | Rimeholm | 4R ↓ | 4L | 3 | 5S | 4 d ↓ | 3 | 4R | 5L | 4L ↑ | 36 |
 | Emberfell (playable blockout, round 7) | 5L | 4 | 4L | 3 ↓ | 4R d | 5L | 4R | 3 | 4R | 36 |
@@ -547,25 +547,17 @@ A bold target out of reach from the tee is now scored as a second-shot choice (1
   because of the 70 m drop, as the shape review found).
 - **Classics:** five. The model for the rule.
 
-### Hollowmere (re-measured 11 November after the rework, 12 rounds gate, 24 decisions)
+### Hollowmere (redrawn land first, 22 December 2026; the rows about it above this date describe the old course)
 
-- **Gate:** passes. The 6th failed (+2.3 from the Wren tees, 1.3 penalties, 2 of 12 unfinished): its drive target
-  sat short of a crest and the way round the top of the inlet had no target. Both fixed in the data; now +0.4.
-  Worst hole after the rework: the 3rd from the Wren tees, +0.8; no penalties anywhere.
-- **Forced carries:** none over the limit on a par 4 or 5. Mirror Lake's Hawk tee carries 133 yd of water (a par
-  3: only the forward tee is held to it; bail-out right).
-- **View:** two blind tee shots (the Geode by design, the Grotto, kept blind by Rhys). At the limit.
-- **Decisions:** four, marked `bold: true`, each a different type: thread the stalagmites (3) and over the trestle
-  (7) are second shots that pay the short hitter only (real choices); the Rim's corner (4) pays both at no risk,
-  so it is simply the line; through the eyelet (9) is within noise for the long hitter. The Adit's corner (1) was
-  removed (the type twice). In the last two holes: the 9th.
-- **Rhythm:** par 4s 343–446 (no short one; 3 yd over, left); par 3s 168 and 166 on the card but about 149 and
-  179 as they play (30 yd apart: passes).
-- **Fairway forms:** fan (1), island (3, 6), spindle (4, 9), split (7), funnel (8); 0 of 21 pairs alike.
-- **Tips:** the Condor set, switched off, 3,674 yd: 430, 181, 588, 471, 191, 435, 595, 418, 365 (24, 13, 42, 26,
-  25, 27, 48, 35, 24 yd behind the Eagle tees). The 9th's is on the eyelet line: a 290 yd drive going for it
-  finds 42 m of fairway, but `tips.mjs` measures toward the safe target and flags it.
-- **Classics:** one (punchbowl, twice).
+- **Gate:** passes; worst hole the 8th from the Wren tees, +1.0; every hole finishes in the play-through.
+- **What it uses now:** a cave mouth to drive into (1), a green inside a geode with a wall that gives the ball back
+  (2), off a ledge and over a chasm or round it (3), a green on a heap under a hole in the roof (4), rimstone steps
+  down (5), a strip of roof between two holes (6), a wedge down through a hole in the roof (7), a lake cape (8), an
+  eye in a wall to drive through (9).
+- **Decisions:** the short way on 3, 4, 6, 8 and 9 (five). On the 8th the bold line costs both hitters a little in the
+  simulation (0.2 to 0.5 of a stroke). **Blind:** 2, 3 and 5 by the tool's measure (a forward tee or the lip stands in
+  the sight line).
+- **Par 3s:** 226 up and 161 down (the second plays about 105). **Tips:** none yet.
 
 ### The Reclaim
 

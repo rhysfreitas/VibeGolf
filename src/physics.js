@@ -110,7 +110,8 @@ function cor(vn) { return vn < 20 ? Math.max(0.12, 0.510 - 0.0375 * vn + 0.00090
 
 // Simulate a full shot.
 // opts.surfaceAt(x, z) -> 'fairway' | 'green' | 'rough' | 'sand'
-// opts.groundAt(x, z)  -> height in metres, or null over open air (floating-island courses)
+// opts.groundAt(x, z)  -> height in metres, or null over open air (floating-island courses). Both are also given the
+//                         ball's height y, for a place with ground at two levels (a green under a roof you can land on)
 // opts.voidY           -> stop and report `void` once the ball falls below this height
 // opts.cup             -> { x, z } hole position; a rolling ball drops when it crosses the cup slowly enough for how
 //                         far off centre it is, else lips out or runs over (src/putting/capture.js)
@@ -138,7 +139,7 @@ function simulate(shot, opts = {}) {
   const groundAt = opts.groundAt || (() => 0);
   const voidY = opts.voidY ?? -1e9;
   const greenSurf = opts.stimp ? { ...SURFACES.green, crr: stimpToCrr(opts.stimp) } : SURFACES.green;
-  const surfOf = (x, z) => { const n = surfaceAt(x, z); return n === 'green' ? greenSurf : SURFACES[n] || SURFACES.rough; };
+  const surfOf = (x, z, y) => { const n = surfaceAt(x, z, y); return n === 'green' ? greenSurf : SURFACES[n] || SURFACES.rough; };
   const cup = opts.cup || null;
   const CUP_R = 0.054;
   const dt = 1 / 240;
@@ -197,9 +198,9 @@ function simulate(shot, opts = {}) {
           continue;
         }
       }
-      const gNow = groundAt(s.pos[0], s.pos[2]);
+      const gNow = groundAt(s.pos[0], s.pos[2], s.pos[1]);
       if (gNow !== null && s.pos[1] <= gNow && s.vel[1] < 0 || gNow !== null && s.pos[1] < gNow - 0.05) {
-        const gPrev = groundAt(prev.pos[0], prev.pos[2]);
+        const gPrev = groundAt(prev.pos[0], prev.pos[2], prev.pos[1]);
         // a cliff face: it came from open air, from under the ground, or from beside a wall that
         // rises above where the ball was (a step up far steeper than any slope)
         if (gPrev === null || prev.pos[1] < gPrev - 0.3 || (gNow - gPrev > 0.6 && prev.pos[1] < gNow - 0.3)) {
@@ -215,7 +216,7 @@ function simulate(shot, opts = {}) {
         const hp = prev.pos[1] - gPrev, hn = s.pos[1] - gNow;
         const f = hp > 0 ? hp / (hp - hn) : 0;
         s.pos = prev.pos.map((p, i) => p + (s.pos[i] - p) * f);
-        s.pos[1] = groundAt(s.pos[0], s.pos[2]) ?? gNow;
+        s.pos[1] = groundAt(s.pos[0], s.pos[2], s.pos[1]) ?? gNow;
         const vh = Math.hypot(s.vel[0], s.vel[2]);
         if (!landed) {
           landed = { t, p: s.pos.slice() };
@@ -224,12 +225,12 @@ function simulate(shot, opts = {}) {
           landSpeed = Math.hypot(...s.vel);
         }
         if (nearCup(s.pos[0], s.pos[2]) && vh < 3) { outcome = 'holed'; pts.push({ t, p: s.pos.slice(), phase: 'bounce' }); break; }
-        const surf = surfOf(s.pos[0], s.pos[2]);
+        const surf = surfOf(s.pos[0], s.pos[2], s.pos[1]);
         // --- bounce: impulse model with sliding/rolling friction, about the ground's own normal, so a
         // sidehill kicks the ball down the slope and an upslope stands it up (flat ground: n = straight up) ---
         let n = [0, 1, 0];
         {
-          const eb = 0.5, y0 = s.pos[1], hb = (a, b) => { const v = groundAt(a, b); return v === null || Math.abs(v - y0) > 0.6 ? y0 : v; };
+          const eb = 0.5, y0 = s.pos[1], hb = (a, b) => { const v = groundAt(a, b, y0); return v === null || Math.abs(v - y0) > 0.6 ? y0 : v; };
           let sx = (hb(s.pos[0] + eb, s.pos[2]) - hb(s.pos[0] - eb, s.pos[2])) / (2 * eb);
           let sz = (hb(s.pos[0], s.pos[2] + eb) - hb(s.pos[0], s.pos[2] - eb)) / (2 * eb);
           const sl = Math.hypot(sx, sz);
@@ -262,10 +263,10 @@ function simulate(shot, opts = {}) {
     } else {
       const vh = Math.hypot(s.vel[0], s.vel[2]);
       const x = s.pos[0], z = s.pos[2];
-      const surf = surfOf(x, z);
+      const surf = surfOf(x, z, s.pos[1]);
       // slope pull (rolling sphere: 5/7 g sin θ) then rolling resistance
       const e1 = 0.25;
-      const h = (a, b) => { const v = groundAt(a, b); return v === null ? s.pos[1] : v; };
+      const h = (a, b) => { const v = groundAt(a, b, s.pos[1]); return v === null ? s.pos[1] : v; };
       const gx = (h(x + e1, z) - h(x - e1, z)) / (2 * e1);
       const gz = (h(x, z + e1) - h(x, z - e1)) / (2 * e1);
       // at rest when the slope's pull on a rolling ball (5/7 g sin θ) can't beat the rolling resistance: the
@@ -282,7 +283,7 @@ function simulate(shot, opts = {}) {
       if (nv < 0.05 && holds) { if (nearCup(x, z)) outcome = 'holed'; break; }
       s.vel = [vx * f, 0, vz * f];
       const nx = x + s.vel[0] * dt, nz = z + s.vel[2] * dt;
-      const ng = groundAt(nx, nz);
+      const ng = groundAt(nx, nz, s.pos[1]);
       t += dt;
       if (ng !== null && ng > s.pos[1] + 0.3) {
         // rolled into a wall: knock it back
