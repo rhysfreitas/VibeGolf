@@ -346,7 +346,7 @@ export function createTerrain(hole) {
   const FT = prepFeatures(hole, baseGroundAt, teeSpots, teeSpots.map(aimFrom), sceneryAt);
   // a hole with ground at two levels (Hollowmere's 7th: a green tucked under a roof you can land on): given a height y,
   // the level the ball is on; without one, the level the hole is played on there
-  const TWO = hole.cavern && hole.levels ? twoLevels(hole.cavern, hole) : null;
+  const TWO = hole.solidWorld ? hole.solidWorld.levels : hole.cavern && hole.levels ? twoLevels(hole.cavern, hole) : null;   // solidWorld: a city with roofs and decks over its streets (sunken-land.js)
   const groundAt = TWO ? (x, z, y) => (y === undefined ? FT.groundAt(x, z) : TWO.groundAt(x, z, y) ?? FT.groundAt(x, z)) : FT.groundAt;
   // the corridor: rough along the playing line, native desert outside it and across the carry
   const corridor = hole.corridor ?? 32, roughW = hole.roughW ?? 12;
@@ -455,7 +455,7 @@ export function createTerrain(hole) {
   }
   const rocks = [...(hole.rocks || []), ...fallen, ...wedges, ...floats].map(R => prepRock(R.type === 'float' ? R : { ...R }, groundAt)).filter(R => R.solid !== false);
   // a cave (cavern.js): its walls, roof and columns are rock too, read from the course's volume
-  const cave = hole.cavern ? cavernRock(hole.cavern, hole, groundAt) : null;
+  const cave = hole.solidWorld ? hole.solidWorld.rock(groundAt) : hole.cavern ? cavernRock(hole.cavern, hole, groundAt) : null;
   function solidAt(x, y, z) { for (const R of rocks) { const n = rockNormal(R, x, y, z); if (n) return n; } if (FLD && FLD.over) return overNormal(FLD, x, y, z); return cave ? cave.solidAt(x, y, z) : null; }
   // inside a waterfall's sheet (it widens a little as it falls)
   function curtainAt(x, y, z) {

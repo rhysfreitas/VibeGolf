@@ -46,13 +46,14 @@ export function voxelise(R) {
       const mat = Array.isArray(o.material) ? o.material[0] : o.material;
       info.push({ id, type: o.type, mat: mat.type, col: mat.color ? mat.color.getHexString() : null, inst: o.isInstancedMesh ? o.count : 0, tris: n / 3, name: o.name || o.parent?.name || '' });
       o.updateMatrixWorld(true);
-      const insts = o.isInstancedMesh ? o.count : 1;
+      const own = o.userData.placeAt, insts = o.isInstancedMesh ? o.count : own ? own.count : 1;   // placeAt: a mesh whose own shader places its copies says where (sunken-world.js)
       for (let q = 0; q < insts; q++) {
-        if (o.isInstancedMesh) { o.getMatrixAt(q, im); m4.multiplyMatrices(o.matrixWorld, im); } else m4.copy(o.matrixWorld);
+        if (o.isInstancedMesh) { o.getMatrixAt(q, im); m4.multiplyMatrices(o.matrixWorld, im); } else if (own) { own.get(q, im); m4.multiplyMatrices(o.matrixWorld, im); } else m4.copy(o.matrixWorld);
         // skip an instance (or mesh) whose bounds miss the region
         if (!g.boundingSphere) g.computeBoundingSphere();
         const bs = g.boundingSphere, cw = a.copy(bs.center).applyMatrix4(m4), rr = bs.radius * m4.getMaxScaleOnAxis();
-        if (cw.x + rr < R.x0 || cw.x - rr > R.x1 || cw.y + rr < R.y0 || cw.y - rr > R.y1 || cw.z + rr < R.z0 || cw.z - rr > R.z1) continue;
+        if (own) { const u = im.elements; cw.set(u[12], u[13], u[14]).applyMatrix4(o.matrixWorld); if (cw.x + 30 < R.x0 || cw.x - 30 > R.x1 || cw.z + 30 < R.z0 || cw.z - 30 > R.z1) continue; }
+        else if (cw.x + rr < R.x0 || cw.x - rr > R.x1 || cw.y + rr < R.y0 || cw.y - rr > R.y1 || cw.z + rr < R.z0 || cw.z - rr > R.z1) continue;
         for (let t = 0; t + 2 < n; t += 3) {
           const i0 = idx ? idx[t] : t, i1 = idx ? idx[t + 1] : t + 1, i2 = idx ? idx[t + 2] : t + 2;
           a.fromBufferAttribute(P, i0).applyMatrix4(m4); b.fromBufferAttribute(P, i1).applyMatrix4(m4); c.fromBufferAttribute(P, i2).applyMatrix4(m4);

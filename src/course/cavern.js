@@ -6,7 +6,7 @@
 // line) is a turn and a shift of them: hole.frame = { at: [X, Y], base: Z, dir: [fx, fy] }, dir the way -z points.
 const IN_NODE = typeof process !== 'undefined' && !!process.versions?.node && typeof window === 'undefined';
 
-async function bytes(url) {
+export async function bytes(url) {
   let b;
   if (IN_NODE) { const fs = await import('node:fs'); b = new Uint8Array(fs.readFileSync(url)); }
   else {
@@ -23,7 +23,7 @@ async function bytes(url) {
 // hole in the plateau: lost, a stroke and a drop beside where it went over
 export const CODES = ['desert', 'rough', 'fairway', 'fringe', 'fringe', 'tee', 'sand', 'waste', 'water', 'water', 'firstcut'];
 
-function heights(u, off, W, H) {
+export function heights(u, off, W, H) {
   const n = W * H, a = new Uint16Array(n);
   for (let i = 0; i < n; i++) {
     const v = u[off + i] | u[off + n + i] << 8, d = v & 1 ? -((v + 1) >> 1) : v >> 1;

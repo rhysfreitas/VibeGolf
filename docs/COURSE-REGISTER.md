@@ -17,6 +17,7 @@ or up from tee to green.
 | Red Mesa Canyon (first build, 22 December 2026; `?c=canyon`) | 4R | 5R ↓ | 4R d | 3 | 4L ↓ | 4 ↑ | 5R ↓ | 3 | 4R | 36 |
 | The Fallen King (Eldergrove land first, first build, 22 December 2026; `?c=fallenking`) | 4R ↓ | 5S ↓ | 4L d | 3 ↓ | 5L d | 4R ↓ | 4L d | 3 ↓ | 4R d ↑ | 36 |
 | Emerald Bay Karst (first build, 22 December 2026; `?c=karst`) | 3 | 4 | 5S ↓ | 4L d | 5R ↓ | 4R ↑ | 4 ↓ | 3 ↓ | 4L | 36 |
+| The Reclaim: Sunken City (first build, 22 December 2026; `?c=sunken`) | 4 ↓ | 4R d ↓ | 3 ↓ | 5R | 4R ↑ | 4L | 3 | 4R d | 5 | 36 |
 | Hollowmere (redrawn 22 December 2026) | 4 | 3 | 5L ↓ | 4L d | 4R ↓ | 5S ↓ | 3 ↓ | 4R | 4L d | 36 |
 | The Reclaim | 4R | 4L d | 3 | 5S | 3 ↓ | 4 d | 5L | 4R | 4 ↑ | 36 |
 | Rimeholm | 4R ↓ | 4L | 3 | 5S | 4 d ↓ | 3 | 4R | 5L | 4L ↑ | 36 |
@@ -80,6 +81,14 @@ build"); Emberfell's row stays here until its layout is approved. Check a new co
   the tide cuts up, a par 4 drivable through a window, a par 5 in a full circle, a climb inside a cave, a table top with
   shafts in it, a drop into a sinkhole, a second through a sea cave. Sand ideas used: none (three holes), the gatekeeper,
   outside the bends, the string, the lip, the staircase, the long one.
+
+- The Reclaim: Sunken City (Rhys's picks, 21-22 December 2026; `claude/reclaim-land-first.md` in the project;
+  `tools/reclaim/sunken/`): land first. One cause, a buried river that came back up under a city, and what it did: a
+  crack down an avenue, undermined blocks, a gorge with a skyscraper fallen into it, a flooded quarter with only its
+  roofs dry, cut-off decks and ramps. Holes: either side of a building on a scarp, a corner cut over the city, a green
+  under a station roof, along a fallen tower down into the gorge, a ridge of rubble, rooftops or the quay over a flood,
+  a gap in a deck, round a ramp's loop, off a broken overpass between a tower and a billboard. Nothing off a line is
+  scenery only: buildings pinch the drives on 1, 2, 5, 6 and 9.
 
 - Smallhaven (Rhys's idea and picks, 2-6 December 2026; `claude/smallhaven-layout.md`, `claude/brief-smallhaven.md`
   and `claude/house-course-house-plan.md` in the project; `tools/smallhaven/`): the Toy Room grown into a course, "a

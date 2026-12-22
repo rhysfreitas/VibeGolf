@@ -19,6 +19,7 @@ export const COURSES = [
   ['fallenking', 'The Fallen King', 36, 'king King #7a2e1f|root Root #b5762e|bough Bough #4f7f3a|twig Twig #d9c27a'],
   ['karst', 'Emerald Bay Karst', 36, 'marlin Marlin #1f4e79|manta Manta #2a8c8c|turtle Turtle #5f8f3a|clownfish Clownfish #e8772e'],
   ['canyon', 'Red Mesa Canyon', 36, 'canyon Canyon #b5532f|mesa Mesa #d9a521|sage Sage #6f9a5a|lizard Lizard #dcc79c'],
+  ['sunken', 'The Reclaim: Sunken City', 36, 'roof Rooftop #c8553a|street Street #e0b84a|ivy Ivy #4f8a4a|moss Moss #d9dcc6'],
 ].map(([id, name, par, tees]) => ({ id, name, par, tees: tees.split('|').map(t => { const [tid, tname, color] = t.split(' '); return { id: tid, name: tname, color }; }) }));
 
 const STD = [['beginner', 'Beginner'], ['amateur', 'Amateur'], ['pro', 'Pro'], ['tour', 'Tour']];

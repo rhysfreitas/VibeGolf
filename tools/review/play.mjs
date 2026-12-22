@@ -6,20 +6,22 @@ import { solveCustom, amateurMiss } from '../../src/minigames/aim.js';
 import { rng } from '../../src/course/noise.js';
 
 export function makePlayer(COURSE) {
+const R0 = rng(11);
 const REACH = { tee: 245, fairway: 225, fringe: 200, rough: 190, firstcut: 210, sand: 150, desert: 160, waste: 170, ice: 225, powder: 140 };
 
 function flyer(T, o, yaw, live) {
   const c = Math.cos(yaw), s = Math.sin(yaw), wx = (lx, lz) => o.x + lx * c - lz * s, wz = (lx, lz) => o.z + lx * s + lz * c;
   return ball => {
     const r = simulate({ HLA: 0, SpinAxis: 0, ...ball }, {
-      groundAt: (lx, lz) => { const g = T.groundAt(wx(lx, lz), wz(lx, lz)); return g === null ? null : g - o.y; },
-      surfaceAt: (lx, lz) => { const v = T.surfaceAt(wx(lx, lz), wz(lx, lz)); return v === 'tee' ? 'fairway' : v; },
-      solidAt: live ? (lx, ly, lz) => { const n = T.solidAt(wx(lx, lz), o.y + ly, wz(lx, lz)); return n && [n[0] * c + n[2] * s, n[1], -n[0] * s + n[2] * c]; } : undefined,
+      groundAt: (lx, lz, ly) => { const g = T.groundAt(wx(lx, lz), wz(lx, lz), ly === undefined ? ly : ly + o.y); return g === null ? null : g - o.y; },
+      surfaceAt: (lx, lz, ly) => { const v = T.surfaceAt(wx(lx, lz), wz(lx, lz), ly === undefined ? ly : ly + o.y); return v === 'tee' ? 'fairway' : v; },
+      solidAt: live ? (lx, ly, lz) => { const n = T.solidAt(wx(lx, lz), o.y + ly, wz(lx, lz)); if (!n) return n; const q = [n[0] * c + n[2] * s, n[1], -n[0] * s + n[2] * c]; q.soak = n.soak; return q; } : undefined,
+      wallSoak: COURSE.wallSoak, rng: live && (COURSE.wallSoak || COURSE.city3d) ? R0 : undefined,
       voidY: T.voidY - o.y, altFt: COURSE.altFt || 0,
     });
     if (!live) return r;
-    const e = r.pts.at(-1).p, x = wx(e[0], e[2]), z = wz(e[0], e[2]), g = T.groundAt(x, z);
-    return { x, z, y: g, surf: g === null || e[1] < T.voidY - o.y + 1 ? 'void' : T.surfaceAt(x, z) };
+    const e = r.pts.at(-1).p, x = wx(e[0], e[2]), z = wz(e[0], e[2]), up = e[1] + o.y + 0.3, g = T.groundAt(x, z, up);
+    return { x, z, y: g, surf: g === null || e[1] < T.voidY - o.y + 1 ? 'void' : T.surfaceAt(x, z, up) };
   };
 }
 // is the line to (x, z) clear of rock and rising ground under a rough arc? The same test as the game's flightClear
