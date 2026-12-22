@@ -401,5 +401,5 @@ export const CHECKED = {
   lostvalley: '99fec44d',
   reach: 'eb4e7c2a',
   sunken: 'bc70de09',
-  wreckersreach: '67bd02de',
+  wreckersreach: 'b9f998a4',
 };

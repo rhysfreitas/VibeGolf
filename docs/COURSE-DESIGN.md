@@ -183,7 +183,9 @@ was designed on its own merits and the nine was filled in the same order every t
 - **Vary the card.** Par 35, 36 or 37. One to three par 3s and par 5s. A par 5 or a par 3 can open. Now and then
   two par 3s or two par 5s in a row as a set piece (once on a course, written on the course card); otherwise not.
 - **Vary how it opens and finishes.** Used so far: a drop off a ledge to open (four courses) and a climb to the
-  clubhouse to finish (all seven). Another climb to a
+  clubhouse to finish (all seven). **Mostly no clubhouse now** (Rhys, 22 December 2026): in a wild place one looks out of
+  place, so Emberfell, the Aerie, Red Mesa, Hollowmere, The Reclaim, The Lost Valley and Eldergrove have none; Rimeholm
+  Glacier, Emerald Bay, Wrecker's Reach and Halcyon Ring keep theirs because they belong there. Another climb to a
   clubhouse would want a good reason for now. Other finishes: downhill to a green beside water, a par 3 over the signature hazard, a
   reachable par 5, a green in an amphitheatre, an island green, a green under the landmark the round has been
   walking toward.

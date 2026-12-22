@@ -49,13 +49,13 @@ test('nine holes, par 36 (5 3 4 4 5 3 3 5 4), a links on firm turf with four tee
   assert.equal(COURSE.signature.wind, 'sea');
   assert.deepEqual(COURSE.teeSets.map(s => s.id), ['galleon', 'frigate', 'brig', 'lugger']);
   for (const h of HOLES) for (const s of COURSE.teeSets) assert.ok(h.tees[s.id] && h.yards[s.id] > 50, `${h.name} ${s.id}`);
-  assert.equal(HOLES.reduce((a, h) => a + h.yards.galleon, 0), 3365);
+  assert.equal(HOLES.reduce((a, h) => a + h.yards.galleon, 0), 3450);
 });
 
 test('the tips tee (Man-of-War) is in the data and switched off', () => {
   assert.ok(COURSE.tipsSet && COURSE.tipsSet.id === 'manofwar' && COURSE.tipsSet.minDrive >= 280);
   assert.ok(!COURSE.teeSets.some(s => s.id === COURSE.tipsSet.id), 'not offered in the game');
-  assert.equal(HOLES.reduce((a, h) => a + h.tips.yards, 0), 3645);
+  assert.equal(HOLES.reduce((a, h) => a + h.tips.yards, 0), 3730);
   HOLES.forEach((h, i) => {
     assert.ok(h.tips && h.tips.tee.length === 2 && h.tips.yards > h.yards[BACK], `${h.name} has a tips spot behind the back tee`);
     assert.ok(!(COURSE.tipsSet.id in h.tees) && !(COURSE.tipsSet.id in h.yards), `${h.name}: tips kept out of tees and yards`);
@@ -170,7 +170,11 @@ test('the wrecks play: the galleon soaks a ball (it drops at the hull), the man-
   const mow = HOLES[four].rocks.find(r => r.what === 'hull' && !r.soak), m = T[four].solidAt(mow.x, mow.y + 3, mow.z);
   assert.ok(m && !m.soak, 'the man-of-war is a wall');
   assert.ok(Math.hypot(mow.x - HOLES[four].pin[0], mow.z - HOLES[four].pin[1]) < 60, 'hard behind the 4th green');
-  const rib = HOLES[seven].rocks.find(r => r.what === 'rib'); assert.ok(T[seven].solidAt(rib.x, rib.y + 2, rib.z), 'a rib');
+  const h7 = HOLES[seven], rib = h7.rocks.find(r => r.what === 'rib' && r.h > 4); assert.ok(T[seven].solidAt(rib.x, rib.y + 2, rib.z), 'her side');
+  // the 7th's ship stands round the back: a long one comes back off her onto the short grass, and a full one stops on the green
+  const wood = v => shoot(seven, h7.tees[BACK], h7.pin, { Speed: v, VLA: 12, TotalSpin: 4300 }), long = wood(154), full = wood(136), e = long.at(-1), g7 = full.at(-1);
+  assert.ok(long.some(p => p.hit), 'too long hits the ship'); assert.ok(['fringe', 'green'].includes(T[seven].surfaceAt(e.x, e.z)), 'and stays inside her');
+  assert.equal(T[seven].surfaceAt(g7.x, g7.z), 'green', 'a full hybrid holds'); assert.equal(h7.yards[BACK], 220);
   const inn = HOLES[nine].rocks.find(r => r.what === 'inn'); assert.ok(T[nine].solidAt(inn.x, inn.y + 4, inn.z), 'the inn');
   // the galleon lies across the 3rd's bold line; a punch into it is stopped
   const bold = HOLES[three].targets.find(q => q.bold);

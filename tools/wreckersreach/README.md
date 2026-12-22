@@ -53,6 +53,12 @@ beside every back tee, the shared fairway's screen and swathes out in the dunes 
 grass-proposal.pdf` (built by hand from `out/now/plan<n>.png`, round 1's plans, and the new `out/plan<n>.png`) is what
 Rhys saw before the swathes were thickened.
 
+The 7th rebuilt (22 December 2026, Rhys): 220 yd from a dune by the 6th green to a green inside the fore half of a great
+ship, bow up and half buried (`src/course/bow-shape.js`: one shape for the ball's blocks, `walls()`, and for the picture,
+`bowGeo` in links-world.js; `drift` banks sand against her so a ball outside her can be pitched back over). The bunker is
+the hollow her after half left, on a slant across the front left. A bunker may give `p` (under 2: pointed ends) and
+`clear` (how close it may come to the green).
+
 Art pass 1 (15 November 2026; `art-brief.md`, the researched brief with Rhys's two photos in `refs/` and his four picks
 at its end: silver-grey weathered wrecks, marram plus small colour, the storm clearing, all four kinds of detail).
 Nothing that plays moved. `world.mjs` adds the wrecking sandbar offshore (`BAR`) and the humps of sand showing on it

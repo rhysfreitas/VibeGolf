@@ -56,7 +56,7 @@ function shapes() {
   return { tuft: cards(2), tree: [0, 1, 2].map(f => tree(f, 16, 1, true)), mid: [0, 1, 2].map(f => tree(f, 5, 1.7, false)), far: [0, 1, 2].map(f => tree(f, 2, 2.5, false)), rock: D.rocks.map(stone), rockFar: new THREE.DodecahedronGeometry(0.42, 0).toNonIndexed() };
 }
 
-/* ---------- what is the same on every hole: columns, lava, the sea, the lodge, smoke ---------- */
+/* ---------- what is the same on every hole: columns, lava, the sea, smoke ---------- */
 function fixed() {
   const { M, C, mats, cb, vb, sb } = D, out = [], [X0, Y0, W, H] = M.map;
   const put = (g, m, name) => { g.computeBoundingSphere(); g.userData.keep = true; const o = new THREE.Mesh(g, m); o.name = name; out.push(o); return o; };
@@ -91,13 +91,6 @@ function fixed() {
     const R = [0, 50, 160, 420, 1000], P = [], I = [], n = E.length; for (const r of R) for (const [i, j] of E) { const x = i + X0, y = j + Y0, dx = i <= 0 ? -1 : i >= W - 1 ? 1 : 0, dy = j <= 0 ? -1 : j >= H - 1 ? 1 : 0, z = D.G[j * W + i] / 100 - 40; P.push(x + dx * r, y + dy * r, z - (z < 0 ? 0.02 : 0.15) * r - (r ? 0 : 0.05)); }
     for (let k = 0; k < R.length - 1; k++) for (let i = 0; i < n; i++) { const a = k * n + i, b = k * n + (i + 1) % n; I.push(a, a + n, b, b, a + n, b + n); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', F(P, 3)); g.setAttribute('aE', F(new Float32Array(P.length / 3 * 4), 4)); g.setIndex(I); g.computeVertexNormals(); const N = g.attributes.normal; for (let i = 0; i < N.count; i++) if (N.getZ(i) < 0) N.setXYZ(i, -N.getX(i), -N.getY(i), -N.getZ(i)); put(g, mats.far, 'foot');
-  }
-  {   // the lodge on the island
-    const P = [], N = [], E = [], I = [], box = (c, s, rot, col, em = 0) => { const g = new THREE.BoxGeometry(...s).rotateZ(rot).translate(...c), b = P.length / 3; P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); for (let i = 0; i < 24; i++) E.push(...col, em); I.push(...[...g.index.array].map(i => i + b)); };
-    const lx = 1826, ly = 868, rt = 97 * Math.PI / 180, lz = C.hAt(lx, ly), cs = Math.cos(rt), sn = Math.sin(rt), L = (a, b) => [lx + a * cs - b * sn, ly + a * sn + b * cs], stone = [0.12, 0.105, 0.11], roof = [0.05, 0.045, 0.048], wood = [0.14, 0.075, 0.04], win = [1.0, 0.46, 0.13];
-    for (const [a, b, z, s, c, e] of [[0, 0, 2.2, [34, 10, 4.6], stone], [0, 0, 4.9, [37, 13, 0.6], roof], [-9, -1, 7, [14, 8, 3.4], stone], [-9, -1, 9, [17, 11, 0.55], roof], [13, 0, 6, [4, 4, 9], stone], [0, 5.1, 2.4, [29, 0.25, 2.6], win, 1.3], [-9, 3.1, 7, [12, 0.25, 1.9], win, 1.3], [0, -5.1, 2.4, [26, 0.25, 1.8], win, 1.3], [-17.1, 0, 2.4, [0.25, 7, 2.0], win, 1.3], [0, 8.5, 0.1, [36, 7, 0.5], wood]]) { const [x, y] = L(a, b); box([x, y, lz + z], s, rt, c, e || 0); }
-    for (let i = 0; i < 8; i++) { const [x, y] = L(-15.5 + i * 31 / 7, 6); box([x, y, lz + 2.4], [0.5, 0.5, 4.8], rt, wood); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', F(P, 3)); g.setAttribute('normal', F(N, 3)); g.setAttribute('aE', F(E, 4)); g.setIndex(I); put(g, mats.built, 'lodge');
   }
   // the plume beyond the rim, the steam where the river meets the sea, and a breath over every opening
   const S = [[2330, 980, 60, 620, 880, 0, 1], [95, 772, -3, 230, 150, 1, 1]]; for (const [x, y, s] of [[1716, 1328, 1], [1450, 602, 0.62], [860, 858, 0.6], [1930, 900, 1.1], [1600, 1035, 0.8], [1890, 740, 0.7], [1100, 812, 0.7], [566, 432, 0.42], [593, 372, 0.45], [634, 316, 0.42], [1780, 1000, 0.8]]) S.push([x, y, x < 700 ? 24 : Math.max(C.hAt(x, y), 50) + 1, 38 * s, 72 * s, 2, 1]);

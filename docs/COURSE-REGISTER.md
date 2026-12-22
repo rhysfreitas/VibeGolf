@@ -270,7 +270,7 @@ build"); Emberfell's row stays here until its layout is approved. Check a new co
   (cheap), then dune sand with tall tussocks of dune grass (sand between them, a hack out in one, always found),
   then the firm beach. Out and back; par 36 with three par 3s and three par 5s (first), back-to-back par 3s (6, 7;
   first), a long par 3 early (2, 205 yd; first), a par 5 opener on the shared fairway (with the 9th) and a shared
-  double green (2 and 8). Galleon 3,365 yd; tees Galleon, Frigate, Brig, Lugger, Man-of-War tips (switched off).
+  double green (2 and 8). Galleon 3,450 yd (the 7th made a 220 yd par 3 into the front half of a wrecked ship, 22 December 2026); tees Galleon, Frigate, Brig, Lugger, Man-of-War tips (switched off).
   1 The Hauling Ground 5 540 (funnel, crest and run, 90 m wide), 2 The False Light 3 205 (uphill to a low table, the
   double green), 3 The Galleon 4 330 (broken, valley carry over a beached galleon; drivable), 4 Man-of-War 4 465
   (hourglass up a dune valley, Bottle and Road green), 5 The Cauldron 5 515 (hook clockwise round the point, Cape,
