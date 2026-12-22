@@ -37,7 +37,7 @@ try { localStorage.setItem(SCENE_KEY, JSON.stringify(sceneDef.id)); } catch (e) 
 const SC = CD.sceneById(sceneDef.id);
 
 const stage = document.getElementById('stage');
-const world = (await import(sceneDef.draw))[sceneDef.make](stage);
+const world = await (await import(sceneDef.draw))[sceneDef.make](stage);   // its pictures are in before the first frame
 const { renderer, scene, camera } = world;
 const sv = createShotView(world, { tracerColor: sceneDef.tracer, stance: SC.stance });
 
