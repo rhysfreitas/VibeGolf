@@ -19,7 +19,6 @@ or up from tee to green.
 | Emerald Bay Karst (first build, 22 December 2026; `?c=karst`) | 3 | 4 | 5S ↓ | 4L d | 5R ↓ | 4R ↑ | 4 ↓ | 3 ↓ | 4L | 36 |
 | The Reclaim: Sunken City (first build, 22 December 2026; `?c=sunken`) | 4 ↓ | 4R d ↓ | 3 ↓ | 5R | 4R ↑ | 4L | 3 | 4R d | 5 | 36 |
 | Hollowmere (redrawn 22 December 2026) | 4 | 3 | 5L ↓ | 4L d | 4R ↓ | 5S ↓ | 3 ↓ | 4R | 4L d | 36 |
-| The Reclaim | 4R | 4L d | 3 | 5S | 3 ↓ | 4 d | 5L | 4R | 4 ↑ | 36 |
 | Rimeholm | 4R ↓ | 4L | 3 | 5S | 4 d ↓ | 3 | 4R | 5L | 4L ↑ | 36 |
 | Emberfell (playable blockout, round 7) | 5L | 4 | 4L | 3 ↓ | 4R d | 5L | 4R | 3 | 4R | 36 |
 | The Lost Valley (playable blockout, reshaped 12 November) | 4R | 5R | 4L | 3 | 5L | 4 ↑ | 3 ↓ | 4 d | 5L | 37 |
@@ -51,11 +50,11 @@ build"); Emberfell's row stays here until its layout is approved. Check a new co
 | Halcyon Ring (plan book round 5) | 4 Promenade | 3 Walled Garden | 4 Terminator | 5 ↑ Long Window | 3 ↓ Balcony | 4 Long Lake | 4 d Spoke | 5 Aqueduct | 3 the Great Window | 35 |
 | The Buried Kingdom (redone land first, 22 December 2026; replaced the first one, which is in git before that date) | 3 The Hall | 4R The Canal | 5R ↑ The Builders' Ramp | 4S The Knife Edge | 4 ↓ The Giant's Stair | 5S The Lightning Bolt | 3 ↓ Between the Paws | 4 The Combed Ground | 4 ↓ The Cleft | 36 |
 | Wrecker's Reach (art pass 1, 15 November 2026) | 5 The Hauling Ground | 3 The False Light | 4R d The Galleon | 4L Man-of-War | 5R The Cauldron | 3 The Dell | 3 The Ribs | 5R The Graveyard | 4L The Wrecker's Inn | 36 |
-| Eldergrove (blockout 15 November 2026; `?c=eldergrove`) | 4L The Eaves | 5 \| The Avenue | 4R The Fallen Giant | 4L The Mirror | 4L The Glade | 3 ↓ The Stair | 5L The Brook | 3 The Hollow | 4R The Hall | 36 |
+| Eldergrove (the old course, blockout 15 November 2026; retired 22 December 2026, in git at `fbdfd74`) | 4L The Eaves | 5 \| The Avenue | 4R The Fallen Giant | 4L The Mirror | 4L The Glade | 3 ↓ The Stair | 5L The Brook | 3 The Hollow | 4R The Hall | 36 |
 | Cloudrest (layout approved 15 November 2026; plan book round 1 the same night; a playable blockout 16 November, `?c=cloudrest`) | 4R The Overlook | 3 The Balcony | 5L ↓ The Hanging Valley | 3 The Needle (the drop, −18 m) | 4L The Broken Ridge | 5R ↑ The Stair | 3 The Alcove | 5L The Tea Terraces | 4S ↓ The Descent | 36 |
 | The Labyrinth (layout approved 15 November 2026; plan book round 1 in `tools/labyrinth/`) | 5L The Gate | 4 \| The Long Corridor | 4L (or R) The Elbow | 4R The Cistern | 3 The Tower Court | 4R The Hanging Garden | 3 The Two Doors | 3 ↓ The Parapet (the drop, −28 m) | 5R ↓ The Way Out | 35 |
 | Smallhaven (layout approved 6 December 2026; `claude/smallhaven-layout.md`) | 4L The Pins | 3 ↓ The Landing (the drop, −85 m) | 4L The Counter | 3 Eight Ball | 4R The Atlas | 4R The Deep End | 4R The Sandbox | 5L The Long Stripe | 4L The Mower | 35 |
-| Emerald Bay (layout approved 15 November 2026; re-laid on whole islands, layout round 3 approved 24 November, plan book rounds 2-8 on 24-27 November, `tools/emeraldbay/`; the blockout `?c=emeraldbay` is round 7's, round 8's beaches, cenote and wall features not yet built) | 5 The Village (stepped down) | 3 The Drop (the drop, −56 m) | 3 The Tongue | 5L The Coves | 4R The Sandbar (perched green) | 4L The Gap | 4R d The Overhang | 3 The Stack | 5L The Hong (over the sea to a triangular tidal island fairway, or three shots past a gap) | 36 |
+| Emerald Bay (retired 22 December 2026 for Emerald Bay Karst; layout approved 15 November 2026; re-laid on whole islands, layout round 3 approved 24 November, plan book rounds 2-8 on 24-27 November, `tools/emeraldbay/`; the blockout `?c=emeraldbay` is round 7's, round 8's beaches, cenote and wall features not yet built) | 5 The Village (stepped down) | 3 The Drop (the drop, −56 m) | 3 The Tongue | 5L The Coves | 4R The Sandbar (perched green) | 4L The Gap | 4R d The Overhang | 3 The Stack | 5L The Hong (over the sea to a triangular tidal island fairway, or three shots past a gap) | 36 |
 
 - Red Mesa Canyon (Rhys's picks, 21-22 December 2026; `claude/red-mesa-land-first.md` in the project;
   `tools/redmesa/canyon/`): the first land-first course. One cause, a river that cut down in stages, and what it left:
@@ -77,9 +76,9 @@ build"); Emberfell's row stays here until its layout is approved. Check a new co
   `tools/emeraldbay/karst/`): land first. One cause, a limestone tableland that rain rotted full of holes and the sea then
   drowned, and what it left: an undercut stack, two shorelines one over the other, an S-shaped sandbar, a thin wall with a
   window, a blue hole in a ring of sand, a cave whose roof fell in, shafts, a sinkhole with a beach, an island hollowed out
-  with one cave in. Holes: an island green on a stack, a high fairway with a bunker or a long safe beach, a snaking par 5
+  with one cave in. Holes: an island green on a stack, a high fairway cut in two by a bunker or a long safe beach, a snaking par 5
   the tide cuts up, a par 4 drivable through a window, a par 5 in a full circle, a climb inside a cave, a table top with
-  shafts in it, a drop into a sinkhole, a second through a sea cave. Sand ideas used: none (three holes), the gatekeeper,
+  shafts in it, a drop into a sinkhole, a second through a sea cave. Sand ideas used: none (three holes), the great divide,
   outside the bends, the string, the lip, the staircase, the long one.
 
 - The Reclaim: Sunken City (Rhys's picks, 21-22 December 2026; `claude/reclaim-land-first.md` in the project;
@@ -88,7 +87,9 @@ build"); Emberfell's row stays here until its layout is approved. Check a new co
   roofs dry, cut-off decks and ramps. Holes: either side of a building on a scarp, a corner cut over the city, a green
   under a station roof, along a fallen tower down into the gorge, a ridge of rubble, rooftops or the quay over a flood,
   a gap in a deck, round a ramp's loop, off a broken overpass between a tower and a billboard. Nothing off a line is
-  scenery only: buildings pinch the drives on 1, 2, 5, 6 and 9.
+  scenery only: buildings pinch the drives on 1, 2, 5, 6 and 9. The old Reclaim was retired the same day (Rhys), and
+  the tips tees planned, switched off (Skyline, 3,739 yd: 35, 20, 17, 16, 31, 34, 20, 26 and 35 yd behind the Rooftop
+  tees; the 4th's is as far back as its rooftop goes).
 
 - Smallhaven (Rhys's idea and picks, 2-6 December 2026; `claude/smallhaven-layout.md`, `claude/brief-smallhaven.md`
   and `claude/house-course-house-plan.md` in the project; `tools/smallhaven/`): the Toy Room grown into a course, "a
@@ -230,7 +231,7 @@ build"); Emberfell's row stays here until its layout is approved. Check a new co
   waterfall and one rope bridge as scenery only. No punchbowl, arch or climb to the clubhouse; finishes downhill under
   the landmark. Same par as another course on four holes at most (checked over every par order in the concept chat).
 
-- Eldergrove (Rhys's picks, 14 November 2026; `claude/eldergrove-layout.md` and `claude/brief-eldergrove.md` in the
+- Eldergrove (the old course, retired 22 December 2026 for The Fallen King, in git at `fbdfd74`; Rhys's picks, 14 November 2026; `claude/eldergrove-layout.md` and `claude/brief-eldergrove.md` in the
   project; `tools/eldergrove/` to come): the first tree course, an ancient endless forest of conifers about 100 m
   tall (the mood of an elven forest, our own: no names or designs from the books), hints of the grown (a stair, a
   root bridge, the hall in the heart tree), a misty morning with low sun shafts. Its logic: the trunks are walls (a
@@ -570,7 +571,7 @@ A bold target out of reach from the tee is now scored as a second-shot choice (1
   the sight line).
 - **Par 3s:** 226 up and 161 down (the second plays about 105). **Tips:** none yet.
 
-### The Reclaim
+### The Reclaim (the old course, retired 22 December 2026; every row about it in this file describes that course, in git at `c02f8f8`)
 
 - **Gate:** passes. No hole over +1.5 and none fails to finish.
 - **Forced carries:** the Stadium (5th, par 3) from the forward tees: 98 yd against a 150 yd drive.

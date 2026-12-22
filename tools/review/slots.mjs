@@ -4,7 +4,7 @@
 // native) on both sides. Prints clusters per hole.
 import { createTerrain } from '../../src/course/terrain.js';
 const args = process.argv.slice(2), course = args[0] || 'redmesa';
-const mod = await import(`../../src/course/${{ redmesa: 'red-mesa', aerie: 'aerie', hollowmere: 'hollowmere', reclaim: 'reclaim' }[course] || course}.js`);
+const mod = await import(`../../src/course/${{ redmesa: 'red-mesa', aerie: 'aerie', hollowmere: 'hollowmere' }[course] || course}.js`);
 const which = args.slice(1).map(Number), HOLES = mod.HOLES;
 const PLAY = new Set(['fairway', 'fringe', 'firstcut', 'rough', 'green', 'tee']); // playing ground on both sides
 for (const [hi, h] of HOLES.entries()) {

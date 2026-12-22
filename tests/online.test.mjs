@@ -16,7 +16,6 @@ const mem = () => { const m = {}; return { getItem: k => (k in m ? m[k] : null),
 test('catalog: every course the course page plays, with its name and par', async () => {
   const main = read('src/course/main.js');
   const map = Object.fromEntries([...main.match(/const COURSES = \{([^}]+)\}/)[1].matchAll(/(\w+): '\.\/([\w-]+\.js)'/g)].map(m => [m[1], m[2]]));
-  delete map.aerie2;
   assert.deepEqual(COURSES.map(c => c.id).sort(), Object.keys(map).sort());
   for (const c of COURSES) {
     const m = await import(`../src/course/${map[c.id]}`);

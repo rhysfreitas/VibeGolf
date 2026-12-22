@@ -26,7 +26,7 @@ def font(size):
 
 def hole_names(course):
     js = ("import(process.argv[1]).then(m => console.log(JSON.stringify(m.HOLES.map(h => h.name))))")
-    mods = {'aerie': 'aerie', 'redmesa': 'red-mesa', 'hollowmere': 'hollowmere', 'reclaim': 'reclaim'}
+    mods = {'aerie': 'aerie', 'redmesa': 'red-mesa', 'hollowmere': 'hollowmere'}
     path = os.path.join(REPO, 'src', 'course', mods.get(course, course) + '.js')
     try:
         return json.loads(subprocess.check_output(['node', '-e', js, path], text=True))

@@ -259,7 +259,7 @@ export function leftToGo(h, x, z) {
   let len = 0; for (let i = 1; i < h.line.length; i++) len += Math.hypot(h.line[i][0] - h.line[i - 1][0], h.line[i][1] - h.line[i - 1][1]);
   return len - lineProj(h.line, x, z).s;
 }
-// hole.field: ground sampled on a grid (a course generated from plan data, like The Reclaim): { x0, z0, cell,
+// hole.field: ground sampled on a grid (a course generated from plan data): { x0, z0, cell,
 // nx, nz, h (heights, NaN = open air; `pred: 1` when packed as differences, field-code.js), s (surface codes), codes (names) }. Outside the grid the edge carries on.
 export function prepField(F) {
   if (F.ready) return F;
