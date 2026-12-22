@@ -81,16 +81,19 @@ export function sizePoints(pts, camera, renderer) {
   pts.material.uniforms.uScale.value = h / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
 }
 
-// the hitting mat both new scenes put under the ball (the grey-box's green square): artificial turf in a rubber
-// border, `size` metres square, its top a few millimetres up (the ball sits 30 mm up)
-export function hittingMat(size = 3.2) {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d');
-  g.fillStyle = '#1f2421'; g.fillRect(0, 0, 256, 256);
-  const b = 10; g.fillStyle = '#3f7d46'; g.fillRect(b, b, 256 - 2 * b, 256 - 2 * b);
-  for (let i = 0; i < 9000; i++) { const x = b + Math.random() * (256 - 2 * b), y = b + Math.random() * (256 - 2 * b), l = 34 + Math.random() * 22; g.fillStyle = `hsl(${120 + Math.random() * 14},${34 + Math.random() * 14}%,${l}%)`; g.fillRect(x, y, 1, 2); }
-  g.fillStyle = 'rgba(255,255,255,0.08)'; for (let x = b; x < 256 - b; x += 16) g.fillRect(x, b, 8, 256 - 2 * b); // the pile's lay
-  const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8;
-  const m = new THREE.Mesh(new THREE.BoxGeometry(size, 0.024, size), new THREE.MeshStandardMaterial({ map: t, roughness: 0.95 }));
-  m.position.y = 0.006; m.receiveShadow = true;
-  return m;
+// A live mesh with its scene's light baked to its corners (bake/bl.py `bakemesh`: Shape It's ships and biplane): uint32
+// corners, uint32 corners before the part that can be left off (landing gear); int16 xyz in half millimetres; then an
+// sRGB colour a corner for each copy. Returns one mesh a copy, all sharing the geometry; mesh.userData.part(on) draws
+// the last part or not.
+export async function cornerMesh(url) {
+  const buf = await (await fetch(url)).arrayBuffer(), [n, body] = new Uint32Array(buf, 0, 2), raw = new Int16Array(buf, 8, n * 3), pos = new Float32Array(n * 3);
+  for (let i = 0; i < n * 3; i++) pos[i] = raw[i] / 2000;
+  const P = new THREE.BufferAttribute(pos, 3), mat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false, side: THREE.DoubleSide });
+  mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= pow(vColor, vec3(2.2));'); };
+  const out = [];
+  for (let at = 8 + n * 6; at + n * 3 <= buf.byteLength; at += n * 3) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', P); g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(buf, at, n * 3), 3, true));
+    const m = new THREE.Mesh(g, mat); m.userData.part = on => g.setDrawRange(0, on ? n : body); out.push(m);
+  }
+  return out;
 }

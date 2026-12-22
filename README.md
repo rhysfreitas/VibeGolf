@@ -150,6 +150,7 @@ src/r10/ble.js        the thin Web Bluetooth transport for it, and the ?r10debug
 src/range/main.js     range page: tracers, cameras, session stats, practice menu
 src/world/practice-ground.js the Practice Ground campus: stations, lights, screen, Swing Lab
 src/world/drills-deck.js the drills green on the campus: the deck, the reshaping turf, the machinery, the lamps
+src/world/plate.js   a place rendered once, stood behind the live scene as a picture with depth (Shape It); its bake is tools/minigames/shape-it/bake/
 src/putting/          putting: green speed, the cup, the roll (putt.js), the grid and beads, the drills green's shapes, the modes; the putting course's ground (course-ground.js, baked into course-field.js) and holes
 src/range/coach-ui.js the coaching screens: readout, cause cards, chip, progress, drills, explorer
 src/range/bay.js      the tilting tee between shots: carousel, tilt, the next ball (pure)

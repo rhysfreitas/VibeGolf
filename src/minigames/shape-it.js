@@ -14,6 +14,7 @@ import { createFlightPlanMonitor } from './scenes/launch-bay.js';
 import { createShotView } from '../world/shot-view.js';
 import { shotShape } from '../range/shot-detail.js';
 import { CLUBS, SHAPES, DIFFICULTIES, CHALLENGES, YD, clubIndex, pickShape, shapeBall, buildRings, testRings, scoreShot, TUNE_V } from './shape-it-logic.js';
+import { card } from '../world/plate.js';
 import * as PD from './play-data.js';
 
 // the scenes: the kit's start screen shows the choice; changing it reloads the page into that scene (?scene=<id>)
@@ -32,6 +33,7 @@ try { localStorage.setItem(SCENE_KEY, JSON.stringify(sceneDef.id)); } catch (e) 
 
 const stage = document.getElementById('stage');
 const world = (await import(sceneDef.draw))[sceneDef.make](stage);
+await world.ready.catch(e => console.warn('Shape It: a picture did not load', e)); // the place is in before the first frame
 const { renderer, scene, camera, groundAt, surfaceAt } = world;
 const sv = createShotView({ ...world, groundAt: world.safeGround }, { tracerColor: sceneDef.tracer });
 const VOID_Y = world.voidY ?? -60; // off the flight deck the ball drops away into space (the Fountains: into the lake)
@@ -95,7 +97,7 @@ function clearRings() {
 // Beginner and Amateur: a tall gate (two light posts and a faint curtain; only left and right count)
 const curtainMat = color => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
-  uniforms: { uColor: { value: new THREE.Color(color) }, uA: { value: 0.12 }, uTime: { value: 0 }, uPerf: { value: 0.2 } },
+  uniforms: { uColor: { value: new THREE.Color(color) }, uA: { value: 0.07 }, uTime: { value: 0 }, uPerf: { value: 0.2 } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
   fragmentShader: `varying vec2 vUv; uniform vec3 uColor; uniform float uA, uTime, uPerf;
     void main(){ float x = abs(vUv.x * 2.0 - 1.0);
@@ -123,7 +125,9 @@ function postGeo(radius, h) { // a light post whose shader bands run up it
   return g;
 }
 function makeGate(rg, i) {
-  const group = new THREE.Group(), top = rg.top, pr = Math.max(0.3, rg.r * 0.04);
+  const group = new THREE.Group(), top = rg.top, pr = Math.max(0.3, rg.r * 0.04) * 0.42; // a thin line of light up each mast
+  const mk = Math.max(0.62, Math.min(1.15, rg.r / 6));
+  for (const sx of [-1, 1]) { const m = card('pylon', -1.5 * mk, 1.5 * mk, 0, top + 0.6); m.position.x = sx * rg.r; m.renderOrder = 3; group.add(m); }
   const postMat = ringMat(CYAN, 1.2), bandMat = ringMat(GOLD, 0.8);
   const posts = [-1, 1].map(sx => { const m = new THREE.Mesh(postGeo(pr, top), postMat); m.position.x = sx * rg.r; m.renderOrder = 4; group.add(m); return m; });
   const bands = [-1, 1].map(sx => { const m = new THREE.Mesh(postGeo(pr * 0.35, top * 0.8), bandMat); m.position.x = sx * rg.perfect; m.renderOrder = 4; group.add(m); return m; });
@@ -132,8 +136,6 @@ function makeGate(rg, i) {
   const bar = new THREE.Mesh(postGeo(pr * 0.8, rg.r * 2), postMat); bar.rotation.z = -Math.PI / 2; bar.position.set(-rg.r, top, 0); bar.renderOrder = 4; group.add(bar);
   const strip = new THREE.Mesh(new THREE.PlaneGeometry(rg.r * 2, Math.max(0.8, rg.r * 0.08)).rotateX(-Math.PI / 2), stripMat(CYAN));
   strip.position.y = 0.04; strip.material.uniforms.uPerf.value = rg.perfect / rg.r; strip.renderOrder = 3; group.add(strip);
-  const pads = [-1, 1].map(sx => { const m = new THREE.Mesh(new THREE.CylinderGeometry(pr * 2.6, pr * 3, 0.5, 16), new THREE.MeshStandardMaterial({ color: 0x2a3038, metalness: 0.7, roughness: 0.4, emissive: 0x0a3a48 })); m.position.set(sx * rg.r, 0.25, 0); group.add(m); return m; });
-  void pads;
   // nav lights: red left, green right on the post tops, white strobes halfway up
   const lights = [[-1, 1, 0xff4a3a], [1, 1, 0x4dff7a], [-1, 0.5, 0xffffff], [1, 0.5, 0xffffff]].map(([sx, fy, c]) => {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTex, color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
@@ -154,7 +156,8 @@ function makeRings(list) {
     const outer = new THREE.Mesh(new THREE.TorusGeometry(rg.r, tube, 14, 120), ringMat(CYAN, 1.1));
     const inner = new THREE.Mesh(new THREE.TorusGeometry(rg.perfect, tube * 0.55, 10, 80), ringMat(GOLD, 0.9));
     const disc = new THREE.Mesh(new THREE.CircleGeometry(rg.r, 64), discMat(CYAN));
-    group.add(disc, outer, inner);
+    outer.scale.z = 0.4; const frame = card('ring', -1.16 * rg.r, 1.16 * rg.r, -1.16 * rg.r, 1.16 * rg.r); frame.renderOrder = 3; // the gate's hardware
+    group.add(disc, frame, outer, inner);
     // flight-gate nav lights: red on the left, green on the right, white top and bottom
     const lights = [[-1, 0, 0xff4a3a], [1, 0, 0x4dff7a], [0, 1, 0xffffff], [0, -1, 0xffffff]].map(([ux, uy, c]) => {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTex, color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
@@ -190,7 +193,7 @@ function animateRings(dt, t) {
     o.inner.material.uniforms.uDim.value = o.state === 'miss' ? 0.3 : 1;
     o.disc.material.uniforms.uTime.value = t;
     if (o.strip) { o.strip.material.uniforms.uTime.value = t; o.strip.material.uniforms.uDim.value = o.state === 'miss' ? 0.3 : 1 + o.flash; }
-    o.disc.material.uniforms.uA.value = o.state === 'miss' ? 0.04 : 0.12 + o.flash * 0.3;
+    o.disc.material.uniforms.uA.value = o.state === 'miss' ? 0.03 : (o.gate ? 0.07 : 0.12) + o.flash * 0.3;
     o.lights.forEach((sp, k) => { sp.material.opacity = o.state === 'miss' ? 0.15 : k < 2 ? 0.75 + 0.25 * Math.sin(t * 2 + o.phase) : (Math.sin(t * 3.2 + o.phase + k) > 0.55 ? 1 : 0.12); });
   }
 }
@@ -468,6 +471,9 @@ function frame(now) { const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)
 window.__advance = (sec, n) => { for (let i = 0; i < sec * 30; i++) { step(1 / 30); if (n && i % n === 0) renderer.render(scene, camera); } renderer.render(scene, camera); };
 window.__rings = (list, ref) => { cur.ref = ref || cur.ref; rings = list; makeRings(list); drawMap(cur.mapShot); }; // review tools: show a given shape's gates
 window.__ringsNow = () => rings; // review tools: the gates in play (centre c, normal n, r, kind)
+// review tools: the "wide" view is the play view without the map (the place is a picture from this one eye)
+Object.defineProperty(window, '__widePose', { get: () => { const p = camera.position, d = camera.getWorldDirection(new THREE.Vector3()); return { pos: p.toArray(), look: p.clone().addScaledVector(d, 100).toArray() }; } });
+window.__wideHide = o => o === fp.group;
 window.__shape = cur; window.__kit = kit; window.__fp = fp; window.__world = world; window.__scene = sceneDef.id;
 
 resize();

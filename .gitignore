@@ -4,3 +4,5 @@ node_modules/
 tools/*/out/
 __pycache__/
 tools/minigames/on-a-roll/greybox2/out/
+tools/minigames/shape-it/bake/out
+tools/minigames/shape-it/bake/tex
