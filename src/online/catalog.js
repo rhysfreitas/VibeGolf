@@ -12,7 +12,6 @@ export const COURSES = [
   ['halcyon', 'Halcyon Ring', 35, 'zenith Zenith #1f3b5c|meridian Meridian #c9a24a|horizon Horizon #e8e4da|nadir Nadir #8fb3c9'],
   ['buriedkingdom', 'The Buried Kingdom', 36, 'falcon Falcon #1f3f73|jackal Jackal #262626|ibis Ibis #f4f1e6|scarab Scarab #2f9c84'],
   ['wreckersreach', "Wrecker's Reach", 36, 'galleon Galleon #1d2e4a|frigate Frigate #8c2f1e|brig Brig #ece6d4|lugger Lugger #2f7f8c'],
-  ['eldergrove', 'Eldergrove', 36, 'redwood Redwood #7a2e1f|cedar Cedar #b5762e|rowan Rowan #c9402f|hazel Hazel #d9c27a'],
   ['cloudrest', 'Cloudrest', 36, 'summit Summit #7b2d26|ridge Ridge #c8962e|ledge Ledge #2f6f6a|terrace Terrace #e8e2d0'],
   ['emeraldbay', 'Emerald Bay', 36, 'marlin Marlin #1f4e79|manta Manta #2a8c8c|turtle Turtle #5f8f3a|clownfish Clownfish #e8772e'],
   ['fallenking', 'The Fallen King', 36, 'king King #7a2e1f|root Root #b5762e|bough Bough #4f7f3a|twig Twig #d9c27a'],
