@@ -151,8 +151,8 @@ guidelines, and a course can leave any of them for a reason.
 | 15 | Neighbouring holes feel different: par, bend, fairway structure, height change | `design.mjs`, the hole cards |
 | 16 | Height forms are mixed, with a few bold ones; plain holes, tee shots off a height and drop par 3s don't pile up | `relief.mjs` |
 | 17 | The ground tilts along the whole fairway, not only where drives land, and not all alike; level stretches are there because the hole wants them | `relief.mjs`, `analyse.mjs` |
-| 18 | Greens fall about 1.5–2.5% as a norm, most with a feature and several pin areas | `analyse.mjs` |
-| 19 | Greens angled both ways, mostly deeper than wide, in a mix of styles | `analyse.mjs` |
+| 18 | Greens fall about 2–3.5% as a norm, most with a feature and several pin areas | `analyse.mjs` |
+| 19 | Greens angled both ways, mostly longer than wide (few close to round), in a mix of outlines and styles, some with sand tucked against them | `analyse.mjs`, a close-up of each |
 | 20 | Fairway width changes along a par 4/5 | `analyse.mjs` |
 | 21 | Fairway bunkers have a job; bunker patterns don't repeat | `analyse.mjs` |
 | 21b | The sand on a hole has an idea ("Bunkers with ideas"), and the ideas vary; one hole may be remembered for its sand and one have none | the hole cards |
@@ -431,7 +431,7 @@ numbers began as the last hole's.
 | Par 5 length | 510–560 yd | 470–505 (reachable), or 580–630 | over 640 |
 | Fairway width | 45–65 m | 30–36 (tight), or 70–90 | over 95 |
 | Green size | 450–650 m² | 300–400, or 800–1,100 | under 280, over 1,200 |
-| Green shape and contour | one feature, 1.5–2.5% | a horseshoe, a 1.5 m tier, a 60 m depth | a bunker inside it, two holes sharing it |
+| Green shape and contour | one feature, 2–3.5% | a horseshoe, a 1.5 m tier, a 60 m depth | a bunker inside it, two holes sharing it |
 | Height | 8–15 m, a moderate form | the bold height forms | a 60 m drop, a 10 m face |
 | One hazard's scale | a 25–40 m bunker | a 150 m waste, a cross bunker the fairway's full width | 4,000 m² and more |
 | Bunker count | one to three | none, or six and more | a field of twenty pots |
@@ -645,13 +645,53 @@ a target sheet: a picture of what real ground is like, to draw from.
 
 ## Greens
 
-- **Angle the greens, and balance them across the nine.** Most greens a little deeper than wide (about
-  1.2:1 along the approach; bogey players need about 20% more depth than width). Across nine: two or three
+### Greens and their sand, against real courses (22 December 2026)
+
+Rhys asked whether the greens and the sand round them had "got kind of boring" on the latest courses. Measured: 286
+greens on 18 real courses (map outlines; heights from laser scans on seven) against the 99 on our 11 land-first ones.
+
+| | Real | Ours |
+|---|---|---|
+| No bunker within 12 m of the green | 12% | 34% |
+| Three or more within 12 m | 51% | 3% |
+| Green to its nearest sand (middle value) | 1.9 m | 4.0 m |
+| Length to width | 1.6 | 1.27 |
+| Close to round (1.2 or less) | 15% | 43% |
+| Overall tilt | 3.1% | 2.4% |
+| Shape beyond the tilt | 6 cm | 8 cm |
+
+So ours weren't too flat. They were too round, too square to the shot, too alike and too far from sand. **Design each
+green and its sand together in round 1, not as a placeholder oval, and show a close-up of each.** As everywhere here,
+these are guidelines: nine greens that all follow them the same way would be the next sameness.
+
+1. **Longer than wide, mostly.** Real ones are commonly about 1.6 to 1, and the middle half run 500-750 m².
+2. **Turn it to the shot**, both ways over a nine. The middle half of real greens are turned 8-36° from the approach.
+3. **One main idea a green**: a step, a ridge, a bowl, a crown or a dip, different each time.
+4. **More tilt, with calm spots.** Real greens tilt about 3% overall. Keep the flag areas at 3% or less.
+5. **Flags that ask different shots**, so one green can be two or three holes.
+6. **Always a better place to miss**, unless having none is the hole's idea.
+7. **Size to the shot**: small for a wedge, bigger for a long iron.
+8. **Let the place shape it.** A green on a ship's deck fills the bow to a point; one in a walled harbour is an L.
+9. **Once or twice a nine, go further than real golf.**
+
+Ideas worth taking from TGL's holes (never a layout): show the choice from the tee; a trench through the middle of a
+green; diagonals; banks that feed the ball.
+
+**Fly misses at any bank meant to help.** On Wrecker's Reach a bowl looked right and did nothing: its banks were rough
+and too low, so balls stopped where they landed. Short grass to the top and a taller bank fixed it.
+
+The illustrated version, with the scripts: "Greens and bunkers, a guide" (Rhys's private page),
+https://claude.ai/artifact/8s1GL7QzeNQBV69MjnHo3h. The bunker half is in "Greenside sand" below.
+
+### Angle, contour and flags
+
+- **Angle the greens, and balance them across the nine.** Most greens deeper than wide (see above; bogey players
+  need about 20% more depth than width at the least). Across nine: two or three
   angled left, two or three right, one or two straight on, one near 45° for a short approach, and one shallow,
   wide green on the longest par 3 or 4. Long approaches stay near the line; short ones can turn more (about
   1–3° per club). An angled green is what makes one side of the fairway better than the other.
-- **Greens: moderate, like a modern course.** Overall fall about 1.5–2.5% (today's greens average about 2%;
-  classic greens 3% and more). Most greens (six or seven of nine) also get one internal feature: a tier
+- **Greens: moderate, like a modern course.** Overall fall about 2–3.5% (the seven real courses we measured
+  average 3.1%; new modern greens about 2%). Most greens (six or seven of nine) also get one internal feature: a tier
   0.3–0.6 m high with a slope of about 1 in 6 to 1 in 7 between, a spine or ridge that splits it, a swale
   across it, a bowl that gathers to one pin, a back shelf, a crown that sheds the edges. A couple can be
   flatter (just the fall), and one bold green a nine is fine (a bigger tier, a Redan's fall, a Biarritz
@@ -715,12 +755,32 @@ question the land already asks, before any bunker is placed.** Ideas to choose f
 - **Spread the ideas round.** Often one hole is remembered for its sand; one has none, because its land does the
   work.
 
+### Greenside sand (22 December 2026)
+
+From the same measurements, and applied first to Wrecker's Reach:
+
+1. **Put it where you want to hit.** Close to the sand should earn the better next shot (the Principal's Nose).
+2. **Tuck it against the green**: a stride or two of grass between, and now and then let it bite the edge.
+3. **Give the green a hard side** and leave the other friendly, so the side of the fairway you drive to matters.
+4. **Let the ground feed it.** Turf tipping in all round makes a small pot catch like a big one.
+5. **Deep enough to matter.** The floor is commonly about 1.4 m below the green; one or two a course can be near
+   3 m. Always leave a way out.
+6. **Change the number.** Over nine, something like one green with none, two with one, two with two and four with
+   three or more, never the same pattern twice in a row.
+7. **Mix big and small.** The middle greenside bunker is about 22 m² on a links and 97 m² elsewhere.
+8. **Let the place shape it.** Wind tears ragged blowouts, weather wears pots round, people build straight edges.
+   Straight-sided sand belongs where somebody built it.
+9. **Once or twice a nine, go further than real golf.**
+
+Test it with a spread of ordinary shots, not only a straight one: a pot in the wrong spot can end the shot the hole is
+about (it did on Wrecker's Reach's 6th and 7th).
+
 ### Size, place and shape
 
 - **Fairway bunkers on the larger side (agreed with the owner, Rimeholm round 3).** Out where drives land,
   a bunker 25–40 m across, or a long one that follows a fairway's edge for 100 m or more, reads as a real
   hazard; a 10 m dot reads as a placeholder. Let them bite into the fairway's edge without taking the landing
-  area under 45 m. Greenside bunkers can stay small, and sit at least 2.5 m off the green.
+  area under 45 m. Greenside bunkers can stay small, and sit close (see "Greenside sand").
 - **Not the same bunkering on every hole** (measured 12 November 2026: one or two by nearly every green and about
   one in each fairway; Emberfell had exactly two greenside on eight of nine holes). Across a nine the count runs
   from none to several: a hole with no sand at all, a hole with one bunker that is the whole question, now and
@@ -971,5 +1031,9 @@ in git before that date.
   settled then: fairways are 45–65 m (the playbook said 50–65); contours are under 4% on top of a lean of 2–5%;
   a cant toward trouble only on an easy hole; a drivable par 4 is 280–320 yd (the old text said metres).
 - The land first and bunkers with ideas (21 December), from the Rimrock look test and the canyon holes.
+- Greens and greenside sand against real courses (22 December): 18 courses measured, after Rhys asked why the latest
+  greens had got boring. It replaced "at least 2.5 m off the green" for sand and the 1.2:1 green. Outlines
+  © OpenStreetMap contributors, heights from the US Geological Survey; reading from LINKS Magazine, Golf Digest,
+  GolfWRX, Golf Course Industry, the PGA Tour and TGL.
 - Guidelines, not rules (21 December): Rhys asked for all of it to be guidance, because hard rules were leading to
   sameness. The same day, the real-course measurements in "Fairway ground".

@@ -1,4 +1,4 @@
-// The Reclaim: Sunken City: the course data, the tees and pins, the levels over one spot (street, deck, rooftop), the
+// The Reclaim: the course data, the tees and pins, the levels over one spot (street, deck, rooftop), the
 // shots each hole is built round flown as the game flies them, and the city's files.
 import test from 'node:test';
 import assert from 'node:assert/strict';

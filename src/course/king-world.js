@@ -1,4 +1,4 @@
-// The Fallen King's world: one valley, one enormous fallen tree, drawn once in its own axes (x east, y up from the lake,
+// Eldergrove's world: one valley, one enormous fallen tree, drawn once in its own axes (x east, y up from the lake,
 // z south) and turned (a quarter turn at a time) into each hole's frame. The heights, shade, plants and wood are baked by
 // tools/eldergrove/king/bake.py -> assets/king/, from the same functions the ball's ground comes from, on the same 2 m
 // points, so the ball sits on what you see. Everything here thins out with distance from the hole's own line of play.

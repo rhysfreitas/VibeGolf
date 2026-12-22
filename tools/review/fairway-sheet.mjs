@@ -3,7 +3,7 @@
 // middle sits), on one white sheet, named by alike.mjs. Red = a plain strip. For before-and-after proposals.
 import { courseFairways } from './alike.mjs';
 import fs from 'fs';
-const C = [['aerie','Glenn Aerie'],['redmesa','Red Mesa'],['hollowmere','Hollowmere']];
+const C = [['aerie','The Aerie'],['hollowmere','Hollowmere']];
 const CW = 150, RH = 250, X0 = 20, Y0 = 70; let out = '';
 const col = { spindle:'#c0392b', ribbon:'#c0392b', uneven:'#c0392b' };
 for (let ci = 0; ci < C.length; ci++) {

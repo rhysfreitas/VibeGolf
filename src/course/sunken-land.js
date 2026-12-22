@@ -1,4 +1,4 @@
-// The sunken city as the ball meets it (The Reclaim: Sunken City): the ground, the decks that lie across the gaps (the
+// The sunken city as the ball meets it (The Reclaim): the ground, the decks that lie across the gaps (the
 // fallen tower, bridge ends, flooded roofs, the overpass), the roofs of the buildings, and what each metre plays as, read
 // from assets/sunken/*.bin (written by tools/reclaim/sunken/bake.py). Pure (no DOM, no Three.js): the ball, the tests and
 // the drawing all use the same maps.

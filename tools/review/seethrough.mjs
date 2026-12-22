@@ -10,7 +10,7 @@
 import fs from 'fs';
 import { createTerrain } from '../../src/course/terrain.js';
 import { openCourse, loadCourse, OUT, viewPoses, goHole, setPose } from './page.mjs';
-const args = process.argv.slice(2), course = args[0] || 'redmesa';
+const args = process.argv.slice(2), course = args[0] || 'canyon';
 const only = (args.find(a => a.startsWith('--only=')) || '--only=tee,land,green').slice(7).split(',');
 const { HOLES, COURSE } = await loadCourse(course);
 let holes = args.slice(1).filter(a => !a.startsWith('--')).map(Number);

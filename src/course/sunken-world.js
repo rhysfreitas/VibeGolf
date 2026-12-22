@@ -1,4 +1,4 @@
-// Draws The Reclaim: Sunken City (global THREE). One city for all nine holes, drawn from the same maps the ball plays on
+// Draws The Reclaim (global THREE). One city for all nine holes, drawn from the same maps the ball plays on
 // (sunken-land.js): the ground is triangulated here, finest near the hole's lines; the buildings, decks and water come packed
 // in assets/sunken/mesh.bin. The light was worked out ahead of time (light.bin): how high the shade reaches over every
 // metre, and how much open sky each spot has, so there is no shadow pass and no real light on the city; the game's own sun

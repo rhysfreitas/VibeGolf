@@ -49,7 +49,7 @@ for (const n of list.filter(n => n.startsWith('course-'))) {
   const id = n.slice(7), [hole, view] = pick(id) || [];
   if (!hole) { console.error(`${id}: no tile pick in thumbs.mjs PICKS; give it one first`); process.exit(1); }
   node('thumbs.mjs', [id, `${hole}:${view}`, '--w=1600', '--h=900']);
-  pairs.push([n, `thumb_${id}_${hole}_${view.replace(/[+/]/g, '_')}.png`]);
+  pairs.push([n, `thumb_${id}_${hole}_${view.replace(/[+/@]/g, '_')}.png`]);
 }
 // the games, wide, nothing but the 3D view
 const games = list.filter(n => n.startsWith('game-')).map(n => n.slice(5));

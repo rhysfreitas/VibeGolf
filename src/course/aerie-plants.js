@@ -1,4 +1,4 @@
-// Glenn Aerie's plants, made once from numbers: a wind-swept pine (flat pads on a leaning trunk) and a low bush. Used by
+// The Aerie's plants, made once from numbers: a wind-swept pine (flat pads on a leaning trunk) and a low bush. Used by
 // aerie-world.js near the play and by tools/aerie/tableland/atlas.mjs, which photographs the pines for the far ones. Global THREE.
 const rng = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 export const geo = (P, N, U, C, I) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); if (U) g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); if (C) g.setAttribute('sh', new THREE.Float32BufferAttribute(C, 1)); g.setIndex(I); g.userData.keep = true; return g; };

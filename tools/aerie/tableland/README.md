@@ -1,4 +1,4 @@
-# Glenn Aerie: how it is made
+# The Aerie: how it is made
 
 One tableland, drawn first; the golf laid into it. Course axes: x east, y north, z up, metres; the cloud tops are near -110.
 

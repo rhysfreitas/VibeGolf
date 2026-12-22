@@ -1,4 +1,4 @@
-# The Fallen King: Eldergrove, the land first
+# Eldergrove: the land first
 
 Makes `src/course/fallenking.js` (what the ball plays on) and `assets/king/` (what is drawn). Neither is edited by hand.
 Run everything from this folder. Axes: x east, y north, metres; heights over the lake (0). Forest about 42, gorge floor about -12.

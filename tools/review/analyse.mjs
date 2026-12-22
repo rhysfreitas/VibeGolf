@@ -24,7 +24,7 @@ HOLES.forEach((h, i) => {
   // profile along the line: every 5 m; carries = stretches with no ground or a drop of 6 m+ below the line's ends
   const prof = []; for (let s = 0; s <= len; s += 5) { const [x, z] = along(L, s); prof.push([s, g(x, z), sf(x, z)]); }
   const gaps = []; let st = null;
-  for (const [s, y, f] of prof) { const bad = y === null || f === 'water' || f === 'void' || (which === 'redmesa' && f === 'desert' && y < Math.min(ty, py) - 6); if (bad && st === null) st = s; if (!bad && st !== null) { gaps.push([st, s]); st = null; } }
+  for (const [s, y, f] of prof) { const bad = y === null || f === 'water' || f === 'void'; if (bad && st === null) st = s; if (!bad && st !== null) { gaps.push([st, s]); st = null; } }
   const ys = prof.map(p => p[1]).filter(y => y !== null), hi = Math.max(...ys), lo = Math.min(...ys);
   // landing width at the drive (par 4/5: 230 m; par 3: none), across the line: fairway, playable, and steps
   let land = null;

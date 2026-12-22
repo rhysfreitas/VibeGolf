@@ -1,5 +1,8 @@
 # Cannon Duel, the hill forts: art brief (pass 1)
 
+> 22 December 2026: all three scenes were redrawn place first as pictures with depth; `bake/README.md` is the brief for
+> what the game draws now. This one stays for its palette and its picks (Spot Claim still uses the forts' kit).
+
 16 December 2026. No reference photos from Rhys, so this is researched. He approved the grey-box's
 look ("good as drawn": the clear afternoon, storybook stone, their fort's distance and size), so the pass
 keeps the composition and every piece's box and makes what is there read as built, lived in and lit.

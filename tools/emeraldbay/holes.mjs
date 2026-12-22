@@ -15,7 +15,7 @@ import { ISLAND9, smoothPoly } from './world.mjs';
 import { LINES, TIDES } from './world.mjs';
 
 export const COURSE = {
-  id: 'emeraldbay', name: 'Emerald Bay', theme: 'bay', altFt: 0, wallSoak: 0.45,
+  id: 'emeraldbay', name: 'The first Emerald Bay', theme: 'bay', altFt: 0, wallSoak: 0.45,
   signature: { time: 'late morning', light: 'a high bright sun, hard shade under the cliffs, the water at its most turquoise', wind: 'light, off the sea', weather: 'clear', temp: 'hot' },
   teeSets: [
     { id: 'marlin', name: 'Marlin', color: '#1f4e79', minDrive: 260 },

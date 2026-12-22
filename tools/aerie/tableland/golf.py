@@ -1,4 +1,4 @@
-# The Aerie (Glenn Aerie), land first. x east, y north, z up, metres. Cloud tops about -120.
+# The Aerie, land first. x east, y north, z up, metres. Cloud tops about -120.
 import numpy as np
 from shapely.geometry import Polygon,LineString,Point
 from shapely import affinity

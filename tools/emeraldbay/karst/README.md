@@ -1,4 +1,4 @@
-# Emerald Bay Karst: the land first, then the golf
+# Emerald Bay: the land first, then the golf
 
 Makes `src/course/karst.js` (what the ball plays on) and `assets/karst/` (what is drawn). Neither is edited by hand.
 Axes: x east, y north, metres; heights over low water. High tide is 2.4.

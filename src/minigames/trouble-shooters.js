@@ -26,9 +26,9 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 
 // the scenes: the kit's start screen shows the choice; changing it reloads the page into that scene
 const SCENES = [
-  { id: 'greenkeeper', label: "Greenkeeper's Nightmare", data: './trouble/greenkeeper.js', draw: './scenes/greenkeeper-course.js', make: 'createGreenkeeperCourse', ballAt: 0.86, wide: { pos: [-40, 30, 58], look: [10, -12, -120] } },
-  { id: 'wildfire', label: 'Wildfire', data: './trouble/wildfire.js', draw: './scenes/wildfire-canyon.js', make: 'createWildfireCanyon', ballAt: 0.88, wide: { pos: [34, 26, 54], look: [-8, -10, -120] } },
-  { id: 'dam', label: 'The Dam', data: './trouble/dam.js', draw: './scenes/dam-canyon.js', make: 'createDamCanyon', ballAt: 0.88, wide: { pos: [-34, 32, 56], look: [36, -12, -104] } },
+  { id: 'greenkeeper', label: "Greenkeeper's Nightmare", data: './trouble/greenkeeper.js', draw: './scenes/greenkeeper-course.js', make: 'createGreenkeeperCourse', ballAt: 0.86 },
+  { id: 'wildfire', label: 'Wildfire', data: './trouble/wildfire.js', draw: './scenes/wildfire-canyon.js', make: 'createWildfireCanyon', ballAt: 0.88 },
+  { id: 'dam', label: 'The Dam', data: './trouble/dam.js', draw: './scenes/dam-canyon.js', make: 'createDamCanyon', ballAt: 0.88 },
 ];
 const SCENE_KEY = 'vibegolf.mg.trouble-shooters.opt.scene';
 const stored = (() => { try { return JSON.parse(localStorage.getItem(SCENE_KEY)); } catch (e) { return null; } })();
@@ -39,6 +39,7 @@ const SC = await import(sceneDef.data), W = SC.WORDS, N = SC.SPOTS.length;
 const BW = { button: 'Tanker', ready: 'Ready: land on it to call the tanker', called: 'Tanker called', splash: 'TANKER INBOUND!', reloading: 'The tanker is still reloading', back: 'The tanker is ready again', ...(W.beacon || {}) };
 const stage = document.getElementById('stage');
 const world = (await import(sceneDef.draw))[sceneDef.make](stage, SC);
+await world.ready.catch(e => console.warn('Trouble Shooters: a picture did not load', e)); // the place is in before the first frame
 const { renderer, scene, camera } = world;
 const sv = createShotView(world, { tracerColor: '#fff1c8', stance: { back: 4.5, up: 1.6, ballAt: sceneDef.ballAt, fov: 46 } });
 
@@ -305,8 +306,8 @@ function stepSim(dt) {
 function frame(now) { const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; fitToScreen(); stepSim(dt); renderer.render(scene, camera); requestAnimationFrame(frame); }
 window.__advance = (sec, n) => { for (let i = 0; i < sec * 30; i++) { stepSim(1 / 30); if (n && i % n === 0) renderer.render(scene, camera); } renderer.render(scene, camera); };
 window.__ts = { G, SC, TL, pickTarget, solveNow, launch, sv, end: () => endGame() }; window.__kit = kit; window.__world = world;
-// the review tools' wide view (games.mjs, the menu background): over the shoulder, as in the grey-box book
-window.__widePose = sceneDef.wide;
+// the review tools' wide view (games.mjs, the menu background): the scene is a picture from the tee, so it is the tee's view
+Object.defineProperty(window, '__widePose', { get: () => { const p = camera.position, d = camera.getWorldDirection(new THREE.Vector3()); return { pos: p.toArray(), look: p.clone().addScaledVector(d, 100).toArray() }; } });
 
 resize();
 sv.address(false);

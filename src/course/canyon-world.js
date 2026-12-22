@@ -1,4 +1,4 @@
-// Red Mesa Canyon's world: one river canyon, drawn once in its own axes (x east, y up from the river, z south) and
+// Red Mesa's world: one river canyon, drawn once in its own axes (x east, y up from the river, z south) and
 // turned into each hole's frame. The cliffs, far ground, light, mown shapes and plants are baked ahead of time from
 // the same height functions the ball's ground comes from (tools/redmesa/canyon/bake.py -> assets/canyon/); the hole's
 // own ground is built here from the field the physics reads, so the ball sits on what you see.

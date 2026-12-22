@@ -18,7 +18,7 @@ function shoot(t, from, to, shot, altFt) {
   return { x, z, d: Math.hypot(x - o.x, z - o.z), y: o.y + e[1], surf: t.surfaceAt(x, z), g: t.groundAt(x, z), events: [...new Set(r.pts.map(p => p.phase))].join('>') };
 }
 const DRIVES = { long: { Speed: 167, VLA: 10.9, TotalSpin: 2686 }, mid: { Speed: 150, VLA: 12, TotalSpin: 3000 }, short: { Speed: 132, VLA: 13, TotalSpin: 3300 } };
-const courses = process.argv.slice(2); if (!courses.length) courses.push('aerie', 'redmesa', 'hollowmere');
+const courses = process.argv.slice(2); if (!courses.length) courses.push('aerie', 'hollowmere');
 for (const c of courses) {
   const { HOLES, COURSE } = await loadCourse(c);
   console.log('==', c);

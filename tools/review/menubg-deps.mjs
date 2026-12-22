@@ -78,13 +78,13 @@ export function deps(name) {
     const scene = (read(mod).match(/scenes\/([\w-]+\.js)/) || [])[1];
     // a game whose scenes are data (the Shooting Gallery: src/minigames/gallery/<scene>.js) is drawn from that data too
     const data = [...read(mod).matchAll(/from '\.\/(gallery\/[\w-]+\.js)'/g)].map(x => 'src/minigames/' + x[1]);
-    // Trouble Shooters: its first scene's data (src/minigames/trouble/<scene>.js), the shared ground and the shared drawing
+    // Trouble Shooters: its first scene's data (src/minigames/trouble/<scene>.js), the shared ground, the shared drawing and its picture
     const tdata = (read(mod).match(/data: '\.\/(trouble\/[\w-]+\.js)'/) || [])[1];
-    if (tdata) data.push('src/minigames/' + tdata, 'src/minigames/trouble/ground.js', 'src/minigames/scenes/trouble-scene.js');
+    if (tdata) data.push('src/minigames/' + tdata, 'src/minigames/trouble/ground.js', 'src/minigames/scenes/trouble-scene.js', 'src/minigames/scenes/trouble-fx.js', 'src/world/plate.js', 'assets/plates/ts_greenkeeper_wide.webp');
     // Carnival Derby: its first scene is built on the shared derby stage
     if (/^derby-/.test(scene || '')) data.push('src/minigames/scenes/derby-stage.js', 'src/minigames/derby-logic.js');
-    // Cannon Duel: its first scene is built on the shared duel stage, from the scenes' data
-    if (/^duel-/.test(scene || '')) data.push('src/minigames/scenes/duel-stage.js', 'src/minigames/scenes/duel-forts-art.js', 'src/minigames/scenes/duel-forts-land.js', 'src/minigames/scenes/duel-pirate-art.js', 'src/minigames/scenes/duel-space-art.js', 'src/minigames/scenes/duel-crew.js', 'src/minigames/duel/scenes.js', 'src/minigames/cannon-duel-logic.js');
+    // Cannon Duel: its first scene is a picture with depth and a picture a piece (src/world/plate.js, plate-layers.js)
+    if (/^duel-/.test(scene || '')) data.push('src/minigames/scenes/duel-plates.js', 'src/minigames/scenes/duel-stage.js', 'src/minigames/scenes/duel-crew.js', 'src/world/plate.js', 'src/world/plate-layers.js', 'assets/plates/duel_forts_wide.webp', 'assets/plates/duel/forts.json', 'src/minigames/duel/scenes.js', 'src/minigames/cannon-duel-logic.js');
     // On a Roll: the snowfield is built on the duel stage, its ground from the rules
     if (/^roll-/.test(scene || '')) data.push('src/minigames/scenes/duel-stage.js', 'src/minigames/roll-logic.js');
     // Tumble Tower: the mine is drawn from the scene data, the builds and the rules (what stands on the landing)

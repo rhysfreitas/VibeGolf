@@ -1,4 +1,4 @@
-// Emerald Bay Karst: the sampled land, the rock that hangs over it, the shots its features ask for (the keyhole, the leap
+// Emerald Bay: the sampled land, the rock that hangs over it, the shots its features ask for (the keyhole, the leap
 // over the blue hole, the cave everyone plays through), Two Shorelines as Rhys asked for it, the tide, and its picture files.
 import test from 'node:test';
 import assert from 'node:assert/strict';

@@ -11,7 +11,7 @@ export const OUT = path.join(REPO, 'tools/review/out');
 fs.mkdirSync(OUT, { recursive: true });
 
 // course id -> module file in src/course/
-export const MODULES = { glacier: 'glacier', karst: 'karst', fallenking: 'fallenking', sunken: 'sunken', canyon: 'canyon', aerie: 'aerie', redmesa: 'red-mesa', hollowmere: 'hollowmere', emberfell: 'emberfell', lostvalley: 'lostvalley', halcyon: 'halcyon', buriedkingdom: 'buriedkingdom', wreckersreach: 'wreckersreach', cloudrest: 'cloudrest', emeraldbay: 'emeraldbay' };
+export const MODULES = { glacier: 'glacier', karst: 'karst', fallenking: 'fallenking', sunken: 'sunken', canyon: 'canyon', aerie: 'aerie', hollowmere: 'hollowmere', emberfell: 'emberfell', lostvalley: 'lostvalley', halcyon: 'halcyon', buriedkingdom: 'buriedkingdom', wreckersreach: 'wreckersreach', cloudrest: 'cloudrest', emeraldbay: 'emeraldbay' };
 // a course that rolls something each round (Emerald Bay's tide: versions.js) is loaded as it plays with ROLLS (an
 // environment variable, 'tide=high'), else each roll's first option
 export const loadCourse = async c => {
