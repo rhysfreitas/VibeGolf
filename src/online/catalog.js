@@ -12,11 +12,12 @@ export const COURSES = [
   ['lostvalley', 'The Lost Valley', 37, 'titan Titan #2f3a26|rex Rex #a3432a|raptor Raptor #d8b25a|compy Compy #9cc879'],
   ['halcyon', 'Halcyon Ring', 35, 'zenith Zenith #1f3b5c|meridian Meridian #c9a24a|horizon Horizon #e8e4da|nadir Nadir #8fb3c9'],
   ['buriedkingdom', 'The Buried Kingdom', 36, 'falcon Falcon #1f3f73|jackal Jackal #262626|ibis Ibis #f4f1e6|scarab Scarab #2f9c84'],
-  ['wreckersreach', "Wrecker's Reach", 36, 'galleon Galleon #1d2e4a|frigate Frigate #8c2f1e|brig Brig #ece6d4|lugger Lugger #2f7f8c'],
+  ['reach', "Wrecker's Reach", 36, 'galleon Galleon #1d2e4a|frigate Frigate #8c2f1e|brig Brig #ece6d4|lugger Lugger #2f7f8c'],
   ['fallenking', 'Eldergrove', 36, 'king King #7a2e1f|root Root #b5762e|bough Bough #4f7f3a|twig Twig #d9c27a'],
   ['cloudrest', 'Cloudrest', 36, 'summit Summit #7b2d26|ridge Ridge #c8962e|ledge Ledge #2f6f6a|terrace Terrace #e8e2d0'],
   ['karst', 'Emerald Bay', 36, 'marlin Marlin #1f4e79|manta Manta #2a8c8c|turtle Turtle #5f8f3a|clownfish Clownfish #e8772e'],
   ['emeraldbay', 'The first Emerald Bay', 36, 'marlin Marlin #1f4e79|manta Manta #2a8c8c|turtle Turtle #5f8f3a|clownfish Clownfish #e8772e'],
+  ['wreckersreach', "The first Wrecker's Reach", 36, 'galleon Galleon #1d2e4a|frigate Frigate #8c2f1e|brig Brig #ece6d4|lugger Lugger #2f7f8c'],
 ].map(([id, name, par, tees]) => ({ id, name, par, tees: tees.split('|').map(t => { const [tid, tname, color] = t.split(' '); return { id: tid, name: tname, color }; }) }));
 
 const STD = [['beginner', 'Beginner'], ['amateur', 'Amateur'], ['pro', 'Pro'], ['tour', 'Tour']];
@@ -28,8 +29,8 @@ export const GAMES = [
 ].map(([id, title, page, diffs]) => ({ id, title, page, difficulties: diffs.map(([id, label]) => ({ id, label })) }));
 
 // retired courses: off the menus, the backgrounds and the pickers, still open by address (course.html?c=<id>) and still
-// named here, so rounds already played on them read right (Emerald Bay: Rhys, 22 December 2026, for Emerald Bay)
-export const RETIRED = ['emeraldbay'];
+// named here, so rounds already played on them read right (the first Emerald Bay and the first Wrecker's Reach, 22 December 2026)
+export const RETIRED = ['emeraldbay', 'wreckersreach'];
 export const courseList = () => COURSES.filter(c => !RETIRED.includes(c.id));
 // courses that have gone from the game (each redrawn under a new id): their address opens the new one (OLD in main.js);
 // named here so a round played on one still reads right

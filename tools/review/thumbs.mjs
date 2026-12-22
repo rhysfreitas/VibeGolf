@@ -17,11 +17,12 @@ export const PICKS = {
   aerie: [4, 'orbit@75/86/14/-24/52/0/-12'], canyon: [4, 'orbit@8/74/6/20/52/-40/0'], hollowmere: [2, 'orbit@0/38/9/5/66'],
   sunken: [7, 'orbit@150/85/6/8/56'], glacier: [9, 'orbit@0/62/12/8/54'], emberfell: [9, 'orbit@150/80/16/4/54/10/8'],
   lostvalley: [9, 'orbit@152/100/14/16/60'], halcyon: [6, 'orbit@152/68/22/4/70'], buriedkingdom: [7, 'orbit@196/66/7/12/54'],
+  reach: [8, 'stopgap'],
   wreckersreach: [4, 'orbit@-60/75/5/6/52/30/0'], fallenking: [4, 'orbit@160/60/10/2/56'], cloudrest: [4, 'orbit@62/100/20/0/50'],
   karst: [1, 'orbit@-20/52/12/-2/54'], emeraldbay: [2, 'tee+6'],
 };
 // extra poses in a hole's frame: [pos, look, fov]; a y of '+h' is h metres above the ground there
-export const POSES = {};
+export const POSES = { 'reach:stopgap': [[-49,-6,-222.4],[-27.5,1,-148.3],46] };   // Wrecker's Reach, the 8th: the ship in the cut from the safe side
 
 export function orbit(h, T, view) {
   const [turn, away, up, look, fov = 50, ahead = 0, right = 0] = view.slice(6).split('/').map(Number), L = h.line || [Object.values(h.tees)[0], h.pin], a = L.at(-2), b = h.pin, G = h.green;

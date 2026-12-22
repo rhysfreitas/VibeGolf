@@ -1,4 +1,6 @@
-# Wrecker's Reach: plan tools
+# The first Wrecker's Reach: plan tools
+
+Off the menus since 22 December 2026 for the land-first course in `reef/` (its own README); it still opens at `?c=wreckersreach`.
 
 Wrecker's Reach is a playable blockout since 14 November 2026 (`?c=wreckersreach`): the first true links. Nine holes on a spit of dunes on an invented
 ship-graveyard coast (age of sail only: galleons, frigates, brigs, luggers), the sea to the west, the lagoon to the

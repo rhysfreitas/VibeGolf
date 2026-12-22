@@ -13,7 +13,7 @@ import { lineOf, lengthOf, at, headingAt, YD } from './geo.mjs';
 import { LINES, SHARED_FW, GALLEON } from './world.mjs';
 
 export const COURSE = {
-  id: 'wreckersreach', name: "Wrecker's Reach", theme: 'links', altFt: 30, turf: 'links',
+  id: 'wreckersreach', name: "The first Wrecker's Reach", theme: 'links', altFt: 30, turf: 'links',
   signature: { time: 'late afternoon', light: 'a storm clearing: dark squalls out to sea, sun shafts on the dunes, a bright wet beach', wind: 'Sea wind (14-20 mph) from the south-west, steady', weather: 'clearing', temp: 'cool' },
   teeSets: [
     { id: 'galleon', name: 'Galleon', color: '#1d2e4a', minDrive: 260 },
