@@ -1,0 +1,7 @@
+out/
+data/
+mesh
+light
+node_modules/
+__pycache__/
+vis

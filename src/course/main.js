@@ -42,7 +42,7 @@ import { createCourseRoom, COURSE_ROOM_CSS } from './online.js';
 
 THREE.ColorManagement.legacyMode = false;
 
-const COURSES = { fallenking: './fallenking.js', canyon: './canyon.js', emeraldbay: './emeraldbay.js', cloudrest: './cloudrest.js', aerie: './aerie.js', redmesa: './red-mesa.js', aerie2: './aerie.js', hollowmere: './hollowmere.js', reclaim: './reclaim.js', rimeholm: './rimeholm.js', emberfell: './emberfell.js', lostvalley: './lostvalley.js', halcyon: './halcyon.js', buriedkingdom: './buriedkingdom.js', wreckersreach: './wreckersreach.js', eldergrove: './eldergrove.js' };
+const COURSES = { karst: './karst.js', fallenking: './fallenking.js', canyon: './canyon.js', emeraldbay: './emeraldbay.js', cloudrest: './cloudrest.js', aerie: './aerie.js', redmesa: './red-mesa.js', aerie2: './aerie.js', hollowmere: './hollowmere.js', reclaim: './reclaim.js', rimeholm: './rimeholm.js', emberfell: './emberfell.js', lostvalley: './lostvalley.js', halcyon: './halcyon.js', buriedkingdom: './buriedkingdom.js', wreckersreach: './wreckersreach.js', eldergrove: './eldergrove.js' };
 const CID = COURSES[new URLSearchParams(location.search).get('c')] ? new URLSearchParams(location.search).get('c') : 'aerie';
 // a course is several megabytes: say so while it comes (taken away when the first hole is built)
 const loading = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'loadingCourse', textContent: 'Loading the course…' }));
@@ -75,7 +75,8 @@ const BAY = COURSE.theme === 'bay';
 // one river canyon (Red Mesa Canyon): a sampled field, scanned rock and ground baked ahead of time; canyon-world.js draws all of it, its ground included
 // The Fallen King (Eldergrove, land first) is made and drawn the same way: KING is CANYON with its own world module
 const KING = COURSE.theme === 'king';
-const CANYON = COURSE.theme === 'canyon' || KING;
+const KARST = COURSE.theme === 'karst';   // the drowned tableland (Emerald Bay Karst): the canyon's way of working with its own rock and sea; karst-world.js has the same calls
+const CANYON = COURSE.theme === 'canyon' || KING || KARST;
 const FIELD = CITY || ICE || EMBER || VALLEY || RING || KINGDOM || LINKS || GROVE || CLOUD || BAY || CANYON;   // ground from a sampled field
 const MESA = COURSE.theme === 'mesa' || CAVE || FIELD;
 const DESERT = MESA && !FIELD; // the red-rock colours (fog, the ground shader's native earth)
@@ -98,7 +99,7 @@ const LW = LINKS ? await import('./links-world.js') : null;
 const GW = GROVE ? await import('./grove-world.js') : null;
 const CDW = CLOUD ? await import('./cloud-world.js') : null;
 const BW = BAY ? await import('./bay-world.js') : null;
-const CYW = KING ? await import('./king-world.js') : CANYON ? await import('./canyon-world.js') : null;
+const CYW = KING ? await import('./king-world.js') : KARST ? await import('./karst-world.js') : CANYON ? await import('./canyon-world.js') : null;
 const SP = SHAPED ? await import('./sky-props.js') : null;
 const VOID_TEXT = COURSE.voidText || ['Into the clouds', 'Ends in the clouds'];
 document.title = COURSE.name;
@@ -120,7 +121,7 @@ const surfaceAt = (x, z, y) => T.surfaceAt(x, z, y);
 const FIRM = COURSE.turf === 'links' ? 'links' : COURSE.turf === 'damp' ? 'damp' : 'fairway';
 const physSurface = (x, z, y) => { const s = surfaceAt(x, z, y); return s === 'tee' || s === 'fringe' || s === 'fairway' ? FIRM : s === 'void' ? 'rough' : s; };
 // what each lie is called, and its colour in the readout
-const LIE_NAMES = { tee: 'Tee', fairway: 'Fairway', fringe: 'Fringe', firstcut: GROVE ? 'Moss' : 'First cut', rough: LINKS ? 'Fescue' : GROVE ? 'Fern' : 'Rough', desert: CAVE ? 'Cave floor' : CITY ? 'Street' : ICE ? 'Snow' : EMBER ? 'Lava rock' : VALLEY ? 'Meadow' : RING ? 'Lawn' : KINGDOM ? 'Rock' : LINKS ? 'Wreck' : GROVE ? 'Root' : CLOUD || BAY ? 'Rock' : MESA ? 'Native' : 'Rough', sand: KINGDOM || LINKS ? 'Dune' : 'Bunker', waste: EMBER ? 'Scoria' : KINGDOM || BAY ? 'Sand' : 'Waste area', water: EMBER ? 'Lava' : 'Water', green: 'Green', ice: 'Ice', powder: 'Powder', pot: 'Pot bunker', tussock: 'Dune grass', beach: GROVE ? 'Leaf litter' : BAY ? 'Wet sand' : 'Beach' };
+const LIE_NAMES = { tee: 'Tee', fairway: 'Fairway', fringe: 'Fringe', firstcut: GROVE ? 'Moss' : 'First cut', rough: LINKS ? 'Fescue' : GROVE ? 'Fern' : 'Rough', desert: CAVE ? 'Cave floor' : CITY ? 'Street' : ICE ? 'Snow' : EMBER ? 'Lava rock' : VALLEY ? 'Meadow' : RING ? 'Lawn' : KINGDOM ? 'Rock' : LINKS ? 'Wreck' : GROVE ? 'Root' : CLOUD || BAY ? 'Rock' : MESA ? 'Native' : 'Rough', sand: KINGDOM || LINKS ? 'Dune' : 'Bunker', waste: EMBER ? 'Scoria' : KINGDOM || BAY || KARST ? 'Sand' : 'Waste area', water: EMBER ? 'Lava' : 'Water', green: 'Green', ice: 'Ice', powder: 'Powder', pot: 'Pot bunker', tussock: 'Dune grass', beach: GROVE ? 'Leaf litter' : BAY || KARST ? 'Wet sand' : 'Beach' };
 // the lie's name at a spot: the course's own name for native ground where it paints one (meadow, lawn, rock...)
 function lieLabel(lie, x, z) {
   return CAVE && lie === 'desert' ? CW.lieName(HOLE, x, z) : CAVE && lie === 'waste' ? 'River sand' : CANYON && lie === 'desert' ? CYW.lieName(HOLE, x, z) : VALLEY && lie === 'desert' ? VW.lieName(HOLE, x, z) : RING && lie === 'desert' ? RW.lieName(HOLE, x, z) : KINGDOM && lie === 'desert' ? KW.lieName(HOLE, x, z) : LINKS && lie === 'desert' ? LW.lieName(HOLE, x, z) : GROVE && (lie === 'desert' || lie === 'rough') ? GW.lieName(HOLE, x, z, lie) : CLOUD && (lie === 'desert' || lie === 'rough') ? CDW.lieName(HOLE, x, z, lie) : BAY && lie === 'rough' ? BW.lieName(HOLE, x, z, lie) : KINGDOM && lie === 'rough' && KW.isField(HOLE, x, z) ? 'Field' : RING && lie === 'water' && RW.isGlass(HOLE, x, z) ? 'Glass' : LIE_NAMES[lie] || lie;
@@ -231,6 +232,8 @@ function lightPreset() {
   // the canyon on a clear morning: the sun behind one shoulder at 34 degrees raking the walls, a deep sky, blue haze between the walls
   if (KING) Object.assign(P, t === 'night' ? { near: 200, far: 3200 } : { ...(t === 'golden' ? { sun: 0xffb070, si: 3.2, hs: 0xb4b4c8, hg: 0x6b6040, hi: 1.15 } : { sun: t === 'midday' ? 0xfff0dc : 0xffdfb0, si: 3.3, hs: 0xbcd2e6, hg: 0x6b7448, hi: 1.42 }), exp: 0.92, fog: t === 'golden' ? 0xb39980 : 0xa9bfc9, near: w === 'haze' ? 60 : 110, far: w === 'haze' ? 900 : 1700 });   // a soft, hazy morning (king-world.js has its own mist; this is for the ball, flags and mirror)
   else if (CANYON) Object.assign(P, t === 'night' ? { near: 300, far: 5200 } : { ...(t === 'golden' ? { sun: 0xffb070, si: 3.1, hs: 0xa9b4dc, hg: 0xa85c38, hi: 0.55 } : { sun: t === 'midday' ? 0xfff0dc : 0xffdcb0, si: 3.35, hs: 0x9cbcf0, hg: 0xb06a3c, hi: 0.6 }), exp: 0.74, fog: t === 'golden' ? 0xc4a08c : 0x9fb4d8, near: w === 'haze' ? 150 : 300, far: w === 'haze' ? 4200 : 7600 });
+  // late morning over the bay: a high white sun, a blue fill off the sky and the sea, pale haze far out
+  if (KARST) Object.assign(P, t === 'night' ? { near: 350, far: 6200 } : { ...(t === 'golden' ? { sun: 0xffb878, si: 3.1, hs: 0xb0b8dc, hg: 0xa8886a, hi: 0.7 } : { sun: t === 'morning' ? 0xffe6c0 : 0xfff0d6, si: t === 'morning' ? 3.2 : 3.5, hs: 0xaecdf5, hg: 0xa8a184, hi: 0.82 }), exp: 0.8, fog: t === 'golden' ? 0xd2b09a : 0xa9c6e2, near: w === 'haze' ? 150 : 350, far: w === 'haze' ? 3200 : 6200 });
   if (CITY && w === 'haze' && t !== 'night') { P.fog = 0xd2cdbf; P.near = 70; P.far = 1500; P.turb = 7; P.ray = 1.2; P.si = 2.6; P.hi = 0.5; }
   if (CITY && w === 'clear' && t !== 'night') { P.near = 160; P.far = 2600; }
   if (w === 'overcast') { P.turb = 14; P.ray = 0.5; P.si *= 0.32; P.hi *= 1.9; P.near *= 0.5; P.far *= 0.5; P.fog = t === 'night' ? 0x0c1018 : DESERT ? 0xa89c92 : CITY ? 0xb4b8b6 : 0xa9b0b6; P.exp *= 1.05; }
@@ -239,7 +242,7 @@ function lightPreset() {
 function applySky(heading = 0) {
   const T0 = TIMES[cond.time] || TIMES.morning, P = lightPreset();
   // Cloudrest's golden hour stands the sun at 20°: at 8.5° a pine 26 m off the line laid a shadow 80 m long across the play
-  const a = RING ? skyAngles(90, cond.time === 'golden' ? 8 : Math.max(8, T0.sunEl * 0.6), heading) : skyAngles(CANYON && cond.time === 'morning' ? CYW.SUN.az : T0.sunAz, EMBER && cond.time === 'golden' ? EMBER_SUN[emberStage] : GROVE && cond.time === 'morning' ? 32 : CLOUD && cond.time === 'golden' ? 20 : CANYON && cond.time === 'morning' ? CYW.SUN.el : CANYON && cond.time === 'golden' ? 16 : T0.sunEl, MESA ? heading : 333);   // the ring's sun: through the east glass
+  const a = RING ? skyAngles(90, cond.time === 'golden' ? 8 : Math.max(8, T0.sunEl * 0.6), heading) : skyAngles(CANYON && cond.time === (KARST ? 'midday' : 'morning') ? CYW.SUN.az : T0.sunAz, EMBER && cond.time === 'golden' ? EMBER_SUN[emberStage] : GROVE && cond.time === 'morning' ? 32 : CLOUD && cond.time === 'golden' ? 20 : CANYON && cond.time === (KARST ? 'midday' : 'morning') ? CYW.SUN.el : CANYON && cond.time === 'golden' ? 16 : T0.sunEl, MESA ? heading : 333);   // the ring's sun: through the east glass
   sunDir.setFromSphericalCoords(1, a.polar, a.azimuth);
   const skySun = T0.night ? new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(96), skyAngles(300, 0, MESA ? heading : 333).azimuth) : sunDir;
   skyU.turbidity.value = P.turb; skyU.rayleigh.value = P.ray; skyU.mieCoefficient.value = P.mie; skyU.mieDirectionalG.value = 0.85;
@@ -1357,7 +1360,7 @@ const foliageMat = new THREE.MeshStandardMaterial({ roughness: 0.92, envMapInten
 const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3a2c, roughness: 1 });
 function buildTrees(list, group) {
   if (KING) return;   // king-world.js draws every tree
-  list = list.filter(t => t.type !== 'mushroom' && t.type !== 'ohia' && !(VALLEY && VW.TYPES.has(t.type)) && !(KINGDOM && KW.TYPES.has(t.type)) && !(LINKS && LW.TYPES.has(t.type)) && !(GROVE && GW.TYPES.has(t.type)) && !t.ringFar);   // ring-world.js draws Halcyon's trees well off the line (ringFar) // cave-world.js draws the giant mushrooms, ember-world.js the ohia, valley-world.js the valley's trees (they still play)
+  list = list.filter(t => t.type !== 'mushroom' && t.type !== 'ohia' && t.type !== 'karst' && !(VALLEY && VW.TYPES.has(t.type)) && !(KINGDOM && KW.TYPES.has(t.type)) && !(LINKS && LW.TYPES.has(t.type)) && !(GROVE && GW.TYPES.has(t.type)) && !t.ringFar);   // ring-world.js draws Halcyon's trees well off the line (ringFar) // cave-world.js draws the giant mushrooms, ember-world.js the ohia, valley-world.js the valley's trees (they still play)
   if (!MESA) return skyPines(list, group);
   const pines = list.filter(t => t.type === 'pine'), oaks = list.filter(t => t.type !== 'pine');
   const cones = new THREE.InstancedMesh(coneGeo, foliageMat, pines.length * (ICE ? 6 : 3));
@@ -1480,7 +1483,7 @@ function canyonNote(err, wait) {
   let el = document.getElementById('canyonNote');
   if (!wait && !err) { el?.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'canyonNote'; el.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;padding:10px 16px;border-radius:10px;background:rgba(20,14,10,.72);color:#f4ede0;font:600 14px/1.3 system-ui,sans-serif;pointer-events:none'; document.body.appendChild(el); }
-  el.textContent = err ? `${KING ? 'The forest' : 'The canyon'} could not be loaded. Check the connection and reopen the course.` : `Loading ${KING ? 'the forest' : 'the canyon'}…`;
+  el.textContent = err ? `${KING ? 'The forest' : KARST ? 'The bay' : 'The canyon'} could not be loaded. Check the connection and reopen the course.` : `Loading ${KING ? 'the forest' : KARST ? 'the bay' : 'the canyon'}…`;
 }
 function buildHole(h) {
   if (holeGroup) { scene.remove(holeGroup); holeGroup.traverse(o => { if (o.geometry && o.geometry !== coneGeo && o.geometry !== blobGeo && o.geometry !== clumpGeo && !(LAYERS && o.geometry === ML.leafy().geo) && o.geometry !== trunkGeo && o.geometry !== poleGeo && !o.geometry.userData.keep) o.geometry.dispose(); }); }
@@ -1771,7 +1774,7 @@ function shotFrame(origin, yaw, live = false) { // live: the real shot, trees an
   const c = Math.cos(yaw), s = Math.sin(yaw);
   const wx = (lx, lz) => origin.x + lx * c - lz * s, wz = (lx, lz) => origin.z + lx * s + lz * c;
   const cupRel = HOLE.pinPos.clone().sub(origin);
-  const solid = T.rocks.length || T.cave ? (lx, ly, lz) => { const n = T.solidAt(wx(lx, lz), origin.y + ly, wz(lx, lz)); return n && [n[0] * c + n[2] * s, n[1], -n[0] * s + n[2] * c]; } : null;
+  const solid = T.rocks.length || T.cave || T.over ? (lx, ly, lz) => { const n = T.solidAt(wx(lx, lz), origin.y + ly, wz(lx, lz)); return n && [n[0] * c + n[2] * s, n[1], -n[0] * s + n[2] * c]; } : null;
   return {
     groundAt: (lx, lz, ly) => { const g = groundAt(wx(lx, lz), wz(lx, lz), ly === undefined ? undefined : origin.y + ly); return g === null ? null : g - origin.y; },
     surfaceAt: (lx, lz, ly) => physSurface(wx(lx, lz), wz(lx, lz), ly === undefined ? undefined : origin.y + ly),
@@ -1978,7 +1981,7 @@ function renderPlan() {
     tw.appendChild(b);
   }
   if (state.aimCustom) { const b = document.createElement('button'); b.className = 'tgt'; b.setAttribute('aria-pressed', 'true'); b.innerHTML = `<b>Your spot</b><span>${yd(Math.hypot(state.aimCustom.x - state.ball.x, state.aimCustom.z - state.ball.z))} yd</span>`; tw.appendChild(b); }
-  const lieNames = { tee: 'Tee box', fairway: 'Fairway', fringe: 'Fringe', firstcut: (GROVE ? 'Moss' : 'First cut') + ' −2%', rough: (LINKS ? 'Fescue' : GROVE ? 'Fern' : 'Rough') + ' −6%', sand: (KINGDOM || LINKS ? 'Dune' : 'Bunker') + ' −14%', waste: (KINGDOM || BAY ? 'Sand' : 'Waste area') + ' −6%', desert: (CAVE ? 'Cave floor' : KINGDOM || CLOUD || BAY ? 'Rock' : GROVE ? 'Root' : MESA ? 'Native' : 'Rough') + ' −10%', green: 'Green', pot: 'Pot bunker: out ~85 yd at most', tussock: 'Dune grass: hack out ~50 yd', beach: (GROVE ? 'Leaf litter' : BAY ? 'Wet sand' : 'Beach') + ' −3%' };
+  const lieNames = { tee: 'Tee box', fairway: 'Fairway', fringe: 'Fringe', firstcut: (GROVE ? 'Moss' : 'First cut') + ' −2%', rough: (LINKS ? 'Fescue' : GROVE ? 'Fern' : 'Rough') + ' −6%', sand: (KINGDOM || LINKS ? 'Dune' : 'Bunker') + ' −14%', waste: (KINGDOM || BAY || KARST ? 'Sand' : 'Waste area') + ' −6%', desert: (CAVE ? 'Cave floor' : KINGDOM || CLOUD || BAY ? 'Rock' : GROVE ? 'Root' : MESA ? 'Native' : 'Rough') + ' −10%', green: 'Green', pot: 'Pot bunker: out ~85 yd at most', tussock: 'Dune grass: hack out ~50 yd', beach: (GROVE ? 'Leaf litter' : BAY ? 'Wet sand' : 'Beach') + ' −3%' };
   const pct = state.k < 0.995 ? ` · ${Math.round(state.k * 100)}%` : '';
   const L = lieSlope(), slopeTxt = [Math.abs(L.up) >= 2 ? `${L.up > 0 ? 'uphill' : 'downhill'} ${Math.round(Math.abs(L.up))}°` : '', Math.abs(L.side) >= 2 ? `ball ${L.side > 0 ? 'above' : 'below'} feet` : ''].filter(Boolean).join(', ');
   // the lie and the air, as they change this club's carry (worked out through the flight model, so they're the club's
@@ -2338,7 +2341,7 @@ function finishShot() {
     state.ball.copy(end); state.lie = surfaceAt(end.x, end.z, end.y);
     res = `<span style="color:${lieColor(state.lie)}">${lieLabel(state.lie, end.x, end.z)}</span>`;
     state.rimDrop = null;
-    if (state.lie === 'water') { // a stroke, and a drop beside where it went in, no nearer the hole
+    if (state.lie === 'water' || (KARST && state.lie === 'void')) { // a stroke, and a drop beside where it went in, no nearer the hole
       state.strokes++;
       let entry = f.from.clone();
       for (let i = f.W.length - 1; i >= 0; i--) { const p = f.W[i].w, sf = surfaceAt(p.x, p.z, p.y); if (sf !== 'water' && sf !== 'void' && groundAt(p.x, p.z) !== null) { entry = p.clone(); break; } }
@@ -2346,7 +2349,7 @@ function finishShot() {
       const drop = back.lengthSq() > 9 ? entry.clone().add(back.setLength(3)) : f.from.clone();
       drop.y = groundAt(drop.x, drop.z, entry.y) ?? f.from.y;
       state.ball.copy(drop); state.lie = surfaceAt(drop.x, drop.z, drop.y); if (state.lie === 'water') { state.ball.copy(f.from); state.lie = f.fromLie; }
-      toast(CAVE && CW.isLost(HOLE, end.x, end.z) ? (HOLE.below === false ? 'Down through the roof' : 'Into the Deep') : EMBER ? 'Into the lava' : VALLEY && VW.isTar(HOLE, end.x, end.z) ? 'Into the tar' : RING && RW.isGlass(HOLE, end.x, end.z) ? 'On the glass' : 'In the water', '+1. Dropping beside where it went in.', 3000);
+      toast(KARST && surfaceAt(end.x, end.z) === 'void' ? 'Lost up on the rock' : CAVE && CW.isLost(HOLE, end.x, end.z) ? (HOLE.below === false ? 'Down through the roof' : 'Into the Deep') : EMBER ? 'Into the lava' : VALLEY && VW.isTar(HOLE, end.x, end.z) ? 'Into the tar' : RING && RW.isGlass(HOLE, end.x, end.z) ? 'On the glass' : 'In the water', '+1. Dropping beside where it went in.', 3000);
       res = '<span style="color:var(--bad)">Water +1</span>';
     }
     if (HOLE.pinPos.y - end.y > 12) { // under a rim it can't climb: offer a drop back up where it went over (+1)

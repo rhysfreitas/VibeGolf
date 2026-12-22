@@ -16,6 +16,7 @@ or up from tee to green.
 | Red Mesa | 4R | 4 ↓ | 3 ↓ | 4L | 5S | 3 | 4R d | 4 | 5S ↑ | 36 |
 | Red Mesa Canyon (first build, 22 December 2026; `?c=canyon`) | 4R | 5R ↓ | 4R d | 3 | 4L ↓ | 4 ↑ | 5R ↓ | 3 | 4R | 36 |
 | The Fallen King (Eldergrove land first, first build, 22 December 2026; `?c=fallenking`) | 4R ↓ | 5S ↓ | 4L d | 3 ↓ | 5L d | 4R ↓ | 4L d | 3 ↓ | 4R d ↑ | 36 |
+| Emerald Bay Karst (first build, 22 December 2026; `?c=karst`) | 3 | 4 | 5S ↓ | 4L d | 5R ↓ | 4R ↑ | 4 ↓ | 3 ↓ | 4L | 36 |
 | Hollowmere (redrawn 22 December 2026) | 4 | 3 | 5L ↓ | 4L d | 4R ↓ | 5S ↓ | 3 ↓ | 4R | 4L d | 36 |
 | The Reclaim | 4R | 4L d | 3 | 5S | 3 ↓ | 4 d | 5L | 4R | 4 ↑ | 36 |
 | Rimeholm | 4R ↓ | 4L | 3 | 5S | 4 d ↓ | 3 | 4R | 5L | 4L ↑ | 36 |
@@ -71,6 +72,14 @@ build"); Emberfell's row stays here until its layout is approved. Check a new co
   round the old shore, a second shot under the trunk, a drive between the legs of a tree on stilts, tees on the limbs of the
   heart tree, up the gorge to the falls. Sand ideas used: the brow, the knothole, inside and out, none,
   stepping stones, the gateposts, the divide, the catch, the sleeper.
+- Emerald Bay Karst (Rhys's picks, 22 December 2026; `claude/emerald-bay-land-first.md` in the project;
+  `tools/emeraldbay/karst/`): land first. One cause, a limestone tableland that rain rotted full of holes and the sea then
+  drowned, and what it left: an undercut stack, two shorelines one over the other, an S-shaped sandbar, a thin wall with a
+  window, a blue hole in a ring of sand, a cave whose roof fell in, shafts, a sinkhole with a beach, an island hollowed out
+  with one cave in. Holes: an island green on a stack, a high fairway with a bunker or a long safe beach, a snaking par 5
+  the tide cuts up, a par 4 drivable through a window, a par 5 in a full circle, a climb inside a cave, a table top with
+  shafts in it, a drop into a sinkhole, a second through a sea cave. Sand ideas used: none (three holes), the gatekeeper,
+  outside the bends, the string, the lip, the staircase, the long one.
 
 - Smallhaven (Rhys's idea and picks, 2-6 December 2026; `claude/smallhaven-layout.md`, `claude/brief-smallhaven.md`
   and `claude/house-course-house-plan.md` in the project; `tools/smallhaven/`): the Toy Room grown into a course, "a

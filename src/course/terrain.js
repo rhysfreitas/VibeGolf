@@ -259,8 +259,25 @@ export function prepField(F) {
   const dec = (b64, T) => { const bin = typeof atob === 'function' ? atob(b64) : Buffer.from(b64, 'base64').toString('binary'); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new T(u.buffer); };
   if (typeof F.h === 'string') { const q = dec(F.h, Int16Array); if (F.pred) unpackHeights(q, F.nx); F.h = Float32Array.from(q, v => (v === -32768 ? NaN : v / 50 + F.y0)); }
   if (typeof F.s === 'string') F.s = dec(F.s, Uint8Array);
+  if (F.over && typeof F.over.lo === 'string') for (const k of ['lo', 'hi']) { const q = unpackHeights(dec(F.over[k], Int16Array), F.over.nx); F.over[k] = Float32Array.from(q, v => (v === -32768 ? NaN : v / 10)); }
   F.ready = true;
   return F;
+}
+// field.over: rock that hangs over the ground (Emerald Bay Karst's cave roofs, its window, leaning walls): { cell, nx, nz,
+// lo, hi }, for each column on the field's own origin where rock starts over the ground and where it ends (NaN = none).
+// The outward normal of the nearest face for a point inside it, else null. A roof turns the ball down; a wall soaks.
+function overNormal(F, x, y, z) {
+  const O = F.over, i = Math.round((x - F.x0) / O.cell), j = Math.round((z - F.z0) / O.cell);
+  if (i < 0 || j < 0 || i >= O.nx || j >= O.nz) return null;
+  const k = j * O.nx + i, lo = O.lo[k];
+  if (!(y > lo) || y > O.hi[k]) return null;
+  const open = (a, b) => { const p = i + a, q = j + b; if (p < 0 || q < 0 || p >= O.nx || q >= O.nz) return 0; const m = q * O.nx + p; return (y > O.lo[m] && y < O.hi[m]) || fieldAt(F, F.x0 + p * O.cell, F.z0 + q * O.cell) > y ? 0 : 1; };
+  let a = 0, b = 0;
+  for (let p = -1; p <= 1; p++) for (let q = -1; q <= 1; q++) if (p || q) { const w = open(p, q); a += p * w; b += q * w; }
+  const l = Math.hypot(a, b);
+  if (!l) return y - lo < O.hi[k] - y ? [0, -1, 0] : [0, 1, 0];
+  const n = y - lo < 2.5 ? [0.6 * a / l, -0.8, 0.6 * b / l] : [a / l, 0, b / l];
+  n.soak = 0.45; return n;
 }
 function fieldAt(F, x, z) {
   const fx = Math.min(F.nx - 1.001, Math.max(0, (x - F.x0) / F.cell)), fz = Math.min(F.nz - 1.001, Math.max(0, (z - F.z0) / F.cell));
@@ -439,7 +456,7 @@ export function createTerrain(hole) {
   const rocks = [...(hole.rocks || []), ...fallen, ...wedges, ...floats].map(R => prepRock(R.type === 'float' ? R : { ...R }, groundAt)).filter(R => R.solid !== false);
   // a cave (cavern.js): its walls, roof and columns are rock too, read from the course's volume
   const cave = hole.cavern ? cavernRock(hole.cavern, hole, groundAt) : null;
-  function solidAt(x, y, z) { for (const R of rocks) { const n = rockNormal(R, x, y, z); if (n) return n; } return cave ? cave.solidAt(x, y, z) : null; }
+  function solidAt(x, y, z) { for (const R of rocks) { const n = rockNormal(R, x, y, z); if (n) return n; } if (FLD && FLD.over) return overNormal(FLD, x, y, z); return cave ? cave.solidAt(x, y, z) : null; }
   // inside a waterfall's sheet (it widens a little as it falls)
   function curtainAt(x, y, z) {
     for (const C of curtains) {
@@ -463,5 +480,5 @@ export function createTerrain(hole) {
     if (a === null || b === null || c === null || d === null) return { x: 0, z: 0 };
     return { x: (a - b) / (2 * e), z: (c - d) / (2 * e) };
   }
-  return { ISL, floor: F, cave, rocks, trees, floats, curtains, curtainAt, features: FT, groundAt, baseGroundAt, floorAt, floorShape, inGorge, islandAt, topAt, surfaceAt, solidAt, slopeAt, fairwayD, washD, voidY, native, corridor };
+  return { ISL, floor: F, cave, over: !!(FLD && FLD.over), rocks, trees, floats, curtains, curtainAt, features: FT, groundAt, baseGroundAt, floorAt, floorShape, inGorge, islandAt, topAt, surfaceAt, solidAt, slopeAt, fairwayD, washD, voidY, native, corridor };
 }
