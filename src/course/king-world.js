@@ -231,21 +231,43 @@ const BEAMS = { 1: [[-560, -110, 9], [-520, -20, 12], [-470, -60, 8], [-430, 60,
 function beams(S, world, n) { const L = BEAMS[n]; if (!L) return; const P = [], V = [], A = [], I = []; L.forEach(([x, y, w], k) => { const z = S.Z(x, y) - 2; for (const [s, t] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) { P.push(x, z, -y); V.push((s + 1) / 2, t); A.push(s * w / 2, t * 130); } I.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4 + 1, k * 4 + 3, k * 4 + 2); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(V, 2)); g.setAttribute('aB', new THREE.Float32BufferAttribute(A, 2)); g.setIndex(I); const m = new THREE.Mesh(g, M.beam); m.frustumCulled = false; m.renderOrder = 5; m.name = 'beam'; world.add(m); }
 
 /* ---------- the hole ---------- */
-// lake: called with the lake's sheet on the holes beside it (main.js puts its planar mirror on it)
-export function buildKingWorld(h, T, { group, coarse, renderer, onReady, lake }) {
+export function buildKingWorld(h, T, { group, coarse, renderer, onReady }) {
   R0 = renderer; const id = ++current, a = h.frame.heading * Math.PI / 180, c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a)), X0 = h.frame.x, Z0 = h.frame.z, base = h.frame.base;
   const fr = { base, to: (X, Z) => { const x = X - X0, z = Z - Z0; return [x * c + z * s, -x * s + z * c]; }, from: (x, z) => [X0 + x * c - z * s, Z0 + x * s + z * c] };
-  const world = new THREE.Group(); world.name = 'king'; world.rotation.y = a; { const [ox, oz] = fr.to(0, 0); world.position.set(ox, -base, oz); } group.add(world); world.updateMatrixWorld(true); G.rot.value.set(c, 0, s, 0, 1, 0, -s, 0, c); G.base.value = base; FR = fr; SH.at = null; window.__canyonReady = 0;
+  const world = new THREE.Group(); world.name = 'king'; world.rotation.y = a; { const [ox, oz] = fr.to(0, 0); world.position.set(ox, -base, oz); } group.add(world); world.updateMatrixWorld(true); G.rot.value.set(c, 0, s, 0, 1, 0, -s, 0, c); G.base.value = base; FR = fr; SH.at = null; pond = null; window.__canyonReady = 0;
   const L = [...h.line, ...h.targets.filter(t => t.bold && !t.pin).map(t => [t.x, t.z]), ...Object.values(h.tees)].map(p => { const q = fr.from(p[0], p[1]); return [q[0], -q[1]]; }), nl = h.line.length;
   const near = (x, y) => { let m = 1e9; for (let i = 1; i < nl; i++) { const [ax, ay] = L[i - 1], ex = L[i][0] - ax, ey = L[i][1] - ay, t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey))); m = Math.min(m, Math.hypot(x - ax - ex * t, y - ay - ey * t)); } for (let i = nl; i < L.length; i++) m = Math.min(m, Math.hypot(x - L[i][0], y - L[i][1])); return m; };
   const ready = preload().then(S => {
     if (id !== current) return;
     buildGround(S, world, near, T, fr, h); const kd = near(0, 0), KG = buildKing(S, world, h.n === 2, T, fr, h.n === 2 || kd < 160 || h.n === 1 ? 1 : .5); buildWood(S, world, near); plant(S, world, near, KG, coarse, h.n === 2); built(S, world, h, near); waters(S, world, near); beams(S, world, h.n);
-    const w = new THREE.Mesh(new THREE.PlaneGeometry(420, 420).rotateX(-Math.PI / 2), M.lake); w.name = 'lake'; const [lx, lz] = fr.to(20, -345); w.position.set(lx, -.02 - base, lz); w.receiveShadow = true; group.add(w); if (h.n === 4 || h.n === 5) lake?.(w);
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(420, 420).rotateX(-Math.PI / 2), M.lake); w.name = 'lake'; const [lx, lz] = fr.to(20, -345); w.position.set(lx, -.02 - base, lz); w.receiveShadow = true; group.add(w); if (h.n === 4 || h.n === 5) pond = lakeMirror(w);
     world.updateMatrixWorld(true); world.traverse(o => { if (o !== world) o.matrixAutoUpdate = false; }); SH.at = null; dome.rotation.y = a; group.parent?.add(dome);
     window.__canyonReady = h.n; onReady?.();
   }).catch(e => { console.error('king', e); if (id !== current) return; window.__canyonReady = -1; onReady?.(e); });
   return { trees: [], ready, anims: [(dt, clock) => { G.time.value = clock; }] };
+}
+// the lake on the holes beside it: the valley drawn again from below the waterline at half size, only when the view moves
+let pond = null, RTm = null;
+function lakeMirror(mesh) {
+  RTm ||= new THREE.WebGLRenderTarget(512, 256, { encoding: THREE.sRGBEncoding });   // already tone-mapped (r147 tone-maps into targets too), stored sRGB so the darks keep their steps
+  const tm = new THREE.Matrix4(), mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, uniforms: { tMirror: { value: RTm.texture }, uTM: { value: tm }, uT: G.time, uDeep: { value: new THREE.Color(0x0c2228) } },
+    vertexShader: '#include <fog_pars_vertex>\nuniform mat4 uTM;varying vec4 vU;varying vec3 vW;void main(){vec3 transformed=position;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vU=uTM*w;gl_Position=projectionMatrix*viewMatrix*w;\n#include <fog_vertex>\n}',
+    fragmentShader: `uniform sampler2D tMirror;uniform float uT;uniform vec3 uDeep;varying vec4 vU;varying vec3 vW;
+#include <fog_pars_fragment>
+void main(){vec2 rip=vec2(sin(vW.x*.9+uT*1.3)+sin(vW.z*1.3-uT*.9),cos(vW.z*.8+uT*1.1)+sin(vW.x*1.7+uT*.7))*.0025;vec4 uv=vU;uv.xy+=rip*uv.w;vec3 refl=texture2DProj(tMirror,uv).rgb;float fres=.55+.45*pow(1.-clamp(normalize(cameraPosition-vW).y,0.,1.),3.);gl_FragColor=vec4(mix(uDeep,refl,fres),.96);
+#include <encodings_fragment>
+#include <fog_fragment>
+}` });
+  mat.onBeforeCompile = fogU; mesh.material = mat; mesh.receiveShadow = false; const level = mesh.position.y;
+  return { mesh, level, tm, cam: new THREE.PerspectiveCamera(), pos: new THREE.Vector3(1e9, 0, 0), quat: new THREE.Quaternion(), age: 0, clip: [new THREE.Plane(new THREE.Vector3(0, 1, 0), -level)] };
+}
+export function mirror(renderer, scene, camera) {
+  const m = pond; if (!m) return; m.age++; if (m.pos.distanceToSquared(camera.position) < .0004 && 1 - Math.abs(m.quat.dot(camera.quaternion)) < 1e-7 && m.age < 90) return;   // a still view keeps its reflection
+  m.age = 0; m.pos.copy(camera.position); m.quat.copy(camera.quaternion); const L = m.level, cp = camera.position, dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion), c = m.cam;
+  c.fov = camera.fov; c.aspect = camera.aspect; c.near = camera.near; c.far = camera.far; c.updateProjectionMatrix(); c.position.set(cp.x, 2 * L - cp.y, cp.z); c.up.set(up.x, -up.y, up.z); c.lookAt(cp.x + dir.x, 2 * L - (cp.y + dir.y), cp.z + dir.z); c.updateMatrixWorld();
+  m.tm.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
+  const z = renderer.getDrawingBufferSize(new THREE.Vector2()); if (RTm.width !== Math.round(z.x / 2)) RTm.setSize(Math.round(z.x / 2), Math.round(z.y / 2));
+  m.mesh.visible = false; const clip = renderer.clippingPlanes; renderer.clippingPlanes = m.clip; renderer.setRenderTarget(RTm); renderer.render(scene, c); renderer.setRenderTarget(null); renderer.clippingPlanes = clip; m.mesh.visible = true;
 }
 // the sun's shadow: drawn when the ball has moved on, not every frame (nothing that casts one moves)
 export function shade(renderer, sun, focus, sunDir) {

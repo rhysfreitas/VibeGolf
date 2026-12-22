@@ -44,9 +44,14 @@ THREE.ColorManagement.legacyMode = false;
 
 const COURSES = { fallenking: './fallenking.js', canyon: './canyon.js', emeraldbay: './emeraldbay.js', cloudrest: './cloudrest.js', aerie: './aerie.js', redmesa: './red-mesa.js', aerie2: './aerie.js', hollowmere: './hollowmere.js', reclaim: './reclaim.js', rimeholm: './rimeholm.js', emberfell: './emberfell.js', lostvalley: './lostvalley.js', halcyon: './halcyon.js', buriedkingdom: './buriedkingdom.js', wreckersreach: './wreckersreach.js', eldergrove: './eldergrove.js' };
 const CID = COURSES[new URLSearchParams(location.search).get('c')] ? new URLSearchParams(location.search).get('c') : 'aerie';
+// a course is several megabytes: say so while it comes (taken away when the first hole is built)
+const loading = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'loadingCourse', textContent: 'Loading the course…' }));
+loading.style.cssText = 'position:fixed;inset:0;display:grid;place-items:center;font:600 17px/1.4 system-ui,sans-serif;color:#dfe7e2;pointer-events:none;z-index:1';
 const { COURSE, HOLES, LANDMARKS } = await import(COURSES[CID]);
 addBuildFiles([import.meta.url, new URL(COURSES[CID], import.meta.url)]); // play data: the code behind each record
-const CAVE = COURSE.theme === 'cave'; // underground: built like Red Mesa (floor, playfield, rocks), under a roof
+// underground (Hollowmere): one solid cave shared by its nine holes (cavern.js), its rock, ground and light worked out ahead of
+// time; cavern-world.js draws all of it and makes the picture itself (haze, sunbeams, exposure: drawScene)
+const CAVE = COURSE.theme === 'cave';
 // a ruined city (The Reclaim): ground from a sampled field, built like Red Mesa's playfield, the city drawn by city-world.js
 const CITY = COURSE.theme === 'city';
 // a glacier at night (Rimeholm): a sampled field like The Reclaim's, snow and ice, the aurora; ice-world.js draws it
@@ -81,7 +86,8 @@ let layerPlan = null, layerNear = () => false;
 const SHAPED = !MESA && !!COURSE.shaped;
 const MW = MESA || SHAPED ? await import('./mesa-world.js') : null;
 const ML = LAYERS ? await import('./mesa-layers.js') : null;
-const CW = CAVE ? await import('./cave-world.js') : null;
+const CW = CAVE ? await import('./cavern-world.js') : null;
+if (CAVE) await CW.initCave(COURSE.cavern);
 const CTW = CITY ? await import('./city-world.js') : null;
 const IW = ICE ? await import('./ice-world.js') : null;
 const EW = EMBER ? await import('./ember-world.js') : null;
@@ -106,18 +112,18 @@ const POWERS = [{ k: 1, label: 'Full' }, { k: 0.8, label: '¾' }, { k: 0.6, labe
 
 /* ---------- the hole's ground (shared with the physics; see terrain.js) ---------- */
 let HOLE = null, ISL = [], T = null;
-const groundAt = (x, z) => T.groundAt(x, z);
+const groundAt = (x, z, y) => T.groundAt(x, z, y);   // y: the ball's height, where a hole has ground at two levels (terrain.js)
 const islandAt = (x, z) => T.islandAt(x, z);
-const surfaceAt = (x, z) => T.surfaceAt(x, z);
+const surfaceAt = (x, z, y) => T.surfaceAt(x, z, y);
 // a links course (COURSE.turf = 'links') runs its fairways, tees and collars firm: physics.js 'links'; a course in thin air
 // (COURSE.turf = 'damp', Cloudrest) runs them soft, so a flatter landing doesn't double the run: physics.js 'damp'
 const FIRM = COURSE.turf === 'links' ? 'links' : COURSE.turf === 'damp' ? 'damp' : 'fairway';
-const physSurface = (x, z) => { const s = surfaceAt(x, z); return s === 'tee' || s === 'fringe' || s === 'fairway' ? FIRM : s === 'void' ? 'rough' : s; };
+const physSurface = (x, z, y) => { const s = surfaceAt(x, z, y); return s === 'tee' || s === 'fringe' || s === 'fairway' ? FIRM : s === 'void' ? 'rough' : s; };
 // what each lie is called, and its colour in the readout
 const LIE_NAMES = { tee: 'Tee', fairway: 'Fairway', fringe: 'Fringe', firstcut: GROVE ? 'Moss' : 'First cut', rough: LINKS ? 'Fescue' : GROVE ? 'Fern' : 'Rough', desert: CAVE ? 'Cave floor' : CITY ? 'Street' : ICE ? 'Snow' : EMBER ? 'Lava rock' : VALLEY ? 'Meadow' : RING ? 'Lawn' : KINGDOM ? 'Rock' : LINKS ? 'Wreck' : GROVE ? 'Root' : CLOUD || BAY ? 'Rock' : MESA ? 'Native' : 'Rough', sand: KINGDOM || LINKS ? 'Dune' : 'Bunker', waste: EMBER ? 'Scoria' : KINGDOM || BAY ? 'Sand' : 'Waste area', water: EMBER ? 'Lava' : 'Water', green: 'Green', ice: 'Ice', powder: 'Powder', pot: 'Pot bunker', tussock: 'Dune grass', beach: GROVE ? 'Leaf litter' : BAY ? 'Wet sand' : 'Beach' };
 // the lie's name at a spot: the course's own name for native ground where it paints one (meadow, lawn, rock...)
 function lieLabel(lie, x, z) {
-  return CANYON && lie === 'desert' ? CYW.lieName(HOLE, x, z) : VALLEY && lie === 'desert' ? VW.lieName(HOLE, x, z) : RING && lie === 'desert' ? RW.lieName(HOLE, x, z) : KINGDOM && lie === 'desert' ? KW.lieName(HOLE, x, z) : LINKS && lie === 'desert' ? LW.lieName(HOLE, x, z) : GROVE && (lie === 'desert' || lie === 'rough') ? GW.lieName(HOLE, x, z, lie) : CLOUD && (lie === 'desert' || lie === 'rough') ? CDW.lieName(HOLE, x, z, lie) : BAY && lie === 'rough' ? BW.lieName(HOLE, x, z, lie) : KINGDOM && lie === 'rough' && KW.isField(HOLE, x, z) ? 'Field' : RING && lie === 'water' && RW.isGlass(HOLE, x, z) ? 'Glass' : LIE_NAMES[lie] || lie;
+  return CAVE && lie === 'desert' ? CW.lieName(HOLE, x, z) : CAVE && lie === 'waste' ? 'River sand' : CANYON && lie === 'desert' ? CYW.lieName(HOLE, x, z) : VALLEY && lie === 'desert' ? VW.lieName(HOLE, x, z) : RING && lie === 'desert' ? RW.lieName(HOLE, x, z) : KINGDOM && lie === 'desert' ? KW.lieName(HOLE, x, z) : LINKS && lie === 'desert' ? LW.lieName(HOLE, x, z) : GROVE && (lie === 'desert' || lie === 'rough') ? GW.lieName(HOLE, x, z, lie) : CLOUD && (lie === 'desert' || lie === 'rough') ? CDW.lieName(HOLE, x, z, lie) : BAY && lie === 'rough' ? BW.lieName(HOLE, x, z, lie) : KINGDOM && lie === 'rough' && KW.isField(HOLE, x, z) ? 'Field' : RING && lie === 'water' && RW.isGlass(HOLE, x, z) ? 'Glass' : LIE_NAMES[lie] || lie;
 }
 const lieColor = l => (l === 'rough' || l === 'desert' || l === 'waste' ? 'var(--warn)' : l === 'sand' || l === 'powder' || l === 'pot' || l === 'beach' ? 'var(--sand)' : l === 'tussock' ? 'var(--warn)' : l === 'water' ? 'var(--bad)' : 'var(--ok)');
 
@@ -207,7 +213,7 @@ function lightPreset() {
   // the links in a storm clearing, late in the afternoon: a low gold sun under the last of the cloud, cool blue
   // bounce off the sea into the shadows, washed air with a grey-blue sea haze low down
   if (LINKS && t !== 'night') Object.assign(P, t === 'golden' ? { sun: 0xffc27e, si: 3.0, hs: 0xa8b3bd, hg: 0x9a8a62, hi: 0.55, exp: 0.6, turb: 5, ray: 2.4, mie: 0.007 } : {}, { fog: w === 'overcast' ? 0xa9b0b2 : 0xc3c6bf, near: 600, far: w === 'clear' ? 7000 : 4200 });
-  if (CAVE) return { ...P, si: 0, hs: 0x5c6880, hg: 0x221f1b, hi: 0.5, exp: 1.05, fog: 0x080a0d, near: 120, far: 1700 };
+  if (CAVE) return { ...P, sun: 0xfff0dc, si: 0.35, hs: 0xffffff, hg: 0xb9b0a4, hi: 0.8, exp: 1 };   // for the ball, the pin and the markers only (caveLight): the cave carries its own light
   // Red Mesa's golden hour: a deep blue sky over a warm horizon, the low sun raking the walls, cool blue in the shadows, red bounce
   if (REDROCK && t === 'golden' && w === 'clear') Object.assign(P, { sun: 0xffa255, si: 3.3, hs: 0x9db4dc, hg: 0x8a4a30, hi: 0.5, exp: 0.6, turb: 2.4, ray: 3.0, mie: 0.004, fog: 0xe2b58e, near: 600, far: 6000 });
   if (!MESA && t === 'morning' && w === 'clear') Object.assign(P, { sun: 0xffc48a, si: 3.0, hs: 0xb8cdea, hg: 0xd9d2c4, hi: 0.62, exp: 0.6, turb: 2.6, ray: 1.9, mie: 0.005, fog: 0xece6da, near: 700, far: 5600 });
@@ -247,7 +253,7 @@ function applySky(heading = 0) {
   if (RING) { sky.visible = false; scene.background = new THREE.Color(0x010206); stars.visible = false; }
   if (KINGDOM) { const dome = !T0.night && cond.weather !== 'overcast'; sky.visible = !dome; KW.sky(dome, sunDir); }   // blazing late morning: kingdom-world.js draws a deep blue dome (THREE.Sky goes pale with the sun this high)   // open to space: ring-world.js draws the sky (stars, the thin air)
   if (CANYON) { sky.visible = false; CYW.sky(cond.time, cond.weather); const lin = THREE.LinearSRGBColorSpace; sun.color.setHex(P.sun, lin); hemi.color.setHex(P.hs, lin); hemi.groundColor.setHex(P.hg, lin); FOG_COLOR.setHex(P.fog, lin); scene.fog.color.copy(FOG_COLOR); }   // a photographed sky (canyon-world.js)
-  if (CAVE) { sky.visible = false; scene.background = FOG_COLOR; sun.castShadow = false; stars.visible = false; scene.environment = null; ball.material.emissive.set(0xa8c4d0); ball.material.emissiveIntensity = 0.35; return; }
+  if (CAVE) { sky.visible = false; scene.background = null; scene.fog.near = 1e5; scene.fog.far = 2e5; sun.castShadow = false; stars.visible = false; scene.environment = null; CW.sunDirOf(HOLE, sunDir); return; }
   sun.shadow.radius = cond.weather === 'overcast' ? 6 : 1;
   stars.visible = !!T0.night && cond.weather !== 'overcast';
   // the city in mist: under an overcast the sky is the fog itself, so the towers fade into it
@@ -373,7 +379,6 @@ islandMat.onBeforeCompile = sh => {
   if (GROVE) { sh.defines = { ...(sh.defines || {}), GROVE: '' }; sh.uniforms.uSurf2 = surf2U; }
   if (CLOUD) { sh.defines = { ...(sh.defines || {}), CLOUD: '' }; sh.uniforms.uSurf2 = surf2U; Object.assign(sh.uniforms, CDW.U); }
   if (BAY) { sh.defines = { ...(sh.defines || {}), BAY: '' }; sh.uniforms.uSurf2 = surf2U; Object.assign(sh.uniforms, BW.U); }
-  if (CAVE) sh.defines = { ...(sh.defines || {}), CAVE: '' };
   if (SHAPED) sh.defines = { ...(sh.defines || {}), PAINT: '' };
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', '#include <common>\nattribute vec4 aW; attribute float aDepth; attribute float aOcc; varying float vOcc; varying vec4 vW4; varying float vDepth; varying vec3 vWPos; varying vec3 vWN;')
@@ -510,7 +515,7 @@ vec4 sf = mix(vec4(0.0), texture2D(uSurf, clamp(st, 0.0, 1.0)), inTex);
 vec3 scrub = mix(lin(vec3(0.5,0.42,0.28)), lin(vec3(0.6,0.47,0.31)), mid) * (0.8 + 0.4*fine);
 scrub = mix(scrub, lin(vec3(0.68,0.42,0.27)), smoothstep(0.45, 0.75, fb(p.xz*0.06)) * 0.7);
 vec3 dirt = mix(lin(vec3(0.66,0.4,0.25)), lin(vec3(0.76,0.52,0.33)), mid) * (0.85 + 0.3*fine);
-#if !defined(CAVE) && !defined(CITY) && !defined(ICE)
+#if !defined(CITY) && !defined(ICE)
 // red earth under sagebrush: silver-green scrub in patches, slickrock showing through, darker cryptobiotic crust
 scrub = mix(lin(vec3(0.62,0.38,0.24)), lin(vec3(0.7,0.46,0.3)), mid) * (0.82 + 0.34*fine);
 scrub = mix(scrub, lin(vec3(0.5,0.52,0.42)), smoothstep(0.42, 0.7, fb(p.xz*0.09 + 4.0)) * 0.55);
@@ -518,11 +523,6 @@ scrub = mix(scrub, lin(vec3(0.82,0.62,0.46)), smoothstep(0.62, 0.8, fb(p.xz*0.02
 scrub = mix(scrub, lin(vec3(0.38,0.26,0.19)), smoothstep(0.6, 0.85, vn(p.xz*0.7)) * 0.35);
 dirt = mix(lin(vec3(0.68,0.4,0.25)), lin(vec3(0.78,0.5,0.32)), mid) * (0.85 + 0.3*fine);
 dirt = mix(dirt, lin(vec3(0.84,0.62,0.44)), smoothstep(0.55, 0.8, fb(p.xz*0.04 + 2.0)) * 0.5);
-#endif
-#ifdef CAVE
-// a cave: damp mud and broken stone off the play, darker on the floor
-scrub = mix(lin(vec3(0.34,0.3,0.26)), lin(vec3(0.42,0.37,0.31)), mid) * (0.75 + 0.45*fine);
-dirt = mix(lin(vec3(0.22,0.2,0.18)), lin(vec3(0.3,0.27,0.23)), mid) * (0.8 + 0.35*fine);
 #endif
 #ifdef CITY
 // a city gone to grass: cracked asphalt, grass and weeds up the cracks, broken concrete on the steep banks
@@ -843,13 +843,6 @@ vec3 mrough = mix(lin(vec3(0.42,0.44,0.22)), lin(vec3(0.5,0.5,0.26)), mid) * (0.
 vec3 mcut = mix(lin(vec3(0.33,0.46,0.18)), lin(vec3(0.38,0.5,0.2)), mid) * (0.88 + 0.2*fine);
 vec3 mfair = mix(lin(vec3(0.33,0.52,0.18)), lin(vec3(0.41,0.6,0.22)), stripe) * (0.9 + 0.18*mid) * (0.92 + 0.16*fine);
 vec3 msand = lin(vec3(0.9,0.74,0.56)) * (0.9 + 0.14*fine) * (0.94 + 0.06*sin(p.x*3.0 + p.z*1.7));
-#ifdef CAVE
-// underground turf: no mower stripes, mossy and darker, so the lit pools of the green and the landing area
-// glow and the rest falls away into the dark
-mrough = mix(lin(vec3(0.2,0.25,0.12)), lin(vec3(0.27,0.3,0.15)), mid) * (0.7 + 0.5*fine);
-mcut = mix(lin(vec3(0.23,0.32,0.13)), lin(vec3(0.27,0.36,0.15)), mid) * (0.85 + 0.25*fine);
-mfair = mix(lin(vec3(0.25,0.38,0.14)), lin(vec3(0.3,0.42,0.16)), mid) * (0.9 + 0.2*fine);
-#endif
 #ifdef VALLEY
 // pale river sand in the bunkers, grey sand and gravel in the waste and on the bars; lush, dark rough
 msand = mix(lin(vec3(0.62,0.57,0.48)), lin(vec3(0.88,0.82,0.69)) * (0.94 + 0.06*sin(p.x*3.0 + p.z*1.7)), smoothstep(0.6, 0.9, sf.b)) * (0.9 + 0.14*fine);
@@ -864,7 +857,7 @@ grn = lin(vec3(0.43,0.6,0.27)) * (0.96 + 0.08*vn(p.xz*0.8)) * (0.97 + 0.06*fine)
 msand = lin(vec3(0.93,0.9,0.82)) * (0.92 + 0.1*fine) * (0.95 + 0.05*sin(p.x*3.0 + p.z*1.7));
 mrough = mix(lin(vec3(0.24,0.4,0.14)), lin(vec3(0.3,0.46,0.17)), mid) * (0.78 + 0.4*fine);
 #endif
-#if !defined(CAVE) && !defined(CITY) && !defined(EMBER) && !defined(VALLEY) && !defined(RING)
+#if !defined(CITY) && !defined(EMBER) && !defined(VALLEY) && !defined(RING)
 // Red Mesa: red silica sand in the bunkers, ripples in the washes
 msand = mix(lin(vec3(0.8,0.5,0.33)), lin(vec3(0.86,0.6,0.42)), mid) * (0.9 + 0.14*fine) * (0.94 + 0.06*sin(p.x*3.0 + p.z*1.7));
 #endif
@@ -928,7 +921,7 @@ col = mix(col, msand, smoothstep(0.35, 0.75, sf.b));
 // red sandstone: strata, pale bands and dark desert varnish down the faces
 float band = fb(vec2(p.y*0.16, (p.x+p.z)*0.003));
 float steep = 1.0 - abs(vWN.y);
-#if !defined(CAVE) && !defined(CITY) && !defined(EMBER) && !defined(VALLEY) && !defined(RING) && !defined(KINGDOM) && !defined(LINKS) && !defined(GROVE) && !defined(CLOUD) && !defined(BAY)
+#if !defined(CITY) && !defined(EMBER) && !defined(VALLEY) && !defined(RING) && !defined(KINGDOM) && !defined(LINKS) && !defined(GROVE) && !defined(CLOUD) && !defined(BAY)
 // Navajo sandstone: rust to salmon in thick sets, pale bleached bands, fine cross-bedding inside each set,
 // a harder pale caprock along the rim with a shadowed lip under it, and desert varnish streaking down from
 // the pour-offs (strongest near the top, fading down the face, never a full-height stripe)
@@ -954,12 +947,6 @@ vec3 rock = mix(lin(vec3(0.6,0.25,0.14)), lin(vec3(0.8,0.43,0.24)), band);
 rock = mix(rock, lin(vec3(0.86,0.64,0.44)), smoothstep(0.6, 0.78, fb(vec2(p.y*0.45, (p.x-p.z)*0.008))) * 0.55);
 float varnish = smoothstep(0.42, 0.78, fb(vec2((p.x+p.z)*0.22, p.y*0.012))) * steep;
 rock = mix(rock, lin(vec3(0.2,0.1,0.07)), varnish * 0.7);
-rock *= (0.8 + 0.2*fine) * (0.9 + 0.1*strataLine(p.y));
-#endif
-#ifdef CAVE
-// limestone: grey, banded, with pale flowstone running down the faces
-rock = mix(lin(vec3(0.42,0.4,0.37)), lin(vec3(0.58,0.55,0.5)), band);
-rock = mix(rock, lin(vec3(0.78,0.72,0.6)), smoothstep(0.55, 0.8, fb(vec2((p.x+p.z)*0.25, p.y*0.02))) * steep * 0.6);
 rock *= (0.8 + 0.2*fine) * (0.9 + 0.1*strataLine(p.y));
 #endif
 #ifdef EMBER
@@ -1267,11 +1254,10 @@ function buildMesa(I, N, rings, group, trees) {
     for (const rr of rings) {
       const sc = rr * 0.999, x = I.x + (e.x - I.x) * sc, z = I.z + (e.z - I.z) * sc;
       let y = islandH(I, x, z, Math.min(islandF(I, x, z), 1));
-      if (CAVE) { const g = T.groundAt(x, z); if (g !== null && y > g) y = g; } // terraces lower the ground: the rim comes down with it
       // Red Mesa: inside the play box the playfield draws the top and ends on this outline at the shaped
       // ground's height (ramps, greens, tilts), so the wall's top edge takes that height too
       // (where another island's ground lies over this rim, the wall stays under it: a neck joining two mesas)
-      else if (LEVELS && rr === 1 && inBox(x, z)) { const g = T.groundAt(x, z); if (g !== null) y = T.topAt(x, z)?.I === I ? g : Math.min(y, g - 0.3); }
+      if (LEVELS && rr === 1 && inBox(x, z)) { const g = T.groundAt(x, z); if (g !== null) y = T.topAt(x, z)?.I === I ? g : Math.min(y, g - 0.3); }
       pos.set([x, y, z], vi * 3); aW.set([0, 0, 0, 0], vi * 4); aD[vi] = 0; vi++; ry = y;
     }
     const ox = e.x - I.x, oz = e.z - I.z, ol = Math.hypot(ox, oz) || 1, nx = ox / ol, nz = oz / ol;
@@ -1483,7 +1469,6 @@ const puffTex = (() => {
 let holeGroup = null, pinMesh = null, flagMesh = null, cupMesh = null;
 const poleGeo = new THREE.CylinderGeometry(0.014, 0.014, 2.3, 8); poleGeo.translate(0, 1.15, 0);
 let mesaCtx = null, skyCtx = null, greenLight = null, treeField = null;
-let mirror = null; // the cave's mirror pond (makeMirror), if the hole has one
 let talusPts = null; // Red Mesa: where blocks have fallen at the foot of the walls (filled while the islands build)
 function holeBox(h) { // the area the hole is played over (paint texture, near floor, map view)
   const pts = [...Object.values(h.tees || { t: h.tee }), h.pin || [h.pinPos.x, h.pinPos.z], ...(h.line || [])];
@@ -1500,7 +1485,7 @@ function canyonNote(err, wait) {
 function buildHole(h) {
   if (holeGroup) { scene.remove(holeGroup); holeGroup.traverse(o => { if (o.geometry && o.geometry !== coneGeo && o.geometry !== blobGeo && o.geometry !== clumpGeo && !(LAYERS && o.geometry === ML.leafy().geo) && o.geometry !== trunkGeo && o.geometry !== poleGeo && !o.geometry.userData.keep) o.geometry.dispose(); }); }
   if (surfU.uSurf.value) { surfU.uSurf.value.dispose(); surfU.uSurf.value = null; }
-  HOLE = h; holeGroup = new THREE.Group(); scene.add(holeGroup);
+  loading.remove(); HOLE = h; holeGroup = new THREE.Group(); scene.add(holeGroup);
   // today's pin: one of the green's pin positions, picked per round
   if (h.green && h.green.pins) h.pin = h.green.pins[(state.pinPick || [])[HOLES.indexOf(h)] ?? 0];
   T = createTerrain(h); ISL = T.ISL;
@@ -1521,7 +1506,8 @@ function buildHole(h) {
   talusPts = REDROCK ? [] : null;
   const box = holeBox(h); playBox = MESA ? box : null;
   if (surf2U.value) { surf2U.value.dispose(); surf2U.value = null; }
-  if ((MESA || SHAPED) && !CANYON) { // paint texture first: the island shader reads it
+  if (CAVE) mesaCtx = CW.buildCavern(h, HOLES.indexOf(h), { group: holeGroup });
+  if (!CAVE && !CANYON && (MESA || SHAPED)) { // paint texture first: the island shader reads it
     const tex = ICE ? (() => { const [a, b] = IW.surfaceTextures(T, h, box, coarse ? 1.1 : 0.75, COURSE.ice); surf2U.value = b; return a; })()
       : EMBER ? (() => { const [a, b] = EW.surfaceTextures(T, h, box, coarse ? 1.1 : 0.75); surf2U.value = b; return a; })()
       : VALLEY ? (() => { const [a, b] = VW.surfaceTextures(T, h, box, coarse ? 1.1 : 0.75); surf2U.value = b; return a; })()
@@ -1537,16 +1523,15 @@ function buildHole(h) {
   const R = rng(h.par * 101 + yardsOf(h));
   const a = new THREE.Vector2(h.tee[0], h.tee[1]), b = new THREE.Vector2(h.pinPos.x, h.pinPos.z);
   const segDist = (x, z) => { const ab = b.clone().sub(a), t = THREE.MathUtils.clamp(new THREE.Vector2(x, z).sub(a).dot(ab) / ab.lengthSq(), 0, 1); return new THREE.Vector2(x, z).distanceTo(a.clone().addScaledVector(ab, t)); };
-  if (MESA) {
-    if (!CAVE && !FIELD) { const decos = MW.decoMesas(h, T, h.pinPos, coarse);
+  if (CAVE) { /* drawn above */ } else if (MESA) {
+    if (!FIELD) { const decos = MW.decoMesas(h, T, h.pinPos, coarse);
       for (const I of LAYERS ? decos.concat(ML.layerIslands(h, T, decos)) : decos) buildIsland(I, { seg: I.layerSeg || (LAYERS ? Math.max(48, Math.min(120, Math.round(I.rx * 0.85))) : Math.max(40, Math.min(90, Math.round(I.rx * 0.6)))), side: 10 }, holeGroup, trees); }
-    if (!FIELD) MW.buildFloor(T, box, islandMat, coarse, holeGroup, true, { gorgeEdge: CAVE });
-    if (!CANYON) MW.buildPlayfield(GROVE ? GW.drawTerrain(T, h) : T, box, playMat, coarse, holeGroup, { steepFine: CAVE || FIELD, snapEdges: CAVE || FIELD, levels: LEVELS, keepSteep: FIELD, ...(BAY ? { steepStep: 2, deep: (Number.isFinite(h.sea) ? h.sea : 0) - 1.5 } : {}) });   // the Stair's decks are grown wood: the playfield draws the floor under them
+    if (!FIELD) MW.buildFloor(T, box, islandMat, coarse, holeGroup, true);
+    if (!CANYON) MW.buildPlayfield(GROVE ? GW.drawTerrain(T, h) : T, box, playMat, coarse, holeGroup, { steepFine: FIELD, snapEdges: FIELD, levels: LEVELS, keepSteep: FIELD, ...(BAY ? { steepStep: 2, deep: (Number.isFinite(h.sea) ? h.sea : 0) - 1.5 } : {}) });   // the Stair's decks are grown wood: the playfield draws the floor under them
     if (!CANYON) MW.buildWater(T, holeGroup);
     if (!ICE && !EMBER && !CANYON) MW.buildRocks(T, h, islandMat, holeGroup);   // ice-world.js and ember-world.js draw their own rocks
-    if (KING) { mesaCtx = CYW.buildKingWorld(h, T, { group: holeGroup, coarse, renderer, onReady: e => canyonNote(e), lake: m => { mirror = makeMirror(m); } }); canyonNote(null, true); }
+    if (KING) { mesaCtx = CYW.buildKingWorld(h, T, { group: holeGroup, coarse, renderer, onReady: e => canyonNote(e) }); canyonNote(null, true); }
     else if (CANYON) { mesaCtx = CYW.buildCanyon(h, T, { group: holeGroup, coarse, renderer, onReady: e => { canyonNote(e); } }); canyonNote(null, true); }
-    else if (CAVE) mesaCtx = CW.buildCave(h, T, box, { group: holeGroup, coarse, sunDir });
     else if (ICE) { mesaCtx = IW.buildIce(h, T, box, COURSE.ice, HOLES.indexOf(h), { group: holeGroup, coarse, groundMat: playMat, rockMat: islandMat, sunDir, night: !!TIMES[cond.time]?.night }); trees.push(...mesaCtx.trees);
       iceU.uWind.value.set(windVec.x, windVec.z); if (iceU.uWind.value.lengthSq() < 1e-4) iceU.uWind.value.set(0.6, 0.8);
       iceU.uPoolN.value = Math.min(24, mesaCtx.pools.length); mesaCtx.pools.slice(0, 24).forEach((q, i) => iceU.uPools.value[i].set(...q)); }
@@ -1581,7 +1566,7 @@ function buildHole(h) {
     }
     for (const I of deco) buildIsland(I, { seg: rad2seg(I), side: 18 }, holeGroup, trees);
     if (SHAPED) { // the shaped playing surface over the island tops, ponds, and the floating scenery
-      MW.buildPlayfield(T, box, playMat, coarse, holeGroup, { steepFine: CAVE });
+      MW.buildPlayfield(T, box, playMat, coarse, holeGroup, {});
       MW.buildWater(T, holeGroup);
       skyCtx = { group: holeGroup, trees, island: buildIsland, fall: makeFall, prepIsland, edgeRadius, buildTrees, mat: islandMat, T, anims: [], glow: [] };
       SP.buildSkyProps(h, skyCtx, LANDMARKS || {});
@@ -1610,7 +1595,7 @@ function buildHole(h) {
     mesaCtx = SHAPED ? skyCtx : null;
   }
   trees.push(...T.trees);
-  buildTrees(trees, holeGroup);
+  if (!CAVE) buildTrees(trees, holeGroup);   // cavern-world.js draws its own
   if (LAYERS) for (const t of trees) if ((t.type === 'juniper' || t.type === 'pinyon' || t.type === 'oak') && t.cr == null) Object.assign(t, juniperBody(t));   // the ball meets the tree as it is drawn
   treeField = createTreeField(trees); // every tree plays
   // pin, flag, cup, tee markers (every set, in its colour)
@@ -1636,12 +1621,6 @@ function buildHole(h) {
   if (TIMES[cond.time]?.night) {
     greenLight = new THREE.SpotLight(0xfff1d6, 3.2, 120, 0.55, 0.6, 1.2); greenLight.position.set(pp.x + 14, pp.y + 34, pp.z + 18); greenLight.target.position.copy(pp); scene.add(greenLight, greenLight.target);
   }
-  if (CAVE && mesaCtx) CW.bakeLights(holeGroup, mesaCtx.baked); // the cave's lanterns, beams and glows, baked into the meshes
-  mirror = null;
-  if (CAVE) { // the biggest pond still enough to mirror the cave (Mirror Lake, the grotto's pools): one planar reflection
-    let best = null; holeGroup.traverse(o => { const W = o.userData.pond; if (W && (!best || W.rx * W.rz > best.userData.pond.rx * best.userData.pond.rz)) best = o; });
-    if (best && best.userData.pond.rx * best.userData.pond.rz > 900) mirror = makeMirror(best);
-  }
   const dir = new THREE.Vector2(pp.x - h.tee[0], pp.z - h.tee[1]).normalize(); holeDirU.value.copy(dir);
   // plan view for the corner map
   const shapeOf = I => {
@@ -1657,7 +1636,7 @@ function buildHole(h) {
     rocks: T.rocks.map(r => ({ type: r.type, x: r.x, z: r.z, r: r.type === 'arch' ? r.ao : r.capR, rot: r.rot || 0, d: r.d || 0, ai: r.ai || 0 })),
     fit: h.line ? [...Object.values(h.tees).map(t => (Array.isArray(t) ? t : [t.x, t.z])), [pp.x, pp.z]] : null,
     // a city course: the map is painted from the ground's surfaces, with the buildings in dark grey
-    paint: CANYON ? CYW.mapPaint(T, h) : ICE ? IW.mapPaint(T, h) : EMBER ? EW.mapPaint(T, h) : VALLEY ? VW.mapPaint(T, h) : RING ? RW.mapPaint(T, h) : KINGDOM ? KW.mapPaint(T, h) : LINKS ? LW.mapPaint(T, h) : GROVE ? GW.mapPaint(T, h) : CLOUD ? CDW.mapPaint(T, h) : BAY ? BW.mapPaint(T, h) : CITY ? (() => { const blds = T.rocks.filter(r => r.type === 'box' && r.soak), C = { desert: '#77746d', rough: '#3d6a2b', firstcut: '#4c7d33', fairway: '#5e9a3a', fringe: '#6aa844', green: '#7cc65b', tee: '#86b85e', sand: '#e8d29a', waste: '#c9b98a', water: '#3f7f95', void: '#15110f' };
+    paint: CAVE ? CW.mapPaint(T, h) : CANYON ? CYW.mapPaint(T, h) : ICE ? IW.mapPaint(T, h) : EMBER ? EW.mapPaint(T, h) : VALLEY ? VW.mapPaint(T, h) : RING ? RW.mapPaint(T, h) : KINGDOM ? KW.mapPaint(T, h) : LINKS ? LW.mapPaint(T, h) : GROVE ? GW.mapPaint(T, h) : CLOUD ? CDW.mapPaint(T, h) : BAY ? BW.mapPaint(T, h) : CITY ? (() => { const blds = T.rocks.filter(r => r.type === 'box' && r.soak), C = { desert: '#77746d', rough: '#3d6a2b', firstcut: '#4c7d33', fairway: '#5e9a3a', fringe: '#6aa844', green: '#7cc65b', tee: '#86b85e', sand: '#e8d29a', waste: '#c9b98a', water: '#3f7f95', void: '#15110f' };
       return (x, z) => { for (const r of blds) { const dx = x - r.x, dz = z - r.z; if (Math.abs(dx * r.c + dz * r.s) < r.w / 2 && Math.abs(-dx * r.s + dz * r.c) < r.d / 2) return '#3b3a37'; } return C[T.surfaceAt(x, z)] || '#77746d'; }; })() : null,
     feat: { greens: T.features.greens.map(G => featureOutline(G, 'green')), bunkers: T.features.bunkers.map(B => featureOutline(B, 'bunker', 24)), tees: T.features.tees.map(t => featureOutline(t, 'tee')), water: T.features.water.map(W => featureOutline(W, 'water')) },
   });
@@ -1794,8 +1773,8 @@ function shotFrame(origin, yaw, live = false) { // live: the real shot, trees an
   const cupRel = HOLE.pinPos.clone().sub(origin);
   const solid = T.rocks.length || T.cave ? (lx, ly, lz) => { const n = T.solidAt(wx(lx, lz), origin.y + ly, wz(lx, lz)); return n && [n[0] * c + n[2] * s, n[1], -n[0] * s + n[2] * c]; } : null;
   return {
-    groundAt: (lx, lz) => { const g = groundAt(wx(lx, lz), wz(lx, lz)); return g === null ? null : g - origin.y; },
-    surfaceAt: (lx, lz) => physSurface(wx(lx, lz), wz(lx, lz)),
+    groundAt: (lx, lz, ly) => { const g = groundAt(wx(lx, lz), wz(lx, lz), ly === undefined ? undefined : origin.y + ly); return g === null ? null : g - origin.y; },
+    surfaceAt: (lx, lz, ly) => physSurface(wx(lx, lz), wz(lx, lz), ly === undefined ? undefined : origin.y + ly),
     solidAt: solid,
     treeAt: live && (treeField?.count || T.curtains.length) ? (lx, ly, lz) => {
       const X = wx(lx, lz), Z = wz(lx, lz), Y = origin.y + ly;
@@ -1813,7 +1792,7 @@ function shotFrame(origin, yaw, live = false) { // live: the real shot, trees an
 // the right, which puts the ball above a right-hander's feet), in degrees
 function lieSlope() {
   if (!T || state.lie === 'tee' || state.lie === 'green') return { up: 0, side: 0 };
-  return slopeFromGradient(T.slopeAt(state.ball.x, state.ball.z), state.yaw);
+  return slopeFromGradient(T.slopeAt(state.ball.x, state.ball.z, 0.5, state.ball.y), state.yaw);
 }
 // the shot as the lie lets it come off: surface, slope (uphill launches higher, ball above the feet pulls
 // left, below pushes right), and in native desert sometimes a bad lie. luck=false for previews.
@@ -1860,8 +1839,9 @@ function suggest(distM, dy) { // pick club + swing length whose carry best match
     for (let pk = 0; pk < POWERS.length; pk++) {
       if (pk > 0 && CLUBS[ci].Speed > PARTIAL_MAX) continue; // partial swings only with short irons and wedges
       const c = carryFor(ci, pk, dy) * f;
+      // far below you (a hole in a cave's roof, a cliff) a full wedge dropping steeply beats half a long iron
       // a target higher than this club can climb (under a rim): prefer the most lofted full swing
-      const err = c <= 0 ? 1e6 - CLUBS[ci].VLA * 10 + pk : Math.abs(c - distM) + (pk > 0 ? 2 : 0) + (c < distM ? 1.5 : 0);
+      const err = c <= 0 ? 1e6 - CLUBS[ci].VLA * 10 + pk : Math.abs(c - distM) + (pk > 0 ? (dy < -40 ? 14 : 2) : 0) + (c < distM ? 1.5 : 0);
       if (!best || err < best.err) best = { ci, pk, err };
     }
   }
@@ -1947,9 +1927,9 @@ function updatePreview() {
       let k = pts.findIndex((p, i) => i > 10 && p.p[1] < 0); if (k < 0) k = pts.length - 1;
       landW = toWorld(state.ball, state.yaw, ...pts[k].p, new THREE.Vector3());
     }
-    const surf = r.outcome === 'void' ? 'void' : surfaceAt(landW.x, landW.z);
+    const surf = r.outcome === 'void' ? 'void' : surfaceAt(landW.x, landW.z, landW.y);
     const endW = toWorld(state.ball, state.yaw, ...pts.at(-1).p, new THREE.Vector3());
-    const restSurf = r.outcome === 'void' ? 'void' : r.outcome === 'holed' ? 'holed' : surfaceAt(endW.x, endW.z);
+    const restSurf = r.outcome === 'void' ? 'void' : r.outcome === 'holed' ? 'holed' : surfaceAt(endW.x, endW.z, endW.y);
     const col = { fairway: 0x8fdc8a, fringe: 0x8fdc8a, firstcut: 0xb8dc8a, tee: 0x8fdc8a, green: 0x8fdc8a, rough: 0xf5c542, desert: 0xf5a142, waste: 0xf5a142, sand: 0xe8d29a, water: 0xff7b6b, void: 0xff7b6b, holed: 0x8fdc8a }[restSurf] ?? 0xf5c542;
     aimRing.material.color.set(col); aimFill.material.color.set(col);
     const carryM = Math.hypot(pts[end].p[0], pts[end].p[2]);
@@ -2355,18 +2335,18 @@ function finishShot() {
     toast(VOID_TEXT[0], `+1 penalty. ${isPrev ? 'Replaying from where you hit it.' : 'Dropping beside where it went over.'}`, 3200);
     res = '<span style="color:var(--bad)">Void +1</span>';
   } else {
-    state.ball.copy(end); state.lie = surfaceAt(end.x, end.z);
+    state.ball.copy(end); state.lie = surfaceAt(end.x, end.z, end.y);
     res = `<span style="color:${lieColor(state.lie)}">${lieLabel(state.lie, end.x, end.z)}</span>`;
     state.rimDrop = null;
     if (state.lie === 'water') { // a stroke, and a drop beside where it went in, no nearer the hole
       state.strokes++;
       let entry = f.from.clone();
-      for (let i = f.W.length - 1; i >= 0; i--) { const p = f.W[i].w, sf = surfaceAt(p.x, p.z); if (sf !== 'water' && sf !== 'void' && groundAt(p.x, p.z) !== null) { entry = p.clone(); break; } }
+      for (let i = f.W.length - 1; i >= 0; i--) { const p = f.W[i].w, sf = surfaceAt(p.x, p.z, p.y); if (sf !== 'water' && sf !== 'void' && groundAt(p.x, p.z) !== null) { entry = p.clone(); break; } }
       const back = new THREE.Vector3(f.from.x - entry.x, 0, f.from.z - entry.z);
       const drop = back.lengthSq() > 9 ? entry.clone().add(back.setLength(3)) : f.from.clone();
-      drop.y = groundAt(drop.x, drop.z) ?? f.from.y;
-      state.ball.copy(drop); state.lie = surfaceAt(drop.x, drop.z); if (state.lie === 'water') { state.ball.copy(f.from); state.lie = f.fromLie; }
-      toast(EMBER ? 'Into the lava' : VALLEY && VW.isTar(HOLE, end.x, end.z) ? 'Into the tar' : RING && RW.isGlass(HOLE, end.x, end.z) ? 'On the glass' : 'In the water', '+1. Dropping beside where it went in.', 3000);
+      drop.y = groundAt(drop.x, drop.z, entry.y) ?? f.from.y;
+      state.ball.copy(drop); state.lie = surfaceAt(drop.x, drop.z, drop.y); if (state.lie === 'water') { state.ball.copy(f.from); state.lie = f.fromLie; }
+      toast(CAVE && CW.isLost(HOLE, end.x, end.z) ? (HOLE.below === false ? 'Down through the roof' : 'Into the Deep') : EMBER ? 'Into the lava' : VALLEY && VW.isTar(HOLE, end.x, end.z) ? 'Into the tar' : RING && RW.isGlass(HOLE, end.x, end.z) ? 'On the glass' : 'In the water', '+1. Dropping beside where it went in.', 3000);
       res = '<span style="color:var(--bad)">Water +1</span>';
     }
     if (HOLE.pinPos.y - end.y > 12) { // under a rim it can't climb: offer a drop back up where it went over (+1)
@@ -2401,7 +2381,7 @@ function recordCourseShot(f, r, end, restLie) {
     fromLie: f.fromLie, fromPin: yd(Math.hypot(pin.x - f.from.x, pin.z - f.from.z)), restLie: r.outcome === 'void' ? 'void' : restLie,
     toPin: yd(Math.hypot(pin.x - end.x, pin.z - end.z)), carry: Math.round(r.carry * 10) / 10, swing: Math.round((f.k || 1) * 100) };
   // play data: where it came to rest in the hole's own plan (its frame, metres), on what, the clubs, any hazard
-  const surf = r.outcome === 'void' ? 'void' : r.outcome === 'holed' ? 'holed' : surfaceAt(end.x, end.z);
+  const surf = r.outcome === 'void' ? 'void' : r.outcome === 'holed' ? 'holed' : surfaceAt(end.x, end.z, end.y);
   c.rest = [Math.round(end.x * 10) / 10, Math.round(end.z * 10) / 10]; c.surface = surf;
   c.clubSuggested = CLUBS[state.sugg ?? state.club] ? CLUBS[state.sugg ?? state.club].id : null;
   const hz = hazardOf({ surface: surf, treeHits: r.treeHits || 0, rockHits: r.rockHits || 0, name: surf === 'void' ? 'Void' : surf === 'holed' ? null : lieLabel(surf, end.x, end.z) });
@@ -2421,7 +2401,7 @@ function flightClear(a, b) {
   const d = Math.hypot(b.x - a.x, b.z - a.z), apex = Math.min(32, Math.max(4, d / 9));
   for (let t = 0.06; t < 0.95; t += 0.04) {
     const x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, y = a.y + (b.y - a.y) * t + 4 * apex * t * (1 - t);
-    const g = groundAt(x, z); if (g != null && g > y) return false;
+    const g = groundAt(x, z, y); if (g != null && g > y) return false;
     if (T.solidAt && T.solidAt(x, y, z)) return false;
   }
   return true;
@@ -2429,7 +2409,6 @@ function flightClear(a, b) {
 function nextLie() {
   carryCache.clear(); saveRound();
   if (SHAPED && skyCtx?.drifts?.length) SP.moveDrifts(skyCtx);
-  if (CAVE && T.cart) T.cart.next(); // the ore cart rolls on between shots
   if (state.lie === 'green' || (state.lie === 'fringe' && state.ball.distanceTo(HOLE.pinPos) < 22)) { startPutting(); return; }
   postLie();
   if (room && (!room.core.mayStart(state.holeIdx) || !myTurn())) { enterWatch(); return; }   // online: wait for the others, or for your turn
@@ -2626,6 +2605,8 @@ function holeBounds() {
   for (const I of ISL) b.expandByPoint(tmp.set(I.x - I.rx, I.top, I.z - I.rz)).expandByPoint(tmp.set(I.x + I.rx, I.top, I.z + I.rz));
   return b;
 }
+// a hole may stand the eye higher on its tee (hole.stance: { up, back, tees }), where a ledge would hide everything below it
+const teeEye = lie => (lie === 'tee' && HOLE.stance && HOLE.stance.tees.includes(cond.tee) ? { up: HOLE.stance.up, back: HOLE.stance.back } : {});
 function camTarget(dt) {
   if (window.__pose) { const p = window.__pose; return { pos: new THREE.Vector3(...p.pos), look: new THREE.Vector3(...p.look), fov: p.fov || 50, k: 3, hard: true }; } // screenshot hook
   const ph = state.phase, bp = ball.position;
@@ -2666,12 +2647,16 @@ function camTarget(dt) {
       const L = camState.landAt, d = camState.landDir, side = new THREE.Vector3(-d.z, 0, d.x);
       // hang in the air short of the landing spot, off to one side, so the cliff and the drop read
       pos = L.clone().addScaledVector(d, -32).addScaledVector(side, (f.r.offline > 0 ? -1 : 1) * 16); pos.y = L.y + 9;
-      look = bp.clone().lerp(L, ph === 'rest' ? 0 : 0.35); look.y = Math.max(look.y, L.y + 0.3); fov = 40; k = 4;
+      if (CAVE) {   // not from inside a wall: the other side, then closer in
+        const sd = f.r.offline > 0 ? -1 : 1; if (!camState.landPos || camState.landPos.L !== L) { let ok = null; for (const [b, o] of [[32, 16 * sd], [32, -16 * sd], [24, 8 * sd], [18, 0], [10, 0]]) { const q = L.clone().addScaledVector(d, -b).addScaledVector(side, o); q.y = Math.max(L.y + 9, (groundAt(q.x, q.z, L.y + 9) ?? L.y) + 3); if (CW.clearOf(q, L)) { ok = q; break; } } camState.landPos = { L, p: ok || pos.clone() }; }
+        pos = camState.landPos.p.clone();
+      }
+      look = bp.clone().lerp(L, ph === 'rest' ? 0 : CAVE ? 0.82 : 0.35);   // under a roof, watch the ground it is coming to, not the roof behind it look.y = Math.max(look.y, L.y + 0.3); fov = 40; k = 4;
       return { pos, look, fov, k };
     }
     // from where you stood, watching it go: the view stays put (it doesn't follow the ball up or down)
     if (SCREEN) { const v = screenView(f.from, yawDir, { groundAt }); return { pos: v.pos, look: v.look, fov: STANCE.fov, k: 4, posHold: true, screen: SCREEN }; }
-    const sv = stanceView(f.from, yawDir, baseFov(STANCE.fov), { groundAt });
+    const sv = stanceView(f.from, yawDir, baseFov(STANCE.fov), { groundAt, ...teeEye(f.fromLie) });
     pos = sv.pos; look = sv.look; fov = STANCE.fov; k = 4;
     return { pos, look, fov, k, posHold: true };
   }
@@ -2696,7 +2681,7 @@ function camTarget(dt) {
   // address: standing over the ball, looking down the aim line (ball at the bottom centre); on a projector screen,
   // straight over the ball on the screen's lens (the putting green keeps its own view)
   if (SCREEN) { const v = screenView(state.ball, yawDir, { groundAt }); camState.addressLook = v.look.clone(); return { pos: v.pos, look: v.look, fov: STANCE.fov, k: 3, screen: SCREEN }; }
-  const sv = stanceView(state.ball, yawDir, baseFov(STANCE.fov), { groundAt });
+  const sv = stanceView(state.ball, yawDir, baseFov(STANCE.fov), { groundAt, ...teeEye(state.lie) });
   camState.addressLook = sv.look.clone();
   return { pos: sv.pos, look: sv.look, fov: STANCE.fov, k: 3 };
 }
@@ -2803,10 +2788,10 @@ function step(dt) {
   const camD = camera.position.distanceTo(ball.position);
   const pxPerM = innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camD);
   ball.scale.setScalar(Math.max(1, 1.6 / (BALL_RADIUS * 2 * pxPerM)));
-  const gy = groundAt(ball.position.x, ball.position.z);
+  const gy = groundAt(ball.position.x, ball.position.z, ball.position.y);
   if (gy !== null && ball.visible) {
     const hgt = Math.max(0, ball.position.y - gy);
-    const sx = ball.position.x - sunDir.x / sunDir.y * hgt, sz = ball.position.z - sunDir.z / sunDir.y * hgt, sgy = groundAt(sx, sz);
+    const sx = ball.position.x - sunDir.x / sunDir.y * hgt, sz = ball.position.z - sunDir.z / sunDir.y * hgt, sgy = groundAt(sx, sz, ball.position.y);
     ballShadow.visible = sgy !== null;
     if (sgy !== null) { ballShadow.position.set(sx, sgy + 0.012, sz); const bs = BALL_RADIUS * 3.2 * ball.scale.x * (1 + hgt * 0.02); ballShadow.scale.set(bs, bs, 1); ballShadow.material.opacity = Math.max(0, 0.75 - hgt / 40); }
   } else ballShadow.visible = false;
@@ -2831,55 +2816,24 @@ function step(dt) {
   if (CANYON) CYW.shade(renderer, sun, focus, sunDir); else {
   sun.target.position.copy(focus); sun.position.copy(focus).addScaledVector(sunDir, 600); }
 }
-/* ---------- a mirror on still water (caves): the scene rendered from below the waterline, only when the view moves ---------- */
-const mirrorRT = new THREE.WebGLRenderTarget(512, 256, { encoding: THREE.sRGBEncoding }); // already tone-mapped (r147 tone-maps into targets too), stored sRGB so the darks keep their steps
-function makeMirror(mesh) {
-  const level = mesh.position.y, cam = new THREE.PerspectiveCamera(), tm = new THREE.Matrix4();
-  const mat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, fog: true, toneMapped: false,
-    uniforms: Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), { tMirror: { value: mirrorRT.texture }, uTM: { value: tm }, uT: { value: 0 }, uDeep: { value: new THREE.Color(0x0c2228) } }), // not merge(): it clones, which would cut the target and the matrix loose
-    vertexShader: `uniform mat4 uTM; varying vec4 vUv4; varying vec3 vW; ${FOG_GLSL_V}
-      void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vUv4 = uTM * w; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
-#include <fog_vertex>
-}`,
-    fragmentShader: `uniform sampler2D tMirror; uniform float uT; uniform vec3 uDeep; varying vec4 vUv4; varying vec3 vW;
-      #include <fog_pars_fragment>
-      void main(){
-        vec2 rip = vec2(sin(vW.x*0.9 + uT*1.3) + sin(vW.z*1.3 - uT*0.9), cos(vW.z*0.8 + uT*1.1) + sin(vW.x*1.7 + uT*0.7)) * 0.0025;  // drips and slow ripples
-        vec4 uv = vUv4; uv.xy += rip * uv.w;
-        vec3 refl = texture2DProj(tMirror, uv).rgb;
-        float fres = 0.55 + 0.45 * pow(1.0 - clamp(normalize(cameraPosition - vW).y, 0.0, 1.0), 3.0);
-        gl_FragColor = vec4(mix(uDeep, refl, fres), 0.96);
-        #include <tonemapping_fragment>
-        #include <encodings_fragment>
-        #include <fog_fragment>
-      }` });
-  mesh.material = mat; mesh.receiveShadow = false;
-  return { mesh, level, cam, tm, mat, pos: new THREE.Vector3(1e9, 0, 0), quat: new THREE.Quaternion(), age: 0, clip: [new THREE.Plane(new THREE.Vector3(0, 1, 0), -level)] };
+/* ---------- the picture: straight to the screen, or through the cave's own passes (cavern-world.js) ---------- */
+function drawScene(dt) {
+  if (KING) CYW.mirror(renderer, scene, camera, dt);   // the lake's reflection first
+  if (!CAVE) { renderer.render(scene, camera); return; }
+  caveLight(); CW.render(renderer, scene, camera, dt, state.cam === 'map' && state.phase !== 'flight' && state.phase !== 'intro');
 }
-function updateMirror(dt) {
-  const M = mirror; if (!M) return;
-  M.mat.uniforms.uT.value += dt;
-  M.age++;
-  const moved = M.pos.distanceToSquared(camera.position) > 0.0004 || 1 - Math.abs(M.quat.dot(camera.quaternion)) > 1e-7;
-  if (!moved && M.age < 90) return; // a still view keeps its reflection (re-drawn now and then for anything that moves)
-  M.age = 0; M.pos.copy(camera.position); M.quat.copy(camera.quaternion);
-  // the camera reflected in the water's plane: position, view direction and up all mirrored
-  const L = M.level, cp = camera.position, dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
-  M.cam.fov = camera.fov; M.cam.aspect = camera.aspect; M.cam.near = camera.near; M.cam.far = camera.far; M.cam.updateProjectionMatrix();
-  M.cam.position.set(cp.x, 2 * L - cp.y, cp.z); M.cam.up.set(up.x, -up.y, up.z);
-  M.cam.lookAt(cp.x + dir.x, 2 * L - (cp.y + dir.y), cp.z + dir.z); M.cam.updateMatrixWorld();
-  M.tm.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(M.cam.projectionMatrix).multiply(M.cam.matrixWorldInverse);
-  const sz = renderer.getDrawingBufferSize(new THREE.Vector2()); if (mirrorRT.width !== Math.round(sz.x / 2)) mirrorRT.setSize(Math.round(sz.x / 2), Math.round(sz.y / 2));
-  M.mesh.visible = false; const clip = renderer.clippingPlanes; renderer.clippingPlanes = M.clip;     // nothing under the water in the reflection
-  renderer.setRenderTarget(mirrorRT); renderer.render(scene, M.cam); renderer.setRenderTarget(null);
-  renderer.clippingPlanes = clip; M.mesh.visible = true;
+// the cave's picture is exposed as an eye would be, so what the game lights itself is set against that: the ball and the pin
+// catch the light where they are, and the marks drawn over the scene keep one brightness
+function caveLight() {
+  const k = 1 / CW.exposure(), b = ball.position, l = Math.max(0.16 * k, Math.min(0.75 * k, CW.lightAt(b.x, b.y, b.z) * 0.9));
+  hemi.intensity = l * 1.5; sun.intensity = l * 0.8; if (flagMesh) flagMesh.material.emissiveIntensity = 0.45 * k;
+  for (const m of [aimRing.material, aimFill.material, restDot.material, tracerCore.material, tracerGlow.material, previewArc.material, ...oldTracers.map(o => o.material)]) { m.userData.c ||= m.color.clone(); m.color.copy(m.userData.c).multiplyScalar(0.62 * k); }
 }
 // frames running long (a night course on a phone): draw fewer pixels rather than drop frames (adaptive-res.js)
 const adaptRes = window.__lowq ? null : attachAdaptiveRes(renderer, scene, () => resize());
-function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); if (adaptRes && !document.hidden) adaptRes.tick(now - last); last = now; fitToScreen(); step(dt); updateMirror(dt); renderer.render(scene, camera); requestAnimationFrame(frame); }
+function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); if (adaptRes && !document.hidden) adaptRes.tick(now - last); last = now; fitToScreen(); step(dt); drawScene(dt); requestAnimationFrame(frame); }
 // test hooks: step the sim; pass everyFrame=N to render every Nth step like real play
-window.__advance = (sec, everyFrame) => { for (let i = 0; i < sec * 30; i++) { step(1 / 30); if (everyFrame && i % everyFrame === 0) { updateMirror(1 / 30); renderer.render(scene, camera); } } updateMirror(1 / 30); renderer.render(scene, camera); };
+window.__advance = (sec, everyFrame) => { for (let i = 0; i < sec * 30; i++) { step(1 / 30); if (everyFrame && i % everyFrame === 0) drawScene(1 / 30); } drawScene(1 / 30); };
 window.__holePin = () => HOLE.pinPos.clone(); window.__nextLie = () => nextLie();
 window.__state = state; window.__startHole = i => startHole(i); window.__scene = scene; window.__camera = camera;
 // players (profiles): the line-up and a hole-out with a given score, for the headless checks (tools/profiles/check.mjs)
@@ -2913,7 +2867,7 @@ function updateWindHud() {
 /* ===================== round setup: tees and conditions ===================== */
 const TEE_KEY = `vibegolf.course.${CID}.tee`;
 // The round in progress is saved after every stroke (round-save.js) and offered back on the setup screen.
-const ROUND_KEY = `vibegolf.course.${CID}.round`;
+const ROUND_KEY = `vibegolf.course.${CID}.round${COURSE.layout ? '.' + COURSE.layout : ''}`;
 function saveRound(holed = false) {
   if (!HOLE || state.phase === 'setup') return;
   try { localStorage.setItem(ROUND_KEY, JSON.stringify(packRound({ courseId: CID, cond, windRoll, pinPick: state.pinPick, scores: doneNow(), players: profiles.lineup ? profiles.lineup.entries : null, cards: state.cards, turn: state.turn, holeIdx: state.holeIdx, strokes: state.strokes, ball: [state.ball.x, state.ball.y, state.ball.z], lie: state.lie, holed, once: [...state.once], rolls: state.rolls || {}, room: room ? ROOM_ID : null }))); } catch (e) { /* storage off */ }
@@ -2984,6 +2938,7 @@ function openSetup() {
     const box = $(id); box.innerHTML = '';
     for (const [k, o] of Object.entries(opts)) { const b = document.createElement('button'); b.textContent = o.label; b.setAttribute('aria-pressed', String(cond[key] === k)); b.onclick = () => { cond[key] = k; openSetup(); }; box.appendChild(b); }
   };
+  if (COURSE.fixedLight) for (const id of ['suTime', 'suWeather']) $(id).closest('.suRow').hidden = true;
   seg('suTime', TIMES, 'time'); seg('suWind', WINDS, 'wind'); seg('suWeather', WEATHER, 'weather'); seg('suTemp', TEMPS, 'temp');
   const from = $('suFrom'); from.innerHTML = WIND_FROM.map(([v, l]) => `<option value="${v}"${String(cond.windFrom) === String(v) ? ' selected' : ''}>${v === 'random' ? 'Any direction' : 'From the ' + l}</option>`).join('');
   from.disabled = cond.wind === 'calm';
