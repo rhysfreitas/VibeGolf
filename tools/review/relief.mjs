@@ -12,7 +12,7 @@ import fs from 'fs';
 //             to the landing area), perched green (4 m up in the last 45 m), dip in front, fall-away
 //   plain     ramp up, ramp down, level
 //   par 3s    drop, uphill, across a gulf, level
-// Rules it flags with `!`: fewer than two bold holes; a form more than twice, or twice running; more than three
+// Worth a look, marked `!` (guidelines, not rules): fewer than two bold holes; a form more than twice, or twice running; more than three
 // plain holes among the par 4s and 5s; more than two tee drops; more than one drop par 3; every landing area
 // leaning about the same.
 // Playable courses are read from the game's terrain; a planned one from tools/<course>/scene.mjs (BUILT).

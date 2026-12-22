@@ -8,7 +8,8 @@ layout; this covers how it looks. The tools are in `tools/review/` (see its READ
 ## 0. The look standard (new 21 December 2026)
 
 What a hole should look like now. It comes from the Rimrock look test, which Rhys called "exactly the look I was
-thinking" and which ran at 60 frames a second on his phone. It is a standard for technique: nothing here copies
+thinking" and which ran at 60 frames a second on his phone. It is a guideline for technique, not a recipe (Rhys, 21 December 2026: hard rules lead to
+sameness): a night course, a cave or a glacier will want its own light and surfaces. Nothing here copies
 another game's course. The canyon course is the worked example (`tools/redmesa/canyon/`,
 `src/course/canyon-world.js`).
 

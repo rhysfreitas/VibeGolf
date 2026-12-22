@@ -9,7 +9,7 @@
 //   overhead   no rock within 45 m above the spot
 //   landing    40 m or more of fairway across the line where a tips drive (tipsSet.minDrive, 290 yd if unset)
 //              carries to, on par 4s and 5s, measured toward the first target
-// Lines starting `!` break a rule. Playable courses only (planned ones run the same rules in their plan-book checks).
+// Lines starting `!` are worth a look: guidelines, not rules (docs/COURSE-DESIGN.md). Playable courses only (planned ones run the same checks in their plan-book checks).
 import { createTerrain } from '../../src/course/terrain.js';
 import { loadCourse, MODULES } from './page.mjs';
 

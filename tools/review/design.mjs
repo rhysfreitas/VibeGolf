@@ -14,7 +14,7 @@
 //              reach from the tee is scored as a second-shot choice (the drive plays safe, the second goes at it); a
 //              Green target marked bold is a drivable green
 // Playable courses come from src/course; planned ones (none now) give a skeleton row from their plan data.
-// Lines starting `!` break a rule. Seconds a course without the play, a few minutes with it.
+// Lines starting `!` are worth a look: guidelines, not rules (docs/COURSE-DESIGN.md). Seconds a course without the play, a few minutes with it.
 import path from 'path';
 import { createTerrain } from '../../src/course/terrain.js';
 import { STANCE } from '../../src/stance.js';

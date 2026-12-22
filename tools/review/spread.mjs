@@ -12,7 +12,7 @@ import fs from 'fs';
 //   bunkers   patches of sand by each green (within 55 m of the pin) and along each fairway, and the biggest
 //   bends     how far each par 4/5's line turns in all
 //   past real which holes go beyond anything on a real course (the nine wants one, two at most)
-// Lines starting `!` break a rule. Playable courses from the game's terrain; Halcyon Ring from tools/halcyon/scene.mjs.
+// Lines starting `!` are worth a look: guidelines, not rules (docs/COURSE-DESIGN.md). Playable courses from the game's terrain; Halcyon Ring from tools/halcyon/scene.mjs.
 import path from 'path';
 import { createTerrain } from '../../src/course/terrain.js';
 import { loadCourse, MODULES, REPO } from './page.mjs';

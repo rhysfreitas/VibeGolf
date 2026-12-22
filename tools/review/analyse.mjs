@@ -1,4 +1,4 @@
-// node tools/review/analyse.mjs <course> : each hole against the course-design rules (docs/COURSE-DESIGN.md):
+// node tools/review/analyse.mjs <course> : each hole beside the course-design guidelines (docs/COURSE-DESIGN.md):
 // height change, bends (+ = right), carries, fairway width where a drive lands, green surrounds, steps beside
 // fairway, targets. Prints a summary and writes tools/review/out/<course>.json
 import { createTerrain } from '../../src/course/terrain.js';

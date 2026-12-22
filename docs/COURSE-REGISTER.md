@@ -1,6 +1,7 @@
 # Course register: what every course has already used
 
-Check a new course against this before its plan book, and add it when its skeleton is agreed
+A memory of what has been done, not a list of what is forbidden (guidelines, not rules: Rhys, 21 December 2026).
+Look a new course over against this before its plan book, and add it when its skeleton is agreed
 (`docs/COURSE-DESIGN.md` "Skeleton"). `node tools/review/design.mjs all` prints the skeleton table and flags
 where courses repeat each other. Started 11 November 2026 with the audit of all seven courses at the end.
 

@@ -3,9 +3,12 @@
 Read this before laying out a course or a hole. CLAUDE.md has the short version; `docs/COURSE-REGISTER.md` lists
 what every course has already used; `docs/ART-PASS.md` is how a course gets its look.
 
-Reorganised 11 November 2026 (the rules review). Before that the rules sat here in the order they were agreed,
-and rules got dropped. Now: **draw the land first (Part 0, new
-21 December 2026), fill in the cards (Part 1), check the nine (Part 2), then the rules by topic (Part 3)**. Part 4 is the process, Part 5 the building notes and where each rule came from.
+**Everything here is a guideline (Rhys, 21 December 2026):** "I don't want to make hard rules that end up saying we have
+to do things a certain way because I feel like that leads to sameness."
+
+The order that has worked: draw the land first (Part 0), fill in the cards (Part 1), look over the nine (Part 2),
+with the guidelines by topic in Part 3. Part 4 is the process, Part 5 the building notes and where each guideline
+came from.
 
 ## What we're making
 
@@ -14,13 +17,28 @@ features that work with the scenery; holes that feel and play somewhat like real
 an interesting feature and a story or goal; and sometimes a decision the layout really supports, such as a hard
 path and an easy one, where the easy one may be longer but has less danger.
 
-Every rule below is tagged:
+## How to use the guidelines
 
-- **Must**: tested or measured, and a failure blocks the round going to Rhys. Fix the design, not the check.
-- **Should**: measured or looked at; break one on purpose, for a reason you can write on the hole card.
-- **Taste**: Rhys's standing preferences. No tool checks them; a review round does.
+- **They are a memory, not a recipe.** Each one records something that made a hole better or went stale. Read them
+  for ideas and for what to watch. A course doesn't have to meet them, and one that meets them all isn't good
+  because of it.
+- **The numbers are typical, not limits.** "Two a nine" or "2-5%" says what has worked or what real courses
+  measure. If the place or the hole's idea wants something else, do that, and say so in a line so Rhys can see it was
+  meant. Nobody needs permission.
+- **If every hole is following the same guideline the same way, drop it for a while.** Following a rule nine times is
+  how the last samenesses started (every fairway a spindle, then every fairway split; a lean on every landing area
+  and level ground everywhere else).
+- **The land and the hole's idea win** over any guideline that argues with them.
+- **The review tools describe, they don't judge.** A line starting `!` means "worth a look", not "fix this". Don't
+  reshape a good hole to clear one.
 
-# Part 0: the land first (Must for a new or re-laid course, new 21 December 2026)
+**The short list that isn't about style.** These catch a hole that is broken, so they stay as checks: every hole can be
+finished from every tee; the pin sits where a putt can stop (3% or less, tested); tees aren't on a fairway and
+nothing blocks the swing or the ball right over them; auto-aim's targets are on grass; nothing floats that isn't
+meant to; a hero shot can really be hit (flown in the game's physics); and the intro flyover doesn't go through
+things. Everything else is open.
+
+# Part 0: the land first
 
 Rhys, on the Rimrock look test (Red Mesa's 1st redrawn with a real canyon beside it): "This is exactly the look I
 was thinking ... the canyon cliff actually plays with the hole so it feels just so much more real all around"; on
@@ -38,7 +56,7 @@ first. **Order of work:**
    could sit inside; then what it left at each stage: the gorge, the benches, the spurs, a cut-off loop, an arch,
    a point bar under a cut bank, a side canyon. **Three or more levels**, and a way between them.
 3. **Mark the shots the land offers** (this is the forward thinking). Walk the map and note every place where the
-   ground asks a golf question. Nudge the land to make a good one better; never add a landform that the cause in
+   ground asks a golf question. Nudge the land to make a good one better; be wary of a landform that the cause in
    step 1 wouldn't have made. Look for:
    - a corner to cut over a drop · a leap off an edge to a lower level · a climb up a ridge or a landform's spine ·
      a gap between two rocks to hit through · an arch everyone plays through "just because" · an arch or a notch as
@@ -49,19 +67,19 @@ first. **Order of work:**
    is, not where the last one ended plus 60 m (a short walk between holes is fine; the player never sees it).
 5. **Then** the cards in Part 1, the forms, the dials and the checks. They finish a hole; they don't start one.
 
-**What a finished course has to show**
+**What to look for in a finished course**
 
-| # | Rule | Tag | Checked by |
-|---|---|---|---|
-| P1 | The land was drawn before any hole, and one cause explains it | Must | the land map in the plan book, with no golf on it |
-| P2 | The main landform does golf work on **every** shot of a hole: the carry, the side to miss on, the next shot's angle, the green's drop | Must | the hole card's "The land's job" line, one entry a shot |
-| P3 | The ground leans, rises and dips for a reason you can point at (it drains to the river; the neck is a saddle) | Should | the hole card; `relief.mjs` |
-| P4 | **Moving the hole to another course would mean redrawing the land.** If it wouldn't, the hole isn't special yet | Must | read each card and ask |
-| P5 | The nine uses every level of the place. Rhys: "I wouldn't want the entire course just along the rim." No level holds more than half the holes, and at least two holes play down in the main landform, with it standing over them | Must | the level column of the routing table |
-| P6 | Two or three holes change level by a shot worth remembering (a leap, a long climb), and those are the big heights of the nine | Should | the elevation flow drawing |
-| P7 | You can see what the hole is about from its tee | Must | the tee render |
-| P8 | Another hole, or where you are going later, is in view from three or more tees | Should | tee renders |
-| P9 | Every hero shot is flown with the game's physics before it is drawn up: the gap's height and width at the ball's distance, the ball's height there, where it stops | Must | a shots script like `tools/redmesa/canyon/shots.mjs` |
+| # | Guideline | How to look |
+|---|---|---|
+| P1 | The land was drawn before any hole, and one cause explains it | the land map in the plan book, with no golf on it |
+| P2 | The main landform does golf work on **every** shot of a hole: the carry, the side to miss on, the next shot's angle, the green's drop | the hole card's "The land's job" line, one entry a shot |
+| P3 | The ground leans, rises and dips for a reason you can point at (it drains to the river; the neck is a saddle) | the hole card; `relief.mjs` |
+| P4 | **Moving the hole to another course would mean redrawing the land.** If it wouldn't, the hole isn't special yet | read each card and ask |
+| P5 | The nine uses every level of the place. Rhys: "I wouldn't want the entire course just along the rim." Spread the holes over the levels, some of them down in the main landform with it standing over them | the level column of the routing table |
+| P6 | Two or three holes change level by a shot worth remembering (a leap, a long climb), and those are the big heights of the nine | the elevation flow drawing |
+| P7 | You can see what the hole is about from its tee | the tee render |
+| P8 | Another hole, or where you are going later, is in view from three or more tees | tee renders |
+| P9 | Every hero shot is flown with the game's physics before it is drawn up: the gap's height and width at the ball's distance, the ball's height there, where it stops | a shots script like `tools/redmesa/canyon/shots.mjs` |
 
 Two checks that caught real faults on the canyon: fly the shot **over its own tee's ground** (a ledge blocked its
 own drive), and from **both lanes** of a split fairway (a wall blocked every shot off one of them).
@@ -71,8 +89,9 @@ The look that goes with it is in `docs/ART-PASS.md`, "The look standard".
 # Part 1: the cards
 
 Fill these in **before any shape is drawn**. They go in the plan book (the course card after the cover, each hole
-card at the top of its page) and in the course's `holes.mjs`. A blank line on a card is a design gap, not a
-formality: Lost Valley round 1 met every outline and slope rule and still read as rinse and repeat.
+card at the top of its page) and in the course's `holes.mjs`. A blank line is a prompt to think, not a
+form to complete, and a hole can leave one empty. Lost Valley round 1 met every outline and slope guideline and still
+read as rinse and repeat.
 
 ## The course card
 
@@ -82,10 +101,10 @@ formality: Lost Valley round 1 met every outline and slope rule and still read a
 | **The land** | The cause of the place in one sentence, its levels, and the map of it with no golf on it (Part 0). |
 | **Skeleton** | Par order, total par, where the big drop, the big climb, the drivable par 4, the long par 3 and the set pieces sit, how it opens and how it finishes. Checked against the register (see "Skeleton"). |
 | **Classics** | The four or five classic hole types this course dresses in its theme, none of them the same set as another course's. |
-| **Decisions** | Which two to four holes ask a real question, and of which type. No type twice on a course. |
+| **Decisions** | Which two to four holes ask a real question, and of which type. Different types keep them fresh. |
 | **Landmarks** | Two to four, with the tees and landing areas each is seen from, and the one planned reveal. |
 | **Rhythm** | The opener, where the hardest holes sit, the breather, the finish. |
-| **New and borrowed** | The three or more kinds of set piece no course has used, and the two at most taken from the register's over-used list (see "Sameness"). The fairway form of every par 4 and 5, side by side, so repeats show before anything is drawn. |
+| **New and borrowed** | The kinds of set piece no course has used, and any taken from the register's over-used list (see "Sameness"). The fairway form of every par 4 and 5, side by side, so repeats show before anything is drawn. |
 
 ## The hole card
 
@@ -102,51 +121,54 @@ formality: Lost Valley round 1 met every outline and slope rule and still read a
 | **Decision** | The type and the two routes with their numbers (what the bold line gains, what each risks), or "none: one clear line". |
 | **Miss map** | Where the small miss, the medium miss and the big miss finish on each side, and which side is the safe miss at the green. |
 | **Tee view** | What is in front, in the middle and beyond; whether the landing area shows; the marker if it doesn't. |
-| **Ground** | **The height form, chosen from `docs/height-forms.png`** (table top, hillside bench, valley carry, stepped, crest and run, hog's back, half-pipe, perched green, dip in front, fall-away; a par 3's: drop, uphill, across a gulf, level) and what it asks of the shot; the net height change; the fairway's lean and its purpose; the green's feature. "Ramp" or "level" needs a reason. |
+| **Ground** | **The height form, chosen from `docs/height-forms.png`** (table top, hillside bench, valley carry, stepped, crest and run, hog's back, half-pipe, perched green, dip in front, fall-away; a par 3's: drop, uphill, across a gulf, level) and what it asks of the shot; the net height change; the fairway's lean and its purpose; the green's feature. A plain "ramp" or "level" is fine when the hole's interest is elsewhere. |
 
-# Part 2: the nine, as a checklist
+# Part 2: looking over the nine
 
 Run `node tools/review/design.mjs <course>` (and `all` to compare courses), `node tools/review/alike.mjs <course>`
 (and `all`) and `tools/review/analyse.mjs <course>`.
 The plan-book tools (`tools/<course>/sample.mjs`) carry the same checks for a course that isn't in the engine yet.
 
-| # | Rule | Tag | Checked by |
-|---|---|---|---|
-| 1 | The skeleton differs from every other course (par order, set-piece slots, opener, finish) | Must | `design.mjs all`, the register |
-| 2 | Every hole finishes from every tee set, and plays no worse than +1.5 for the tool's player | Must | `design.mjs` gate, `quickplay.mjs` |
-| 3 | Pins at 3% or less; tees off fairways; nothing overhead under 45 m at a tee; targets on fairway; nothing floats | Must | the course's tests |
-| 4 | Every tee set's drive lands on 40 m or more of fairway; 45–65 m where back-tee drives land (one tight hole a nine may go to 30–36 m with soft sides: see "Dials") | Must | `analyse.mjs` |
-| 5 | No forced carry over 60% of that tee set's drive, and a way round every forced carry | Must | `design.mjs` carry |
-| 6 | Penalty ground (void, water, lava) on one side of a landing area at most | Must | the miss map, `design.mjs` penalties |
-| 7 | Two to four decision holes, each a different type, each measured as a real choice | Should | `design.mjs` decisions |
-| 8 | Four or five classics, dressed in the theme | Should | the course card |
-| 9 | Every hole has a story, a feature with a job, and a hole card with no blank line | Should | the plan book |
-| 10 | At least two features a nine help the ball | Should | the hole cards |
-| 11 | The tee shot's target is in the fixed view; two blind tee shots a nine at most, each with a marker | Should | `design.mjs` view, a tee render |
-| 12 | Each landmark is seen from three or more tees or landing areas; one planned reveal | Should | the landmark table, tee renders |
-| 13 | Lengths spread: par 4s 120 yd or more from shortest to longest, par 3s 40 yd or more, par 5s 50 yd or more; par 3s facing different ways | Should | `spread.mjs`, `design.mjs` rhythm |
-| 14 | Holes face three or more quarters of the compass; bends within two of each other left and right; three straight holes at most | Should | `design.mjs` rhythm |
-| 15 | No two holes in a row with the same par and bend, the same fairway structure, or the same kind of height change | Should | `design.mjs`, the hole cards |
-| 16 | Height forms: two or three bold holes a nine; no form more than twice or twice running; three plain holes (ramp or level) at most among the par 4s and 5s; two tee shots off a height at most; one drop par 3 a course | Should | `relief.mjs` |
-| 17 | Landing areas don't all lean alike: some near level, most 2–5%, and a hillside bench of 8–12% once or twice | Should | `relief.mjs`, `analyse.mjs` |
-| 18 | Greens fall 1.5–2.5%, six or seven with one feature, three or four pin areas each | Should | `analyse.mjs` |
-| 19 | Greens deeper than wide, angled both ways; three of a style at most | Should | `analyse.mjs` |
-| 20 | Fairway width changes 30% or more along a par 4/5 | Should | `analyse.mjs` |
-| 21 | Every fairway bunker has a job and touches the fairway; no bunker pattern twice | Should | `analyse.mjs` |
-| 21b | Every hole's bunkering has an idea ("Bunkers with ideas"); no idea more than twice a nine; one hole a nine is remembered for its sand and one has none | Should | the hole cards |
-| 22 | A tips tee in the data on every hole, switched off (`COURSE.tipsSet`, `hole.tips`), its spot ready | Must when laying out or reworking | `tips.mjs`, the plan-book checks |
-| 23 | Grand visuals by layering; edges that wander; chasms that catch the eye; big sand now and then | Taste | a review round |
-| 24 | Fairway forms: no form more than twice, never two in a row, two plain strips at most, no two fairways measured alike | Must | `alike.mjs` |
-| 25 | No kind of feature more than twice a nine, and the second does a different job | Should | the hole cards |
-| 27 | Dials: every hole pushes one, no dial the same way twice; every dial varies across the nine; the nine touches the edge of real golf on three dials or more; one hole goes past real golf | Should | `spread.mjs`, the hole cards |
-| 28 | Two famous-hole set pieces a course, themed and enlarged, none another course has used | Should | the register |
-| 29 | The shots asked for vary: three or more kinds of tee shot and of approach, none more than four times, no two holes running alike | Should | the hole cards |
-| 30 | Hazard positions and green surrounds: no kind more than three times a nine; two or more diagonal hazards | Should | the hole cards |
-| 26 | Against the other courses: three or more kinds of set piece nobody has used, two at most from the over-used list, two fairways at most that match an earlier course's | Should | the register, `alike.mjs all` |
+A list of things worth a look, not a pass mark. Rows 2 (finishing) and 3 are the broken-hole checks; the rest are
+guidelines, and a course can leave any of them for a reason.
 
-# Part 3: the rules by topic
+| # | Guideline | How to look |
+|---|---|---|
+| 1 | The skeleton feels different from the other courses (par order, set-piece slots, opener, finish) | `design.mjs all`, the register |
+| 2 | **Every hole can be finished from every tee set (a check).** One that plays worse than about +1.5 for the tool's player is worth a second look | `design.mjs` gate, `quickplay.mjs` |
+| 3 | **Pins at 3% or less; tees off fairways; nothing overhead under 45 m at a tee; targets on fairway; nothing floats (checks)** | the course's tests |
+| 4 | Room where each tee set's drive lands: 40 m or more is comfortable, 45–65 m typical from the back tees; a tight or a huge one can be the hole's idea | `analyse.mjs` |
+| 5 | Forced carries a player can make: up to about 60% of that tee set's drive, with a way round for the ones who can't | `design.mjs` carry |
+| 6 | Penalty ground (void, water, lava) on both sides of a landing area is there on purpose, with another way to play | the miss map, `design.mjs` penalties |
+| 7 | A few decision holes, often two to four, of different types, that turn out to be real choices when played | `design.mjs` decisions |
+| 8 | Some classics (four or five has worked), dressed in the theme | the course card |
+| 9 | Every hole has a story and a feature with a job | the plan book |
+| 10 | Some features help the ball, not only hurt it | the hole cards |
+| 11 | You can see where to hit from the tee; blind tee shots are few and have a marker | `design.mjs` view, a tee render |
+| 12 | Landmarks are seen from several tees and landing areas; one view is saved for a reveal | the landmark table, tee renders |
+| 13 | Lengths spread (par 4s by 120 yd or so, par 3s 40, par 5s 50); par 3s facing different ways | `spread.mjs`, `design.mjs` rhythm |
+| 14 | Holes face round the compass; bends go both ways; not too many straight holes | `design.mjs` rhythm |
+| 15 | Neighbouring holes feel different: par, bend, fairway structure, height change | `design.mjs`, the hole cards |
+| 16 | Height forms are mixed, with a few bold ones; plain holes, tee shots off a height and drop par 3s don't pile up | `relief.mjs` |
+| 17 | The ground tilts along the whole fairway, not only where drives land, and not all alike; level stretches are there because the hole wants them | `relief.mjs`, `analyse.mjs` |
+| 18 | Greens fall about 1.5–2.5% as a norm, most with a feature and several pin areas | `analyse.mjs` |
+| 19 | Greens angled both ways, mostly deeper than wide, in a mix of styles | `analyse.mjs` |
+| 20 | Fairway width changes along a par 4/5 | `analyse.mjs` |
+| 21 | Fairway bunkers have a job; bunker patterns don't repeat | `analyse.mjs` |
+| 21b | The sand on a hole has an idea ("Bunkers with ideas"), and the ideas vary; one hole may be remembered for its sand and one have none | the hole cards |
+| 22 | A tips tee in the data on every hole, switched off (`COURSE.tipsSet`, `hole.tips`), its spot ready | `tips.mjs`, the plan-book checks |
+| 23 | Grand visuals by layering; edges that wander; chasms that catch the eye; big sand now and then | a review round |
+| 24 | Fairway forms are mixed; any two that measure alike get a second look | `alike.mjs` |
+| 25 | Kinds of feature don't repeat much, and a repeat does a different job | the hole cards |
+| 27 | Dials: holes push different things past normal; now and then one goes past real golf | `spread.mjs`, the hole cards |
+| 28 | A famous-hole set piece or two, themed and enlarged, not one another course is known for | the register |
+| 29 | The shots asked for vary, tee shots and approaches | the hole cards |
+| 30 | Hazard positions and green surrounds vary; a couple of diagonal hazards | the hole cards |
+| 26 | It brings some kinds of set piece no other course has | the register, `alike.mjs all` |
 
-## Skeleton (Must, new 11 November 2026)
+# Part 3: the guidelines by topic
+
+## Skeleton
 
 Measured across the seven courses built or planned: every one is par 36 with two par 3s and two par 5s; every one
 opens with a par 4; five of seven have a par 3 third; the last four (The Reclaim, Rimeholm, Emberfell, the Lost
@@ -155,26 +177,25 @@ sidehill climb to a clubhouse ninth; The Reclaim and Emberfell have the same par
 was designed on its own merits and the nine was filled in the same order every time.
 
 - **Start a course from its skeleton, and check it against the register** (`docs/COURSE-REGISTER.md`,
-  `node tools/review/design.mjs all`). Against every other course: not the same par order; the same par on six of
-  nine holes at most; no more than one set piece in the same slot (the big drop, the big climb, the drivable par 4,
+  `node tools/review/design.mjs all`). Against the other courses, look for a different
+  par order and for set pieces landing in different slots (the big drop, the big climb, the drivable par 4,
   the S-bend or double-dogleg par 5, the long par 3, the cape).
 - **Vary the card.** Par 35, 36 or 37. One to three par 3s and par 5s. A par 5 or a par 3 can open. Now and then
   two par 3s or two par 5s in a row as a set piece (once on a course, written on the course card); otherwise not.
 - **Vary how it opens and finishes.** Used so far: a drop off a ledge to open (four courses) and a climb to the
-  clubhouse to finish (all seven). Until three courses finish another way, a new course doesn't finish with a
-  climb to a clubhouse. Other finishes: downhill to a green beside water, a par 3 over the signature hazard, a
+  clubhouse to finish (all seven). Another climb to a
+  clubhouse would want a good reason for now. Other finishes: downhill to a green beside water, a par 3 over the signature hazard, a
   reachable par 5, a green in an amphitheatre, an island green, a green under the landmark the round has been
   walking toward.
 - A course already in review rounds keeps what Rhys has approved; change its skeleton only where that is cheap
   (swap two holes' order, turn a par 4 into a par 5 where the ground allows) and ask him first.
 
-## Decisions (Should, measured; rewritten 11 November 2026)
+## Decisions
 
 The old rule was "only a few real bold-or-safe choices", with no number and no test, and only Rimeholm marked its
 bold lines in the data.
 
-- **Two to four decision holes a nine** (Rhys's number), no type twice, never three in a row, and one of them in the last two
-  holes. The other holes have one clear line: the interest there is the feature, the ground and the shot.
+- **Two to four decision holes a nine** (Rhys's number), usually of different types, spread out, with one near the end. The other holes have one clear line: the interest there is the feature, the ground and the shot.
 - **Types:**
   - *Bite off what you dare* (a cape): a diagonal carry from the tee, more carry for a shorter second.
   - *Drivable par 4*: 280–320 yd from the back tees, a green that takes a running shot from one side, real trouble
@@ -186,11 +207,11 @@ bold lines in the data.
   - *Centre-line hazard*: a bunker, rock or tree in the middle; left and right play differently.
   - *The bottle*: wide short of the pinch, narrow beyond it; lay back or thread it.
   - *High road, low road*: an upper shelf with the view and the angle, a lower one that is easier to hit.
-- **The bold line must pay.** It leaves 25 yd or more less, or opens the green (the approach comes in along the
+- **The bold line should pay.** It leaves 25 yd or more less, or opens the green (the approach comes in along the
   green's long axis instead of across a bunker), or reaches a par 5 in two. Otherwise it is only a harder way to
   play the same hole.
 - **The safe line costs about half a stroke, not two.** Its trouble is rough, sand and a longer or blinder
-  approach; it never has penalty ground on both sides. A weak player can always finish by it.
+  approach; it rarely has penalty ground on both sides. A weak player can always finish by it.
 - **The risk is on the bold line and you can see it.** Both routes and the hazard that makes the choice are in
   the tee view (see "The view"), and both are `targets` in the data: the bold one carries `bold: true`. The hole
   card gives each route's numbers.
@@ -202,7 +223,7 @@ bold lines in the data.
 - From the shape review, still true: design the hole from the green back. The green's open side decides the
   better side of the fairway; the fairway hazard sits on that side, so the good angle costs a risk.
 
-## Classic hole types (Should, new 11 November 2026)
+## Classic hole types
 
 Red Mesa was built on a Cape, a Redan, a Biarritz, a punchbowl and an Alps, and it is the course that plays most
 like a real one. Pick four or five a course, dress them in the theme (the hazard is lava, the dune is a serac),
@@ -227,13 +248,13 @@ and don't repeat another course's set. The register lists which are used.
 | **Long** | A three-shot hole with a cross hazard set where the second shot wants to finish. |
 | **Dell** | A par 3 whose green sits hidden behind a bank, played over a marker. |
 
-## Features: the fantasy has a golf job (Should, new 11 November 2026)
+## Features: the fantasy has a golf job
 
 The rule was "every hole has a feature of its own". It said nothing about what the feature does, and almost every
 feature built so far is a hazard.
 
-- **Every feature takes a job a real course gives its landforms.** At least one; the hole's signature feature
-  should take two.
+- **A feature is better with a job a real course gives its landforms**, and a signature feature often
+  has two.
   - *Hazard*: it costs a stroke or a lie (the lava, the Deep, the tar pit).
   - *Aim point*: the thing you pick your line off (a hornito on the crest, the longship's prow).
   - *Frame*: a backdrop that the green or the flag reads against, or a gate the tee shot is seen through (the
@@ -242,7 +263,7 @@ feature built so far is a hazard.
   - *Lie-setter*: it decides where the ball stops and how you stand (rimstone terraces, a lava bench).
   - *Helper*: it saves or feeds a ball: a wall that backstops a long approach, a bank that feeds to the pin, a
     speed slot down an old channel, a rim that holds a near miss at green level.
-- **At least two helpers a nine.** A course where the scenery only ever takes strokes plays harder than it looks
+- **Include some helpers.** A course where the scenery only ever takes strokes plays harder than it looks
   and stops being fun; real courses are full of friendly slopes.
 - **The feature shapes the play and is seen from the tee**, and ideally from other holes. Layer the view: the
   feature in front, the hazard round it, the landmark beyond.
@@ -253,7 +274,7 @@ feature built so far is a hazard.
   facades soak a ball), falls have a source, nothing floats unless floating is the course's rule, and animals
   and props stay off the lines of play.
 
-## Landmarks and sightlines (Should, new 11 November 2026)
+## Landmarks and sightlines
 
 - **Two to four landmarks a course**, each seen from three or more tees or landing areas, from different sides.
   The course card carries the table (landmark by hole: seen from the tee, from the landing area, or not).
@@ -267,18 +288,18 @@ feature built so far is a hazard.
   scales (bays and prows tens of metres long, crags inside them, a broken crest); never a straight line or a
   regular zigzag.
 
-## The view from the fixed camera (Should, new 11 November 2026)
+## The view from the fixed camera
 
 The game's camera stands 3.2 m behind the ball at eye height and never tilts. At a 50° field of view it shows
-from about 19° above level to 31° below. Nothing in the rules allowed for that.
+from about 19° above level to 31° below. It is easy to forget when drawing a plan.
 
 - **The tee shot's target is in the frame and you can see it**: the landing area, and on a decision hole both
   routes and the hazard between them. `design.mjs` checks the angle and the sight line from the back tee.
-- **Two blind tee shots a nine at most**, each on purpose (an Alps, a crest), each with a marker on the line.
+- **Blind tee shots go stale after about two a nine**, each on purpose (an Alps, a crest), each with a marker on the line.
   Blind approaches count toward the same two.
 - **A drive up to a table top or a shelf is not blind when its face and its top edge are in the frame** and
   something on top marks the line (the flag, a tree, a post on the lip). The player can see where the ball has
-  to get to, which is what the rule protects. The surface itself being out of sight is the point of the hole.
+  to get to, which is what the guideline is for. The surface itself being out of sight is the point of the hole.
   The second shot from below the face is a blind approach, and counts.
 - **A tee on a lip hides what is below it.** From 3.2 m behind a ball at the edge of a ledge, the ledge itself
   hides the ground in front. Set the pad so the lip is under the ball (a pad stops at a ledge's lip in the
@@ -286,7 +307,7 @@ from about 19° above level to 31° below. Nothing in the rules allowed for that
 - **The view sells the height.** A big drop needs something to read it by: a waterfall, a line of lanterns down
   the fairway, a lit green far below.
 
-## Rhythm of the nine (Should, new 11 November 2026)
+## Rhythm of the nine
 
 - **A gentle opener**: wide, no forced carry, no penalty ground within a small miss, a view that sets up the
   course. The big drop off a ledge is a fine opener, but four courses have used it.
@@ -306,9 +327,9 @@ from about 19° above level to 31° below. Nothing in the rules allowed for that
   change (a drop off a ledge, a long fall, terraces, a climb out of a bowl, a rise to the finish), or the same
   green feature.
 
-## Misses, graded (Must for penalty ground, Should for the rest; new 11 November 2026)
+## Misses, graded
 
-"A miss must cost something" and "never overly hard" were both true and neither had a number. Measure a miss from
+"A miss should cost something" and "never overly hard" were both true and neither had a number. Measure a miss from
 the line the hole asks for, at the distance the shot lands. A decent amateur's drive scatters about 13 yd to one
 side for every standard deviation.
 
@@ -319,36 +340,36 @@ side for every standard deviation.
 | Medium | 35–55 yd | a shot, with a recovery back to the fairway | sand, waste, native ground, trees, rubble at a wall's foot |
 | Big | beyond 55 yd | a penalty or a lost hole | void, water, lava, a crevasse |
 
-- **Penalty ground on one side at most** (Must). Where clouds, lava, a chasm or water come within a medium miss
-  on one side of a landing area, the other side has room to the same distance. Never both sides, and never both
-  sides and long.
+- **Penalty ground on one side is usually enough.** Where clouds, lava, a chasm or water come within a medium miss
+  on one side of a landing area, the other side has room to the same distance. Both
+  sides at once is a very hard shot: save it for a hole that means it, with another way to play.
 - **The bold line is the exception.** On a decision hole the bold route may have penalty ground at a small miss,
-  on one side. The safe route never does.
-- **Round a green**: penalty ground on one side at most, short grass or a bank on the other, and the hole card's
+  on one side. The safe route normally doesn't.
+- **Round a green**: penalty ground on one side as a rule of thumb, short grass or a bank on the other, and the hole card's
   miss map says which side is the safe miss. Match the surround to the shot in: a rim or bowl that holds a near
   miss after a long or blind approach, a false front or a run-off after a short one.
-- **A wall must not keep a shank in play.** Cave walls and facades soak up some balls (they drop into rubble at
+- **A wall that keeps a shank in play makes a bad shot free.** Cave walls and facades soak up some balls (they drop into rubble at
   the foot) and bounce the rest. Stalagmite stands, groves and fairway-lining sand sit where medium misses land,
   the way trees work on a parkland course.
-- **Forced carries** (Must): none longer than 60% of that tee set's drive (its `minDrive`, or 150 yd for the
-  forward set), and a way round on fairway. A par 3's tee shot is its carry, so there only the forward tees are
-  held to the 60%, and there is no way round to find.
-- If a hole already plays hard, its ground never kicks toward trouble; lean it away (see "Fairway ground").
+- **Forced carries**: comfortable up to about 60% of that tee set's drive (its `minDrive`, or 150 yd for the
+  forward set), and kinder with a way round on fairway. A par 3's tee shot is its carry, so there only the forward tees need
+  the 60%, and there is no way round to find.
+- If a hole already plays hard, ground that kicks toward trouble makes it harder still; leaning it away helps (see "Fairway ground").
 
-## The playability gate (Must, new 11 November 2026)
+## The playability gate
 
 `node tools/review/design.mjs <course>` plays every hole from the back tees at full length and from the forward
 tees with a player who hits it 80% as far, a decent amateur's scatter on every shot.
 
 - **Every hole finishes, every time.** A hole the tool cannot finish, or a run of the same lie, is a layout bug,
   not bad luck.
-- **No hole plays worse than +1.5 to par** for that player, from either tee set, and the nine averages under
-  +1 a hole. More than +2 on a hole fails. Under par is fine: the forward tees should be gentle. (The tool skips lie costs, stances, branches and wind, so the
+- **A hole that plays worse than +1.5 to par is worth a second look** for that player, from either tee set, and the nine averages under
+  +1 a hole. More than +2 usually means something is wrong. Under par is fine: the forward tees should be gentle. (The tool skips lie costs, stances, branches and wind, so the
   real game plays a little harder.)
 - **Penalties**: under one for every three holes across the nine.
 - Then the game itself: `tools/review/playthrough.mjs` on the holes that changed.
 
-## Sameness: the repeat budget (fairways Must, the rest Should; new 11 November 2026)
+## Sameness: where repeats start to show
 
 Rhys, after the rules review: "I was getting pretty frustrated that all the fairways seemed to be the same rough
 shape with no interesting things about it or features to mix things up." And the limit he set: **there can be
@@ -367,29 +388,28 @@ The earlier checks looked at one hole at a time. These look across the nine and 
 
 **On one course**
 
-| What | The budget |
+| What | Where it starts to feel repeated |
 |---|---|
-| **Fairway form** (Must) | No form more than twice. Never the same form two holes running. Plain strips (spindle, ribbon, uneven) two at most. No two fairways the check measures as alike (under 0.25), mirror images included. |
-| **Kind of feature** (a lone tree, a water crossing, a rock in the fairway, a cliff edge, an arch, a bridge, a fall) | Twice at most, and the second time it does a different job (see "Features"). |
-| **Decision type** | Once. |
-| **Green** | A style three times at most; an outline (kidney, peanut, L, clover ...) once; a contour feature (tier, bowl, spine) three times at most. |
-| **Bunker pattern** | Once. "One each side of the landing area and two at the green" is a pattern. |
-| **The main threat** | The same hazard on the same side three holes at most, and never three in a row. |
-| **Kind of height change, par and bend** | Never two holes running (see "Rhythm"). |
+| **Fairway form** | About two of a form, and not on neighbouring holes. A couple of plain strips (spindle, ribbon, uneven). Look twice at any pair the check measures as alike (under 0.25), mirror images included. |
+| **Kind of feature** (a lone tree, a water crossing, a rock in the fairway, a cliff edge, an arch, a bridge, a fall) | About twice, and better if the second does a different job (see "Features"). |
+| **Decision type** | About once. |
+| **Green** | Up to about three of a style or a contour feature (tier, bowl, spine); an outline (kidney, peanut, L, clover ...) about once. |
+| **Bunker pattern** | About once. "One each side of the landing area and two at the green" is a pattern. |
+| **The main threat** | The same hazard on the same side on about three holes, spread out. |
+| **Kind of height change, par and bend** | Different on neighbouring holes where the land allows (see "Rhythm"). |
 
 **Against the other courses** (`docs/COURSE-REGISTER.md` keeps the counts)
 
-- A new course brings **three or more kinds of set piece no course has used**, and takes **two at most** from the
+- Aim to bring **a few kinds of set piece no course has used**, and go easy on the
   kinds already on three or more courses (today: a waterfall backdrop, a tee shot off a ledge, a punchbowl, a
   bridge, a chasm beside the fairway, a climb to the clubhouse, something to play through or under).
-- **Two of its fairways at most** match a fairway on an earlier course (`alike.mjs all`).
-- Its classics overlap any one other course's by two at most.
+- Notice when its fairways or its classics start to match an earlier course's (`alike.mjs all`).
 
-A repeat inside the budget is fine, and sometimes right: a course's logic wants echoes (lava on most of
-Emberfell's holes, the Deep seen from four of Hollowmere's). What the budget stops is the default: reaching for
+A repeat is fine, and sometimes right: a course's logic wants echoes (lava on most of
+Emberfell's holes, the Deep seen from four of Hollowmere's). What this is watching for is the default: reaching for
 the same shape or the same trick because it was the last one used.
 
-## Dials: one pushed on every hole (Should, measured; new 12 November 2026)
+## Dials: one pushed on every hole
 
 The owner, 12 November 2026: "I am worried while we're generating holes that they're gonna end up being too
 repetitive", and he wants "unique, fun to play holes with somewhat realistic features and somewhat bold or
@@ -400,9 +420,9 @@ wide; nearly every green had one or two bunkers. Real courses run from 300 m² g
 to 620 yd par 5s, from 25 m chutes to 90 m fields. Our holes sat in the middle of every dial, because each hole's
 numbers began as the last hole's.
 
-- **Every hole pushes one dial well past normal and keeps the rest realistic.** That is where "somewhat
+- **A hole gets memorable by pushing one dial well past normal and keeping the rest realistic.** That is where "somewhat
   realistic, somewhat exaggerated" comes from: one thing about the hole is remarkable and the player can say
-  what. Write it on the hole card. **No dial is pushed the same way twice in a nine.**
+  what. Write it on the hole card. Different dials on different holes keep the nine varied.
 
 | Dial | Normal | The edge of real golf | Past real golf |
 |---|---|---|---|
@@ -416,28 +436,28 @@ numbers began as the last hole's.
 | One hazard's scale | a 25–40 m bunker | a 150 m waste, a cross bunker the fairway's full width | 4,000 m² and more |
 | Bunker count | one to three | none, or six and more | a field of twenty pots |
 | Bend | 20–45° | dead straight, or 70–90° | a hairpin |
-| A carry | under half the drive | 55–60% of it | (the forced-carry Must still holds) |
+| A carry | under half the drive | 55–60% of it | (see "Forced carries") |
 
 - **Every dial varies across the nine** (the owner, 12 November 2026: "we don't need to go to the extreme on tiny
   green and huge green, just variance and touching the extremes sometimes"). `node tools/review/spread.mjs
   <course>` flags a dial whose holes cluster, never a missing extreme:
-  - greens: the biggest half as big again as the smallest or more, and four at most within 10% of the middle one;
+  - greens: the biggest half as big again as the smallest or more, and not most of them within 10% of the middle one;
   - par 3s 40 yd or more from shortest to longest, par 4s 120 yd or more, par 5s 50 yd or more;
   - fairway mean widths 25 m or more from the tightest to the widest;
-  - bunkers a hole: four or more between the fewest and the most, five greens at most with the same number;
+  - bunkers a hole: four or more between the fewest and the most, not most greens with the same number;
   - bends: 45° or more between the straightest hole and the sharpest.
-- **The nine touches the edge of real golf on three dials or more**, different ones (the check lists which). Not
+- **The nine usually touches the edge of real golf on a few dials**, different ones (the check lists which). Not
   on every dial, and not the same three as the last course: the register records them.
-- **One hole a nine goes past real golf** (the owner's pick: "mostly real, one past it"), two at most. It is the
-  hole people describe to a friend. It still passes every Must.
-- **The exceptions the dials need.** A tight hole (30–36 m where back-tee drives land) is allowed once a nine if
+- **About one hole a nine goes past real golf** (the owner's pick: "mostly real, one past it"). It is the
+  hole people describe to a friend. It still has to be finishable.
+- **The exceptions the dials need.** A tight hole (30–36 m where back-tee drives land) works well if
   both sides are soft for 20 m (first cut, rough, a bank, never a penalty) and every forward tee set still lands
   on 40 m. A tiny green wants a short approach and an open front; a huge one wants contour that splits it into
   parts. A very long hole is wide; a very short one is defended at the green.
-- **Never start a hole's numbers from another hole's.** That is how the clusters happened, for fairways, for
+- **Try not to start a hole's numbers from another hole's.** That is how the clusters happened, for fairways, for
   greens and for bunkers alike.
 
-## Famous-hole set pieces (Should, new 12 November 2026)
+## Famous-hole set pieces
 
 The classics list above is hole types. Real golf also has set pieces people know by sight, and no course here has
 used most of them. **Two a course, dressed in the theme and made bigger than the original** (this is the natural
@@ -460,7 +480,7 @@ home for the hole that goes past real golf), none that another course has used: 
 | **Skyline green** | A green on a horizon with nothing behind it. | The edge of the world behind: void, glass, the lip of a fall. |
 | **Sleepers** | Hazard and green faces shored with vertical timber. | Faces in the theme's material that kick a ball back. |
 
-## The shots each hole asks for (Should, new 12 November 2026)
+## The shots each hole asks for
 
 Two holes with different shapes can still ask for the same two shots. Each hole card names the tee shot and the
 approach it wants. The owner, 12 November 2026: "I don't think we need to have every nine have every shot, I
@@ -470,23 +490,23 @@ think we should have them call for some variability though."
   a lay-up to a number, driver as hard as you like.
 - **Approaches:** a high carry that stops, a run-up along the ground, a bump into a bank or off a kick plate, a
   full wedge, a long iron or wood, a shot from a hanging lie, a blind one over a marker.
-- **Across a nine:** three or more kinds of tee shot and three or more kinds of approach; no kind more than four
-  times; no two holes running that ask for the same tee shot and the same approach; a hole that favours a fade
+- **Across a nine:** three or more kinds of tee shot and three or more kinds of approach; not leaning on one
+  kind; neighbouring holes asking for something different; a hole that favours a fade
   and one that favours a draw, so neither shape owns the course. Not every kind on every nine.
 - The shape a hole asks for comes from its ground and hazards (the lean, the bend, where the trouble is), not
   from a label on the card. If the card says "draw" and a straight ball does as well, the hole doesn't ask.
 
-## Where the hazard sits, and what surrounds the green (Should, new 12 November 2026)
+## Where the hazard sits, and what surrounds the green
 
 - **Hazard positions:** across the line (a carry), diagonal to it (a carry the player chooses the length of),
-  down one side, in the centre of the fairway, in front of the green, behind it, all round. **No position more
-  than three times a nine, and two or more diagonals:** a diagonal hazard is what makes a player pick a line,
+  down one side, in the centre of the fairway, in front of the green, behind it, all round. **Mix the positions, and
+  look for a couple of diagonals:** a diagonal hazard is what makes a player pick a line,
   and a course whose hazards all run down the sides only punishes a wide shot.
 - **Green surrounds:** a tight mown run-off, a collection hollow, a bank that feeds the ball in, bunkers, rough,
-  a drop, water or the theme's penalty. **No kind more than three times a nine**, so the recovery shots differ
+  a drop, water or the theme's penalty. **About three of a kind in a nine is plenty**, so the recovery shots differ
   too: a putt from off the green, a bump up a bank, a splash from sand, a flop over a hollow.
 
-## Fairway forms (Must with the budget above; new 11 November 2026)
+## Fairway forms
 
 `docs/fairway-forms.svg` (and `.png`) shows the twelve forms, each built from the plan tools' own pieces and named by the
 check, so the picture, the builder and the measurement agree. `tools/review/forms.mjs` holds the data for each:
@@ -494,7 +514,7 @@ copy a piece list into a hole's `fw` and adjust.
 
 | Form | What it is | What it asks |
 |---|---|---|
-| **Spindle** | Narrow, widest where drives land, narrow again. The stock shape. | Nothing much. Two a nine at most. |
+| **Spindle** | Narrow, widest where drives land, narrow again. The stock shape. | Nothing much. One or two a nine is plenty. |
 | **Hourglass (Bottle)** | Wide short of a pinch, tight beyond it. | Lay back to the wide part, or thread it. |
 | **Fan** | Opens toward the green. | The longer the drive, the more room: it rewards the bold. |
 | **Funnel** | Generous off the tee, closing all the way in. | The long drive is the hard one: it rewards restraint. |
@@ -510,15 +530,14 @@ copy a piece list into a hole's `fw` and adjust.
 - **The sheet shows each form in its plainest state, on a straight line. That is the starting point, not the
   hole.** A form is measured along the playing line, so it bends with the hole: any of them can be a dogleg,
   an S-bend or a cape, and the bend is chosen separately (see "Hole shape and outline"). Then give it character
-  (Taste, Rhys 11 November 2026): uneven edges, one side fuller than the other, the wide part off-centre, the
+  (Rhys, 11 November 2026): uneven edges, one side fuller than the other, the wide part off-centre, the
   ground's own lines showing in the outline. Two holes of one form should not look like the same drawing.
-- **The exotic forms sparingly** (Taste, Rhys 11 November 2026). A **bowl** once a course at most, and never
-  the round basin on the sheet: an irregular shape that follows its hollow. **Stepping stones** once a course at
-  most, as a few large stones (two to four, each a proper landing area of 40 m or more) so it still reads as a
+- **The exotic forms sparingly** (Rhys, 11 November 2026). A **bowl** about once a course, and not
+  the round basin on the sheet: an irregular shape that follows its hollow. **Stepping stones** about once a course, as a few large stones (two to four, each a proper landing area of 40 m or more) so it still reads as a
   golf hole; many small ones are a mini game. Island, double and scalloped are the next most unusual: once or
   twice. The everyday variety comes from hourglass, fan, funnel, hook, split and broken, bent and shaped.
-- **Choose the form from the hole's story, before any numbers.** Never start a fairway by copying the last
-  hole's knots. A hole whose card says "spindle" needs a reason on the card.
+- **Choose the form from the hole's story, before any numbers.** Avoid starting a fairway by copying the last
+  hole's knots. A spindle is fine when the hole's interest is elsewhere.
 - **The plan tools draw all of them** (`tools/<course>/shapes.mjs` `makeFairway`). A piece is a ribbon
   (`{ e: [[s, L, R] ...] }`: its two edges at knots along the line), a free shape (`{ lobes: [[s, off, along,
   across, rot] ...] }`: a smooth union of ellipses placed by distance along the line and offset from it), or a
@@ -530,7 +549,7 @@ copy a piece list into a hole's `fw` and adjust.
   funnel's are measured where each tee set's drive finishes, so move the tees to suit the form.
 - Beyond the twelve, invent. The check names anything it doesn't know "uneven" and still compares it.
 
-## Hole shape and outline (Should)
+## Hole shape and outline
 
 - Vary the shapes: doglegs both ways, a cape, an S-bend, a drivable par 4, a par 3 over water, a blind
   uphill par 3. Straight holes only now and then.
@@ -555,7 +574,7 @@ copy a piece list into a hole's `fw` and adjust.
   line should change by at least 30%. The rough line varies too, coming in where the hole wants to be hard and
   backing off where it doesn't; no constant collar of rough round the fairway.
 
-## Fairway structure and big sand (Should)
+## Fairway structure and big sand
 
 Rhys's note on round 1 of the Lost Valley: the holes were starting to feel rinse and repeat (the same tapered
 strip, doglegs one way then the other, a bunker on each side).
@@ -564,7 +583,7 @@ strip, doglegs one way then the other, a bunker on each side).
   each 25 m or more where drives land, one shorter or with the better angle, the other wider and safer); a
   fairway broken in two by a cross hazard (a creek, a back channel, a band of sand); stepping stones of fairway
   between pools with a dry way round; an hourglass pinched by hazards from both sides; a fairway climbing a step.
-  Two plain single fairways a nine at most, no structure more than twice, and never two of the same in a row
+  A nine reads as varied with a couple of plain single fairways and no structure leaned on too often
   (see "Sameness" and "Fairway forms": splitting or breaking every hole is a repeat too). Doglegs alternating
   left and right is not variety on its own. A splitter has to stop a ball: branches low, or solid
   rock.
@@ -576,25 +595,38 @@ strip, doglegs one way then the other, a bunker on each side).
   shot, so long hitters choose between laying back and carrying; never right where every tee set's drive lands.
   A creek coming in on a diagonal is the classic: nearest on the bold side.
 
-## Fairway ground: lean and contour (Should, measured)
+## Fairway ground: lean and contour
 
-Measured on Emberfell round 2 before these rules: fairways tilted 0–0.8% across on average. Real courses tilt far
-more. Which way a fairway leans is settled here: **toward trouble only on a hole that is otherwise easy; on a
-hole that already plays hard, away from it.**
+**What real courses do (measured 21 December 2026 from lidar: 124 par 4s and 5s on nine courses, against our 87).** Not
+a target sheet: a picture of what real ground is like, to draw from.
 
-- **Most fairways lean.** On most par 4/5 landing areas the ground falls 2–5% across the line, and the lean
-  has a purpose: the high side gives the better angle in (a ball on the low side kicks toward the rough or a
-  bunker and leaves the harder approach), or a reverse camber leans against the shape the hole asks for (a
-  dogleg left that leans right). Vary which way across the nine. A hole that's already hard leans away from
-  its trouble (toward safety or into a catch bunker), never toward a penalty.
-- **Don't give every hole the same lean.** Measured 12 November 2026: 37 of 49 landing areas leaned under 4%,
-  and on two courses nearly every one sat between 2.4% and 3.0%. Across the par 4s and 5s of a nine: one or two
-  near level, most 2–5%, and the strong ones below. `relief.mjs` flags a course whose leans all sit within three
+| | Seven rolling courses* | Pinehurst No. 2 | Bethpage Black | Ours |
+|---|---|---|---|---|
+| Fairway dead level side to side (under 1%) | 8–15% | 31% | 44% | 18–70%, 43% overall |
+| Typical (median) side slope | 3.5–5% | 1.8% | 1.2% | 0.3–4.1% |
+| 80 m stretches both flat and smooth | 0–10% | 36% | 57% | 0–31% |
+
+*Augusta National, Pebble Beach, Chambers Bay, Pacific Dunes, Sand Hills, Torrey Pines South, Mount Woodson.
+
+- **Our ground tilted where drives land and went level in between.** Away from the landing areas 48% of our fairway was
+  dead level, against 17% on real courses. The likely reason is this section's old rule, a 2–5% lean *on landing
+  areas*: we did exactly what it said and nothing more. So think about the whole fairway, tee end to green.
+- **There is no one right answer.** Pebble Beach and Torrey Pines are smooth and tilted; Sand Hills rolls everywhere;
+  Bethpage is nearly level and great. A course can pick its own character, and it helps if our courses don't all
+  pick the same one.
+- **What the land did decides it.** Ground drains to the river, falls off the ridge, sags where the cave roof sank.
+  A tilt with a reason varies by itself; the same 3% painted on every hole would be a new sameness.
+- **Which way it leans changes how hard the hole is.** The high side usually gives the better angle in; a lean against
+  the bend (a reverse camber) asks for a shaped shot; a lean toward trouble is a real hazard, so it suits a hole
+  that is otherwise easy.
+- Full results: `claude/real-course-comparison-2026-12-21.md` in the project.
+
+- **Leans that all match read as one hole.** Measured 12 November 2026: 37 of 49 landing areas leaned under 4%,
+  and on two courses nearly every one sat between 2.4% and 3.0%. Mix level, gentle and strong. `relief.mjs` points out a course whose leans all sit within three
   points of each other.
-- **Once or twice a nine, a hillside bench** (the owner, 12 November 2026: "hitting out to a fairway that is
+- **A hillside bench now and then** (the owner, 12 November 2026: "hitting out to a fairway that is
   significantly sloped sideways and up"): a fairway cut along a slope, leaning **8–12%** across the landing area
-  and climbing along the line, the ball above or below your feet for the second. The old cap of about 7% is
-  lifted for these. What makes one fair: 55 m or more of fairway, since the ball will finish well below where it
+  and climbing along the line, the ball above or below your feet for the second. What makes one fair: 55 m or more of fairway, since the ball will finish well below where it
   lands; the low side a wide first cut, a catch bunker or a bank, never a penalty; the high side the better
   angle in; and only 4–6% where the fairway also runs downhill (it adds roll). A plain strong lean of 6–8%
   that isn't a bench still has its place.
@@ -605,15 +637,13 @@ hole that already plays hard, away from it.**
   green now kick a ball that lands on them, so check an approach that is meant to run on from both sides.) The flatter "landing
   plateau" idea still holds for where most drives stop: a lean of 2–3% there, more just short of or past it.
 - **Shape the fairway's ground, not just its outline.** Landing areas a little flatter where drives come to
-  rest, rolls between. Give each par 4 and 5 one contour that matters: a spine down the fairway (a hog's back)
+  rest, rolls between. A contour that matters can make a hole: a spine down the fairway (a hog's back)
   that kicks a missed line away, a cant against the shot you want to play (reverse camber), a speed slot, a
   crest, a swale, or a slope that feeds the brave line toward the green's open side. Keep contours broad
   (15–40 m from crest to crest; their own slopes under about 4% where drives land, on top of the fairway's lean)
   so they move the ball rather than bounce it at random.
-- **A cant is a soft hazard.** Lean a fairway toward trouble only on a hole that's otherwise easy; on a
-  hole that's already hard, lean it away from the trouble (see "Side slope and green contour").
 
-## Greens (pins Must, the rest Should, measured)
+## Greens
 
 - **Angle the greens, and balance them across the nine.** Most greens a little deeper than wide (about
   1.2:1 along the approach; bogey players need about 20% more depth than width). Across nine: two or three
@@ -652,12 +682,12 @@ perimeter ridges to 2 ft at 10–15%); golfnewsstoriesonline.com "How much cup s
 (14–21 cup spots, a 1 ft tier at 5–7 to 1 across 50–70 ft, pins 3–5 ft off a tier) and "Using fairway
 slopes for strategy" (cross slopes to about 7% on level zones, 4–5% when also downhill).
 
-## Bunkers (Should)
+## Bunkers
 
 ### Bunkers with ideas (new 21 December 2026)
 
-Rhys, on the canyon holes: they need "a lot more interesting use of bunkers". The rules below said how big a bunker
-is and where it touches; nothing said it should be interesting. **Each hole's sand is one idea, chosen from the
+Rhys, on the canyon holes: they need "a lot more interesting use of bunkers". What was here before said how big a bunker
+is and where it touches; nothing said it should be interesting. **A hole's sand works best as one idea, chosen from the
 question the land already asks, before any bunker is placed.** Ideas to choose from:
 
 | Idea | What it does |
@@ -681,8 +711,8 @@ question the land already asks, before any bunker is placed.** Ideas to choose f
   grass; the face toward the player stands up and shows sand; the back runs out low. Two or three to a group, of
   clearly different sizes, never a pair of twins.
 - **Each group says who it's for**: the long hitter, the short hitter, the player who bailed out, the player who was
-  greedy. Across a nine all four get asked.
-- **No idea more than twice a nine.** One hole is remembered for its sand; one has none, because its land does the
+  greedy. Across a nine it's good if all four get asked.
+- **Spread the ideas round.** Often one hole is remembered for its sand; one has none, because its land does the
   work.
 
 ### Size, place and shape
@@ -694,18 +724,18 @@ question the land already asks, before any bunker is placed.** Ideas to choose f
 - **Not the same bunkering on every hole** (measured 12 November 2026: one or two by nearly every green and about
   one in each fairway; Emberfell had exactly two greenside on eight of nine holes). Across a nine the count runs
   from none to several: a hole with no sand at all, a hole with one bunker that is the whole question, now and
-  then a field of six or more or one giant. No more than five greens with the same number beside them.
+  then a field of six or more or one giant. If most greens have the same number beside them, change some.
 - **Bunkers each have a job.** Every fairway bunker is a carry bunker (short of the landing area, on the side
   with the better angle in), a target bunker (beyond it, so long hitters play up to or past it), an approach
   bunker (40–90 m short of the green on par 5s and long par 4s) or a catch bunker (between short grass and real
-  trouble). Each one touches or bites into the fairway; a bunker out in the rough does nothing. No two holes on
-  a course use the same bunker pattern. Greenside bunkers are the linchpin: their side decides the rest. Don't
+  trouble). Each one touches or bites into the fairway; a bunker out in the rough does nothing. Repeating a bunker pattern is the
+  quickest way to make two holes feel the same. Greenside bunkers are the linchpin: their side decides the rest. Don't
   put a carry bunker close to the tee (it punishes the weakest players twice).
 - **Pot bunkers are sunk, not rimmed.** A pot is a small (3–5 m), deep hole cut into the ground: a steep,
   revetted sod face toward the green, a flat sand floor, the back easing in from grade so you can walk in.
   No raised lip round it; only flashed bunkers build a lip up their face.
 
-## Elevation and height forms (Should, measured; rewritten 12 November 2026)
+## Elevation and height forms
 
 The owner, 12 November 2026: "the up/down elevation stuff gets a little repetitive ... slightly up, slightly
 down, bigger drop if it's a par 3 and that's it for the most part", and he wants what real courses do: "hitting
@@ -715,7 +745,7 @@ and 5s were a plain ramp or level; 12 of 16 par 3s were drops; one table top, tw
 carry, no hog's back, no half-pipe. The old rule counted only the net height from tee to green, so a steady ramp
 passed, and the rules against slab edges and steep climbs quietly ruled out anything with a face.
 
-- **Every hole names a height form on its card, chosen from `docs/height-forms.png` before the ground is
+- **Name a height form on each card, chosen from `docs/height-forms.png` before the ground is
   shaped**, the same way it names a fairway form. The form says where the height changes and what that asks of
   the shot. The net figure (several holes of 8–15 m, two or three of 25–35 m) still holds, but it is no longer
   the rule.
@@ -726,7 +756,7 @@ passed, and the rules against slab edges and steep climbs quietly ruled out anyt
 | **Hillside bench** (bold) | A fairway cut along a slope, 8–12% across and climbing. | Everything feeds low; the high side has the angle; the stance is never level. |
 | **Valley carry** (bold) | Tee and landing area both high, a dip of 6 m or more between. | The drive that doesn't carry rolls back to the bottom and plays up. |
 | **Stepped** (bold) | Two or three levels with banks of 3 m or more between. | The upper level sees the green; the lower is easier to hit and leaves it blind (a high road and a low road). |
-| **Big drop, big climb** (bold) | 25 m or more from tee to green. | Club and distance judgement. Two or three a course at most, as before. |
+| **Big drop, big climb** (bold) | 25 m or more from tee to green. | Club and distance judgement. Two or three a course. |
 | **Crest and run** | A crest on the way to the landing area with a slope beyond. | Carry the crest and gain 30–40 yd; land short and stop on the upslope. |
 | **Hog's back** | A fairway crowned across the line. | Only the spine holds; a loose drive sheds to the side it leans to. |
 | **Half-pipe** | A valley fairway banked on both sides. | The banks feed a loose drive back. A helper: suits an opener or a breather. |
@@ -734,28 +764,28 @@ passed, and the rules against slab edges and steep climbs quietly ruled out anyt
 | **Dip in front** | A swale of 2.5 m or more just short of the green. | Carry it, or run the ball down and up through it. |
 | **Fall-away** | The ground runs away from the player into the green. | Land short and let it release. |
 | **Saddle, reverse camber, kick plate** | A notch between two knolls; a dogleg leaning out of its bend; a bank that feeds a green. | Not measured by the check; write them on the card. |
-| **Par 3s** | Drop, uphill to a shelf, level across a gulf, along a sidehill. | See the budget below. |
-| **Ramp, level** (plain) | A steady rise or fall, or neither. | Nothing. Needs a reason on the card. |
+| **Par 3s** | Drop, uphill to a shelf, level across a gulf, along a sidehill. | See the mix below. |
+| **Ramp, level** (plain) | A steady rise or fall, or neither. | Nothing. Fine when the interest is elsewhere. |
 
-- **The budget** (`node tools/review/relief.mjs <course>` names each hole's form and flags these):
+- **A typical mix** (`node tools/review/relief.mjs <course>` names each hole's form and points these out):
   - **Two or three bold holes a nine** (the owner's number), each on purpose, each with a way to play it that a
     short hitter can manage. The other holes stay moderate, but not plain.
-  - **No form more than twice, never twice running.**
-  - **Three plain holes at most** among the par 4s and 5s.
-  - **Two tee shots off a height at most** (12 m or more down to the landing area). It was the stock opener.
-  - **One drop par 3 a course** (the owner's number; 12 of 16 were drops). The others play uphill to a shelf,
+  - **A form used twice is plenty, and not on neighbouring holes.**
+  - **Up to about three plain holes** among the par 4s and 5s.
+  - **Tee shots off a height go stale after about two** (12 m or more down to the landing area). It was the stock opener.
+  - **About one drop par 3 a course** (the owner's number; 12 of 16 were drops). The others play uphill to a shelf,
     level across something, or along a slope.
 - **A table top needs:** a face steep enough to stop a ball (20% or more: since 11 November 2026 an upslope
   kills the run in the physics), mown or rough, never a wall the ball bounces back off; a landing area short of
-  the face for the player who can't reach the top (the forced-carry rule is met by that lower landing area, at
+  the face for the player who can't reach the top (the forced carry is met by that lower landing area, at
   the cost of a longer, blind second); 60 m or more of level top, 45 m or more wide; a marker on the lip; and,
   where the hole wants a decision, somewhere for the longest drive to go beyond it. A table top is a designed
-  plateau: the rule against accidental plateaus doesn't apply, but its edges are banks, not slab sides.
-- **The 15% limit on climbs is for the way the hole walks up** (a ramp the ball rolls on). A face, a bank
+  plateau: the warning about accidental plateaus doesn't apply, but its edges are banks, not slab sides.
+- **The 15% guide on climbs is for the way the hole walks up** (a ramp the ball rolls on). A face, a bank
   between steps, the front of a perched green and the side of a valley are features, and can be 20–40%.
 - **Pair the height form with the fairway form**, and don't pair them the same way twice: a fan on a table top,
   a hook round the foot of a bench, a broken fairway across a valley.
-- **Mix the kinds of height change across the nine.** No two holes in a row use the same kind.
+- **Mix the kinds of height change across the nine.** Neighbouring holes read better with different kinds.
 - **Let the height tell the player where to go.** A green set level with a pool behind it reads as safe
   ground in the right place; a fairway that climbs to it makes the approach a little longer without
   punishing a miss. A tee high over the landing area shows the whole hole; a blind crest hides it, so
@@ -765,7 +795,7 @@ passed, and the rules against slab edges and steep climbs quietly ruled out anyt
   downslope.
 - Climbs: keep the average grade under about 15% (a smoothstep ramp peaks at 1.5× its average).
 
-## Tees (Must: off the fairway, nothing overhead; Should: the rest)
+## Tees
 
 - Forward tees go on their own pads beside the fairway, at least 12 m clear of it, never on it.
 - A floor-to-roof feature in front of the back tee (a column, a fin) segments the tees and makes the
@@ -781,8 +811,7 @@ passed, and the rules against slab edges and steep climbs quietly ruled out anyt
   carries that matter from the tips without taking the landing area under 45 m); nothing overhead within 45 m of
   that pad either; and the pad off the fairway, like every tee. Sketch the tips spot on the plan even before the
   tee set exists, so adding it later is data, not a redesign.
-- **The tips tee: an option in the data, on every hole of every course** (Must for a course being laid out or
-  reworked; the owner, 11 November 2026: "something I'll likely add in the future as a 'turn on' rather than
+- **The tips tee: an option in the data, on every hole of every course** (the owner, 11 November 2026: "something I'll likely add in the future as a 'turn on' rather than
   replan"). Don't only leave room: put the tee in the data, switched off.
   - `COURSE.tipsSet = { id, name, color, minDrive }` (a name in the course's theme; `minDrive` about 290). It stays
     **out of `teeSets`**, so the game doesn't offer it and nothing on screen changes.
@@ -798,7 +827,7 @@ passed, and the rules against slab edges and steep climbs quietly ruled out anyt
     for planned ones. Generated courses carry `tips` through their emitter into the hole's frame.
   - A hole that can't take one (a tee against a cave wall) says so on its hole card, and Rhys decides.
 
-## Water (Should)
+## Water
 
 - **One continuous pool is a river channel at one level** (`rivers`, wide `w`), not a ring of ponds:
   small ponds are dishes and read as separate puddles.
@@ -830,7 +859,7 @@ passed, and the rules against slab edges and steep climbs quietly ruled out anyt
    researched and written when there are none), the direction agreed in four picker questions, a build,
    and a check of every hole. The steps, techniques and tools are in `docs/ART-PASS.md`.
 6. **Make it playable**: targets on every hole, the gate passed, tests for the course, a tile on the menu,
-   and **the intro flyovers checked** (Must, 27 November 2026: the owner found flyovers going through walls,
+   and **the intro flyovers checked** (a check, 27 November 2026: the owner found flyovers going through walls,
    trees, cliffs and props on 60 of 117 holes): `node tools/review/flyover.mjs <course> --write` flies every
    hole's flyover from every tee set through everything drawn and plans a clear path where the default
    isn't; look at the planned holes with `flyover-frames.mjs`. Run it again whenever the course changes
@@ -926,13 +955,13 @@ What the engine and the tools taught us. Read the part for the kind of course yo
 - The book: `node sample.mjs`, `python3 plans.py`, `node views.mjs`, `python3 color.py`,
   `python3 board.py`, `node printb.mjs` (scripts in the session scratchpad; check `overflow []`).
 
-## Where the rules came from
+## Where the guidelines came from
 
 - The canyon (21 December 2026): Part 0 (the land first, P1-P9), bunkers with ideas, and the look standard in
   `docs/ART-PASS.md`. From the Rimrock look test and nine hole ideas laid into one river canyon.
 - The Aerie and Red Mesa (to 9 November 2026): the hole format, elevation on every hole, classics on Red Mesa,
   fairways 45–65 m, the ramp through The Climb's tiers.
-- Hollowmere (three review rounds): build height from the floor, no accidental plateaus, a miss must cost,
+- Hollowmere (three review rounds): build height from the floor, no accidental plateaus, a miss should cost,
   water as one channel, targets on every hole, play every hole headless, the pipeline gotchas.
 - Rimeholm rounds 2–4 (10 November): varied outlines for greens and fairways, larger fairway bunkers, edges
   that wander, chasms that catch the eye, the true punchbowl.
@@ -940,10 +969,13 @@ What the engine and the tools taught us. Read the part for the kind of course yo
   sunk pot bunkers, every tee set's landing, three greens of a style at most.
 - Side slope and green contour (10 November): leans, the strong sidehill, designed green features, pin areas.
 - The tips tee (10 November). Story, features and fairway structure, big sand (Lost Valley round 2, 10 November).
-- The rules review (11 November): this layout, the cards, the Must/Should/Taste tags, and the new rules:
+- The rules review (11 November): this layout, the cards, the Must/Should/Taste tags (dropped 21 December), and:
   skeleton and register, measured decisions (two to four a nine), classic hole types, feature jobs, landmarks
   and sightlines, the fixed-camera view, rhythm of the nine, graded misses, the playability gate; then, the same
   day, the repeat budget and the twelve fairway forms, after Rhys asked whether the rules would really stop every
   fairway coming out the same shape (measured: 17 of 49 were). Contradictions
   settled then: fairways are 45–65 m (the playbook said 50–65); contours are under 4% on top of a lean of 2–5%;
   a cant toward trouble only on an easy hole; a drivable par 4 is 280–320 yd (the old text said metres).
+- The land first and bunkers with ideas (21 December), from the Rimrock look test and the canyon holes.
+- Guidelines, not rules (21 December): Rhys asked for all of it to be guidance, because hard rules were leading to
+  sameness. The same day, the real-course measurements in "Fairway ground".

@@ -12,7 +12,7 @@ import fs from 'fs';
 //             the fairway for a short stretch), broken (two pieces along the line), stepping stones (three or more)
 //   alike     two fairways whose shapes differ by less than 0.25 (0 = identical, about 1 = nothing in common),
 //             mirror images counted as the same
-// Rules it flags with `!`: a form more than twice on a course, more than two spindles or ribbons together, two holes
+// Worth a look, marked `!` (guidelines, not rules): a form more than twice on a course, more than two spindles or ribbons together, two holes
 // in a row of one form, any pair alike.
 // Playable courses are read from the game's terrain; planned ones (emberfell, lostvalley) from their plan data.
 import path from 'path';
