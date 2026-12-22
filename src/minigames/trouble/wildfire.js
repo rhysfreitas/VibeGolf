@@ -3,7 +3,7 @@
 // You hit from a helipad on a ridge; a town lies in the canyon bottom with twelve sectors round it. Fire spreads
 // uphill and downwind, and if it reaches the town the run is over. Land on the far bullseye to call in the tanker.
 
-import { sm, gauss, shelf, padded } from './ground.js';
+import { sm, gauss, shelf, padded, landOf } from './ground.js';
 
 export const ID = 'wildfire';
 export const NAME = 'Wildfire';
@@ -59,7 +59,9 @@ export const SPOTS = RAW.map(([name, x, d, rx, rd, rot, bench], i) => ({ i, n: i
 export const BEACON = { name: 'Air-attack beacon', x: 50, d: 208, rx: 8, rd: 8, rot: 0, bench: 0.5, tilt: 0, y: 0, reload: 180 };
 const PADS = [...SPOTS.filter(z => z.bench != null), BEACON];
 for (const z of PADS) z.y = base(z.x, z.d) + z.bench;
-const h = padded(base, PADS);
+// the shapes above, then the land as modelled for the picture (cliffs, benches, gullies): what is drawn is what a ball meets
+export const shapesAt = padded(base, PADS), land = await landOf(ID);
+const h = (x, d) => shapesAt(x, d) + land(x, d);
 for (const z of SPOTS) z.y = h(z.x, z.d);
 export const heightAt = h;
 export const groundAt = (x, z) => h(x, -z);

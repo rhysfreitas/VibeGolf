@@ -3,7 +3,7 @@
 // You hit from the greenkeeper's barn at the top of a long slope; twelve greens lie in the valley below, every one in
 // view and tilted toward you. Gophers dig up the outer greens and tunnel inward to the championship green, the Island.
 
-import { sm, gauss, shelf, padded } from './ground.js';
+import { sm, gauss, shelf, padded, landOf } from './ground.js';
 
 export const ID = 'greenkeeper';
 export const NAME = "Greenkeeper's Nightmare";
@@ -55,7 +55,9 @@ export const SPOTS = [
   ['The Summit', 34, 206, 3.5, 15.2, 11.2, -0.2],
 ].map(([name, x, d, lift, rx, rd, rot], i) => ({ i, n: i + 1, name, x, d, rx, rd, rot, tilt: d < 60 ? 0.05 : d < 130 ? 0.085 : 0.12, y: base(x, d) + lift }));
 
-const h = padded(base, SPOTS);
+// the shapes above, then the land as modelled for the picture (crags, banks, the beck's bed): what is drawn is what a ball meets
+export const shapesAt = padded(base, SPOTS), land = await landOf(ID);
+const h = (x, d) => shapesAt(x, d) + land(x, d);
 export const heightAt = h;                                  // (x, d)
 export const groundAt = (x, z) => h(x, -z);                 // the physics' ground
 

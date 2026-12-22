@@ -78,9 +78,9 @@ export function deps(name) {
     const scene = (read(mod).match(/scenes\/([\w-]+\.js)/) || [])[1];
     // a game whose scenes are data (the Shooting Gallery: src/minigames/gallery/<scene>.js) is drawn from that data too
     const data = [...read(mod).matchAll(/from '\.\/(gallery\/[\w-]+\.js)'/g)].map(x => 'src/minigames/' + x[1]);
-    // Trouble Shooters: its first scene's data (src/minigames/trouble/<scene>.js), the shared ground and the shared drawing
+    // Trouble Shooters: its first scene's data (src/minigames/trouble/<scene>.js), the shared ground, the shared drawing and its picture
     const tdata = (read(mod).match(/data: '\.\/(trouble\/[\w-]+\.js)'/) || [])[1];
-    if (tdata) data.push('src/minigames/' + tdata, 'src/minigames/trouble/ground.js', 'src/minigames/scenes/trouble-scene.js');
+    if (tdata) data.push('src/minigames/' + tdata, 'src/minigames/trouble/ground.js', 'src/minigames/scenes/trouble-scene.js', 'src/minigames/scenes/trouble-fx.js', 'src/world/plate.js', 'assets/plates/ts_greenkeeper_wide.webp');
     // Carnival Derby: its first scene is built on the shared derby stage
     if (/^derby-/.test(scene || '')) data.push('src/minigames/scenes/derby-stage.js', 'src/minigames/derby-logic.js');
     // Cannon Duel: its first scene is built on the shared duel stage, from the scenes' data

@@ -1,5 +1,5 @@
 // Trouble Shooters: headless renders and a play check of each scene (no server needed; served from the repo).
-//   node tools/trouble/check.mjs [greenkeeper] [wildfire] [dam] [--w=844 --h=390] [--only=start,play,trouble,shot,end,wide]
+//   node tools/trouble/check.mjs [greenkeeper] [wildfire] [dam] [--w=844 --h=390] [--screen=9x12 (a projector: distance x width, ft)] [--only=start,play,trouble,shot,end,wide]
 // (wide and end can't share a run: the ending leaves the game over)
 // Writes tools/review/out/trouble_<scene>_<view>.png and prints the draw cost, an Ideal shot at every spot
 // (it must land on it) and what a shot at a spot with trouble does.
@@ -8,12 +8,12 @@ import fs from 'fs';
 import path from 'path';
 import { REPO, OUT } from '../review/page.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 const args = process.argv.slice(2), flag = k => (args.find(a => a.startsWith(`--${k}=`)) || '').split('=')[1];
 const scenes = args.filter(a => !a.startsWith('--')).length ? args.filter(a => !a.startsWith('--')) : ['greenkeeper', 'wildfire', 'dam'];
-const W = +(flag('w') || 844), H = +(flag('h') || 390), only = (flag('only') || 'start,play,trouble,shot,end').split(',');
+const W = +(flag('w') || 844), H = +(flag('h') || 390), SCR = flag('screen'), only = (flag('only') || 'start,play,trouble,shot,end').split(',');
 fs.mkdirSync(OUT, { recursive: true });
-const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const b = await chromium.launch({ executablePath: fs.existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const errs = [];
 for (const sc of scenes) {
   const pg = await b.newPage({ viewport: { width: W, height: H } }); pg.setDefaultTimeout(900000);
@@ -24,8 +24,8 @@ for (const sc of scenes) {
     try { return r.fulfill({ body: fs.readFileSync(f), contentType: MIME[path.extname(f)] || 'application/octet-stream' }); } catch (e) { return r.fulfill({ status: 404, body: '' }); }
   });
   await pg.addInitScript(() => { window.__lowq = true; window.__endingMs = 600000; try { localStorage.clear(); } catch (e) { /* off */ } });
-  await pg.goto(`http://vibegolf.local/trouble-shooters.html?scene=${sc}`); await pg.waitForTimeout(2500);
-  const shot = async v => { if (only.includes(v) || (only.includes('shot') && (v === 'fix' || v === 'burst')) || (only.includes('end') && v === 'end1')) await pg.screenshot({ path: path.join(OUT, `trouble_${sc}_${v}${W === 844 ? '' : '_' + W}.png`) }); };
+  await pg.goto(`http://vibegolf.local/trouble-shooters.html?scene=${sc}${SCR ? '&screen=' + SCR : ''}`); await pg.waitForFunction(() => window.__world && window.__widePose, null, { timeout: 240000 }); await pg.waitForTimeout(500);
+  const shot = async v => { if (only.includes(v) || (only.includes('shot') && (v === 'fix' || v === 'burst')) || (only.includes('end') && v === 'end1')) await pg.screenshot({ path: path.join(OUT, `trouble_${sc}_${v}${W === 844 ? '' : '_' + W}${SCR ? '_screen' : ''}.png`) }); };
   await pg.evaluate(() => __advance(0.5, 3)); await shot('start');
   await pg.evaluate(() => document.querySelector('[data-go]')?.click()); await pg.waitForTimeout(1200);
   await pg.evaluate(() => __advance(6, 6)); await shot('play');

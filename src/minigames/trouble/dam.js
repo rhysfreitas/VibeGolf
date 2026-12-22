@@ -9,7 +9,7 @@
 // (LEDGE2, and each bay's `twin`: the bay that ledge sees where ledge 1 sees this one). Playing locally you are on
 // ledge 1, whose frame this is: x right, y up, d downrange.
 
-import { sm, gauss } from './ground.js';
+import { sm, gauss, landOf } from './ground.js';
 
 export const ID = 'dam';
 export const NAME = 'The Dam';
@@ -21,7 +21,7 @@ export const WORDS = {
   alarm: 'THE KEYSTONE!', alarmSub: 'A crack is running to the keystone',
   beacon: { button: 'Barge', ready: 'Ready: land in the hopper to pump grout', called: 'Grout pumped', splash: 'GROUT GOING IN!', reloading: 'The barge is still mixing', back: 'The barge has a fresh batch' },
   rules: [
-    'Leaks spring in the bays at the two ends of the dam and <b>crack inward</b>, bay to bay. If a crack reaches <b>the keystone</b>, the pale block in the middle, the run is over.',
+    'Leaks spring in the bays at the two ends of the dam and <b>crack inward</b>, bay to bay. If a crack reaches <b>the keystone</b>, the red block in the middle, the run is over.',
     'Land a ball <b>in a leaking bay</b> to slow the leak a stage. Land it <b>on the leak itself</b>, the middle of the bay, and it is sealed.',
     'A black crack shows where a leak is heading. Land in <b>that bay</b> first to brace it.',
     'The <b>cement barge</b> is moored on the pool, low to your right. Land in its hopper and it pumps grout into the wall: weeps and jets are sealed, gushers drop to a weep. It mixes for three minutes.',
@@ -53,7 +53,9 @@ const shelfDist = (x, d) => Math.hypot(Math.max(0, Math.abs(x) - 9), Math.max(0,
 // how far (x, d) is from the nearer ledge's shelf (0 on it)
 export const ledgeDist = (x, d) => { if (pq(x, d).p > CH / 2) [x, d] = mirror(x, d); return shelfDist(x, d); };
 
-function half(x, d, bare) {                                       // ledge 1's half of the canyon
+// the land as modelled for the picture, over the shapes below (ledge 1's half; the far half is its mirror image)
+export const land = await landOf(ID);
+function half(x, d, bare, shapes) {                                       // ledge 1's half of the canyon
   const dd = shelfDist(x, d); if (dd <= 0) return 0;
   const { p, q } = pq(x, d), k = onDam(x, d);
   const rough = 0.9 * Math.sin(x * 0.071 + d * 0.031) + 0.7 * Math.sin(x * 0.043 - d * 0.057 + 1.3) + 0.3 * Math.sin(x * 0.13 + d * 0.11);
@@ -64,11 +66,13 @@ function half(x, d, bare) {                                       // ledge 1's h
   y += (CREST + 4 - y) * sm(3, -7, p) * sm(k.r < 0 ? 90 : 34, k.r < 0 ? 50 : 12, Math.abs(k.r)) * 0.96;   // a rock shoulder where the dam meets the wall
   if (k.r < -THICK) y += Math.min(70, 0.25 * (-k.r - THICK)) * sm(-10, 60, -p);     // the shores climb behind the lake
   y += gauss(p, q, TP - 175, 60, 70, 110, 42);                                      // the canyon's rim
+  if (!shapes) y += land(x, d);
   if (!bare && k.s > -0.02 && k.s < 1.02 && k.r > -THICK - 0.01) y = Math.max(y, k.r < 0 ? CREST : CREST - k.r * TAN);   // the dam: a flat crest, then the sloping face
   return y;
 }
 // the ground as drawn (no dam, no water): the scene draws the dam, the pool and the lake itself
 export function bare(x, d) { if (pq(x, d).p > CH / 2) [x, d] = mirror(x, d); return half(x, d, true); }
+export function shapesAt(x, d) { if (pq(x, d).p > CH / 2) [x, d] = mirror(x, d); return half(x, d, true, true); }   // before the land: what the bake starts from
 function solid(x, d) { if (pq(x, d).p > CH / 2) [x, d] = mirror(x, d); return half(x, d, false); }
 
 /* ---- the twelve bays: three columns each side of the keystone block, an upper and a lower tier ---- */

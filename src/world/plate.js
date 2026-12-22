@@ -27,8 +27,9 @@ const loadTex = u => new Promise((ok, no) => new THREE.TextureLoader().load(u, o
 
 // extra: { name: { tex: 'file in assets/plates' } | value } more uniforms, and glsl run on `col` (linear) with `P` the
 // place's world position, `z` its depth, `kind` its B channel and `uTime`
-export function createPlate(name, { eye = screenFit() ? 'screen' : 'wide', uniforms = {}, glsl = '' } = {}) {
-  const E = EYES[eye], base = `assets/plates/${name}_${eye}`;
+// eyes: the bake's cameras, where a game's stance isn't Shape It's (Trouble Shooters: scenes/trouble-scene.js)
+export function createPlate(name, { eye = screenFit() ? 'screen' : 'wide', eyes = EYES, uniforms = {}, glsl = '' } = {}) {
+  const E = eyes[eye], base = `assets/plates/${name}_${eye}`;
   const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blank.needsUpdate = true;
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, fog: false, toneMapped: false,
