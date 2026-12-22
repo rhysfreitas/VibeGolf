@@ -2,8 +2,8 @@
 
 One cause: a glacier squeezes down between two mountains, tears open where it bends, breaks over a buried cliff and ends in a
 wall of ice above a bay, where the sea ice has caught a ship. The nine follow it from top to bottom. Land axes: X east, Y north,
-Z up, metres, 0 at the bay. The picks behind it are in `claude/rimeholm-land-first.md` in the project. It sits beside the first
-Rimeholm (`?c=rimeholm`), which is untouched.
+Z up, metres, 0 at the bay. The picks behind it are in `claude/rimeholm-land-first.md` in the project. It replaced the first
+Rimeholm (in git at `d999b3b`) the same day.
 
 Run in this order (python3 with numpy, scipy, opencv, scikit-image, fast-simplification; gcc):
 

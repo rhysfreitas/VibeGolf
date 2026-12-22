@@ -565,7 +565,7 @@ copy a piece list into a hole's `fw` and adjust.
   uneven edge and the pin well inside a lobe, never in a waist. Let each fairway's two edges vary on their
   own along the hole: swell where drives land, pinch between landing areas, scallop along the edges, and
   let bunkers, crevasses and rocks bite in. Splitting a fairway now and then is good. Keep the 45–65 m
-  width where drives land and pins at 3% or less. Rimeholm's `tools/rimeholm/shapes.mjs` (`makeGreen`
+  width where drives land and pins at 3% or less. `tools/lostvalley/shapes.mjs` (from the first Rimeholm's) (`makeGreen`
   from lobes, `makeFairway` from edges along the line) is one way to build them; in the engine a green takes
   `lobes` (the same format) and a painted fairway a half-width per point.
 - **Flowing lines, not squiggles.** Vary a fairway's width at the scale of the hole: swell where drives land,
@@ -846,7 +846,7 @@ passed, and the rules against slab edges and steep climbs quietly ruled out anyt
    lines for notes. A "new this round" page of feature views goes after the cover. Lift the shadows for
    print, and keep the pages white.
    For a first round, projected sketches are quicker than a blockout: simple shapes from the plan data
-   through a real camera, inked as SVG (`tools/rimeholm/sketch.mjs`, seconds a view), with the cameras a
+   through a real camera, inked as SVG (`tools/rimeholm/sketch.mjs` in git at `d999b3b`, seconds a view), with the cameras a
    few metres up so the ground reads. Build the engine blockout once the layout settles.
 3. **Iterate in rounds from the owner's markups.** Every markup gets done or answered, and the reply
    lists what changed hole by hole. When the owner asks for suggestions, offer three or four concrete

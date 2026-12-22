@@ -66,3 +66,7 @@ test('every file is there', () => {
   const C = COURSE.ice3d; assert.equal(C.G.length, C.W * C.H); for (const f of ['index.bin', 'land.bin', 'light.bin', 'mesh.bin', 'props.bin']) assert.ok(zlib.gunzipSync(fs.readFileSync(new URL(`../assets/glacier/${f}`, import.meta.url))).length > 100, f);
   for (const f of ['fill.webp', 'top.webp', 'far.webp', 'grain.webp', 'mown.png', ...HOLES.map((h, i) => `mown-${i + 1}.png`)]) assert.ok(fs.statSync(new URL(`../assets/glacier/${f}`, import.meta.url)).size > 500, f);
 });
+test('the first Rimeholm is retired: its address opens this course, and nothing of it is left on the menus', () => {
+  const read = f => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'); assert.match(read('src/course/main.js'), /rimeholm: 'glacier'/);
+  for (const f of ['courses.html', 'src/online/catalog.js', 'src/menu-bg.js']) assert.ok(!/['=]rimeholm\b/.test(read(f)), f); assert.ok(!fs.existsSync(new URL('../src/course/rimeholm.js', import.meta.url)));
+});

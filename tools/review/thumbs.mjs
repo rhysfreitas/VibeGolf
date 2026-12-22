@@ -11,7 +11,7 @@ import { openCourse, loadCourse, OUT, viewPoses, goHole, setPose } from './page.
 // course -> [hole, view]: what each tile shows (refreshed 23 November 2026, after every course's art pass)
 export const PICKS = {
   aerie: [2, 'tee+30/20'], redmesa: [3, 'tee+6/5'], hollowmere: [7, 'tee+4'],
-  glacier: [9, 'land+4'], rimeholm: [3, 'green+3/10'], emberfell: [4, 'tee+7/-13'], lostvalley: [9, 'tee+6'], halcyon: [6, 'green+3'],
+  glacier: [9, 'land+4'], emberfell: [4, 'tee+7/-13'], lostvalley: [9, 'tee+6'], halcyon: [6, 'green+3'],
   buriedkingdom: [7, 'green+3'], wreckersreach: [4, 'green+4'], cloudrest: [4, 'green+3/10'],
   emeraldbay: [2, 'tee+6'], canyon: [7, 'land+2/4'], karst: [4, 'tee+3'], fallenking: [2, 'tee+4'], sunken: [1, 'tee+3'],
 };

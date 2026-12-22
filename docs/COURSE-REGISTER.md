@@ -19,8 +19,8 @@ or up from tee to green.
 | Emerald Bay Karst (first build, 22 December 2026; `?c=karst`) | 3 | 4 | 5S ↓ | 4L d | 5R ↓ | 4R ↑ | 4 ↓ | 3 ↓ | 4L | 36 |
 | The Reclaim: Sunken City (first build, 22 December 2026; `?c=sunken`) | 4 ↓ | 4R d ↓ | 3 ↓ | 5R | 4R ↑ | 4L | 3 | 4R d | 5 | 36 |
 | Hollowmere (redrawn 22 December 2026) | 4 | 3 | 5L ↓ | 4L d | 4R ↓ | 5S ↓ | 3 ↓ | 4R | 4L d | 36 |
-| Rimeholm | 4R ↓ | 4L | 3 | 5S | 4 d ↓ | 3 | 4R | 5L | 4L ↑ | 36 |
-| Rimeholm Glacier (land first, 22 December 2026; beside Rimeholm) | 5S ↓ The Ribbon | 4 ↑ The Nunatak | 4R ↓ The Fingers | 3 ↓ The Melt River | 4 ↓ The Icefall | 5L ↓ Inside the Crevasse | 4R The Floes | 3 The Iceberg | 4L The Wreck | 36 |
+| Rimeholm (the old course, retired 22 December 2026, in git at `d999b3b`) | 4R ↓ | 4L | 3 | 5S | 4 d ↓ | 3 | 4R | 5L | 4L ↑ | 36 |
+| Rimeholm Glacier (land first, 22 December 2026; in place of the first Rimeholm) | 5S ↓ The Ribbon | 4 ↑ The Nunatak | 4R ↓ The Fingers | 3 ↓ The Melt River | 4 ↓ The Icefall | 5L ↓ Inside the Crevasse | 4R The Floes | 3 The Iceberg | 4L The Wreck | 36 |
 | Emberfell (redrawn 22 December 2026) | 4L | 4 | 5S ↑ | 3 ↓ | 4L d | 5S d | 4L d | 3 | 5L d | 37 |
 | The Lost Valley (redrawn land first, 22 December 2026) | 4L | 3 ↓ | 4 ↑ | 4R d | 5 | 4L ↓ | 5S | 3 ↓ | 5 | 37 |
 
@@ -583,7 +583,7 @@ course: the double fairway either side of the tube, the terraces, the valley car
   within +0.4 on every hole); the "Through the gap" second pays both hitters; no blind tee shots.
 - **Classics:** three by green style.
 
-### Rimeholm (reworked and re-measured 11 November, 12 and 36 rounds gate, 24 decisions)
+### Rimeholm (the old course, retired 22 December 2026; every row about "Rimeholm" in this file describes that course, in git at `d999b3b`; reworked and re-measured 11 November, 12 and 36 rounds gate, 24 decisions)
 
 - **Gate:** passes in 12 and 36 rounds; worst hole the 9th from the back, +0.2. The 9th from the Hare tees was
   +1.9 and failed to finish one round: not the climb but an erratic boulder 7 m in front of the Hare tee that
