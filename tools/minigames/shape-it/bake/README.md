@@ -7,13 +7,13 @@ The ball, its tracer, the gates and the map are live and pass in front of it or 
 
 **The cause of each place, which everything in it follows from:**
 
-- **The Fountains** (`land_f.py`, `fount.py`): a river cut a bowl through banded sandstone and the lake filled it. The
-  hotel stands on the old river terrace across the far end, villas and a bell tower on the ledges, falls come off the
-  rim where the side streams were left hanging, and your terrace is cut into the near rock.
-- **Launch Bay** (`land_b.py`, `bay.py`): an asteroid whose ice boiled away along one crack. The canyon is the crack,
-  blue ice still veins its walls, the yard's sheds sit on the ledges the ice left, and the hangar is cut into its side.
-- **Cloud Fiesta** (`cloud.c`, `towers.h`, `deck.py`): a wall of cumulus with a jet of wind cut through it. The right
-  wall is lit, the left stands in its own shade, and the cloud sea runs down the cut.
+- **The Fountains** (`land_f.py`, `fount.py`): a spring river cut a gorge in stages through pale banded rock and pooled
+  at its head. The hotel stands on the old bank across the far end, villas and a bell tower on the ledges, falls come
+  off the rim, and your terrace is cut into the near rock.
+- **Launch Bay** (`land_b.py`, `bay.py`): an impact split an asteroid and the yard was built in the crack. Ice veins the
+  walls, the sheds sit on the ledges, and the hangar is cut into its side.
+- **Cloud Fiesta** (`cloud.c`, `towers.h`, `deck.py`): warm air along a front built two rows of storm towers with a
+  clear lane between. The right row is lit, the left stands in its own shade, a cloud sea runs down the lane.
 
 The line of play is kept open: nothing within 14 m of the line, 34 m up, out to 250 m (measured by flying every shape
 with `simulate()`), and gates reach 25 m either side and 51 m up.

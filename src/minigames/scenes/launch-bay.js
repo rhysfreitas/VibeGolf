@@ -1,6 +1,6 @@
 // Launch Bay: the Shape It scene (redrawn place first, 22 December 2026; tools/minigames/shape-it/bake/README.md). You
-// tee off in a hangar cut into the side of an asteroid. Its door is open on a canyon the ice left when it boiled away:
-// blue ice still veins the walls, the yard's sheds and floodlights sit on the ledges, two bridges cross high over the
+// tee off in a hangar cut into the side of an asteroid. An impact split the rock and the yard was built in the crack:
+// blue ice veins the walls, its sheds and floodlights sit on the ledges, two bridges cross high over the
 // lane, and a ringed planet stands over the right wall. A lit flight deck runs out of the door like a carrier's.
 // Small ships wait in their slots either side. A faint force field across the door (it keeps the air in) ripples when
 // the ball goes through. The hidden joke: you're reading a *launch* monitor, so the rings are flight gates and the

@@ -1,6 +1,6 @@
 // The Fountains: a Shape It scene (claude/brief-shape-it-scenes.md; redrawn place first, 22 December 2026,
-// tools/minigames/shape-it/bake/README.md). A river left this place: it cut a bowl of banded sandstone, and the lake
-// fills it. A grand hotel stands across the far end on the old river terrace (our own building), villas and a bell
+// tools/minigames/shape-it/bake/README.md). A spring river cut this gorge and pooled at its
+// head. A grand hotel stands across the far end on the old bank (our own building), villas and a bell
 // tower sit on the ledges, falls come off the rim, and everything is uplit at blue hour. You hit from a terrace cut
 // into the near rock, 4 m over the water, between two fire bowls.
 //

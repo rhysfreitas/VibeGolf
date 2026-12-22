@@ -1,7 +1,7 @@
 // Cloud Fiesta: a Shape It scene (claude/brief-shape-it-scenes.md; redrawn place first, 22 December 2026,
 // tools/minigames/shape-it/bake/README.md). A balloon fiesta held above the weather: you hit from a wooden deck slung
-// under one giant balloon, nothing but sky below. A jet of wind has cut a canyon through a wall of towering cumulus:
-// the right wall lit, the left in shade, a cloud sea between them and one huge tower at the far end, with balloons at
+// under one giant balloon, nothing but sky below. Warm air along a front has built two rows of storm towers with a clear
+// lane between: the right row lit, the left in shade, a cloud sea between them and one huge tower at the far end, with balloons at
 // every depth.
 //
 // The clouds and the deck are a picture with depth (src/world/plate.js), rendered once from the fixed eye. The balloons,
