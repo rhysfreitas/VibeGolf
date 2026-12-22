@@ -32,7 +32,13 @@ mound, clod, mallet, tanker, windsock, water balloon, cement) and draws the mark
 
 ## Running it
 
-`pip install bpy OpenEXR opencv-python-headless scipy`, `sh get-textures.sh` (Poly Haven, CC0), `sh build.sh` (about an
+`pip install bpy OpenEXR opencv-python-headless scipy`, `sh get-textures.sh` (Poly Haven, CC0, and the cars), `sh build.sh` (about an
 hour on two cores, no GPU) or one place: `sh build.sh wf`. Quick looks: `python3 wf.py wide out/x .35 12 lo` then
 `python3 pack.py look out/x wf`. `tex/` and `out/` aren't in the repo. Then `node tools/trouble/check.mjs`
 (`--screen=9x12` for the projector), `npm test`, and `node tools/review/menubg.mjs --write`.
+
+A small change needs only its part of the picture: `BORDER` and `join.py` (its header says how), about a minute an eye.
+
+**The cars at Wildfire's trailhead** (`cars.py`; Rhys, 22 December 2026: "find better car assets for the fire scene") are
+three models from Sketchfab, by way of Objaverse, all CC Attribution: `assets/plates/CREDITS.md` names their authors and
+must stay with the pictures.

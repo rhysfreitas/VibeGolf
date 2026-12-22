@@ -51,7 +51,7 @@ export function createLive(st, look, h) {
   const markVS = 'varying vec2 vU, vZ; varying vec3 vW; void main(){ vU = uv; vec4 p = modelMatrix * vec4(position, 1.0), m = viewMatrix * p; vW = p.xyz; vZ = vec2(p.y, -m.z); m.xyz *= 1.0 - PULL; gl_Position = projectionMatrix * m; }';
   // body sets `vec3 c` (linear light, or finished where done = true) and `float a`; u: its own uniforms
   const mark = (body, u = {}, { pull = 0.012, done = false, add: glow = false, decl = '' } = {}) => shader(markVS.replace('PULL', pull.toFixed(4)), `${decl} varying vec2 vU, vZ; varying vec3 vW; uniform float uA;
-    void main(){ vec3 c = vec3(0.0); float a = 0.0; ${body} a *= uA; if (a < 0.004) discard; float z = hz(vZ.x, vZ.y); ${done ? 'c = mix(c, fin(uHc), z);' : 'c = fin(mix(c, uHc, z));'} gl_FragColor = vec4(c, a); }`, { uniforms: { uA: { value: 1 }, ...u }, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending });
+    void main(){ vec3 c = vec3(0.0); float a = 0.0; ${body} a *= uA; if (a < 0.004) discard; float z = hz(vZ.x, vZ.y); ${glow ? 'c *= 1.0 - z;' : done ? 'c = mix(c, fin(uHc), z);' : 'c = fin(mix(c, uHc, z));'} gl_FragColor = vec4(c, a); }`, { uniforms: { uA: { value: 1 }, ...u }, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending });
   const tex = name => { let ok; waits.push(new Promise(r => { ok = r; })); const t = new THREE.TextureLoader().load(`assets/trouble/${name}.webp`, ok, undefined, ok); t.anisotropy = 4; return t; };
   // a plain ragged patch that comes and goes: a colour (sRGB hex), its life in seconds
   const splats = [], BLOB = 'float n = fb(vW.xz * 0.9 + 3.0); a = smoothstep(1.0, 0.72, length(vU) + (n - 0.5) * 0.55); c = uC * (0.82 + 0.36 * fb(vW.xz * 2.7));';

@@ -1,4 +1,5 @@
 from build import *
+from cars import vehicle
 import time
 from scipy.interpolate import CubicSpline
 from scipy.spatial import cKDTree
@@ -105,9 +106,9 @@ for u in np.arange(-.78,.8,.26): # the Orchard
         if .60<math.hypot(u,v)<.93:x,d=wof(sp[3],u,v);put(orch[0],x,d,hh_(x,d)-.1,1.5)
 for k,(u,v) in enumerate(((-.4,.2),(.35,.35),(0,-.35))): # picnic tables; cars at the trailhead
     x,d=wof(sp[1],u,v);y=L.h(x,d);M=T(x,d,y,k);pl.box(M@Matrix.Translation((0,0,.72)),1.9,.8,.07,(.45,.28,.14));[pl.box(M@Matrix.Translation((0,s_*.75,.42)),1.9,.28,.06,(.45,.28,.14)) for s_ in(-1,1)];[pl.box(M@Matrix.Translation((a,0,0)),.08,1.5,.72,(.3,.2,.1)) for a in(-.6,.6)]
-def car(x,d,rot,col,k=1.):
-    M=T(x,d,L.h(x,d),rot)@Matrix.Scale(k,4);pl.box(M@Matrix.Translation((0,0,.35)),4.2,1.75,.55,col);pl.box(M@Matrix.Translation((-.3,0,.9)),2.2,1.6,.55,(.03,.04,.05));pl.box(M@Matrix.Translation((-.3,0,1.42)),2.0,1.5,.06,col);[wheel(pl,M@Matrix.Translation((a,b,.34)),.34,.22,(.4,.4,.4)) for a in(-1.3,1.3) for b in(-.8,.8)]
-for i,c_ in enumerate(((.5,.05,.03),(.75,.75,.72),(.05,.12,.25))):x,d=wof(sp[0],-.55+.42*i,.80);car(x,d,1.3,c_)
+for i,(k,u,v,r) in enumerate((('farm',-.62,.74,-2.02),('wagon',-.10,.84,-1.86),('c10',.42,.76,-2.16))): # nose out, tyres on the ground they stand on
+    x,d=wof(sp[0],u,v);o=vehicle(k);g=lambda a,b:L.h(x+a*math.cos(r)-b*math.sin(r),d+a*math.sin(r)+b*math.cos(r));f,b_,l,m=g(1.5,0),g(-1.5,0),g(0,.8),g(0,-.8)
+    o.rotation_euler=(math.atan2(l-m,1.6),-math.atan2(f-b_,3.),r);o.location=(x,d,(f+b_+l+m)/4-.03)
 def ranch(x,d,r):
     M=T(x,d,min(hh_(x+a,d+b) for a in(-4,4) for b in(-3,3))-.2,r);hs.house(M,10,6,3.4,2.6,(.80,.76,.66),(.30,.105,.065),bay=2.4,chim=1);hs.house(M@Matrix.Translation((14,6,1.0)),13,8,5.2,3.8,(.36,.07,.04),(.20,.21,.22),win=False);[pl.lathe(M@Matrix.Translation((23,7,1)),[(1.8,0),(1.8,8.5),(1.5,9.4),(.8,10),(.01,10.2)],20,(.62,.63,.62))]
 ranch(58,97,.35)
