@@ -11,7 +11,7 @@ export const OUT = path.join(REPO, 'tools/review/out');
 fs.mkdirSync(OUT, { recursive: true });
 
 // course id -> module file in src/course/
-export const MODULES = { karst: 'karst', fallenking: 'fallenking', sunken: 'sunken', canyon: 'canyon', aerie: 'aerie', redmesa: 'red-mesa', hollowmere: 'hollowmere', rimeholm: 'rimeholm', emberfell: 'emberfell', lostvalley: 'lostvalley', halcyon: 'halcyon', buriedkingdom: 'buriedkingdom', wreckersreach: 'wreckersreach', cloudrest: 'cloudrest', emeraldbay: 'emeraldbay' };
+export const MODULES = { glacier: 'glacier', karst: 'karst', fallenking: 'fallenking', sunken: 'sunken', canyon: 'canyon', aerie: 'aerie', redmesa: 'red-mesa', hollowmere: 'hollowmere', rimeholm: 'rimeholm', emberfell: 'emberfell', lostvalley: 'lostvalley', halcyon: 'halcyon', buriedkingdom: 'buriedkingdom', wreckersreach: 'wreckersreach', cloudrest: 'cloudrest', emeraldbay: 'emeraldbay' };
 // a course that rolls something each round (Emerald Bay's tide: versions.js) is loaded as it plays with ROLLS (an
 // environment variable, 'tide=high'), else each roll's first option
 export const loadCourse = async c => {
@@ -47,7 +47,7 @@ export async function openCourse(course, { width = 844, height = 390, clean = fa
   if (init) await pg.addInitScript(init);
   await pg.goto(`http://vibegolf.local/course.html?c=${course}`); await pg.waitForTimeout(2500);
   if (start) { await pg.evaluate(() => document.querySelector('#suGo').click()); await pg.waitForTimeout(800); }
-  if (course === 'canyon' || course === 'karst' || course === 'fallenking' || course === 'buriedkingdom' || course === 'aerie' || course === 'halcyon') await pg.waitForFunction(() => window.__canyonReady, null, { timeout: 300000 });   // its pictures are files
+  if (course === 'canyon' || course === 'karst' || course === 'fallenking' || course === 'buriedkingdom' || course === 'aerie' || course === 'halcyon' || course === 'glacier') await pg.waitForFunction(() => window.__canyonReady, null, { timeout: 300000 });   // its pictures are files
   if (clean) await pg.addStyleTag({ content: '#pics,#top,#holeCard,#dock,#minimapWrap,.tag,#toast,#card,#intro,#skip,#rotate,#hitbar,#readout,.st,.sim-tool,#aimPill{visibility:hidden!important}' });
   return { browser: b, page: pg, errs };
 }

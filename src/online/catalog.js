@@ -7,6 +7,7 @@ export const COURSES = [
   ['redmesa', 'Red Mesa', 36, 'canyon Canyon #b5532f|mesa Mesa #d9a521|sage Sage #6f9a5a|lizard Lizard #dcc79c'],
   ['hollowmere', 'Hollowmere', 36, 'eagle Eagle #2f5fa8|hawk Hawk #f2efe6|swift Swift #c94a3a|wren Wren #e0b84a'],
   ['rimeholm', 'Rimeholm', 36, 'mammoth Mammoth #2f5fa8|raven Raven #f2efe6|lynx Lynx #c94a3a|hare Hare #e0b84a'],
+  ['glacier', 'Rimeholm Glacier', 36, 'mammoth Mammoth #2f5fa8|raven Raven #f2efe6|lynx Lynx #c94a3a|hare Hare #e0b84a'],
   ['emberfell', 'Emberfell', 37, 'obsidian Obsidian #1d1b22|basalt Basalt #3f6290|pumice Pumice #efe8d6|ash Ash #9a958d'],
   ['lostvalley', 'The Lost Valley', 37, 'titan Titan #2f3a26|rex Rex #a3432a|raptor Raptor #d8b25a|compy Compy #9cc879'],
   ['halcyon', 'Halcyon Ring', 35, 'zenith Zenith #1f3b5c|meridian Meridian #c9a24a|horizon Horizon #e8e4da|nadir Nadir #8fb3c9'],

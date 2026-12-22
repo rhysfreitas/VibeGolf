@@ -6,6 +6,7 @@
 export function lieAdjust(shot, lie) {
   const s = { ...shot };
   if (lie === 'firstcut') { s.Speed *= 0.98; s.TotalSpin *= 0.88; s.VLA += 0.3; }
+  else if (lie === 'bayice') { s.Speed *= 0.98; s.TotalSpin *= 0.9; }   // snow-crusted bay ice (Rimeholm Glacier)
   else if (lie === 'rough') { s.Speed *= 0.94; s.TotalSpin *= 0.7; s.VLA += 0.8; }
   else if (lie === 'sand') { s.Speed *= 0.86; s.TotalSpin *= 0.65; s.VLA += 2; }
   else if (lie === 'waste') { s.Speed *= 0.94; s.TotalSpin *= 0.78; s.VLA += 0.6; }

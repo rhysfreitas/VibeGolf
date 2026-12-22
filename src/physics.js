@@ -22,6 +22,7 @@ const SURFACES = {
   waste:   { mu: 0.80, eScale: 0.40, tScale: 0.34, crr: 0.80 },  // desert waste area: firm sand and grit
   water:   { mu: 4.00, eScale: 0.02, tScale: 0.02, crr: 6.00 },  // it stops where it goes in
   ice:     { mu: 0.10, eScale: 0.85, tScale: 0.92, crr: 0.025 }, // lake ice (Rimeholm): a ball skates on
+  bayice:  { mu: 0.35, eScale: 0.60, tScale: 0.90, crr: 0.04 }, // snow-crusted bay ice (Rimeholm Glacier): an iron slides on tens of yards, not hundreds
   powder:  { mu: 1.00, eScale: 0.08, tScale: 0.10, crr: 2.20 },  // soft powder snow: it buries the ball
   // links surfaces (Wrecker's Reach; Rhys's picks 14 November 2026). 'links' is a fairway on a course with
   // COURSE.turf = 'links' (main.js maps it): a drive runs about 35 yd, a 7 iron 16 (fairway: 17 and 8).

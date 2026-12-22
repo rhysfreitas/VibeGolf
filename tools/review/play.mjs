@@ -9,7 +9,7 @@ import { rng } from '../../src/course/noise.js';
 
 export function makePlayer(COURSE) {
 const R0 = rng(11);
-const REACH = { tee: 245, fairway: 225, fringe: 200, rough: 190, firstcut: 210, sand: 150, desert: 160, waste: 170, ice: 225, powder: 140 };
+const REACH = { tee: 245, fairway: 225, fringe: 200, rough: 190, firstcut: 210, sand: 150, desert: 160, waste: 170, ice: 225, bayice: 195, powder: 140 };
 
 function flyer(T, o, yaw, live) {
   const c = Math.cos(yaw), s = Math.sin(yaw), wx = (lx, lz) => o.x + lx * c - lz * s, wz = (lx, lz) => o.z + lx * s + lz * c;
@@ -68,7 +68,7 @@ function playHole(h, T, set, seed, opts = {}) {
     const sol = solveCustom(flat, CLUBS, { x: 0, z: -dist });
     const res = live(amateurMiss(sol.ball, R)); n++;
     if (res.surf === 'void' || res.surf === 'water') { n++; pen++; log.push(opts.trace ? `${res.surf}+1@${Math.round(res.x)},${Math.round(res.z)}(aim ${Math.round(aim[0])},${Math.round(aim[1])})` : `${res.surf}+1`); continue; } // a stroke, play again from here
-    if (COURSE.land3d) {   // the Buried Kingdom's offered drop, taken when nothing ahead is clear
+    if (COURSE.land3d || COURSE.ice3d) {   // the Buried Kingdom's and Rimeholm Glacier's offered drop, taken when nothing ahead is clear
       const c = Math.cos(yaw), s = Math.sin(yaw), W = res.pts.map(({ p }) => ({ x: ball.x + p[0] * c - p[2] * s, z: ball.z + p[0] * s + p[2] * c })), d = climbBack(h, T, W, ball, res), dp2 = Math.hypot(pin[0] - res.x, pin[1] - res.z), dl = h.wrap ? leftToGo(h, res.x, res.z) - 15 : dp2 - 5;
       if (d && !clear(T, res, pin[0], pin[1]) && !tg.some(t => (h.wrap ? leftToGo(h, t[0], t[1]) : Math.hypot(pin[0] - t[0], pin[1] - t[1])) < dl && clear(T, res, t[0], t[1]))) { n++; pen++; log.push(`drop@${Math.round(d.x)},${Math.round(d.z)}`); ball = { ...d, surf: T.surfaceAt(d.x, d.z) }; continue; }
     }
