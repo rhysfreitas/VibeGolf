@@ -40,8 +40,8 @@ test('catalog: every mini game on the menu, with its kit id and difficulties', a
 });
 
 test('where a friend is, in a few words', () => {
-  assert.equal(placeOf('/VibeGolf/course.html', '?c=redmesa'), 'Playing Red Mesa');
-  assert.equal(placeOf('/VibeGolf/course.html', ''), 'Playing Glenn Aerie');
+  assert.equal(placeOf('/VibeGolf/course.html', '?c=canyon'), 'Playing Red Mesa');
+  assert.equal(placeOf('/VibeGolf/course.html', ''), 'Playing The Aerie');
   assert.equal(placeOf('/shape-it.html', ''), 'Shape It');
   assert.equal(placeOf('/range.html', '?mode=coach'), 'Practising');
   assert.equal(placeOf('/', ''), 'On the menu');
@@ -64,7 +64,7 @@ test('friend codes: typed, scanned or linked; nothing that can be mixed up', () 
 test('scores and boards: to par, ties share a rank, feed lines', () => {
   assert.equal(toPar(3), '+3'); assert.equal(toPar(0), 'E'); assert.equal(toPar(-2), '−2');
   assert.deepEqual(ranked([{ total: 37 }, { total: 39 }, { total: 39 }, { total: 42 }], 'total').map(r => r.rank), [1, 2, 2, 4]);
-  const c = feedLine({ mode: 'course', course: 'redmesa', total: 37, to_par: 1, tee_name: 'Canyon', tee_color: '#b5532f' });
+  const c = feedLine({ mode: 'course', course: 'canyon', total: 37, to_par: 1, tee_name: 'Canyon', tee_color: '#b5532f' });
   assert.equal(c.what, 'Red Mesa'); assert.equal(c.score, '+1'); assert.equal(c.sub, '37'); assert.deepEqual(c.tee, { name: 'Canyon', color: '#b5532f' });
   const g = feedLine({ mode: 'game', game: 'shape-it', difficulty: 'amateur', score: 212 });
   assert.equal(g.what, 'Shape It'); assert.equal(g.diff, 'Amateur'); assert.equal(g.score, '212'); assert.deepEqual(g.board, { kind: 'game', id: 'shape-it', difficulty: 'amateur' });
@@ -135,13 +135,13 @@ test('realtime: signed out, it never opens a socket', async () => {
 
 test('course round records carry what the boards need: tee name and colour, par, simulated swings marked', () => {
   let t = 1e12; const now = () => (t += 1000);
-  const log = createPlayLog({ storage: mem(), key: 'k', courseId: 'redmesa', now });
+  const log = createPlayLog({ storage: mem(), key: 'k', courseId: 'canyon', now });
   log.start(); log.holeStart(0); log.shot(true); log.shot(true);
   const r = log.round({ scores: [4, 5, 3, 4, 4, 5, 3, 4, 4], pars: [4, 5, 3, 4, 4, 5, 3, 4, 4], tee: 'canyon', teeName: 'Canyon', teeColor: '#b5532f', courseName: 'Red Mesa', cond: {} }, true);
   assert.equal(r.holes, 9); assert.equal(r.total, 36); assert.equal(r.par, 36); assert.equal(r.toPar, 0);
   assert.equal(r.teeName, 'Canyon'); assert.equal(r.teeColor, '#b5532f'); assert.equal(r.courseName, 'Red Mesa');
   assert.equal(r.sim, false); assert.equal(r.live, true); assert.equal(r.finished, true);
-  const log2 = createPlayLog({ storage: mem(), key: 'k', courseId: 'redmesa', now });
+  const log2 = createPlayLog({ storage: mem(), key: 'k', courseId: 'canyon', now });
   log2.start(); log2.holeStart(0); log2.shot(true); log2.shot(false);
   assert.equal(log2.round({ scores: [4], pars: [4], tee: 'canyon', cond: {} }, true).sim, true, 'a simulated swing in it: never counts');
 });

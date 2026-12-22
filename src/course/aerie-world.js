@@ -1,4 +1,4 @@
-// Glenn Aerie's world: one great tableland that broke apart as it rose, drawn once in its own axes (x east,
+// The Aerie's world: one great tableland that broke apart as it rose, drawn once in its own axes (x east,
 // y up, z south; the cloud tops about -110) and turned into each hole's frame. The rock is one real 3D shape a piece and
 // the ground on top of it is built on the very points the ball is played on; both are made light with distance for each
 // hole ahead of time (tools/aerie/tableland/bake.py -> assets/aerie/). The sea of cloud is a photograph of a cloud that was

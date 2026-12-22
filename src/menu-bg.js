@@ -10,7 +10,7 @@
 //   courses        every course's vista                      games    every mini game, wide
 // No DOM is touched at import, so node tests can read the sets and the order.
 
-export const COURSES = ['aerie', 'redmesa', 'hollowmere', 'glacier', 'emberfell', 'lostvalley', 'halcyon',
+export const COURSES = ['aerie', 'hollowmere', 'glacier', 'emberfell', 'lostvalley', 'halcyon',
   'buriedkingdom', 'wreckersreach', 'cloudrest', 'canyon', 'karst', 'fallenking', 'sunken'];
 export const PRACTICE = ['practice', 'practice-air-west', 'practice-air-east', 'practice-range', 'practice-drills',
   'practice-putting-course', 'practice-short-game', 'practice-swing-lab'];

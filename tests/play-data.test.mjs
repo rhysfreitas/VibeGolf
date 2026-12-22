@@ -328,9 +328,9 @@ test('the report: fair swings against the targets, miss reasons, players split, 
 });
 
 test('the report maps a build fingerprint to the files a page hashes', () => {
-  const show = p => (p === 'shape-it.html' ? '<script type="module" src="src/minigames/shape-it.js"></script><script type="module" src="src/app.js"></script>' : p === 'course.html' ? '<script type="module" src="src/course/main.js"></script>' : p === 'src/course/main.js' ? "const COURSES = { aerie: './aerie.js', redmesa: './red-mesa.js' };" : '');
+  const show = p => (p === 'shape-it.html' ? '<script type="module" src="src/minigames/shape-it.js"></script><script type="module" src="src/app.js"></script>' : p === 'course.html' ? '<script type="module" src="src/course/main.js"></script>' : p === 'src/course/main.js' ? "const COURSES = { aerie: './aerie.js', canyon: './canyon.js' };" : '');
   assert.deepEqual(pageFiles(show, 'game', 'shape-it').sort(), ['src/app.js', 'src/minigames/kit.js', 'src/minigames/shape-it-logic.js', 'src/minigames/shape-it.js', 'src/physics.js', 'src/recorder.js']);
-  assert.ok(pageFiles(show, 'course', 'redmesa').includes('src/course/red-mesa.js'));
+  assert.ok(pageFiles(show, 'course', 'canyon').includes('src/course/canyon.js'));
 });
 
 /* ---------- the Supabase sink ---------- */

@@ -24,7 +24,7 @@ let prefs = {}; try { prefs = JSON.parse(localStorage.getItem(PREF) || '{}') || 
 const keep = () => { try { localStorage.setItem(PREF, JSON.stringify(prefs)); } catch (e) { /* blocked */ } };
 const S = {
   tab: 'play', code: null, friends: [], online: {}, feed: null,
-  board: { kind: prefs.kind || 'course', course: courseList().some(c => c.id === prefs.course) ? prefs.course : 'redmesa', game: prefs.game || 'shape-it', diff: prefs.diff || {} },
+  board: { kind: prefs.kind || 'course', course: courseList().some(c => c.id === prefs.course) ? prefs.course : 'canyon', game: prefs.game || 'shape-it', diff: prefs.diff || {} },
   rows: null, busy: false,
   link: null, roomBusy: false,      // the room this device is in (room-link.js), part B
 };
@@ -76,7 +76,7 @@ function roomMoved() {
 let going = false;
 function goPlay(R) {
   if (going) return; going = true; rooms.remember(R);
-  const page = R.mode === 'course' ? `course.html?c=${encodeURIComponent(R.target || 'redmesa')}&` : `${(gameById(ROOM_GAME[R.mode]) || {}).page || 'games.html'}?`;
+  const page = R.mode === 'course' ? `course.html?c=${encodeURIComponent(R.target || 'canyon')}&` : `${(gameById(ROOM_GAME[R.mode]) || {}).page || 'games.html'}?`;
   location.href = `${page}room=${encodeURIComponent(R.id)}`;
 }
 async function openRoom(mode) {
@@ -90,7 +90,7 @@ const diffOf = g => S.board.diff[g] || (gameById(g) ? gameById(g).difficulties[1
 // a room's mode and its game (the room's `target` is the course, HORSE's word, or the game's id; a game room's tee
 // column carries each player's difficulty)
 const ROOM_GAME = { horse: 'horse', bowling: 'golf-bowling' };
-const targetFor = mode => (mode === 'course' ? (prefs.roomCourse || 'redmesa') : mode === 'horse' ? (prefs.roomWord || 'HORSE') : ROOM_GAME[mode]);
+const targetFor = mode => (mode === 'course' ? (prefs.roomCourse || 'canyon') : mode === 'horse' ? (prefs.roomWord || 'HORSE') : ROOM_GAME[mode]);
 
 function note(why) {
   const n = $('note');

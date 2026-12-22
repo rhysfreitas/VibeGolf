@@ -1,4 +1,4 @@
-// Emerald Bay Karst's world: one drowned limestone tableland, drawn once in its own axes (x east, y up from low water,
+// Emerald Bay's world: one drowned limestone tableland, drawn once in its own axes (x east, y up from low water,
 // z south) and turned into each hole's frame. The rock is one real 3D shape (caves, a window, shafts, undercut stacks),
 // made light with distance for each hole ahead of time (tools/emeraldbay/karst/bake.py -> assets/karst/); the hole's own
 // ground is built here from the field the ball is played on; the sea is a single sheet that works out what the bed under

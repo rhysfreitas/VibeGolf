@@ -1,4 +1,4 @@
-// The sunken city's shaders and painted textures (The Reclaim: Sunken City; drawn by sunken-world.js; global THREE). Everything
+// The sunken city's shaders and painted textures (The Reclaim; drawn by sunken-world.js; global THREE). Everything
 // is lit here, not by Three's lights: the sun from one map worked out ahead of time (uS), the open sky from a coarse volume
 // (uA), the haze from distance and height (fin4), and every fragment comes out finished (tone mapped, sRGB). Course axes: Z up.
 export const LIB = `precision highp float;precision highp sampler3D;

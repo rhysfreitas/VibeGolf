@@ -54,7 +54,7 @@ function fakeServer(r) {
   const fn = u.pathname.slice(13);
   if (fn === 'my_friend_code') return json(200, 'K7M2QX');
   // rooms (part B): one room in memory, enough for the Play tab's screens and the invite card
-  if (fn === 'my_rooms') return json(200, { invites: RM.invite ? [{ room: 'rr-1', mode: 'course', target: 'redmesa', play: 'turns', from: 'Dave', host: FR.dave, with: ['Dave'] }] : [], room: RM.room ? rview() : null });
+  if (fn === 'my_rooms') return json(200, { invites: RM.invite ? [{ room: 'rr-1', mode: 'course', target: 'canyon', play: 'turns', from: 'Dave', host: FR.dave, with: ['Dave'] }] : [], room: RM.room ? rview() : null });
   if (fn === 'room_open') { RM.room = { id: 'room-1', host: 'u-rhys', mode: body.p_mode, target: body.p_target, play: body.p_play, settings: {}, state: 'open', seq: 0 }; RM.players = [{ account: 'u-rhys', name: 'Rhys', seat: 1, tee: null, status: 'joined' }]; RM.events = []; rev('u-rhys', 'open', { mode: body.p_mode, target: body.p_target, play: body.p_play }); return json(200, rview()); }
   if (fn === 'room_get') return json(200, RM.room ? rview() : null);
   if (fn === 'room_invite') { RM.players.push({ account: body.p_friend, name: body.p_friend === FR.dave ? 'Dave' : 'Jo', seat: null, tee: null, status: 'invited' }); rev('u-rhys', 'invite', { account: body.p_friend }); return json(200, { status: 'sent' }); }
@@ -72,7 +72,7 @@ function fakeServer(r) {
     { account: FR.jo, name: 'Jo', me: false, total: 45, to_par: 9, tee: 'sage', tee_name: 'Sage', tee_color: '#6f9a5a', t: iso(50) }]);
   if (fn === 'friend_board_game') return json(200, [{ account: FR.jo, name: 'Jo', me: false, score: 212, t: iso(50) }, { account: 'u-rhys', name: 'Rhys', me: true, score: 188, t: iso(5) }, { account: FR.dave, name: 'Dave', me: false, score: 140, t: iso(220) }]);
   if (fn === 'friend_feed') return json(200, [
-    { account: FR.dave, name: 'Dave', me: false, mode: 'course', course: 'redmesa', total: 37, to_par: 1, tee_name: 'Canyon', tee_color: '#b5532f', best: true, t: iso(2) },
+    { account: FR.dave, name: 'Dave', me: false, mode: 'course', course: 'canyon', total: 37, to_par: 1, tee_name: 'Canyon', tee_color: '#b5532f', best: true, t: iso(2) },
     { account: FR.jo, name: 'Jo', me: false, mode: 'game', game: 'shape-it', difficulty: 'amateur', score: 212, best: true, t: iso(5) },
     { account: 'u-rhys', name: 'Rhys', me: true, mode: 'course', course: 'emberfell', total: 41, to_par: 5, tee_name: 'Basalt', tee_color: '#3f6290', best: false, t: iso(26) },
     { account: FR.mike, name: 'Mike', me: false, mode: 'game', game: 'golf-bowling', difficulty: 'pro', score: 164, best: false, t: iso(28) },
@@ -141,7 +141,7 @@ for (const size of SIZES) {
   }
   if (ONLY.includes('whos')) {
     const { pg, errs } = await open('index.html', size);
-    await pg.evaluate(async () => { const m = await import('./src/players-ui.js'); window.__wp = m.whosPlaying({ sub: 'Glenn Aerie · 9 holes', back: 'Courses', teeSets: [{ id: 'hawk', name: 'Hawk', color: '#2b2b2b', minDrive: 250 }, { id: 'swift', name: 'Swift', color: '#3a7bd5', minDrive: 210 }, { id: 'wren', name: 'Wren', color: '#e8e8e8', minDrive: 170 }, { id: 'finch', name: 'Finch', color: '#d64545', minDrive: 0 }], suggestTee: (await import('./src/course/conditions.js')).suggestTee, start: 'Start round' }); });
+    await pg.evaluate(async () => { const m = await import('./src/players-ui.js'); window.__wp = m.whosPlaying({ sub: 'The Aerie · 9 holes', back: 'Courses', teeSets: [{ id: 'hawk', name: 'Hawk', color: '#2b2b2b', minDrive: 250 }, { id: 'swift', name: 'Swift', color: '#3a7bd5', minDrive: 210 }, { id: 'wren', name: 'Wren', color: '#e8e8e8', minDrive: 170 }, { id: 'finch', name: 'Finch', color: '#d64545', minDrive: 0 }], suggestTee: (await import('./src/course/conditions.js')).suggestTee, start: 'Start round' }); });
     await pg.waitForTimeout(200); await pg.click('[data-act="tog:p-sam"]'); await pg.click('[data-act="guest"]'); await pg.waitForTimeout(150);
     await shot(pg, 'whos-playing', size);
     if (errs.length) console.log('  errors:', errs.join(' | ')); await pg.close();
@@ -290,7 +290,7 @@ for (const size of SIZES) {
     RM.players.find(x => x.name === 'Dave').status = 'joined'; RM.players.find(x => x.name === 'Dave').seat = 2; rev('11111111-1111-4111-8111-111111111111', 'join', { seat: 2, name: 'Dave' });
     await onl(); await pg.waitForSelector('[data-acct="22222222-2222-4222-8222-222222222222"] [data-x="invite"]');
     await pg.evaluate(() => document.querySelector('[data-acct="22222222-2222-4222-8222-222222222222"] [data-x="invite"]').click()); await pg.waitForTimeout(600);
-    await pg.evaluate(() => document.querySelector('[data-rcourse="redmesa"]').click()); await pg.waitForTimeout(500);
+    await pg.evaluate(() => document.querySelector('[data-rcourse="canyon"]').click()); await pg.waitForTimeout(500);
     await pg.evaluate(() => document.querySelector('[data-tee="u-rhys"]').click()); await pg.waitForTimeout(500);
     await onl(); await shot(pg, 'room-lobby', size);
     console.log('  room:', await pg.evaluate(() => { const C = window.__online.S.link.core; return JSON.stringify({ state: C.room.state, target: C.room.target, players: [...C.S.players.values()].map(p => `${p.name}:${p.status}:${p.tee}`) }); }));

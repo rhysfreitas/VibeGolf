@@ -1,4 +1,4 @@
-// Glenn Aerie: the sampled land with open air all round it, the shots its breaks ask for (either side of the crack, the
+// The Aerie: the sampled land with open air all round it, the shots its breaks ask for (either side of the crack, the
 // drive at the green over the shards, the leap across the zigzag, between the two cliffs, under the mountain, over the
 // bite), the waterfall, the cloud drop, and its picture files.
 import test from 'node:test';
@@ -22,7 +22,7 @@ const DR = { Speed: 167, VLA: 10.9, TotalSpin: 2686 }, W3 = { Speed: 158, VLA: 9
 const target = (n, name) => { const q = HOLES[n - 1].targets.find(t => t.name === name); return [q.x, q.z]; }, near = (s, p, m, w) => assert.ok(dist(s.end, p) < m, `${w}: ${dist(s.end, p).toFixed(0)} m away on ${s.surf}`);
 
 test('nine holes, par 36 (4 4 5 3 4 3 5 4 4), four tee sets, the tips planned and switched off', () => {
-  assert.deepEqual(HOLES.map(h => h.par), [4, 4, 5, 3, 4, 3, 5, 4, 4]); assert.equal(COURSE.name, 'Glenn Aerie'); assert.equal(COURSE.layout, 2); assert.equal(SETS.length, 4);
+  assert.deepEqual(HOLES.map(h => h.par), [4, 4, 5, 3, 4, 3, 5, 4, 4]); assert.equal(COURSE.name, 'The Aerie'); assert.equal(COURSE.layout, 2); assert.equal(SETS.length, 4);
   assert.ok(COURSE.tipsSet.id && !SETS.includes(COURSE.tipsSet.id));
   HOLES.forEach((h, k) => { assert.ok(h.yards.eagle > h.yards.hawk - 2 && h.yards.swift > h.yards.wren, h.name); assert.ok(h.tips.yards > h.yards.eagle && !(COURSE.tipsSet.id in h.tees) && T[k].groundAt(...h.tips.tee) !== null, h.name); });
 });

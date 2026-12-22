@@ -1,4 +1,4 @@
-// The picture bar on the course, headlessly: node tools/pictures/course-check.mjs [--c=aerie,redmesa|all] [--w=844 --h=390]
+// The picture bar on the course, headlessly: node tools/pictures/course-check.mjs [--c=aerie,canyon|all] [--w=844 --h=390]
 // [--test=0] [--detail=1] [--tag=] [--views=address,strip,...]. For each course: address on the 1st tee, a live shot in flight, at rest (the shot
 // kept), the next address with the ask, and the green. Writes tools/review/out/pics_course_<course>_<view>[_tag].png.
 import { createRequire } from 'module'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
@@ -6,7 +6,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), OUT = path.join(REPO, 'tools/review/out'); fs.mkdirSync(OUT, { recursive: true });
 const args = process.argv.slice(2), flag = k => (args.find(a => a.startsWith(`--${k}=`)) || '').split('=')[1];
 const W = +(flag('w') || 844), H = +(flag('h') || 390), tag = flag('tag') ? '_' + flag('tag') : '', testOn = flag('test') === '1', detail = flag('detail') === '1';
-const ALL = ['aerie', 'redmesa', 'hollowmere', 'glacier', 'emberfell', 'lostvalley', 'halcyon', 'buriedkingdom', 'wreckersreach', 'cloudrest', 'canyon', 'karst', 'fallenking', 'sunken'];
+const ALL = ['aerie', 'hollowmere', 'glacier', 'emberfell', 'lostvalley', 'halcyon', 'buriedkingdom', 'wreckersreach', 'cloudrest', 'canyon', 'karst', 'fallenking', 'sunken'];
 const list = !flag('c') || flag('c') === 'all' ? ALL : flag('c').split(',');
 const views = (flag('views') || 'address,flight,rest,next,green').split(',');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json' };

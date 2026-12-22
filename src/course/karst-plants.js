@@ -1,4 +1,4 @@
-// Shapes for Emerald Bay Karst's plants, made once from numbers: a jungle crown (leaf sprays round a dark core), a
+// Shapes for Emerald Bay's plants, made once from numbers: a jungle crown (leaf sprays round a dark core), a
 // coconut palm (fronds and trunk), a stalactite. Used by karst-world.js near the play and by tools/emeraldbay/karst/
 // atlas.mjs, which photographs them for the far ones. Global THREE.
 const rng = s => () => (s = (s * 16807) % 2147483647) / 2147483647;

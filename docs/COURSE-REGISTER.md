@@ -12,12 +12,12 @@ or up from tee to green.
 
 | Course | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | Par |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Glenn Aerie (redrawn 22 December 2026; it replaced the first Aerie) | 4R | 4L d | 5S | 3 | 4 ↑ | 3 ↓ | 5 ↓ | 4 | 4R | 36 |
-| Red Mesa | 4R | 4 ↓ | 3 ↓ | 4L | 5S | 3 | 4R d | 4 | 5S ↑ | 36 |
-| Red Mesa Canyon (first build, 22 December 2026; `?c=canyon`) | 4R | 5R ↓ | 4R d | 3 | 4L ↓ | 4 ↑ | 5R ↓ | 3 | 4R | 36 |
-| The Fallen King (Eldergrove land first, first build, 22 December 2026; `?c=fallenking`) | 4R ↓ | 5S ↓ | 4L d | 3 ↓ | 5L d | 4R ↓ | 4L d | 3 ↓ | 4R d ↑ | 36 |
-| Emerald Bay Karst (first build, 22 December 2026; `?c=karst`) | 3 | 4 | 5S ↓ | 4L d | 5R ↓ | 4R ↑ | 4 ↓ | 3 ↓ | 4L | 36 |
-| The Reclaim: Sunken City (first build, 22 December 2026; `?c=sunken`) | 4 ↓ | 4R d ↓ | 3 ↓ | 5R | 4R ↑ | 4L | 3 | 4R d | 5 | 36 |
+| The Aerie (redrawn 22 December 2026; it replaced the first Aerie) | 4R | 4L d | 5S | 3 | 4 ↑ | 3 ↓ | 5 ↓ | 4 | 4R | 36 |
+| Red Mesa (the old course, retired 22 December 2026, in git at `608e049`) | 4R | 4 ↓ | 3 ↓ | 4L | 5S | 3 | 4R d | 4 | 5S ↑ | 36 |
+| Red Mesa (first build, 22 December 2026; `?c=canyon`) | 4R | 5R ↓ | 4R d | 3 | 4L ↓ | 4 ↑ | 5R ↓ | 3 | 4R | 36 |
+| Eldergrove (land first, first build, 22 December 2026; `?c=fallenking`) | 4R ↓ | 5S ↓ | 4L d | 3 ↓ | 5L d | 4R ↓ | 4L d | 3 ↓ | 4R d ↑ | 36 |
+| Emerald Bay (first build, 22 December 2026; `?c=karst`) | 3 | 4 | 5S ↓ | 4L d | 5R ↓ | 4R ↑ | 4 ↓ | 3 ↓ | 4L | 36 |
+| The Reclaim (first build, 22 December 2026; `?c=sunken`) | 4 ↓ | 4R d ↓ | 3 ↓ | 5R | 4R ↑ | 4L | 3 | 4R d | 5 | 36 |
 | Hollowmere (redrawn 22 December 2026) | 4 | 3 | 5L ↓ | 4L d | 4R ↓ | 5S ↓ | 3 ↓ | 4R | 4L d | 36 |
 | Rimeholm (the old course, retired 22 December 2026, in git at `d999b3b`) | 4R ↓ | 4L | 3 | 5S | 4 d ↓ | 3 | 4R | 5L | 4L ↑ | 36 |
 | Rimeholm Glacier (land first, 22 December 2026; in place of the first Rimeholm) | 5S ↓ The Ribbon | 4 ↑ The Nunatak | 4R ↓ The Fingers | 3 ↓ The Melt River | 4 ↓ The Icefall | 5L ↓ Inside the Crevasse | 4R The Floes | 3 The Iceberg | 4L The Wreck | 36 |
@@ -55,9 +55,9 @@ build"); Emberfell's row stays here until its layout is approved. Check a new co
 | Cloudrest (layout approved 15 November 2026; plan book round 1 the same night; a playable blockout 16 November, `?c=cloudrest`) | 4R The Overlook | 3 The Balcony | 5L ↓ The Hanging Valley | 3 The Needle (the drop, −18 m) | 4L The Broken Ridge | 5R ↑ The Stair | 3 The Alcove | 5L The Tea Terraces | 4S ↓ The Descent | 36 |
 | The Labyrinth (layout approved 15 November 2026; plan book round 1 in `tools/labyrinth/`) | 5L The Gate | 4 \| The Long Corridor | 4L (or R) The Elbow | 4R The Cistern | 3 The Tower Court | 4R The Hanging Garden | 3 The Two Doors | 3 ↓ The Parapet (the drop, −28 m) | 5R ↓ The Way Out | 35 |
 | Smallhaven (layout approved 6 December 2026; `claude/smallhaven-layout.md`) | 4L The Pins | 3 ↓ The Landing (the drop, −85 m) | 4L The Counter | 3 Eight Ball | 4R The Atlas | 4R The Deep End | 4R The Sandbox | 5L The Long Stripe | 4L The Mower | 35 |
-| Emerald Bay (retired 22 December 2026 for Emerald Bay Karst; layout approved 15 November 2026; re-laid on whole islands, layout round 3 approved 24 November, plan book rounds 2-8 on 24-27 November, `tools/emeraldbay/`; the blockout `?c=emeraldbay` is round 7's, round 8's beaches, cenote and wall features not yet built) | 5 The Village (stepped down) | 3 The Drop (the drop, −56 m) | 3 The Tongue | 5L The Coves | 4R The Sandbar (perched green) | 4L The Gap | 4R d The Overhang | 3 The Stack | 5L The Hong (over the sea to a triangular tidal island fairway, or three shots past a gap) | 36 |
+| Emerald Bay (the first one, retired 22 December 2026 for the new one; layout approved 15 November 2026; re-laid on whole islands, layout round 3 approved 24 November, plan book rounds 2-8 on 24-27 November, `tools/emeraldbay/`; the blockout `?c=emeraldbay` is round 7's, round 8's beaches, cenote and wall features not yet built) | 5 The Village (stepped down) | 3 The Drop (the drop, −56 m) | 3 The Tongue | 5L The Coves | 4R The Sandbar (perched green) | 4L The Gap | 4R d The Overhang | 3 The Stack | 5L The Hong (over the sea to a triangular tidal island fairway, or three shots past a gap) | 36 |
 
-- Red Mesa Canyon (Rhys's picks, 21-22 December 2026; `claude/red-mesa-land-first.md` in the project;
+- Red Mesa (Rhys's picks, 21-22 December 2026; `claude/red-mesa-land-first.md` in the project;
   `tools/redmesa/canyon/`): the first land-first course. One cause, a river that cut down in stages, and what it left:
   a rim, an old bed with a dead loop round a split butte, a slip-off ridge, a rock window and a natural bridge, a
   kettle, a rockslide. Holes: along a rim over a chasm, a leap one level down, a dogleg up a dry river with the drive
@@ -66,14 +66,14 @@ build"); Emberfell's row stays here until its layout is approved. Check a new co
   the way across. Sand ideas used: the saver and the deceiver, the centre bunker, the dry wash, the one deep bunker,
   the great waste, none, the diagonal string, the mouth, the cape of sand.
 
-- The Fallen King (Rhys's go-ahead on the nine ideas, 22 December 2026; `tools/eldergrove/king/`): Eldergrove from the
+- Eldergrove (Rhys's go-ahead on the nine ideas, 22 December 2026; `tools/eldergrove/king/`; called The Fallen King for its first day): Eldergrove from the
   land up. One cause, the biggest tree falling across a valley, and what it did: a root pit, a trunk to walk on, a dammed
   lake and its drowned trees, a breach and a gorge under the trunk. Holes: down into a crater under a wall of roots, along
   the trunk's back and off its broken end, up an avenue of limbs with one missing, a green on a drowned stump, a horseshoe
   round the old shore, a second shot under the trunk, a drive between the legs of a tree on stilts, tees on the limbs of the
   heart tree, up the gorge to the falls. Sand ideas used: the brow, the knothole, inside and out, none,
   stepping stones, the gateposts, the divide, the catch, the sleeper.
-- Emerald Bay Karst (Rhys's picks, 22 December 2026; `claude/emerald-bay-land-first.md` in the project;
+- Emerald Bay (Rhys's picks, 22 December 2026; `claude/emerald-bay-land-first.md` in the project;
   `tools/emeraldbay/karst/`): land first. One cause, a limestone tableland that rain rotted full of holes and the sea then
   drowned, and what it left: an undercut stack, two shorelines one over the other, an S-shaped sandbar, a thin wall with a
   window, a blue hole in a ring of sand, a cave whose roof fell in, shafts, a sinkhole with a beach, an island hollowed out
@@ -82,7 +82,7 @@ build"); Emberfell's row stays here until its layout is approved. Check a new co
   shafts in it, a drop into a sinkhole, a second through a sea cave. Sand ideas used: none (three holes), the great divide,
   outside the bends, the string, the lip, the staircase, the long one.
 
-- The Reclaim: Sunken City (Rhys's picks, 21-22 December 2026; `claude/reclaim-land-first.md` in the project;
+- The Reclaim (Rhys's picks, 21-22 December 2026; `claude/reclaim-land-first.md` in the project;
   `tools/reclaim/sunken/`): land first. One cause, a buried river that came back up under a city, and what it did: a
   crack down an avenue, undermined blocks, a gorge with a skyscraper fallen into it, a flooded quarter with only its
   roofs dry, cut-off decks and ramps. Holes: either side of a building on a scarp, a corner cut over the city, a green
@@ -232,7 +232,7 @@ build"); Emberfell's row stays here until its layout is approved. Check a new co
   waterfall and one rope bridge as scenery only. No punchbowl, arch or climb to the clubhouse; finishes downhill under
   the landmark. Same par as another course on four holes at most (checked over every par order in the concept chat).
 
-- Eldergrove (the old course, retired 22 December 2026 for The Fallen King, in git at `fbdfd74`; Rhys's picks, 14 November 2026; `claude/eldergrove-layout.md` and `claude/brief-eldergrove.md` in the
+- Eldergrove (the old course, retired 22 December 2026 for the new one, in git at `fbdfd74`; Rhys's picks, 14 November 2026; `claude/eldergrove-layout.md` and `claude/brief-eldergrove.md` in the
   project; `tools/eldergrove/` to come): the first tree course, an ancient endless forest of conifers about 100 m
   tall (the mood of an elven forest, our own: no names or designs from the books), hints of the grown (a stair, a
   root bridge, the hall in the heart tree), a misty morning with low sun shafts. Its logic: the trunks are walls (a
@@ -320,7 +320,7 @@ middle; a long par 3 early.
 
 | Course | Its logic | Classics | Decision types | Set pieces and landmarks | Big sand |
 |---|---|---|---|---|---|
-| **Glenn Aerie** (22 December 2026) | One tableland broken apart: a miss is a cloud drop; cliffs soak a ball | Cape (9) | A side of the crack (1), drive the green (2), leap the bend (3), over the bite (9) (`bold: true`) | A shattered plate (2), a splinter for a green (4), a tipped slab (5), a block between two cliffs (6), five steps (7), a mountain overhead and its waterfall (8), the top of that mountain (9) | None on 4; one idea a hole elsewhere |
+| **The Aerie** (22 December 2026) | One tableland broken apart: a miss is a cloud drop; cliffs soak a ball | Cape (9) | A side of the crack (1), drive the green (2), leap the bend (3), over the bite (9) (`bold: true`) | A shattered plate (2), a splinter for a green (4), a tipped slab (5), a block between two cliffs (6), five steps (7), a mountain overhead and its waterfall (8), the top of that mountain (9) | None on 4; one idea a hole elsewhere |
 | **Red Mesa** | A miss off the top plays from the canyon floor | Cape (1), speed slot to a punchbowl (2), Redan (3), Biarritz (6), Alps (9) | Bite the corner (1), go or lay up (5), drivable (7) (all `bold: true`, 11 November); the arch (4) is a frame and an obstacle: a one-line hole (Rhys, 11 November) | 70 m drop par 3 (3), natural arch (4), trestle and steam train (6), hoodoos (7), cliff dwellings, climb through the tiers (9) | Waste on 5 |
 | **Hollowmere** | Walls soak a ball; lit play in the dark | Punchbowl (5, 8) | Bite the corner (4), thread the stalagmites (3), over the trestle (7), drivable through the eyelet (9) (all `bold: true`, 11 November); the Adit (1) is one clear line | Ore cart that moves (1), Mirror Lake (2), terraces (3), the Deep and its falls (4, 6, 7), geode green (5), glowworm grotto (8), cenote (9) | None |
 | **The Reclaim** | Facades soak a ball; streets are native ground | Punchbowl (3), Redan and plateau greens, Bottle (4) | Drivable through the lobby (2, a great drive from the back tee only), the bottle at the crest (4), drivable, running on from the right (6), bite off the basin (8); two drivable par 4s on purpose (Rhys, 11 November): a thread and a carry up 9 m on the 2nd, a running shot on the 6th | The El (1, 6), gutted tower (2), subway cave-in (3), propped tower (4), stadium and sinkhole (5), fallen bridge (7), rift and leaning clubhouse (9) | None |
@@ -342,7 +342,7 @@ of fairways on different courses measure as alike.
 
 | Course | Forms | Pairs alike | Against the budget |
 |---|---|---|---|
-| Glenn Aerie | not measured with `alike.mjs` yet | | |
+| The Aerie | not measured with `alike.mjs` yet | | |
 | Red Mesa | spindle 2, broken 2, scalloped, hourglass, split | 0 of 21 | Inside it. The most varied course |
 | Hollowmere | fan, island 2, spindle 2, split, funnel | 0 | Inside it (11 November: the Adit a fan, the Grotto a funnel; was spindle 4, four pairs alike). Alike with other courses' fairways: 8 pairs (was 26) |
 | The Reclaim | broken 2, island, spindle, hourglass, hook, fan (reshaped 11 November; the 2nd reads as an island since its courtyard approach became a second lane) | 0 | Inside it; six fairways match another course's (three Hollowmere's, three Rimeholm's), was 26. Was spindle 5, broken 2, six pairs alike |
@@ -480,7 +480,7 @@ A bold target out of reach from the tee is now scored as a second-shot choice (1
 - **Rhythm, measured, all five playable:** holes face all four quarters of the compass on every course; par 3s
   and par 5s are never back to back.
 
-### Glenn Aerie (22 December 2026, first build, 12 rounds gate)
+### The Aerie (22 December 2026, first build, 12 rounds gate)
 
 - The first Aerie (floating islands, 9 November to 22 December 2026) is retired; its audit is in git before this date.
   Lines above that say "the Aerie" in older counts mean that course.
@@ -492,7 +492,7 @@ A bold target out of reach from the tee is now scored as a second-shot choice (1
   for the short one; 3's leap is a second-shot choice.
 - **Bends:** five of nine play straight.
 
-### Red Mesa (re-measured 11 November, 12 rounds gate, 24 decisions)
+### Red Mesa (the old course, retired 22 December 2026; every older row about "Red Mesa" in this file describes that course, in git at `608e049`; re-measured 11 November, 12 rounds gate, 24 decisions)
 
 - **Gate:** passes. The 1st (Rimrock) trap was the review tool, not the hole: a bunker shot against the lip by
   the raised green made the shot solver flip its aim 180° and hit a driver backwards into the canyon (fixed in

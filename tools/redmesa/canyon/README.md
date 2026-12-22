@@ -1,4 +1,4 @@
-# Red Mesa Canyon: the land first, then the golf
+# Red Mesa: the land first, then the golf
 
 Makes `src/course/canyon.js` (what the ball plays on) and `assets/canyon/` (what is drawn). Neither is edited by hand.
 Run everything from this folder. Axes: x east, y north, metres; heights over the river.

@@ -196,7 +196,7 @@ export function rockNormal(R, x, y, z) {
     if (Math.abs(a) > hw || Math.abs(b) > hh) return null;
     const da = hw - Math.abs(a), db = hh - Math.abs(b), dt = R.len + 1 - t; // the nearest face pushes it out
     const n = db <= da && db <= dt ? R.U.map(v => v * Math.sign(b || 1)) : da <= dt ? R.S.map(v => v * Math.sign(a || 1)) : R.T.slice();
-    if (R.soak) n.soak = R.soak;   // wood (The Fallen King's roots and limbs) can stop a ball dead
+    if (R.soak) n.soak = R.soak;   // wood (Eldergrove's roots and limbs) can stop a ball dead
     return n;
   }
   if (R.type === 'float') {
@@ -270,7 +270,7 @@ export function prepField(F) {
   F.ready = true;
   return F;
 }
-// field.over: rock that hangs over the ground (Emerald Bay Karst's cave roofs, its window, leaning walls): { cell, nx, nz,
+// field.over: rock that hangs over the ground (Emerald Bay's cave roofs, its window, leaning walls): { cell, nx, nz,
 // lo, hi }, for each column on the field's own origin where rock starts over the ground and where it ends (NaN = none).
 // The outward normal of the nearest face for a point inside it, else null. A roof turns the ball down; a wall soaks.
 function overNormal(F, x, y, z) {

@@ -1,4 +1,4 @@
-# The Reclaim: Sunken City
+# The Reclaim
 
 The land-first Reclaim (`course.html?c=sunken`), built on 22 December 2026 (the old Reclaim was retired
 the same day; its tools and module are in git at `c02f8f8`). One city for all nine

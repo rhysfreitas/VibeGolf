@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { defaultFlyover, plannedFlyover, flyoverFor, courseStamp } from '../src/course/flyover.js';
 import { FLYOVERS, CHECKED } from '../src/course/flyovers.js';
 
-const MODULES = { sunken: 'sunken', aerie: 'aerie', redmesa: 'red-mesa', hollowmere: 'hollowmere', glacier: 'glacier', emberfell: 'emberfell', lostvalley: 'lostvalley', halcyon: 'halcyon', buriedkingdom: 'buriedkingdom', wreckersreach: 'wreckersreach', cloudrest: 'cloudrest', emeraldbay: 'emeraldbay', canyon: 'canyon', karst: 'karst', fallenking: 'fallenking' };
+const MODULES = { sunken: 'sunken', aerie: 'aerie', hollowmere: 'hollowmere', glacier: 'glacier', emberfell: 'emberfell', lostvalley: 'lostvalley', halcyon: 'halcyon', buriedkingdom: 'buriedkingdom', wreckersreach: 'wreckersreach', cloudrest: 'cloudrest', emeraldbay: 'emeraldbay', canyon: 'canyon', karst: 'karst', fallenking: 'fallenking' };
 
 test('the default flyover: behind the tee to the left, high out left over the middle, past the pin to the right', () => {
   const f = defaultFlyover([0, 10, 0], [0, 20, -400]);

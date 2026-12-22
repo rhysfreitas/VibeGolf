@@ -29,7 +29,7 @@ export function sampleShots(now = Date.now()) {
     }
   }
   // two rounds
-  for (const [days, course] of [[10, 'redmesa'], [4, 'aerie']]) {
+  for (const [days, course] of [[10, 'canyon'], [4, 'aerie']]) {
     let t = now - days * 864e5;
     for (let hole = 1; hole <= 9; hole++) {
       const par = [4, 3, 5, 4, 4, 3, 4, 5, 4][hole - 1];

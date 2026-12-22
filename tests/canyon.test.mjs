@@ -1,4 +1,4 @@
-// Red Mesa Canyon: the sampled land, the course data, the levels the nine uses, the shots its features ask for (the
+// Red Mesa: the sampled land, the course data, the levels the nine uses, the shots its features ask for (the
 // arch everyone plays through, the gap in the split butte, the second under the great arch), and its picture files.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,6 +7,7 @@ import zlib from 'node:zlib';
 import { simulate } from '../src/physics.js';
 import { createTerrain } from '../src/course/terrain.js';
 import { HOLES, COURSE } from '../src/course/canyon.js';
+import { windVector, windInShot, suggestTee, rollWind, holeWind } from '../src/course/conditions.js';
 
 const SETS = COURSE.teeSets.map(s => s.id), T = HOLES.map(createTerrain), dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), YD = 0.9144;
 const phys = s => (s === 'tee' || s === 'fringe' || s === 'fairway' ? 'fairway' : s === 'void' ? 'rough' : s);
@@ -68,4 +69,30 @@ test('the picture files are there and whole', () => {
   const dir = new URL('../assets/canyon/', import.meta.url); let sum = 0;
   for (const f of ['land.bin', ...HOLES.map(h => `hole-${h.n}.bin`)]) { const z = fs.readFileSync(new URL(f, dir)); sum += z.length; const b = zlib.gunzipSync(z), n = b.readUInt32LE(0), j = JSON.parse(b.subarray(4, 4 + n)); if (f !== 'land.bin') assert.ok(j.chunks.length > 100 && j.mask && j.light, f); }
   assert.ok(sum < 12e6, `${(sum / 1e6).toFixed(1)} MB`);
+});
+
+test('wind: bearings map into the hole and the shot frames', () => {
+  const head = windVector({ mph: 10, from: 0 }, 0); // north wind, hole plays north
+  assert.ok(head.z > 4.4 && Math.abs(head.x) < 1e-9, 'into your face');
+  const cross = windVector({ mph: 10, from: 270 }, 0); // west wind, hole plays north: left to right
+  assert.ok(cross.x > 4.4);
+  const turned = windInShot(cross, Math.PI / 2); // aiming right (east): now a tailwind
+  assert.ok(turned.z < -4.4);
+  const roll = rollWind({ wind: 'breezy', windFrom: 225 }, () => 0.5);
+  assert.equal(roll.from, 225); assert.ok(roll.mph >= 8 && roll.mph <= 14);
+  assert.equal(holeWind(rollWind({ wind: 'calm' }), 3).mph, 0);
+});
+
+test('tee suggestion follows the median drive', () => {
+  const sets = COURSE.teeSets;
+  assert.equal(suggestTee(sets, []).id, 'mesa');
+  assert.equal(suggestTee(sets, [270, 280, 250, 265]).id, 'canyon');
+  assert.equal(suggestTee(sets, [230, 240, 200]).id, 'mesa');
+  assert.equal(suggestTee(sets, [190, 200, 210]).id, 'sage');
+  assert.equal(suggestTee(sets, [150, 170, 160]).id, 'lizard');
+});
+
+test('the first Red Mesa is retired: its address opens this course, and nothing of it is left on the menus', () => {
+  const read = f => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'); assert.match(read('src/course/main.js'), /redmesa: 'canyon'/); assert.equal(COURSE.name, 'Red Mesa');
+  for (const f of ['courses.html', 'src/menu-bg.js']) assert.ok(!/['=]redmesa\b/.test(read(f)), f); assert.ok(!fs.existsSync(new URL('../src/course/red-mesa.js', import.meta.url)));
 });
