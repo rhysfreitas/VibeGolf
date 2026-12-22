@@ -6,3 +6,6 @@ __pycache__/
 tools/minigames/on-a-roll/greybox2/out/
 tools/minigames/shape-it/bake/out
 tools/minigames/shape-it/bake/tex
+tools/minigames/shooting-gallery/bake/out
+tools/minigames/shooting-gallery/bake/tex
+tools/minigames/shooting-gallery/bake/lib

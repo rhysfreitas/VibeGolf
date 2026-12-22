@@ -5,13 +5,14 @@
 // players in turns) and later the online race: any hit claims a target, another player's hit steals it, and a hit on
 // the dot takes it and locks it for good. Difficulty sets target size, never the speed of anything.
 //
-// The scene is data (gallery/backwoods.js, gallery/oldwest.js): its TARGETS, SLABS (rock drums), BOXES (built solids),
+// The scene is data (gallery/backwoods.js, gallery/oldwest.js): its TARGETS, LAND (the rock's height, a grid), SLABS
+// (rock drums: what the land was first cut from), BOXES (built solids),
 // optional BEAMS (decks in the air) and place() (targets that move between swings), BOOTH and GY (the
 // ground under the booth). Frame: the ball at the origin on the booth's deck, x right, y up, z = -d downrange, metres.
 
 // The tuning version (play data, claude/brief-play-data.md): bump it whenever a tuning number in this game changes,
 // so a review never mixes results from before and after.
-export const TUNE_V = 5;   // 5: every target within 30 degrees, the Old West and the carnival squeezed sideways (18 December 2026); 4: a timed game, a hit target is spent, the carnival's coaster (12 December 2026); 3: targets that keep moving
+export const TUNE_V = 6;   // 6: 36 targets a scene (from 48-50), four ducks, the rock read off the new land (22 December 2026); 5: every target within 30 degrees, the Old West and the carnival squeezed sideways (18 December 2026); 4: a timed game, a hit target is spent, the carnival's coaster (12 December 2026); 3: targets that keep moving
 export const YD = 0.9144;
 export const BULL = 0.35;           // the dot: a circle 35% of the plate's mean size across (Proposed, brief)
 export const BALL = 0.0214;
@@ -73,6 +74,16 @@ export function inSlabXZ(s, x, d) {
   const ex = (x - s.x) / s.rx, ed = (d - s.d) / s.rz, e = Math.hypot(ex, ed);
   return e <= 0.8 || e <= slabR(s, Math.atan2(ed, ex));
 }
+// The land of a scene that has one (LAND, gallery/land-<scene>.js: the camp and the town since 22 December 2026, read off
+// the land their pictures are drawn from): its height at (x, d), or -Infinity off its edge.
+const LANDS = new WeakMap();
+export function landAt(scene, x, d) {
+  const L = scene.LAND; if (!L) return -Infinity;
+  let h = LANDS.get(L); if (!h) { h = Uint8Array.from(atob(L.data), c => c.charCodeAt(0)); LANDS.set(L, h); }
+  const i = Math.round((x - L.x0) / L.step), j = Math.round((d - L.d0) / L.step);
+  return i < 0 || j < 0 || i >= L.nx || j >= L.nd ? -Infinity : h[i * L.nd + j] / 4 - 9;
+}
+const LOW = -3.6;                    // land no higher than this is the ground, not a rock (the pond's banks, the wash)
 function inBoxXZ(b, x, d) {
   const dx = x - b.x, dd = d - b.d, c = Math.cos(b.rot), sn = Math.sin(b.rot);
   return Math.abs(dx * c + dd * sn) <= b.hw && Math.abs(-dx * sn + dd * c) <= b.hd;
@@ -82,6 +93,7 @@ const onDeck = (B, x, d) => x >= B.x0 && x <= B.x1 && d <= B.front && d >= -B.ba
 export function solidAt(scene, x, y, z) {
   const d = -z, B = scene.BOOTH;
   if (y <= scene.GY) return 'ground';
+  const land = landAt(scene, x, d); if (y <= land) return land <= LOW ? 'ground' : 'rock';
   for (const s of scene.SLABS) if (y >= s.y0 && y <= s.y1 && inSlabXZ(s, x, d)) return 'rock';
   for (const b of scene.BOXES) if (y >= b.y0 && y <= b.y1 && inBoxXZ(b, x, d)) return b.id;
   // a deck between two points (the Old West's trestle): { id, a: [x, y, d], b: [x, y, d], hw (half width), th (thickness) }
@@ -101,7 +113,7 @@ export function solidAt(scene, x, y, z) {
 // the highest surface at or under height y at (x, z): where a ball that stopped there drops to
 export function floorBelow(scene, x, y, z) {
   const d = -z, B = scene.BOOTH;
-  let f = scene.GY;
+  let f = scene.GY; const land = landAt(scene, x, d); if (land <= y + 0.05 && land > f) f = land;
   for (const s of scene.SLABS) if (s.y1 <= y + 0.05 && s.y1 > f && inSlabXZ(s, x, d)) f = s.y1;
   for (const b of scene.BOXES) if (b.y1 <= y + 0.05 && b.y1 > f && inBoxXZ(b, x, d)) f = b.y1;
   if (B && y >= -0.05 && f < 0 && onDeck(B, x, d)) f = 0;

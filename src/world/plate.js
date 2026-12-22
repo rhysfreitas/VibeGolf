@@ -25,10 +25,11 @@ export const EYES = {
 
 const loadTex = u => new Promise((ok, no) => new THREE.TextureLoader().load(u, ok, undefined, no));
 
+// eyes: a game with its own stance gives its own two cameras (the Shooting Gallery: scenes/gallery-scene.js)
 // extra: { name: { tex: 'file in assets/plates' } | value } more uniforms, and glsl run on `col` (linear) with `P` the
 // place's world position, `z` its depth, `kind` its B channel and `uTime`
-export function createPlate(name, { eye = screenFit() ? 'screen' : 'wide', uniforms = {}, glsl = '' } = {}) {
-  const E = EYES[eye], base = `assets/plates/${name}_${eye}`;
+export function createPlate(name, { eye = screenFit() ? 'screen' : 'wide', uniforms = {}, glsl = '', eyes = EYES } = {}) {
+  const E = eyes[eye], base = `assets/plates/${name}_${eye}`;
   const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blank.needsUpdate = true;
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, fog: false, toneMapped: false,

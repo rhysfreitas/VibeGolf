@@ -89,6 +89,8 @@ export function deps(name) {
     if (/^roll-/.test(scene || '')) data.push('src/minigames/scenes/duel-stage.js', 'src/minigames/roll-logic.js');
     // Tumble Tower: the mine is drawn from the scene data, the builds and the rules (what stands on the landing)
     if (/^tumble-/.test(scene || '')) data.push('src/minigames/tumble/mine.js', 'src/minigames/tumble/builds.js', 'src/minigames/tumble-logic.js');
+    // the Shooting Gallery: the camp is a picture with depth, its targets cut-outs of the same render
+    if (id === 'shooting-gallery') data.push('src/world/plate.js', 'src/minigames/gallery/backwoods.js', 'src/minigames/gallery/sheet-backwoods.js', 'assets/plates/gallery_backwoods_wide.webp', 'assets/plates/gallery_backwoods_wide_t.webp');
     // Shape It: its first scene is a picture with depth (src/world/plate.js)
     if (id === 'shape-it') data.push('src/world/plate.js', 'assets/plates/bay_wide.webp');
     // Spot Claim: its first scene is built on the shared spot stage (itself on the duel stage), from the rules' board
