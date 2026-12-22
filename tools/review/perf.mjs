@@ -23,6 +23,7 @@ async function measure(root) {
   for (const n of holes) {
     const h = HOLES[n - 1], P = viewPoses(h, createTerrain(h), COURSE).tee;
     await pg.evaluate(i => { __startHole(i); document.getElementById('skip')?.click(); window.__pose = null; }, n - 1);
+    if (await pg.evaluate(() => window.__canyonReady !== undefined)) await pg.waitForFunction(() => window.__canyonReady, null, { timeout: 300000 });   // Red Mesa Canyon's pictures are files
     await pg.evaluate(() => __advance(0.8));
     await pg.evaluate(q => { window.__pose = q; __advance(0.3); }, P);
     const r = await pg.evaluate(({ top }) => {

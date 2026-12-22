@@ -31,7 +31,7 @@ export const MYGAME_SHOT = 'myA';
 const THEME_FILES = {
   sky: ['sky-props.js'], mesa: [], cave: ['cave-world.js'], city: ['city-world.js'], ice: ['ice-world.js'],
   ember: ['ember-world.js'], valley: ['valley-world.js'], ring: ['ring-world.js'], kingdom: ['kingdom-world.js'],
-  links: ['links-world.js'], grove: ['grove-world.js'], cloud: ['cloud-world.js'], bay: ['bay-world.js'],
+  links: ['links-world.js'], grove: ['grove-world.js'], cloud: ['cloud-world.js'], bay: ['bay-world.js'], canyon: ['canyon-world.js'],
 };
 
 // every playable course in main.js: id -> module file

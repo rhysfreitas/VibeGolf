@@ -477,7 +477,7 @@ export function createTerrain(hole) {
   const lows = ISL.map(I => (I.slope ? Math.min(I.slope.from[2], I.slope.to[2]) : I.top));
   if (F && F.solid) lows.push(F.y - 3);
   if (FLD) { let lo = Infinity; for (const v of FLD.h) if (v < lo) lo = v; lows.push(lo); }
-  const voidY = Math.min(...lows) - 70;
+  const voidY = hole.voidY ?? Math.min(...lows) - 70;   // hole.voidY: a course whose drop has a floor in sight (the canyon) ends the fall there
   // slope of the ground (rise per metre along x and z), for lies and green reading
   function slopeAt(x, z, e = 0.5) {
     const a = groundAt(x + e, z), b = groundAt(x - e, z), c = groundAt(x, z + e), d = groundAt(x, z - e);

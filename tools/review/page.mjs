@@ -11,7 +11,7 @@ export const OUT = path.join(REPO, 'tools/review/out');
 fs.mkdirSync(OUT, { recursive: true });
 
 // course id -> module file in src/course/
-export const MODULES = { aerie: 'aerie', redmesa: 'red-mesa', hollowmere: 'hollowmere', reclaim: 'reclaim', rimeholm: 'rimeholm', emberfell: 'emberfell', lostvalley: 'lostvalley', halcyon: 'halcyon', buriedkingdom: 'buriedkingdom', wreckersreach: 'wreckersreach', eldergrove: 'eldergrove', cloudrest: 'cloudrest', emeraldbay: 'emeraldbay' };
+export const MODULES = { canyon: 'canyon', aerie: 'aerie', redmesa: 'red-mesa', hollowmere: 'hollowmere', reclaim: 'reclaim', rimeholm: 'rimeholm', emberfell: 'emberfell', lostvalley: 'lostvalley', halcyon: 'halcyon', buriedkingdom: 'buriedkingdom', wreckersreach: 'wreckersreach', eldergrove: 'eldergrove', cloudrest: 'cloudrest', emeraldbay: 'emeraldbay' };
 // a course that rolls something each round (Emerald Bay's tide: versions.js) is loaded as it plays with ROLLS (an
 // environment variable, 'tide=high'), else each roll's first option
 export const loadCourse = async c => {
@@ -47,7 +47,8 @@ export async function openCourse(course, { width = 844, height = 390, clean = fa
   if (init) await pg.addInitScript(init);
   await pg.goto(`http://vibegolf.local/course.html?c=${course}`); await pg.waitForTimeout(2500);
   if (start) { await pg.evaluate(() => document.querySelector('#suGo').click()); await pg.waitForTimeout(800); }
-  if (clean) await pg.addStyleTag({ content: '#top,#holeCard,#dock,#minimapWrap,.tag,#toast,#card,#intro,#skip,#rotate,#hitbar,#readout,.st,.sim-tool,#aimPill{visibility:hidden!important}' });
+  if (course === 'canyon') await pg.waitForFunction(() => window.__canyonReady, null, { timeout: 300000 });   // its pictures are files
+  if (clean) await pg.addStyleTag({ content: '#pics,#top,#holeCard,#dock,#minimapWrap,.tag,#toast,#card,#intro,#skip,#rotate,#hitbar,#readout,.st,.sim-tool,#aimPill{visibility:hidden!important}' });
   return { browser: b, page: pg, errs };
 }
 
@@ -94,5 +95,5 @@ export function viewPoses(h, T, COURSE) {
 }
 
 // go to hole n (1-based) and settle; then set a fixed camera with the markers hidden
-export async function goHole(pg, n) { await pg.evaluate(i => { __startHole(i); document.getElementById('skip')?.click(); window.__pose = null; }, n - 1); await pg.evaluate(() => __advance(0.8)); }
+export async function goHole(pg, n) { await pg.evaluate(i => { __startHole(i); document.getElementById('skip')?.click(); window.__pose = null; }, n - 1); if (await pg.evaluate(() => window.__canyonReady !== undefined)) await pg.waitForFunction(() => window.__canyonReady, null, { timeout: 300000 }); await pg.evaluate(() => __advance(0.8)); }
 export async function setPose(pg, p) { await pg.evaluate(q => { window.__pose = q; __advance(0.3); }, p); await hideMarkers(pg); }

@@ -13,7 +13,7 @@ export const PICKS = {
   aerie: [6, 'tee+10/15'], redmesa: [3, 'tee+6/5'], hollowmere: [9, 'green+3'], reclaim: [4, 'tee+2/0'],
   rimeholm: [3, 'green+3/10'], emberfell: [7, 'land+12'], lostvalley: [9, 'tee+6'], halcyon: [6, 'tee+8'],
   buriedkingdom: [3, 'tee+6/0/38'], wreckersreach: [4, 'green+4'], eldergrove: [6, 'green+2'], cloudrest: [4, 'green+3/10'],
-  emeraldbay: [2, 'tee+6'],
+  emeraldbay: [2, 'tee+6'], canyon: [7, 'land+2/4'],
 };
 // extra poses in a hole's frame: [pos, look, fov]; a y of '+h' is h metres above the ground there
 export const POSES = {};

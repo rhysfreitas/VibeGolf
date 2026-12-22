@@ -14,6 +14,7 @@ or up from tee to green.
 |---|---|---|---|---|---|---|---|---|---|---|
 | The Aerie | 4R | 3 | 5 | 4L d | 4R | 3 | 4L | 4 | 5 | 36 |
 | Red Mesa | 4R | 4 ↓ | 3 ↓ | 4L | 5S | 3 | 4R d | 4 | 5S ↑ | 36 |
+| Red Mesa Canyon (first build, 22 December 2026; `?c=canyon`) | 4R | 5R ↓ | 4R d | 3 | 4L ↓ | 4 ↑ | 5R ↓ | 3 | 4R | 36 |
 | Hollowmere | 4R ↓ | 3 | 5L ↑ | 4L ↓ | 3 | 4R | 5S | 4R | 4R | 36 |
 | The Reclaim | 4R | 4L d | 3 | 5S | 3 ↓ | 4 d | 5L | 4R | 4 ↑ | 36 |
 | Rimeholm | 4R ↓ | 4L | 3 | 5S | 4 d ↓ | 3 | 4R | 5L | 4L ↑ | 36 |
@@ -52,6 +53,15 @@ build"); Emberfell's row stays here until its layout is approved. Check a new co
 | The Labyrinth (layout approved 15 November 2026; plan book round 1 in `tools/labyrinth/`) | 5L The Gate | 4 \| The Long Corridor | 4L (or R) The Elbow | 4R The Cistern | 3 The Tower Court | 4R The Hanging Garden | 3 The Two Doors | 3 ↓ The Parapet (the drop, −28 m) | 5R ↓ The Way Out | 35 |
 | Smallhaven (layout approved 6 December 2026; `claude/smallhaven-layout.md`) | 4L The Pins | 3 ↓ The Landing (the drop, −85 m) | 4L The Counter | 3 Eight Ball | 4R The Atlas | 4R The Deep End | 4R The Sandbox | 5L The Long Stripe | 4L The Mower | 35 |
 | Emerald Bay (layout approved 15 November 2026; re-laid on whole islands, layout round 3 approved 24 November, plan book rounds 2-8 on 24-27 November, `tools/emeraldbay/`; the blockout `?c=emeraldbay` is round 7's, round 8's beaches, cenote and wall features not yet built) | 5 The Village (stepped down) | 3 The Drop (the drop, −56 m) | 3 The Tongue | 5L The Coves | 4R The Sandbar (perched green) | 4L The Gap | 4R d The Overhang | 3 The Stack | 5L The Hong (over the sea to a triangular tidal island fairway, or three shots past a gap) | 36 |
+
+- Red Mesa Canyon (Rhys's picks, 21-22 December 2026; `claude/red-mesa-land-first.md` in the project;
+  `tools/redmesa/canyon/`): the first land-first course. One cause, a river that cut down in stages, and what it left:
+  a rim, an old bed with a dead loop round a split butte, a slip-off ridge, a rock window and a natural bridge, a
+  kettle, a rockslide. Holes: along a rim over a chasm, a leap one level down, a dogleg up a dry river with the drive
+  over the saddle, a one-shotter through a window, a fairway island in a point bar under a cut bank, a whaleback ridge
+  climb with no sand, high side or low side then under the arch, a kettle, a cape round the gorge with a rockslide as
+  the way across. Sand ideas used: the saver and the deceiver, the centre bunker, the dry wash, the one deep bunker,
+  the great waste, none, the diagonal string, the mouth, the cape of sand.
 
 - Smallhaven (Rhys's idea and picks, 2-6 December 2026; `claude/smallhaven-layout.md`, `claude/brief-smallhaven.md`
   and `claude/house-course-house-plan.md` in the project; `tools/smallhaven/`): the Toy Room grown into a course, "a
