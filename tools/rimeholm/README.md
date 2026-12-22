@@ -4,7 +4,7 @@ Rimeholm is a course in planning: nine holes on a glacier in the far north, play
 aurora. Packed-snow fairways, powder rough, crevasses and a moulin (open air), hot springs round the greens,
 a longship under the frozen lake (3) and a woolly mammoth in the valley wall (8). These tools make its plan
 book from one set of hole data, so the plans, profiles and sketch views always agree. They follow
-`tools/reclaim/` (the sketch renderer started as a copy of its `sketch.mjs`).
+the retired Reclaim's tools (in git at `c02f8f8`; the sketch renderer started as a copy of its `sketch.mjs`).
 
 | Step | What it does |
 |---|---|

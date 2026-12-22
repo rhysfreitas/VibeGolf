@@ -61,6 +61,8 @@ for h in H:
     h['byd']=round(tot(h['bold'])/.9144) if h['bold'] else None
     B=lambda a,b:float(np.arctan2(b[1]-a[1],b[0]-a[0]));aim=(h['bold'] or L)[1];h['tb']=[B(t,L[1]) for t in h['tees']];h['tb'][0]=B(L[0],L[-1] if h['n']==2 else L[1])
     if h['n']==8: h['line']=[tuple(arc(a)) for a in np.linspace(-75,-265,24)]
+# the tips tee (Skyline): planned, switched off. Each stands on ground or a deck that is already there; [x, y, pad height]
+TIPS={1:(64,891,0),2:(515,852,0),3:(822,745,0),4:(1069,879,0),5:(902,303,0),6:(545,272,.8),7:(60,538,0),8:(-147,733,.5),9:(-182,1066,0)}
 # where auto-aim plays to, and what the hole is about
 TG={1:[('High road',338,858),('Low road',338,921,1)],2:[('The corner',752,856)],3:[],4:[('The near end',1016,700),('On the tower',1000,632),('At the bend',977,470),('Go for it',0,0,2)],
  5:[('Up the spine',664,267),('Past the tower',612,285)],6:[('The quay',246,286),('First roof',308,193,1),('The near quay',368,291)],7:[],8:[('Round the ramp',*arc(-196,116)),('Further round',*arc(-222,116)),('Into the bend',*arc(-150,117))],9:[('The billboard',118,1087),('At the creek',170,1088)]}

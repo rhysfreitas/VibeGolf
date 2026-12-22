@@ -19,7 +19,6 @@ or up from tee to green.
 | Emerald Bay Karst (first build, 22 December 2026; `?c=karst`) | 3 | 4 | 5S ↓ | 4L d | 5R ↓ | 4R ↑ | 4 ↓ | 3 ↓ | 4L | 36 |
 | The Reclaim: Sunken City (first build, 22 December 2026; `?c=sunken`) | 4 ↓ | 4R d ↓ | 3 ↓ | 5R | 4R ↑ | 4L | 3 | 4R d | 5 | 36 |
 | Hollowmere (redrawn 22 December 2026) | 4 | 3 | 5L ↓ | 4L d | 4R ↓ | 5S ↓ | 3 ↓ | 4R | 4L d | 36 |
-| The Reclaim | 4R | 4L d | 3 | 5S | 3 ↓ | 4 d | 5L | 4R | 4 ↑ | 36 |
 | Rimeholm | 4R ↓ | 4L | 3 | 5S | 4 d ↓ | 3 | 4R | 5L | 4L ↑ | 36 |
 | Emberfell (playable blockout, round 7) | 5L | 4 | 4L | 3 ↓ | 4R d | 5L | 4R | 3 | 4R | 36 |
 | The Lost Valley (playable blockout, reshaped 12 November) | 4R | 5R | 4L | 3 | 5L | 4 ↑ | 3 ↓ | 4 d | 5L | 37 |
@@ -88,7 +87,9 @@ build"); Emberfell's row stays here until its layout is approved. Check a new co
   roofs dry, cut-off decks and ramps. Holes: either side of a building on a scarp, a corner cut over the city, a green
   under a station roof, along a fallen tower down into the gorge, a ridge of rubble, rooftops or the quay over a flood,
   a gap in a deck, round a ramp's loop, off a broken overpass between a tower and a billboard. Nothing off a line is
-  scenery only: buildings pinch the drives on 1, 2, 5, 6 and 9.
+  scenery only: buildings pinch the drives on 1, 2, 5, 6 and 9. The old Reclaim was retired the same day (Rhys), and
+  the tips tees planned, switched off (Skyline, 3,739 yd: 35, 20, 17, 16, 31, 34, 20, 26 and 35 yd behind the Rooftop
+  tees; the 4th's is as far back as its rooftop goes).
 
 - Smallhaven (Rhys's idea and picks, 2-6 December 2026; `claude/smallhaven-layout.md`, `claude/brief-smallhaven.md`
   and `claude/house-course-house-plan.md` in the project; `tools/smallhaven/`): the Toy Room grown into a course, "a
@@ -586,7 +587,7 @@ A bold target out of reach from the tee is now scored as a second-shot choice (1
   the sight line).
 - **Par 3s:** 226 up and 161 down (the second plays about 105). **Tips:** none yet.
 
-### The Reclaim
+### The Reclaim (the old course, retired 22 December 2026; every row about it in this file describes that course, in git at `c02f8f8`)
 
 - **Gate:** passes. No hole over +1.5 and none fails to finish.
 - **Forced carries:** the Stadium (5th, par 3) from the forward tees: 98 yd against a 150 yd drive.
