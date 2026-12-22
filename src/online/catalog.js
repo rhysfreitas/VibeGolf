@@ -8,7 +8,7 @@ export const COURSES = [
   ['hollowmere', 'Hollowmere', 36, 'eagle Eagle #2f5fa8|hawk Hawk #f2efe6|swift Swift #c94a3a|wren Wren #e0b84a'],
   ['reclaim', 'The Reclaim', 36, 'spire Spire #2f5fa8|brick Brick #f2efe6|ivy Ivy #c94a3a|moss Moss #e0b84a'],
   ['rimeholm', 'Rimeholm', 36, 'mammoth Mammoth #2f5fa8|raven Raven #f2efe6|lynx Lynx #c94a3a|hare Hare #e0b84a'],
-  ['emberfell', 'Emberfell', 36, 'obsidian Obsidian #1d1b22|basalt Basalt #3f6290|pumice Pumice #efe8d6|ash Ash #9a958d'],
+  ['emberfell', 'Emberfell', 37, 'obsidian Obsidian #1d1b22|basalt Basalt #3f6290|pumice Pumice #efe8d6|ash Ash #9a958d'],
   ['lostvalley', 'The Lost Valley', 37, 'titan Titan #2f3a26|rex Rex #a3432a|raptor Raptor #d8b25a|compy Compy #9cc879'],
   ['halcyon', 'Halcyon Ring', 35, 'zenith Zenith #1f3b5c|meridian Meridian #c9a24a|horizon Horizon #e8e4da|nadir Nadir #8fb3c9'],
   ['buriedkingdom', 'The Buried Kingdom', 36, 'falcon Falcon #1f3f73|jackal Jackal #262626|ibis Ibis #f4f1e6|scarab Scarab #2f9c84'],

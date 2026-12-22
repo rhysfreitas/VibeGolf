@@ -1,0 +1,6 @@
+data/
+out/
+*.so
+__pycache__/
+tex/
+holes.json

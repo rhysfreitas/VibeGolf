@@ -1,6 +1,6 @@
 // node tools/lostvalley/emit.mjs : writes src/course/lostvalley.js (the course module) from the plan data, the same
 // ground and shapes the plan book draws. Don't hand-edit the module: edit holes.mjs / world.mjs / scene.mjs / life.mjs
-// and run this (about 3 minutes). Built like tools/emberfell/emit.mjs. Each hole carries:
+// and run this (about 3 minutes). Each hole carries:
 //   field    its ground sampled every 2 m from the valley as the book draws it (heights in 2 cm steps), with engine
 //            surface codes (water and tar play as 'water': a stroke and a drop; their bed is 0.8 m under the level
 //            the renderer draws; the river's gravel bars near the play are 'sand', a bunker) and m: what the paint

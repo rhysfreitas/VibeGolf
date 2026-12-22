@@ -3,7 +3,7 @@
 // the sketch views, so they all show the same ground. Pure.
 import { project, seDist, rectPts, inPoly, profileFn, smooth, clamp, at, lineOf, rnd, distLine, headingAt } from './geo.mjs';
 
-// value noise in [-1, 1] and a smooth union (as tools/emberfell/shapes.mjs), for the free fairway shapes
+// value noise in [-1, 1] and a smooth union (as tools/lostvalley/shapes.mjs), for the free fairway shapes
 const h2 = (i, j, sd) => { const v = Math.sin(i * 127.1 + j * 269.5 + sd * 113.3) * 43758.5453; return (v - Math.floor(v)) * 2 - 1; };
 function noise2(x, z, sd = 0) {
   const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j, u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz), L = (a, b, t) => a + (b - a) * t;
@@ -24,7 +24,7 @@ const bump = e => e >= 1 ? 0 : 0.5 + 0.5 * Math.cos(Math.PI * e);
 
 // a fairway piece: [s0, s1, w, off] (one width, its middle off the line) or { e: [[s, L, R], ...], wob } (how far
 // the left and right edges sit from the line at each knot, eased between, with a gentle scallop of about wob m)
-// Free shapes as in the other plan tools (tools/emberfell/shapes.mjs makeFairway): { lobes: [[s, off, along, across, rot],
+// Free shapes as in the other plan tools (tools/lostvalley/shapes.mjs makeFairway): { lobes: [[s, off, along, across, rot],
 // ...], join, wob } is a smooth union of ellipses placed along the line (added to the fairway), { bite: [...] } the same
 // shapes cut out of it.
 export function fwPieces(h) {

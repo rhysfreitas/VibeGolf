@@ -12,7 +12,7 @@ in the pool under the Great Falls). Long-necks, small plant-eaters, pterosaurs a
 only. Each hole in `holes.mjs` carries its hole card (`card`: type, form, feature and job, decision, miss map, tee
 view, ground) and `COURSE.card` the course card, as `docs/COURSE-DESIGN.md` Part 1 asks. These tools make its plan
 book from one set of data, so the plans, profiles and sketch
-views always agree. They follow `tools/emberfell/` (geo.mjs and shapes.mjs are copies of its own).
+views always agree. 
 
 | Step | What it does |
 |---|---|

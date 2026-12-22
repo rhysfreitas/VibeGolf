@@ -21,7 +21,7 @@ or up from tee to green.
 | Hollowmere (redrawn 22 December 2026) | 4 | 3 | 5L ↓ | 4L d | 4R ↓ | 5S ↓ | 3 ↓ | 4R | 4L d | 36 |
 | The Reclaim | 4R | 4L d | 3 | 5S | 3 ↓ | 4 d | 5L | 4R | 4 ↑ | 36 |
 | Rimeholm | 4R ↓ | 4L | 3 | 5S | 4 d ↓ | 3 | 4R | 5L | 4L ↑ | 36 |
-| Emberfell (playable blockout, round 7) | 5L | 4 | 4L | 3 ↓ | 4R d | 5L | 4R | 3 | 4R | 36 |
+| Emberfell (redrawn 22 December 2026) | 4L | 4 | 5S ↑ | 3 ↓ | 4L d | 5S d | 4L d | 3 | 5L d | 37 |
 | The Lost Valley (playable blockout, reshaped 12 November) | 4R | 5R | 4L | 3 | 5L | 4 ↑ | 3 ↓ | 4 d | 5L | 37 |
 
 What repeats (11 November 2026):
@@ -573,6 +573,27 @@ A bold target out of reach from the tee is now scored as a second-shot choice (1
 - **Rhythm:** four straight holes; par 4s 320–475 (from 13 November); par 3s 175 and 265 (far apart on the card, close plays-like
   because of the 70 m drop, as the shape review found).
 - **Classics:** five. The model for the rule.
+
+### Emberfell (redrawn land first, 22 December 2026; the rows about it above this date describe the old course)
+
+Cause: a lava lake that drained out through a split in the mountain. Levels: the sea, the flank (15-40 m), the split (28-62), the
+caldera floor and the lake (55-72), the high-lava ledge (95-104), the rim (143). Par 37, 4 4 5 3 4 5 4 3 5, 3,716 yd (Magma tips
+3,979, switched off).
+
+| # | Hole | The land's job | Sand's idea |
+|---|---|---|---|
+| 1 | Landfall, 420 | A bay to cut across | The beach is the bunker |
+| 2 | Skylights, 424 | A tube's roof fallen in three times down the middle; the hump sheds wide shots | None |
+| 3 | The Rift, 567 | A river that swaps sides at a 15 m step | Ash inside the bends |
+| 4 | The Crucible, 195 | A crater with a ring green round its vent, 56 m down | None: the walls feed |
+| 5 | The Plates, 423 | Three tilted rafts, lava in the cracks | A pocket on each raft |
+| 6 | High Mark, 614 (472 across) | A ledge round a bite in the wall | Strips on the wall side |
+| 7 | The Blade, 389 | A wall 50 m to nothing: pick your height | Red cinder on the safe side |
+| 8 | The Forge, 195 | Lava to carry, the lavafall behind | None |
+| 9 | The Tongs, 489 | Two arms round the lake, an island | Three pots, or one long one |
+
+New to the courses: a ring green, a hazard chosen by height rather than length, a beach as the only fairway sand. Gone with the old
+course: the double fairway either side of the tube, the terraces, the valley carry.
 
 ### Hollowmere (redrawn land first, 22 December 2026; the rows about it above this date describe the old course)
 

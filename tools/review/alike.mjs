@@ -14,12 +14,12 @@ import fs from 'fs';
 //             mirror images counted as the same
 // Worth a look, marked `!` (guidelines, not rules): a form more than twice on a course, more than two spindles or ribbons together, two holes
 // in a row of one form, any pair alike.
-// Playable courses are read from the game's terrain; planned ones (emberfell, lostvalley) from their plan data.
+// Playable courses are read from the game's terrain; planned ones (lostvalley) from their plan data.
 import path from 'path';
 import { createTerrain } from '../../src/course/terrain.js';
 import { loadCourse, MODULES, REPO } from './page.mjs';
 
-const PLANNED = ['emberfell', 'lostvalley', 'halcyon', 'buriedkingdom', 'wreckersreach', 'eldergrove', 'cloudrest', 'emeraldbay', 'labyrinth', 'smallhaven'];
+const PLANNED = ['lostvalley', 'halcyon', 'buriedkingdom', 'wreckersreach', 'eldergrove', 'cloudrest', 'emeraldbay', 'labyrinth', 'smallhaven'];
 const N = 24, ALIKE = 0.25;
 
 const lenOf = L => L.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - L[i][0], p[1] - L[i][1]), 0);
