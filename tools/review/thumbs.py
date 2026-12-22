@@ -16,7 +16,7 @@ GAP = 6
 
 # what each picture shows: courses chosen for contrast (golden sky, a glacier at night, the volcano at dusk, the ring,
 # the islands); the eight playable mini games (Golf Zombies first on the home card)
-GOLF = ['aerie', 'rimeholm', 'redmesa', 'emeraldbay', 'halcyon']
+GOLF = ['aerie', 'rimeholm', 'redmesa', 'karst', 'halcyon']
 # Since 15 December 2026 the mini games' tiles and the home card's Mini games picture are the toy-3D drawings from
 # tools/minigames/thumbs (install.py), not renders: this script leaves both alone.
 GAMES = ['zombies', 'shape-it', 'island-hopper', 'horse', 'shooting-gallery', 'trouble-shooters', 'cannon-duel', 'carnival-derby', 'wedge-ladder', 'golf-bowling']

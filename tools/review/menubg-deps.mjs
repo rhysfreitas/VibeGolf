@@ -10,6 +10,7 @@
 //   my-game       the same, with its pose
 // main.js and the shared stage.js are left out: they change for everything, nearly every day. An art change made only
 // in main.js's shader (a course's define block) needs `node tools/review/menubg.mjs course-<id> --write` by hand.
+import { RETIRED } from '../../src/online/catalog.js';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
@@ -29,16 +30,16 @@ export const MYGAME_SHOT = 'myA';
 
 // the world drawers each course theme is drawn by (every course runs through mesa-world's playfield)
 const THEME_FILES = {
-  sky: ['sky-props.js'], mesa: [], cave: ['cavern-world.js'], city: ['city-world.js'], ice: ['ice-world.js'],
-  ember: ['ember-world.js', 'ember-land.js', 'ember-shaders.js'], valley: ['valley-world.js'], ring: ['ring-world.js'], kingdom: ['kingdom-world.js'],
-  links: ['links-world.js'], grove: ['grove-world.js'], cloud: ['cloud-world.js'], bay: ['bay-world.js'], canyon: ['canyon-world.js'], karst: ['karst-world.js', 'karst-plants.js'], king: ['king-world.js'],
+  sky: ['sky-props.js'], mesa: [], cave: ['cavern-world.js'], ice: ['ice-world.js'],
+  ember: ['ember-world.js', 'ember-land.js', 'ember-shaders.js'], valley: ['valley-world.js'], ring: ['ring-world.js'], dune: ['dune-world.js', 'dune-land.js', 'dune-shaders.js'],
+  links: ['links-world.js'], cloud: ['cloud-world.js'], bay: ['bay-world.js'], canyon: ['canyon-world.js'], karst: ['karst-world.js', 'karst-plants.js'], king: ['king-world.js'],
   sunken: ['sunken-world.js', 'sunken-land.js', 'sunken-shaders.js'],
 };
 
 // every playable course in main.js: id -> module file
 export function gameCourses() {
   const m = read('src/course/main.js').match(/const COURSES = \{([^}]+)\}/)[1];
-  return Object.fromEntries([...m.matchAll(/(\w+): '\.\/([\w-]+\.js)'/g)].filter(x => x[1] !== 'aerie2').map(x => [x[1], 'src/course/' + x[2]]));
+  return Object.fromEntries([...m.matchAll(/(\w+): '\.\/([\w-]+\.js)'/g)].filter(x => !RETIRED.includes(x[1])).map(x => [x[1], 'src/course/' + x[2]]));
 }
 // every playable mini game on games.html (its tiles that link a page)
 export function menuGames() {

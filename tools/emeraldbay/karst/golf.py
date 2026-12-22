@@ -4,10 +4,10 @@ yd=lambda m:m/.9144
 H=[
 dict(n=1,name='The Nail',par=3,line=[(256,410),(157,342)],bold=None,fw=[],green=[(157,342,13.5,12,.4),(152,337,9,9,0)],gz=21.3,gt=.02,
  tees=[(256,410,28),(259,394,26.6),(247,381,24.4),(243,368,22.6),(276,424,28)],bk=[]),
-dict(n=2,name='Two Shorelines',par=4,line=[(318,326),(545,322),(706,320)],bold=[(318,326),(556,217),(706,320)],
- fw=[[(396,268,10,10),(440,248,20,20),(500,228,27,25),(556,217,28,26),(610,222,22,22),(650,240,14,14),(676,258,9,9)],[(452,317,7,7),(485,319,14,12),(520,322,18,16),(550,324,20,17),(585,323,16,15),(615,322,13,13),(648,322,9,9)]],
+dict(n=2,name='Two Shorelines',par=4,line=[(318,326),(533,322),(706,320)],bold=[(318,326),(584,261),(706,320)],
+ fw=[[(396,268,10,10),(440,248,20,20),(495,232,26,24),(530,233,22,23),(560,250,17,18),(590,259,19,18),(620,262,18,16),(646,259,13,12),(667,262,8,8)],[(452,317,7,7),(485,319,14,12),(520,322,18,16),(550,324,20,17),(585,323,16,15),(615,322,13,13),(648,322,9,9)]],
  green=[(706,320,14,11,.1),(714,314,9,9,0)],gz=14.4,gt=.028,tees=[(318,326,23),(334,331,22.6),(404,318,14.8),(432,327,14.8),(288,366,25)],
- bk=[[(543,316,7,4.6,.1),(552,314.5,6,4.8,-.15)]]),
+ bk=[[(576.0,325.0,11.27,10.56,0),(566.1,330.6,7.04,6.34,0.4),(564.7,319.4,6.34,5.63,-0.3),(585.9,332.0,7.04,5.28,0),(587.3,318.7,6.34,5.63,0),(575.3,333.5,7.75,4.23,0)]]),
 dict(n=3,name='The Serpent',par=5,line=[(848,409),(1022,412),(1052,520),(1120,592),(1210,574),(1285,640)],bold=[(848,409),(1072,548),(1285,640)],
  fw=[[(920,393,10,10),(955,386,17,16),(995,392,20,18),(1030,418,20,18),(1046,460,18,17),(1048,505,20,19),(1066,552,21,20),(1100,586,20,19),(1140,594,18,17),(1180,582,17,16),(1215,574,16,16),(1245,590,15,15),(1268,618,11,11)]],
  green=[(1285,640,11,10,.9),(1291,647,8,7.5,0)],gz=4.6,gt=.025,tees=[(848,409,21),(863,394,20.4),(890,398,5),(940,372,4.2),(826,411,21.5)],
@@ -55,7 +55,7 @@ for h in H:
     rest=h['len']-np.hypot(*(L[1]-L[0]));h['ty']=[round(yd(np.hypot(L[1][0]-t[0],L[1][1]-t[1])+rest)) for t in h['tees']]
 # ---------- what the game needs besides: the shots to aim at, what the sand does, the tide ----------
 _t=lambda *q:[dict(name=a,at=b,**({'bold':True} if len(c) else {})) for a,b,*c in q]
-TG={2:_t(('The beach',(556,217)),('Past the sand',(588,322),1),('Short of the sand',(508,321))),
+TG={2:_t(('Short of the sand',(533,322)),('Along the cliff',(584,261),1),('The wide beach',(518,233))),
  3:_t(('The first bend',(1018,402)),('Between the bends',(1049,492)),('The second bend',(1072,555),1),('The third bend',(1232,582))),
  4:_t(('Round the wall',(1618,842))),
  5:_t(('Right of the hole',P(a0+1.55)),('Left of the hole',P(a0-1.55)),('Right, short',P(a0+.9)),('Left, short',P(a0-.9)),('Far side, right',P(a0+2.3)),('Far side, left',P(a0-2.3))),
@@ -64,7 +64,7 @@ TG={2:_t(('The beach',(556,217)),('Past the sand',(588,322),1),('Short of the sa
  9:_t(('The beach',(507,1487)),('The cave mouth',(474,1531)),('In the cave',(415,1541)))}
 TG3HIGH=_t(('The first island',(1004,394)),('The second island',(1070,552),1),('The third island',(1222,576)))
 IDEA={1:('No sand','The sea has eaten the rock away under the green. There is nowhere to put a bunker, and nowhere to miss.'),
- 2:('The gatekeeper','One big bunker in the middle of the upper fairway, just where a good drive wants to land. Carry it, squeeze past it under the cliff, or stay short. The beach below is sixty yards longer and has no sand trap at all.'),
+ 2:('The great divide','One bunker cuts the upper fairway in two, from the cliff to the edge. Stay up top and you lay up short of it, with about 185 yards left. Go down to the right and push a drive along the foot of the cliff, and you can have 140 to 150.'),
  3:('Outside the bends','A bunker on the outside of each bend of the sandbar, for the drive that cuts a bay and runs through.'),
  4:('The string','Bunkers on a slant along the inside of the way round. The straighter you cut it, the more of them you carry.'),
  5:('The lip','The bunkers sit on the lip of the blue hole. A ball drifting toward the deep stops in sand first.'),
