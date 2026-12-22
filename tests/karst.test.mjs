@@ -33,12 +33,14 @@ test('tees are tees with nothing over them, pins are on the green at 3% or less,
     for (const q of h.n === 3 && TT === HIGH ? HT : h.targets) if (!q.pin) assert.equal(t.surfaceAt(q.x, q.z), 'fairway', `${h.name} ${q.name}`);
   });
 });
-test('Two Shorelines: the upper fairway is the short way with a big bunker in it; the beach is far longer and has no trap', () => {
-  const h = HOLES[1], t = T[1], tee = h.tees.marlin, up = target(2, 'Past the sand'), low = target(2, 'The beach'); assert.equal(h.bunkers.length, 1);
-  const b = h.bunkers[0]; assert.ok(b.rx * 2 > 12 && b.rz * 2 > 22, 'a good size'); assert.ok(t.groundAt(...up) - t.groundAt(...low) > 8, 'one stands over the other');
-  const way = p => (dist(tee, p) + dist(p, h.pin)) / YD; assert.ok(way(low) - way(up) > 50, `${Math.round(way(low) - way(up))} yd longer`);
-  assert.ok(dist([b.x, b.z], low) > 80, 'nowhere near the beach'); const d = dist(tee, [b.x, b.z]) / YD; assert.ok(d > 230 && d < 270, `${Math.round(d)} yd out`);
-  assert.equal(shoot(t, tee, up, DR).surf, 'fairway', 'a full tour drive clears it'); assert.equal(shoot(t, h.tees.manta, [b.x, b.z], { Speed: 154, VLA: 10.9, TotalSpin: 2580 }).surf, 'sand', 'a shorter one does not');
+test('Two Shorelines: one bunker cuts the upper fairway, so you lay up to about 185; a drive pushed along the cliff leaves 140 to 150', () => {
+  const h = HOLES[1], t = T[1], tee = h.tees.marlin, up = target(2, 'Short of the sand'), low = target(2, 'Along the cliff'), left = p => dist(p, h.pin) / YD; assert.equal(h.bunkers.length, 1);
+  const b = h.bunkers[0]; assert.ok(t.groundAt(...up) - t.groundAt(...low) > 8, 'one stands over the other'); assert.ok(dist([b.x, b.z], low) > 45, 'no sand trap below');
+  assert.ok(Math.abs(left(up) - 187) < 8, `the lay-up leaves ${left(up).toFixed(0)}`);
+  for (let x = -14; x <= 8; x += 2) { let sand = 0; for (let z = -285; z <= -225; z++) if (t.surfaceAt(x, z) === 'sand') sand++; assert.ok(sand > 20, `a way through at x ${x}: ${sand} m of sand`); }
+  assert.equal(shoot(t, tee, [0, -250], DR).surf, 'sand', 'a full tour drive up top finds it');
+  const s = shoot(t, tee, low, DR); assert.equal(s.surf, 'fairway'); assert.ok(left(s.end) > 138 && left(s.end) < 153, `the push leaves ${left(s.end).toFixed(0)}`);
+  assert.ok(left(target(2, 'The wide beach')) > 210, 'the easy way down there is a long way out');
 });
 test('the Keyhole: a tour drive goes through the window and gets to the green; a ball at the wall stops there', () => {
   const h = HOLES[3], s = shoot(T[3], h.tees.marlin, h.pin, DR); assert.ok(!s.hit, 'clean through'); assert.ok(dist(s.end, h.pin) < 25, `${dist(s.end, h.pin).toFixed(0)} m from the pin`);

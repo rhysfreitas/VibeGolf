@@ -5,7 +5,7 @@ mark a broken hole are a hole that never finishes, a pin too steep, a tee or tar
 that hits something.
 
 Headless tools for looking at a course beside `docs/COURSE-DESIGN.md` and for making review books. They
-work on any course module (`aerie`, `redmesa`, `hollowmere`, `reclaim`) and serve the site straight from the repo, so
+work on any course module (`aerie`, `redmesa`, `hollowmere`, `sunken`) and serve the site straight from the repo, so
 no web server is needed. Output goes to `tools/review/out/` (ignored by git).
 
 | Tool | What it does | Time |

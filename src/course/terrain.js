@@ -252,7 +252,14 @@ export function lineProj(L, x, z) {
   }
   return best;
 }
-// hole.field: ground sampled on a grid (a course generated from plan data, like The Reclaim): { x0, z0, cell,
+// how far a spot has left to go: straight to the pin, or along the hole's own line on one that goes round something you
+// don't play over (hole.wrap: the ramp up a pyramid), where the way on can be further from the pin than where you stand
+export function leftToGo(h, x, z) {
+  if (!h.wrap) return Math.hypot(h.pin[0] - x, h.pin[1] - z);
+  let len = 0; for (let i = 1; i < h.line.length; i++) len += Math.hypot(h.line[i][0] - h.line[i - 1][0], h.line[i][1] - h.line[i - 1][1]);
+  return len - lineProj(h.line, x, z).s;
+}
+// hole.field: ground sampled on a grid (a course generated from plan data): { x0, z0, cell,
 // nx, nz, h (heights, NaN = open air; `pred: 1` when packed as differences, field-code.js), s (surface codes), codes (names) }. Outside the grid the edge carries on.
 export function prepField(F) {
   if (F.ready) return F;
@@ -453,6 +460,7 @@ export function createTerrain(hole) {
     const top = islandH(I, I.x + nx * 0.98, I.z + nz * 0.98, 0.98);
     curtains.push({ I, th: best.th, w, top, x: best.e.x + nx / nl * 1.5, z: best.e.z + nz / nl * 1.5, tx: -nz / nl, tz: nx / nl });
   }
+  for (const C of hole.curtains || []) curtains.push(C);   // a course with no islands gives its falls as sheets outright (Broken Tableland's 8th)
   const rocks = [...(hole.rocks || []), ...fallen, ...wedges, ...floats].map(R => prepRock(R.type === 'float' ? R : { ...R }, groundAt)).filter(R => R.solid !== false);
   // a cave (cavern.js): its walls, roof and columns are rock too, read from the course's volume
   const cave = hole.solidWorld ? hole.solidWorld.rock(groundAt) : hole.cavern ? cavernRock(hole.cavern, hole, groundAt) : null;

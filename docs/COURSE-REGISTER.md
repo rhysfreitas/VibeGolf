@@ -12,16 +12,15 @@ or up from tee to green.
 
 | Course | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | Par |
 |---|---|---|---|---|---|---|---|---|---|---|
-| The Aerie | 4R | 3 | 5 | 4L d | 4R | 3 | 4L | 4 | 5 | 36 |
+| Glenn Aerie (redrawn 22 December 2026; it replaced the first Aerie) | 4R | 4L d | 5S | 3 | 4 ↑ | 3 ↓ | 5 ↓ | 4 | 4R | 36 |
 | Red Mesa | 4R | 4 ↓ | 3 ↓ | 4L | 5S | 3 | 4R d | 4 | 5S ↑ | 36 |
 | Red Mesa Canyon (first build, 22 December 2026; `?c=canyon`) | 4R | 5R ↓ | 4R d | 3 | 4L ↓ | 4 ↑ | 5R ↓ | 3 | 4R | 36 |
 | The Fallen King (Eldergrove land first, first build, 22 December 2026; `?c=fallenking`) | 4R ↓ | 5S ↓ | 4L d | 3 ↓ | 5L d | 4R ↓ | 4L d | 3 ↓ | 4R d ↑ | 36 |
 | Emerald Bay Karst (first build, 22 December 2026; `?c=karst`) | 3 | 4 | 5S ↓ | 4L d | 5R ↓ | 4R ↑ | 4 ↓ | 3 ↓ | 4L | 36 |
 | The Reclaim: Sunken City (first build, 22 December 2026; `?c=sunken`) | 4 ↓ | 4R d ↓ | 3 ↓ | 5R | 4R ↑ | 4L | 3 | 4R d | 5 | 36 |
 | Hollowmere (redrawn 22 December 2026) | 4 | 3 | 5L ↓ | 4L d | 4R ↓ | 5S ↓ | 3 ↓ | 4R | 4L d | 36 |
-| The Reclaim | 4R | 4L d | 3 | 5S | 3 ↓ | 4 d | 5L | 4R | 4 ↑ | 36 |
 | Rimeholm | 4R ↓ | 4L | 3 | 5S | 4 d ↓ | 3 | 4R | 5L | 4L ↑ | 36 |
-| Emberfell (playable blockout, round 7) | 5L | 4 | 4L | 3 ↓ | 4R d | 5L | 4R | 3 | 4R | 36 |
+| Emberfell (redrawn 22 December 2026) | 4L | 4 | 5S ↑ | 3 ↓ | 4L d | 5S d | 4L d | 3 | 5L d | 37 |
 | The Lost Valley (redrawn land first, 22 December 2026) | 4L | 3 ↓ | 4 ↑ | 4R d | 5 | 4L ↓ | 5S | 3 ↓ | 5 | 37 |
 
 What repeats (11 November 2026):
@@ -49,13 +48,13 @@ build"); Emberfell's row stays here until its layout is approved. Check a new co
 |---|---|---|---|---|---|---|---|---|---|---|
 | Emberfell (drawn in round 6; the row above) | 5 Kipuka | 4 Barranco | 4 Lava Tube | 3 ↓ The Crown | 4 d Terraces | 5 Lavafall | 4 The Lake | 3 Cinder Cone (now inside the caldera) | 4 The Heart | 36 |
 | Halcyon Ring (plan book round 5) | 4 Promenade | 3 Walled Garden | 4 Terminator | 5 ↑ Long Window | 3 ↓ Balcony | 4 Long Lake | 4 d Spoke | 5 Aqueduct | 3 the Great Window | 35 |
-| The Buried Kingdom (art pass 1, 14 November 2026) | 3 The Landing | 5L The River Bank | 4 The Causeway ↑ | 4R Sahara | 3 The Sphinx | 5R Hog's Back | 4L The Quarry | 4R The Gate | 4L The Colossi | 36 |
+| The Buried Kingdom (redone land first, 22 December 2026; replaced the first one, which is in git before that date) | 3 The Hall | 4R The Canal | 5R ↑ The Builders' Ramp | 4S The Knife Edge | 4 ↓ The Giant's Stair | 5S The Lightning Bolt | 3 ↓ Between the Paws | 4 The Combed Ground | 4 ↓ The Cleft | 36 |
 | Wrecker's Reach (art pass 1, 15 November 2026) | 5 The Hauling Ground | 3 The False Light | 4R d The Galleon | 4L Man-of-War | 5R The Cauldron | 3 The Dell | 3 The Ribs | 5R The Graveyard | 4L The Wrecker's Inn | 36 |
-| Eldergrove (blockout 15 November 2026; `?c=eldergrove`) | 4L The Eaves | 5 \| The Avenue | 4R The Fallen Giant | 4L The Mirror | 4L The Glade | 3 ↓ The Stair | 5L The Brook | 3 The Hollow | 4R The Hall | 36 |
+| Eldergrove (the old course, blockout 15 November 2026; retired 22 December 2026, in git at `fbdfd74`) | 4L The Eaves | 5 \| The Avenue | 4R The Fallen Giant | 4L The Mirror | 4L The Glade | 3 ↓ The Stair | 5L The Brook | 3 The Hollow | 4R The Hall | 36 |
 | Cloudrest (layout approved 15 November 2026; plan book round 1 the same night; a playable blockout 16 November, `?c=cloudrest`) | 4R The Overlook | 3 The Balcony | 5L ↓ The Hanging Valley | 3 The Needle (the drop, −18 m) | 4L The Broken Ridge | 5R ↑ The Stair | 3 The Alcove | 5L The Tea Terraces | 4S ↓ The Descent | 36 |
 | The Labyrinth (layout approved 15 November 2026; plan book round 1 in `tools/labyrinth/`) | 5L The Gate | 4 \| The Long Corridor | 4L (or R) The Elbow | 4R The Cistern | 3 The Tower Court | 4R The Hanging Garden | 3 The Two Doors | 3 ↓ The Parapet (the drop, −28 m) | 5R ↓ The Way Out | 35 |
 | Smallhaven (layout approved 6 December 2026; `claude/smallhaven-layout.md`) | 4L The Pins | 3 ↓ The Landing (the drop, −85 m) | 4L The Counter | 3 Eight Ball | 4R The Atlas | 4R The Deep End | 4R The Sandbox | 5L The Long Stripe | 4L The Mower | 35 |
-| Emerald Bay (layout approved 15 November 2026; re-laid on whole islands, layout round 3 approved 24 November, plan book rounds 2-8 on 24-27 November, `tools/emeraldbay/`; the blockout `?c=emeraldbay` is round 7's, round 8's beaches, cenote and wall features not yet built) | 5 The Village (stepped down) | 3 The Drop (the drop, −56 m) | 3 The Tongue | 5L The Coves | 4R The Sandbar (perched green) | 4L The Gap | 4R d The Overhang | 3 The Stack | 5L The Hong (over the sea to a triangular tidal island fairway, or three shots past a gap) | 36 |
+| Emerald Bay (retired 22 December 2026 for Emerald Bay Karst; layout approved 15 November 2026; re-laid on whole islands, layout round 3 approved 24 November, plan book rounds 2-8 on 24-27 November, `tools/emeraldbay/`; the blockout `?c=emeraldbay` is round 7's, round 8's beaches, cenote and wall features not yet built) | 5 The Village (stepped down) | 3 The Drop (the drop, −56 m) | 3 The Tongue | 5L The Coves | 4R The Sandbar (perched green) | 4L The Gap | 4R d The Overhang | 3 The Stack | 5L The Hong (over the sea to a triangular tidal island fairway, or three shots past a gap) | 36 |
 
 - Red Mesa Canyon (Rhys's picks, 21-22 December 2026; `claude/red-mesa-land-first.md` in the project;
   `tools/redmesa/canyon/`): the first land-first course. One cause, a river that cut down in stages, and what it left:
@@ -77,9 +76,9 @@ build"); Emberfell's row stays here until its layout is approved. Check a new co
   `tools/emeraldbay/karst/`): land first. One cause, a limestone tableland that rain rotted full of holes and the sea then
   drowned, and what it left: an undercut stack, two shorelines one over the other, an S-shaped sandbar, a thin wall with a
   window, a blue hole in a ring of sand, a cave whose roof fell in, shafts, a sinkhole with a beach, an island hollowed out
-  with one cave in. Holes: an island green on a stack, a high fairway with a bunker or a long safe beach, a snaking par 5
+  with one cave in. Holes: an island green on a stack, a high fairway cut in two by a bunker or a long safe beach, a snaking par 5
   the tide cuts up, a par 4 drivable through a window, a par 5 in a full circle, a climb inside a cave, a table top with
-  shafts in it, a drop into a sinkhole, a second through a sea cave. Sand ideas used: none (three holes), the gatekeeper,
+  shafts in it, a drop into a sinkhole, a second through a sea cave. Sand ideas used: none (three holes), the great divide,
   outside the bends, the string, the lip, the staircase, the long one.
 
 - The Reclaim: Sunken City (Rhys's picks, 21-22 December 2026; `claude/reclaim-land-first.md` in the project;
@@ -88,7 +87,9 @@ build"); Emberfell's row stays here until its layout is approved. Check a new co
   roofs dry, cut-off decks and ramps. Holes: either side of a building on a scarp, a corner cut over the city, a green
   under a station roof, along a fallen tower down into the gorge, a ridge of rubble, rooftops or the quay over a flood,
   a gap in a deck, round a ramp's loop, off a broken overpass between a tower and a billboard. Nothing off a line is
-  scenery only: buildings pinch the drives on 1, 2, 5, 6 and 9.
+  scenery only: buildings pinch the drives on 1, 2, 5, 6 and 9. The old Reclaim was retired the same day (Rhys), and
+  the tips tees planned, switched off (Skyline, 3,739 yd: 35, 20, 17, 16, 31, 34, 20, 26 and 35 yd behind the Rooftop
+  tees; the 4th's is as far back as its rooftop goes).
 
 - Smallhaven (Rhys's idea and picks, 2-6 December 2026; `claude/smallhaven-layout.md`, `claude/brief-smallhaven.md`
   and `claude/house-course-house-plan.md` in the project; `tools/smallhaven/`): the Toy Room grown into a course, "a
@@ -230,7 +231,7 @@ build"); Emberfell's row stays here until its layout is approved. Check a new co
   waterfall and one rope bridge as scenery only. No punchbowl, arch or climb to the clubhouse; finishes downhill under
   the landmark. Same par as another course on four holes at most (checked over every par order in the concept chat).
 
-- Eldergrove (Rhys's picks, 14 November 2026; `claude/eldergrove-layout.md` and `claude/brief-eldergrove.md` in the
+- Eldergrove (the old course, retired 22 December 2026 for The Fallen King, in git at `fbdfd74`; Rhys's picks, 14 November 2026; `claude/eldergrove-layout.md` and `claude/brief-eldergrove.md` in the
   project; `tools/eldergrove/` to come): the first tree course, an ancient endless forest of conifers about 100 m
   tall (the mood of an elven forest, our own: no names or designs from the books), hints of the grown (a stair, a
   root bridge, the hall in the heart tree), a misty morning with low sun shafts. Its logic: the trunks are walls (a
@@ -287,29 +288,13 @@ build"); Emberfell's row stays here until its layout is approved. Check a new co
   Blockout 14 November 2026 (Rhys: "Looks good let's build it"): `src/course/wreckersreach.js` from `tools/wreckersreach/emit.mjs`, drawn by
   `src/course/links-world.js`, theme 'links'. The gate: every hole within +1.0 for both players; the two engine fixes
   (the 4th green's back tier off the pin, the 5th's bold target onto the lobe) are in CLAUDE.md.
-- The Buried Kingdom (Rhys's picks, 12-13 November 2026; `claude/buried-kingdom-layout.md` and
-  `claude/brief-buried-kingdom.md` in the project; `tools/buriedkingdom/`): Egyptian ruins half buried in sand, an
-  invented site, in blazing late-morning light; the river (1-3), the plateau (4-6), the cliffs (7-9). Its logic: off
-  the grass is sand in three bands (rough 8-15 m, then firm sand that plays as the game's waste area, soft dunes
-  only as placed features); water on the 1st and 2nd only. The first course to open with a par 3; no drop par 3; a
-  downhill finish to the camp. Same par as another course on four holes at most. Falcon 3,470 yd, Cobra tips 3,730
-  (switched off). 1 The Landing 3 145 (level across the boat basin, a 960 m² green, a beach as the bail-out),
-  2 The River Bank 5 590 (scalloped, a dip in front), 3 The Causeway 4 435 (a funnel up a raised processional way,
-  +22 m, 36 m wide where the back tee lands, no bunker), 4 Sahara 4 385 (a hook round an 8,000 m² blowout, the hole
-  past real golf; valley carry on the bold line; the long way round), 5 The Sphinx 3 200 (a lion's mouth: a
-  horseshoe green round a pit between the paws, +7 m), 6 Hog's Back 5 500 (a dune's crowned crest, broken by a
-  blowout, to a 370 m² skyline green; go or lay up), 7 The Quarry 4 335 (off a 20 m lip to a 9% hillside bench,
-  seven spoil pits), 8 The Gate 4 410 (a fan up a 6.5 m table top between two gate towers), 9 The Colossi 4 470
-  (an island fairway round a fallen obelisk, a fall-away into the forecourt; centre-line hazard). Plan book round 1
-  13 November 2026 (`out/buried-kingdom-plan-book-r1.pdf`): `alike.mjs` 0 of 21 (seven forms), `relief.mjs` nine
-  forms, none twice (bold 4, 7, 8), `spread.mjs` no cluster. Round 2 the same day (`out/buried-kingdom-plan-book-r2.pdf`, Rhys's picks): the
-  2nd leans 2.2% toward the river; three dunes drifted over the 3rd's causeway from alternate sides and three
-  round the 4th's grass, each lifting one edge of the fairway about 2 m (side undulation). A terrace across the
-  2nd's fairway was drawn and dropped (a river plain has no height). A playable blockout since 13 November 2026
-  (`?c=buriedkingdom`; Rhys: "go ahead and build"). The engine's findings, fixed in the targets and not the
-  ground: the 8th's lay-up target 40 m short of the face's foot and its terrace target 246 m out; the 9th's bold
-  target past the obelisk (25 yd nearer the green) and a lay-up target short of the forecourt. Gate: no hole worse
-  than +0.8 (the 9th from Scarab, an 80% player).
+- The Buried Kingdom (land first, 22 December 2026; `claude/buried-kingdom-land-first.md` in the project;
+  `tools/buriedkingdom/dune/`): one cause, a dune 38 m high marching with the wind over a kingdom. West of it the
+  buried side (river, a hall, a canal, an unfinished pyramid), the dune itself, and east of it what it has scoured bare
+  (a canyon, a quarry, the Sphinx, wind-cut ridges, a cliff temple). Rhys: start from a stark landscape and build the
+  golf on it, unusual hole shapes welcome, and no circles or semicircles. It replaced the first Buried Kingdom
+  (November 2026: The Landing, The River Bank, The Causeway, Sahara, The Sphinx, Hog's Back, The Quarry, The Gate, The
+  Colossi), which is in git before this date.
 - Halcyon Ring (Rhys's picks, 11 November 2026; `claude/brief-halcyon-ring.md`): a pristine garden colony
   inside a ring space station; floor windows onto space are the penalty area; the ball flies as on Earth. The
   first par 35, the first with three par 3s, the first par-3 finish (across the Great Window to the clubhouse).
@@ -348,14 +333,14 @@ middle; a long par 3 early.
 
 | Course | Its logic | Classics | Decision types | Set pieces and landmarks | Big sand |
 |---|---|---|---|---|---|
-| **The Aerie** | Clouds are a penalty area; islands drift between shots | Cape (5), punchbowl (6) | Bite off a carry (5), go or lay up (9) (both `bold: true`, 11 November); the long way round (3) is a showpiece, its right route measures as a trap | Waterfall that knocks a ball down (1), drifting island, hot-air balloon, rock pinnacle on the line (3), climb to the clubhouse (9) | None |
+| **Glenn Aerie** (22 December 2026) | One tableland broken apart: a miss is a cloud drop; cliffs soak a ball | Cape (9) | A side of the crack (1), drive the green (2), leap the bend (3), over the bite (9) (`bold: true`) | A shattered plate (2), a splinter for a green (4), a tipped slab (5), a block between two cliffs (6), five steps (7), a mountain overhead and its waterfall (8), the top of that mountain (9) | None on 4; one idea a hole elsewhere |
 | **Red Mesa** | A miss off the top plays from the canyon floor | Cape (1), speed slot to a punchbowl (2), Redan (3), Biarritz (6), Alps (9) | Bite the corner (1), go or lay up (5), drivable (7) (all `bold: true`, 11 November); the arch (4) is a frame and an obstacle: a one-line hole (Rhys, 11 November) | 70 m drop par 3 (3), natural arch (4), trestle and steam train (6), hoodoos (7), cliff dwellings, climb through the tiers (9) | Waste on 5 |
 | **Hollowmere** | Walls soak a ball; lit play in the dark | Punchbowl (5, 8) | Bite the corner (4), thread the stalagmites (3), over the trestle (7), drivable through the eyelet (9) (all `bold: true`, 11 November); the Adit (1) is one clear line | Ore cart that moves (1), Mirror Lake (2), terraces (3), the Deep and its falls (4, 6, 7), geode green (5), glowworm grotto (8), cenote (9) | None |
 | **The Reclaim** | Facades soak a ball; streets are native ground | Punchbowl (3), Redan and plateau greens, Bottle (4) | Drivable through the lobby (2, a great drive from the back tee only), the bottle at the crest (4), drivable, running on from the right (6), bite off the basin (8); two drivable par 4s on purpose (Rhys, 11 November): a thread and a carry up 9 m on the 2nd, a running shot on the 6th | The El (1, 6), gutted tower (2), subway cave-in (3), propped tower (4), stadium and sinkhole (5), fallen bridge (7), rift and leaning clubhouse (9) | None |
 | **Rimeholm** | Ice runs; powder buries; hot springs keep greens alive | Redan (7), punchbowl (8), Bottle (9) | Drivable through the seracs (5), cape over the moulin (7), split fairway (8), bottle through the neck (9) (all `bold: true`, 11 November) | Ice cave tee (1), travertine terraces (2), longship (3), crevasse field (4), frozen falls (6), moulin (7), mammoth (8), longhouse under the aurora (9) | Powder strip (1) |
 | **Emberfell** (playable blockout, round 7) | Lava plays as water | Leven (5), Long (6), Cape (7), Punchbowl in a crater ringed with sand (8) | Drivable down the columns (5), go or lay up at the rill (6), bite off the cape (7), split (9) | Kipuka and lava river (1), geysers (2), tube bridge and a double fairway either side of its trench (3), the Notch reveal (4), basalt columns (5), lavafall in its bay (6), lava lake (7), cinder cone on the caldera floor (8), island clubhouse (9) | Cross bunker (2), ring (8), beach (9) |
 | **The Lost Valley** (playable blockout) | Animals are scenery; tar plays as water; the river's gravel bars play as bunkers | Long (2, 610 yd), Short (4, a postage stamp), Eden (7), Leven (8), Hog's Back (5: the crowned causeway) | Centre-line hazard (3, the Bone Bluff), the long way round (5, the stepping stones or the dry way), drivable (8, under the root arch), go or lay up (9, the shelf in two) | The camp on its knoll (1), the giant monkey-puzzle (1), braided river and its burn (2), Bone Bluff, its skeleton and the dig pits (3), tar pit and bones (4), swamp and stepping stones (5), the ramp to the east ledge and Nest Falls (6), the ledge's bluff, the lookout and the spire (7), the table top, the survey pole and the Strangler's root arch (8), the Great Falls, the plunge pool, the two-part green on its shelf and the rope bridge (9); long-necks and pterosaurs as scenery | Sand ring round the 3rd green, nine dig pits (3), the 1st's waste strip and the waste through its corner, gravel bars |
-| **The Buried Kingdom** (art pass 1) | Sand in three bands: rough, firm sand (a waste area), soft dunes only where placed; you always find your ball | Sahara (4), Lion's Mouth (5), Hog's Back (6) | The long way round (4), go or lay up (6), centre-line hazard (9) | A par 3 opener across still water with a beach (1), a causeway to play along (3), an 8,000 m² blowout (4), a lion's mouth between the Sphinx's paws (5), a dune-crest fairway to a skyline green (6), a gate to play through onto a table top (8), a fallen obelisk in the fairway and colossi over an amphitheatre green (9); landmarks the great pyramid, the Sphinx, the river's green line, the colossi | The Sand Sea (4), the crest's blowout (6), seven spoil pits (7) |
+| **The Buried Kingdom** (land first) | Off the grass is firm sand (a waste area) you can always play from; soft sand only in bunkers; no circles or semicircles in the golf | none | Over the canal or not (2), the whole ramp or over the steps (3), over the dune's hollow (4), one step or two (5), over the spurs (6), which lane (8), which side of the sand (9) | A roofless hall of columns to play down (1), a ramp round three sides of an unfinished pyramid (3), a 38 m dune's crest (4), three sawn quarry floors (5), a zigzag canyon (6), a green between the Sphinx's paws (7), three lanes between wind-cut ridges (8), a narrow way in the rock to a cliff temple (9) | Each hole's sand is one idea (`idea` in the module) |
 
 Classics no course has used yet: **Eden, Road, Bottle, Channel, Leven, Double Plateau, Hog's Back, Sahara, Long,
 Dell.** (The Lost Valley has since used a Long, an Eden, a Leven and a Hog's Back.) A punchbowl is on six of seven courses: give it a rest.
@@ -369,7 +354,7 @@ of fairways on different courses measure as alike.
 
 | Course | Forms | Pairs alike | Against the budget |
 |---|---|---|---|
-| The Aerie | broken 3, island, split, spindle, scalloped | 0 of 21 | Three broken (its islands), one over |
+| Glenn Aerie | not measured with `alike.mjs` yet | | |
 | Red Mesa | spindle 2, broken 2, scalloped, hourglass, split | 0 of 21 | Inside it. The most varied course |
 | Hollowmere | fan, island 2, spindle 2, split, funnel | 0 | Inside it (11 November: the Adit a fan, the Grotto a funnel; was spindle 4, four pairs alike). Alike with other courses' fairways: 8 pairs (was 26) |
 | The Reclaim | broken 2, island, spindle, hourglass, hook, fan (reshaped 11 November; the 2nd reads as an island since its courtyard approach became a second lane) | 0 | Inside it; six fairways match another course's (three Hollowmere's, three Rimeholm's), was 26. Was spindle 5, broken 2, six pairs alike |
@@ -507,38 +492,17 @@ A bold target out of reach from the tee is now scored as a second-shot choice (1
 - **Rhythm, measured, all five playable:** holes face all four quarters of the compass on every course; par 3s
   and par 5s are never back to back.
 
-### The Aerie (re-measured 11 November, 12 rounds gate, 24 decisions)
+### Glenn Aerie (22 December 2026, first build, 12 rounds gate)
 
-- **Gate:** passes. Worst hole +0.3 (Lantern and the Cape, back tees). No hole fails to finish.
-- **Forced carries (Must):** four holes break the 60% rule from the back tees: the 3rd and 5th 166 yd, the 9th
-  179 yd, the 8th 199 yd; the 8th also from the second and third tee sets (162 and 118 yd) and the 9th from the
-  second (133 yd). Kept, on purpose: carries between islands are what the course is, and the clouds give a drop,
-  not a lost ball. On the 8th (Long Roll), a player 80% as long as each set's drive carries about 185, 150 and
-  120 yd in the game's physics, so each has the next tee forward to carry from (the Swift-length player is close
-  even from the Swift tee: 120 against 118).
-- **View:** one blind tee shot (the 3rd, over the crest at the balloon). Fine.
-- **Decisions:** two marked `bold: true`. The Cape's cove (5th, bite off a carry): 39 yd less, pays the long
-  hitter 0.25 and the short one 0.29 with no penalty, so it is close to simply the line. The Ascent (9th, go or
-  lay up, added 11 November on the fairway short of the green): a second-shot choice 246 yd from the drive, 70 yd
-  less than the lay-up; pays the long hitter 0.5 (reaches in two) and the short one 0.37 (it goes as far as it
-  reaches). The 3rd's "Round the right" is unmarked: it costs both players over a stroke with 0.6–0.8 penalties
-  (the tool can't bend a ball round the pinnacle). The 4th is not a decision: every bold spot tried on its top
-  terrace costs the long hitter 0.75–1.7 (its card: "no hero carry, just a climb"). Marking 3, 4 and 5 would be
-  three in a row. (13 November: "Round the right" marked bold after all, with a fairway shelf right of the
-  pinnacle beside the green for a long second to land on; it now plays even with the lay-up, 4.83 against 4.75.)
-- **Variety changes (13 November 2026, Rhys's picks):** Lantern 171 → 211 yd (its tee island 37 m back and 3.5 m up,
-  so the forward tee islands don't hide the green; a 17 m drop); Long Way Round 510 → 490 (tee island 18 m forward)
-  with the shelf above; the Stair's green cut to about 380 m²; Long Roll 457 → 479 (a tee island of its own 20 m
-  back, the Hawk tee on its own pad) with a 6.8 m crest across the fairway island 223 m out, its far slope running
-  the ball on (the island's near end 10 m nearer, so the carry stays 199 yd); the Ascent 530 → 590 (tee island 55 m
-  back; carry 238 yd) in three steps of about 4.5 m (the drive's island +0.5, the upper fairway +5, a bank 420 m
-  out to the green's level +9.5, replacing the Alps ridge) to an 866 m² green. Gate: every hole within +0.4. Blind
-  tee shots two (3, and 8 over its crest). Tips now 3,776 yd: 452, 239, 528, 353, 480, 153, 445, 507, 619.
-- **Tips (as first set, 11 November):** the Albatross set, switched off, 3,692 yd: 452, 205, 549, 353, 480, 153, 445, 490, 565 (44, 29, 39,
-  33, 30, 25, 32, 33, 35 yd behind). No back tee had ground behind it, so each is a small tee island floating
-  behind the back tee (Rhys's pick, 11 November). Long Way Round's is blind over its crest like its back tee.
-- **Rhythm:** five straight holes (three at most); par 4s 320–479 yd, a good spread; par 3s 126 and 211 (from 13 November).
-- **Classics:** two (Cape, punchbowl). Short of four or five.
+- The first Aerie (floating islands, 9 November to 22 December 2026) is retired; its audit is in git before this date.
+  Lines above that say "the Aerie" in older counts mean that course.
+- **Gate:** passes. Worst hole +0.7 to par (the 9th, back tees), then +0.3 (1, 5 and 6). No hole fails to finish.
+- **Forced carries:** 2, 6 and 9 from the back tees are over 60% of that set's drive (about 160-175 yd). Kept: the gaps
+  are the course, and the clouds give a drop.
+- **View:** one blind landing, the 7th's second step.
+- **Decisions:** 1 even (4.17 safe, 4.08 bold); 2 the bold line pays both hitters; 9 pays the long hitter 0.5 and is even
+  for the short one; 3's leap is a second-shot choice.
+- **Bends:** five of nine play straight.
 
 ### Red Mesa (re-measured 11 November, 12 rounds gate, 24 decisions)
 
@@ -574,6 +538,27 @@ A bold target out of reach from the tee is now scored as a second-shot choice (1
   because of the 70 m drop, as the shape review found).
 - **Classics:** five. The model for the rule.
 
+### Emberfell (redrawn land first, 22 December 2026; the rows about it above this date describe the old course)
+
+Cause: a lava lake that drained out through a split in the mountain. Levels: the sea, the flank (15-40 m), the split (28-62), the
+caldera floor and the lake (55-72), the high-lava ledge (95-104), the rim (143). Par 37, 4 4 5 3 4 5 4 3 5, 3,716 yd (Magma tips
+3,979, switched off).
+
+| # | Hole | The land's job | Sand's idea |
+|---|---|---|---|
+| 1 | Landfall, 420 | A bay to cut across | The beach is the bunker |
+| 2 | Skylights, 424 | A tube's roof fallen in three times down the middle; the hump sheds wide shots | None |
+| 3 | The Rift, 567 | A river that swaps sides at a 15 m step | Ash inside the bends |
+| 4 | The Crucible, 195 | A crater with a ring green round its vent, 56 m down | None: the walls feed |
+| 5 | The Plates, 423 | Three tilted rafts, lava in the cracks | A pocket on each raft |
+| 6 | High Mark, 614 (472 across) | A ledge round a bite in the wall | Strips on the wall side |
+| 7 | The Blade, 389 | A wall 50 m to nothing: pick your height | Red cinder on the safe side |
+| 8 | The Forge, 195 | Lava to carry, the lavafall behind | None |
+| 9 | The Tongs, 489 | Two arms round the lake, an island | Three pots, or one long one |
+
+New to the courses: a ring green, a hazard chosen by height rather than length, a beach as the only fairway sand. Gone with the old
+course: the double fairway either side of the tube, the terraces, the valley carry.
+
 ### Hollowmere (redrawn land first, 22 December 2026; the rows about it above this date describe the old course)
 
 - **Gate:** passes; worst hole the 8th from the Wren tees, +1.0; every hole finishes in the play-through.
@@ -586,7 +571,7 @@ A bold target out of reach from the tee is now scored as a second-shot choice (1
   the sight line).
 - **Par 3s:** 226 up and 161 down (the second plays about 105). **Tips:** none yet.
 
-### The Reclaim
+### The Reclaim (the old course, retired 22 December 2026; every row about it in this file describes that course, in git at `c02f8f8`)
 
 - **Gate:** passes. No hole over +1.5 and none fails to finish.
 - **Forced carries:** the Stadium (5th, par 3) from the forward tees: 98 yd against a 150 yd drive.

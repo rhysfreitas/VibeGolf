@@ -667,7 +667,7 @@ a target sheet: a picture of what real ground is like, to draw from.
   2–6%, little puttable ground beyond the pins) and their real features hardly read. Greens now take a
   designed `shape` and no random rolls. Even so, contour barely shows in a render from short of the green:
   making it readable (shading on the putting surface) is an art job.
-- **Measured, not eyeballed.** The book tools (`tools/emberfell/sample.mjs`) and `tools/review/analyse.mjs`
+- **Measured, not eyeballed.** The book tools (`tools/lostvalley/sample.mjs`) and `tools/review/analyse.mjs`
   report each landing area's cross slope and each green's fall, relief beyond its plane and pin areas.
 - **A punchbowl is sunk into level ground, not rimmed.** The ground stays level up to the bowl, then banks
   fall about 1.2–1.5 m to the green and feed a near miss in. Nothing stands above the land round it: the
@@ -846,7 +846,7 @@ passed, and the rules against slab edges and steep climbs quietly ruled out anyt
    lines for notes. A "new this round" page of feature views goes after the cover. Lift the shadows for
    print, and keep the pages white.
    For a first round, projected sketches are quicker than a blockout: simple shapes from the plan data
-   through a real camera, inked as SVG (`tools/reclaim/sketch.mjs`, seconds a view), with the cameras a
+   through a real camera, inked as SVG (`tools/rimeholm/sketch.mjs`, seconds a view), with the cameras a
    few metres up so the ground reads. Build the engine blockout once the layout settles.
 3. **Iterate in rounds from the owner's markups.** Every markup gets done or answered, and the reply
    lists what changed hole by hole. When the owner asks for suggestions, offer three or four concrete

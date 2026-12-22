@@ -10,9 +10,9 @@ import { openCourse, loadCourse, OUT, viewPoses, goHole, setPose } from './page.
 
 // course -> [hole, view]: what each tile shows (refreshed 23 November 2026, after every course's art pass)
 export const PICKS = {
-  aerie: [6, 'tee+10/15'], redmesa: [3, 'tee+6/5'], hollowmere: [7, 'tee+4'], reclaim: [4, 'tee+2/0'],
-  rimeholm: [3, 'green+3/10'], emberfell: [7, 'land+12'], lostvalley: [9, 'tee+6'], halcyon: [6, 'tee+8'],
-  buriedkingdom: [3, 'tee+6/0/38'], wreckersreach: [4, 'green+4'], eldergrove: [6, 'green+2'], cloudrest: [4, 'green+3/10'],
+  aerie: [2, 'tee+30/20'], redmesa: [3, 'tee+6/5'], hollowmere: [7, 'tee+4'],
+  rimeholm: [3, 'green+3/10'], emberfell: [4, 'tee+7/-13'], lostvalley: [9, 'tee+6'], halcyon: [6, 'tee+8'],
+  buriedkingdom: [7, 'green+3'], wreckersreach: [4, 'green+4'], cloudrest: [4, 'green+3/10'],
   emeraldbay: [2, 'tee+6'], canyon: [7, 'land+2/4'], karst: [4, 'tee+3'], fallenking: [2, 'tee+4'], sunken: [1, 'tee+3'],
 };
 // extra poses in a hole's frame: [pos, look, fov]; a y of '+h' is h metres above the ground there
@@ -45,7 +45,7 @@ for (const [course, list] of Object.entries(byCourse)) {
       const [pos, look, fov] = POSES[`${course}:${view}`]; p = { pos: val(pos), look: val(look), fov };
     } else {
       // tee, land or green, optionally lifted and pulled back: 'tee+8/12/55' = 8 m up, 12 m further back, fov 55
-      const [, base, up = 0, back = 0, fov] = view.match(/^(\w+)(?:\+([\d.]+)(?:\/([\d.]+)(?:\/([\d.]+))?)?)?$/);
+      const [, base, up = 0, back = 0, fov] = view.match(/^(\w+)(?:\+([\d.]+)(?:\/(-?[\d.]+)(?:\/([\d.]+))?)?)?$/);
       const q = viewPoses(h, T, COURSE)[base], dx = q.look[0] - q.pos[0], dz = q.look[2] - q.pos[2], l = Math.hypot(dx, dz);
       p = { pos: [q.pos[0] - dx / l * +back, q.pos[1] + +up, q.pos[2] - dz / l * +back], look: q.look, fov: fov ? +fov : q.fov };
     }

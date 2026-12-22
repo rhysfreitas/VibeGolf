@@ -1,189 +1,71 @@
-// The Buried Kingdom (blockout): the sampled site, the course data, and the ball against the sand in its three
-// bands, the water, the gate, the fallen obelisk, the Sphinx and the palms.
+// The Buried Kingdom (land first): the course data, tees, tips and pins, the sand, the ruins, the shots each hole is built
+// round flown as the game flies them, and the land's files.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import zlib from 'node:zlib';
 import { simulate } from '../src/physics.js';
 import { createTerrain } from '../src/course/terrain.js';
 import { createTreeField } from '../src/course/trees.js';
 import { HOLES, COURSE } from '../src/course/buriedkingdom.js';
+import { climbBack } from '../src/course/dune-land.js';
 
-const T = HOLES.map(h => createTerrain(h));
-const DR = { Speed: 167, VLA: 10.9, TotalSpin: 2686 };
-const SEVEN = { Speed: 120, VLA: 16.3, TotalSpin: 7097 };
-const PUNCH = { Speed: 120, VLA: 5, TotalSpin: 3000 };
-const H = name => HOLES.findIndex(h => h.name === name);
-const lenOf = L => L.reduce((a, p, k) => k ? a + Math.hypot(p[0] - L[k - 1][0], p[1] - L[k - 1][1]) : 0, 0);
-const at = (L, s, off = 0) => { let acc = 0; for (let i = 1; i < L.length; i++) { const [ax, az] = L[i - 1], [bx, bz] = L[i], l = Math.hypot(bx - ax, bz - az); if (acc + l >= s || i === L.length - 1) { const t = (s - acc) / l, dx = (bx - ax) / l, dz = (bz - az) / l; return [ax + (bx - ax) * t - dz * off, az + (bz - az) * t + dx * off]; } acc += l; } };
-// fly a shot from a spot straight at a point, with the rocks solid and (when asked) the trees in play
-function shoot(i, from, to, shot, { trees = false, rng = () => 0.99 } = {}) {
-  const t = T[i], o = { x: from[0], y: t.groundAt(from[0], from[1]), z: from[1] };
-  const yaw = Math.atan2(to[0] - o.x, -(to[1] - o.z)), c = Math.cos(yaw), s = Math.sin(yaw);
-  const wx = (lx, lz) => o.x + lx * c - lz * s, wz = (lx, lz) => o.z + lx * s + lz * c;
-  const TF = trees ? createTreeField(t.trees) : null;
-  const r = simulate({ HLA: 0, SpinAxis: 0, ...shot }, {
-    groundAt: (lx, lz) => { const g = t.groundAt(wx(lx, lz), wz(lx, lz)); return g === null ? null : g - o.y; },
-    surfaceAt: (lx, lz) => { const sf = t.surfaceAt(wx(lx, lz), wz(lx, lz)); return sf === 'tee' || sf === 'fringe' ? 'fairway' : sf === 'void' ? 'rough' : sf; },
-    solidAt: (lx, ly, lz) => { const n = t.solidAt(wx(lx, lz), o.y + ly, wz(lx, lz)); return n && [n[0] * c + n[2] * s, n[1], -n[0] * s + n[2] * c]; },
-    treeAt: TF ? (lx, ly, lz) => { const q = TF.at(wx(lx, lz), o.y + ly, wz(lx, lz)); if (!q) return null; return q.n ? { n: [q.n[0] * c + q.n[2] * s, 0, -q.n[0] * s + q.n[2] * c] } : q; } : undefined,
-    voidY: t.voidY - o.y, altFt: COURSE.altFt, rng,
-  });
-  return r.pts.map(p => ({ x: wx(p.p[0], p.p[2]), y: o.y + p.p[1], z: wz(p.p[0], p.p[2]), hit: p.hit, phase: p.phase }));
+const SETS = COURSE.teeSets.map(s => s.id), YD = 0.9144, dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const T = HOLES.map(h => { const t = createTerrain(h); t.tf = createTreeField(t.trees); return t; });
+const phys = s => (s === 'tee' || s === 'fringe' || s === 'fairway' ? 'fairway' : s === 'void' ? 'rough' : s);
+const DR = { Speed: 167, VLA: 10.9, TotalSpin: 2686 }, HY = { Speed: 146, VLA: 10.2, TotalSpin: 4437 }, I7 = { Speed: 120, VLA: 16.3, TotalSpin: 7097 }, PW = { Speed: 102, VLA: 24.2, TotalSpin: 9304 };
+function shoot(n, from, to, ball, hla = 0) {
+  const t = T[n - 1], y0 = t.groundAt(...from), yaw = Math.atan2(to[0] - from[0], -(to[1] - from[1])), c = Math.cos(yaw), s = Math.sin(yaw), wx = (x, z) => from[0] + x * c - z * s, wz = (x, z) => from[1] + x * s + z * c, up = y => (y === undefined ? y : y + y0);
+  let k = 7; const rng = () => (k = (k * 16807) % 2147483647) / 2147483647, turn = q => { if (!q || !q.length) return q; const o = [q[0] * c + q[2] * s, q[1], -q[0] * s + q[2] * c]; o.soak = q.soak; return o; };
+  const r = simulate({ HLA: hla, SpinAxis: 0, ...ball }, { altFt: COURSE.altFt, rng, wallSoak: COURSE.wallSoak, voidY: t.voidY - y0,
+    groundAt: (x, z, y) => { const g = t.groundAt(wx(x, z), wz(x, z), up(y)); return g === null ? null : g - y0; }, surfaceAt: (x, z, y) => phys(t.surfaceAt(wx(x, z), wz(x, z), up(y))),
+    solidAt: (x, y, z) => turn(t.solidAt(wx(x, z), y0 + y, wz(x, z))), treeAt: (x, y, z) => { const q = t.tf.at(wx(x, z), y0 + y, wz(x, z)); return q && q.n ? { n: turn(q.n), soak: q.soak } : q; } });
+  const P = r.pts.map(p => [wx(p.p[0], p.p[2]), y0 + p.p[1], wz(p.p[0], p.p[2])]), e = P.at(-1);
+  return { r, P, end: { x: e[0], y: e[1], z: e[2] }, y: e[1], left: dist([e[0], e[2]], HOLES[n - 1].pin) / YD, on: t.surfaceAt(e[0], e[2], e[1]) };
 }
-const flown = pts => pts.filter(p => p.phase === 'flight');
-const BACK = COURSE.teeSets[0].id;
-// count the field's cells of a surface (every 4 m) that pass a filter
-const count = (i, surf, f = () => true) => { const F = HOLES[i].field; let n = 0; for (let z = F.z0; z < F.z0 + F.nz * F.cell; z += 4) for (let x = F.x0; x < F.x0 + F.nx * F.cell; x += 4) if (f(x, z) && T[i].surfaceAt(x, z) === surf) n++; return n; };
-const dLine = (h, x, z) => { let d = Infinity; for (let s = 0; s <= lenOf(h.line); s += 5) { const p = at(h.line, s); d = Math.min(d, Math.hypot(p[0] - x, p[1] - z)); } return d; };
+const tee = (n, s = 'falcon') => HOLES[n - 1].tees[s], aim = (n, name) => { const q = HOLES[n - 1].targets.find(t => t.name === name); assert.ok(q, name); return [q.x, q.z]; };
 
-test('nine holes, par 36 (3 5 4 4 3 5 4 4 4: a par 3 opener), a kingdom theme with four tee sets', () => {
-  assert.equal(HOLES.length, 9);
-  assert.deepEqual(HOLES.map(h => h.par), [3, 5, 4, 4, 3, 5, 4, 4, 4]);
-  assert.equal(COURSE.theme, 'kingdom');
-  assert.deepEqual(COURSE.teeSets.map(s => s.id), ['falcon', 'jackal', 'ibis', 'scarab']);
-  for (const h of HOLES) for (const s of COURSE.teeSets) assert.ok(h.tees[s.id] && h.yards[s.id] > 50, `${h.name} ${s.id}`);
-  assert.equal(HOLES.reduce((a, h) => a + h.yards.falcon, 0), 3470);
+test('nine holes, par 36 (3 4 5 4 4 5 3 4 4), four tee sets, 3,510 yd', () => {
+  assert.deepEqual(HOLES.map(h => h.par), [3, 4, 5, 4, 4, 5, 3, 4, 4]); assert.equal(HOLES.reduce((s, h) => s + h.yards.falcon, 0), 3510);
+  for (const h of HOLES) { assert.deepEqual(Object.keys(h.tees), SETS); for (let i = 1; i < 4; i++) assert.ok(h.yards[SETS[i]] < h.yards[SETS[i - 1]], `${h.name} ${SETS[i]}`); assert.equal(h.idea.length, 2); }
 });
-
-test('the tips tee (Cobra) is in the data and switched off', () => {
-  assert.ok(COURSE.tipsSet && COURSE.tipsSet.id === 'cobra' && COURSE.tipsSet.minDrive >= 280);
-  assert.ok(!COURSE.teeSets.some(s => s.id === COURSE.tipsSet.id), 'not offered in the game');
-  assert.equal(HOLES.reduce((a, h) => a + h.tips.yards, 0), 3730);
-  HOLES.forEach((h, i) => {
-    assert.ok(h.tips && h.tips.tee.length === 2 && h.tips.yards > h.yards[BACK], `${h.name} has a tips spot behind the back tee`);
-    assert.ok(!(COURSE.tipsSet.id in h.tees) && !(COURSE.tipsSet.id in h.yards), `${h.name}: tips kept out of tees and yards`);
-    assert.ok(T[i].groundAt(...h.tips.tee) !== null, `${h.name} tips on ground`);
-    assert.ok(!['fairway', 'green', 'water', 'sand', 'void'].includes(T[i].surfaceAt(...h.tips.tee)), `${h.name} tips spot is ${T[i].surfaceAt(...h.tips.tee)}`);
+test('a tips tee on every hole, in the data and switched off', () => {
+  assert.equal(COURSE.tipsSet.id, 'cobra'); assert.ok(!COURSE.teeSets.some(s => s.id === 'cobra'));
+  HOLES.forEach((h, k) => { assert.ok(!('cobra' in h.tees) && !('cobra' in h.yards)); const [x, z] = h.tips.tee, t = T[k], back = dist(h.tips.tee, h.tees.falcon) / YD; assert.ok(back > 8 && back < 52, `${h.name}: ${back.toFixed(0)} yd behind`); assert.ok(h.tips.yards > h.yards.falcon + 5);
+    assert.ok(!['fairway', 'green', 'sand', 'water'].includes(t.surfaceAt(x, z)), h.name); const g = t.groundAt(x, z); for (const [a, b] of [[4, 0], [-4, 0], [0, 4], [0, -4]]) assert.ok(Math.abs(t.groundAt(x + a, z + b) - g) < 1.2, `${h.name}: not level`); });
+});
+test('tees are tees with nothing over them, pins are on the green at 3% or less, targets are on fairway', () => {
+  HOLES.forEach((h, k) => { const t = T[k];
+    for (const [id, p] of Object.entries(h.tees)) { assert.equal(t.surfaceAt(...p), 'tee', `${h.name} ${id}`); const g = t.groundAt(...p); for (let y = 1; y < 45; y += 1) assert.ok(!t.solidAt(p[0], g + y, p[1]), `${h.name} ${id}: something ${y} m over the tee`); }
+    assert.equal(h.green.pins.length, 4, h.name);
+    for (const p of h.green.pins) { assert.equal(t.surfaceAt(...p), 'green', h.name); const s = t.slopeAt(p[0], p[1], 1); assert.ok(Math.hypot(s.x, s.z) <= 0.031, `${h.name} pin ${p}: ${(Math.hypot(s.x, s.z) * 100).toFixed(1)}%`); }
+    for (const q of h.targets) if (!q.pin) assert.equal(t.surfaceAt(q.x, q.z), 'fairway', `${h.name} ${q.name}`);
   });
 });
-
-test('card yardages: down the line from the back tee, straight to the pin on the par 3s', () => {
-  HOLES.forEach(h => {
-    const [tx, tz] = h.tees[BACK];
-    if (h.par === 3) { const d = Math.hypot(tx - h.pin[0], tz - h.pin[1]) / 0.9144; assert.ok(Math.abs(d - h.yards[BACK]) < 4, `${h.name}: ${d.toFixed(0)} vs ${h.yards[BACK]}`); return; }
-    const len = lenOf(h.line), [ax, az] = h.line[0], [bx, bz] = h.line[1], l = Math.hypot(bx - ax, bz - az), s = ((tx - ax) * (bx - ax) + (tz - az) * (bz - az)) / l;
-    assert.ok(Math.abs((len - s) / 0.9144 - h.yards[BACK]) < 4, `${h.name}: ${((len - s) / 0.9144).toFixed(0)} vs ${h.yards[BACK]}`);
-  });
+test('every tee set has a shot off the tee: none stops on something within 60 yards', () => {
+  const clubs = [DR, { Speed: 150, VLA: 12, TotalSpin: 3000 }, { Speed: 132, VLA: 13, TotalSpin: 3300 }, { Speed: 115, VLA: 14.5, TotalSpin: 3300 }];
+  for (const h of HOLES) SETS.forEach((s, i) => { const q = h.targets[0], to = q.pin ? h.pin : [q.x, q.z], o = shoot(h.n, h.tees[s], to, h.par === 3 ? I7 : clubs[i]); const l = o.P[o.r.landIdx] || o.P.at(-1); assert.ok(dist([l[0], l[2]], h.tees[s]) > 60 * YD, `${h.name} ${s}: ${o.r.outcome} ${dist([l[0], l[2]], h.tees[s]).toFixed(0)} m`); });
 });
-
-test('every tee is on a pad, every pin on its green at 3% or less', () => {
-  HOLES.forEach((h, i) => {
-    const t = T[i];
-    for (const [id, [x, z]] of Object.entries(h.tees)) {
-      const g = t.groundAt(x, z); assert.ok(g !== null, `${h.name} ${id} tee on ground`);
-      assert.equal(t.solidAt(x, g + 1.5, z), null, `${h.name} ${id}: nothing solid on the tee`);
-      assert.equal(t.surfaceAt(x, z), 'tee', `${h.name} ${id} is a tee pad`);
-    }
-    const [px, pz] = h.pin;
-    assert.equal(t.surfaceAt(px, pz), 'green', `${h.name} pin on its green`);
-    const sl = t.slopeAt(px, pz, 1); assert.ok(Math.hypot(sl.x, sl.z) <= 0.031, `${h.name} pin ${(Math.hypot(sl.x, sl.z) * 100).toFixed(1)}%`);
-  });
+test('off the grass is firm sand you can play from; bunkers are soft; water is on the river holes only', () => {
+  const n = {}; HOLES.forEach((h, k) => { const F = h.field, L = h.line; for (let i = 0; i < F.s.length; i += 3) { const x = F.x0 + i % F.nx, z = F.z0 + Math.floor(i / F.nx); if (F.codes[F.s[i]] === 'water' && dist([x, z], L[0]) < 400) n[k + 1] = 1; } for (const b of h.bunkers) { let s = 0; for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) if (T[k].surfaceAt(b.x + b.rx * i / 5, b.z + b.rz * j / 5) === 'sand') s++; assert.ok(s > 8, `${h.name} bunker`); } });
+  assert.ok(n[2]); for (const k of [4, 5, 6, 7, 8, 9]) assert.ok(!n[k], `water on ${k}`);
 });
-
-test('nothing overhead within 45 m of any tee, stone or palm', () => {
-  HOLES.forEach((h, i) => {
-    const t = T[i], TF = createTreeField(t.trees);
-    for (const [id, [x, z]] of Object.entries(h.tees)) { const g = t.groundAt(x, z); for (let y = 1; y < 45; y += 1) { assert.equal(t.solidAt(x, g + y, z), null, `${h.name} ${id}: stone ${y} m up`); assert.equal(TF.at(x, g + y, z), null, `${h.name} ${id}: a palm ${y} m up`); } }
-  });
+test('the Hall: an 8 iron or so down the middle holds the floor, and a column stops a ball hit into it', () => {
+  const o = shoot(1, tee(1), HOLES[0].pin, { Speed: 111, VLA: 18.5, TotalSpin: 7998 }); assert.ok(o.left < 22, `${o.left.toFixed(0)} yd`);
+  assert.ok([-14, -11, -8, 8, 11, 14].some(a => shoot(1, tee(1), HOLES[0].pin, { Speed: 111, VLA: 14, TotalSpin: 6000 }, a).left > 40));
 });
-
-test('every target is on fairway, and the three decision holes (4, 6, 9) carry a bold target', () => {
-  HOLES.forEach((h, i) => { for (const tg of h.targets.filter(q => !q.pin)) assert.equal(T[i].surfaceAt(tg.x, tg.z), 'fairway', `${h.name} ${tg.name}`); });
-  assert.deepEqual(HOLES.filter(h => h.targets.some(t => t.bold)).map(h => h.n), [4, 6, 9]);
-  assert.ok(HOLES[5].targets.find(t => t.pin).bold, 'the 6th: going for the green in two is the bold line');
+test("the Builders' Ramp: a drive finds the first corner, and from there an iron flies the steps to the green", () => {
+  const c = aim(3, 'The first corner'), o = shoot(3, tee(3), c, DR); assert.ok(dist([o.end.x, o.end.z], c) < 35, `${dist([o.end.x, o.end.z], c).toFixed(0)} m from it`);
+  const best = Math.min(...[HY, { Speed: 142, VLA: 12.1, TotalSpin: 5361 }, { Speed: 132, VLA: 14.1, TotalSpin: 6231 }].map(b => shoot(3, c, HOLES[2].pin, b).left)); assert.ok(best < 40, `${best.toFixed(0)} yd`);
 });
-
-test('a tour drive from the back tee at the first target hits nothing in the air, palms included', () => {
-  HOLES.forEach((h, i) => {
-    if (h.par === 3) return;
-    const tg = h.targets.find(q => !q.pin), pts = flown(shoot(i, h.tees[BACK], [tg.x, tg.z], DR, { trees: true }));
-    assert.ok(!pts.some(p => p.hit), `${h.name}: the drive hit something`);
-  });
+test('the Knife Edge: a ball down the dune is offered a way back up, on good ground', () => {
+  let n = 0; for (const a of [4, 7, 10, -4, -7, -10]) { const o = shoot(4, tee(4), HOLES[3].pin, DR, a), t = T[3], pin = t.groundAt(...HOLES[3].pin); if (pin - o.y < 9) continue; const d = climbBack(HOLES[3], t, o.P.map(p => ({ x: p[0], z: p[2] })), { x: tee(4)[0], y: t.groundAt(...tee(4)), z: tee(4)[1] }, o.end); assert.ok(d, `${a} deg`); assert.ok(d.y > o.y + 6); n++; } assert.ok(n, 'something goes over the edge');
 });
-
-test('sand in three bands: rough round the grass, firm sand (waste) beyond it, soft sand (a bunker) only where placed', () => {
-  HOLES.forEach((h, i) => {
-    const firm = count(i, 'waste', (x, z) => dLine(h, x, z) < 110), soft = count(i, 'sand', (x, z) => dLine(h, x, z) < 110), rough = count(i, 'rough', (x, z) => dLine(h, x, z) < 110);
-    assert.ok(rough > 80, `${h.name}: a band of rough (${rough})`);
-    if (h.n > 3) { assert.ok(firm > 1500, `${h.name}: firm sand off the grass (${firm})`); assert.ok(soft < firm * 0.45, `${h.name}: soft sand only as placed (${soft} of ${firm})`); }
-    for (const b of h.bunkers) assert.equal(b.lie, 'sand', `${h.name}: every bunker is soft sand`);
-  });
-  // firm sand costs what a waste area costs: a 7 iron off it carries less than off the fairway, more than from a bunker
-  const carry = s => { const r = simulate({ ...SEVEN, HLA: 0, SpinAxis: 0 }, { groundAt: () => 0, surfaceAt: () => 'fairway', lie: s }); return r.carry; };
-  const c = { fairway: carry('fairway'), waste: carry('waste'), sand: carry('sand') };
-  if ([c.fairway, c.waste, c.sand].every(Number.isFinite) && c.fairway !== c.sand) assert.ok(c.sand < c.waste && c.waste <= c.fairway, JSON.stringify(c));
+test('Between the Paws and the Cleft: the drops', () => {
+  assert.ok(T[6].groundAt(...tee(7)) - T[6].groundAt(...HOLES[6].pin) > 30); const o = shoot(7, tee(7), HOLES[6].pin, PW); assert.ok(o.left < 40, `${o.left.toFixed(0)} yd`);
+  const d = shoot(9, tee(9), aim(9, 'Right of the sand'), { Speed: 150, VLA: 12, TotalSpin: 3000 }); assert.equal(d.r.outcome, 'rest'); assert.ok(d.left < 260);
 });
-
-test('water is in play on the 1st and 2nd only: the boat basin under the 1st\'s tee shot, the river down the 2nd', () => {
-  const one = H('The Landing'), two = H('The River Bank');
-  const h1 = HOLES[one], mid = [(h1.tees[BACK][0] + h1.pin[0]) / 2, (h1.tees[BACK][1] + h1.pin[1]) / 2];
-  assert.equal(T[one].surfaceAt(...mid), 'water', 'the basin lies between the 1st tee and its green');
-  assert.notEqual(T[one].surfaceAt(...h1.pin), 'water');
-  assert.ok(count(two, 'water', (x, z) => dLine(HOLES[two], x, z) < 120) > 300, 'the river beside the 2nd');
-  // the water is level, and its bed 0.8 m under it
-  const ys = []; { const F = h1.field; for (let z = F.z0; z < F.z0 + F.nz * 2; z += 6) for (let x = F.x0; x < F.x0 + F.nx * 2; x += 6) if (T[one].surfaceAt(x, z) === 'water') ys.push(T[one].groundAt(x, z)); }
-  assert.ok(ys.length > 50 && Math.max(...ys) - Math.min(...ys) < 0.2, 'the basin and the river stand at one level');
-  for (let i = 3; i < 9; i++) assert.equal(count(i, 'water', (x, z) => dLine(HOLES[i], x, z) < 150), 0, `${HOLES[i].name}: no water in play`);
-});
-
-test('the great pyramid stands over the 3rd green, solid ground', () => {
-  const i = H('The Causeway'), h = HOLES[i], t = T[i], F = h.field;
-  let top = -Infinity; for (let z = F.z0; z < F.z0 + F.nz * 2; z += 4) for (let x = F.x0; x < F.x0 + F.nx * 2; x += 4) top = Math.max(top, t.groundAt(x, z));
-  assert.ok(top - t.groundAt(...h.pin) > 60, `the pyramid rises ${(top - t.groundAt(...h.pin)).toFixed(0)} m over the green inside the hole's field`);
-});
-
-test('the Sand Sea: a blowout of soft sand 7 m or more deep across the 4th\'s straight line; the grass goes round it', () => {
-  const i = H('Sahara'), h = HOLES[i], t = T[i], tee = h.tees[BACK], bold = h.targets.find(q => q.bold), round = h.targets.find(q => !q.bold && !q.pin);
-  let soft = 0, lo = Infinity;
-  for (let k = 0.2; k < 0.95; k += 0.02) { const x = tee[0] + (bold.x - tee[0]) * k, z = tee[1] + (bold.z - tee[1]) * k; if (t.surfaceAt(x, z) === 'sand') { soft++; lo = Math.min(lo, t.groundAt(x, z)); } }
-  assert.ok(soft > 10, `soft sand under the bold line (${soft} of 38 steps)`);
-  assert.ok(t.groundAt(bold.x, bold.z) - lo > 7, `the Sand Sea lies ${(t.groundAt(bold.x, bold.z) - lo).toFixed(1)} m under the far fairway`);
-  for (let k = 0.5; k < 1; k += 0.05) { const x = tee[0] + (round.x - tee[0]) * k, z = tee[1] + (round.z - tee[1]) * k; assert.notEqual(t.surfaceAt(x, z), 'sand', 'the way round is clear of the Sand Sea'); }
-});
-
-test('the Sphinx: its head is solid stone behind the 5th green; a 7 iron at the pin from the Jackal tee flies clear', () => {
-  const i = H('The Sphinx'), h = HOLES[i], t = T[i], head = h.rocks.find(r => r.what === 'head');
-  assert.ok(head, 'the head is a rock');
-  assert.ok(t.solidAt(head.x, head.y + head.h / 2, head.z), 'solid');
-  assert.ok(Math.hypot(head.x - h.pin[0], head.z - h.pin[1]) > 18, 'clear of the green');
-  const pts = flown(shoot(i, h.tees.jackal, h.pin, SEVEN));
-  assert.ok(!pts.some(p => p.hit), 'the tee shot hit nothing');
-});
-
-test('the 8th: a face of 5 m or more up to the terrace, and the gate\'s two towers, solid, the way between them open', () => {
-  const i = H('The Gate'), h = HOLES[i], t = T[i], up = h.targets.find(q => q.name === 'Up on the terrace'), low = h.targets.find(q => q.name === 'Below the face');
-  assert.ok(t.groundAt(up.x, up.z) - t.groundAt(low.x, low.z) > 5, `the terrace stands ${(t.groundAt(up.x, up.z) - t.groundAt(low.x, low.z)).toFixed(1)} m over the low fairway`);
-  const towers = h.rocks.filter(r => r.what === 'tower').sort((a, b) => Math.hypot(a.x - up.x, a.z - up.z) - Math.hypot(b.x - up.x, b.z - up.z)).slice(0, 2);
-  assert.equal(towers.length, 2);
-  for (const tw of towers) assert.ok(t.solidAt(tw.x, tw.y + 8, tw.z), 'a tower is solid');
-  const gap = Math.hypot(towers[0].x - towers[1].x, towers[0].z - towers[1].z);
-  assert.ok(gap > 40, `the towers stand ${gap.toFixed(0)} m apart`);
-  const mid = [(towers[0].x + towers[1].x) / 2, (towers[0].z + towers[1].z) / 2];
-  for (let y = 1; y < 30; y += 2) assert.equal(t.solidAt(mid[0], t.groundAt(...mid) + y, mid[1]), null, 'open between the towers');
-  assert.equal(t.surfaceAt(...mid), 'fairway', 'the fairway runs through the gate');
-});
-
-test('the 9th: the fallen obelisk lies on the centre line, solid; a punch into it stops, both sides of it are fairway', () => {
-  const i = H('The Colossi'), h = HOLES[i], t = T[i], pieces = h.rocks.filter(r => r.what === 'piece');
-  assert.ok(pieces.length >= 3, 'three pieces');
-  const mid = pieces.slice().sort((a, b) => a.z - b.z)[1];
-  assert.ok(t.solidAt(mid.x, mid.y + mid.h / 2, mid.z), 'solid');
-  assert.ok(dLine(h, mid.x, mid.z) < 6, 'on the line');
-  const L = h.targets.find(q => q.name === 'Left of the obelisk'), R = h.targets.find(q => q.name === 'Right of the obelisk');
-  assert.ok(L.bold && !R.bold);
-  // from 40 m short of it, a punch straight at it is stopped
-  const from = at(h.line, 180), pts = shoot(i, from, [mid.x, mid.z], PUNCH);
-  assert.ok(pts.some(p => p.hit), 'a low ball hits the obelisk');
-  // the colossi stand before the cliff temple beyond the green: solid, 25 m or more high
-  const col = h.rocks.filter(r => r.what === 'colossus');
-  assert.equal(col.length, 4);
-  for (const c of col) { assert.ok(c.h >= 25); assert.ok(t.solidAt(c.x, c.y + 10, c.z)); assert.ok(Math.hypot(c.x - h.pin[0], c.z - h.pin[1]) > 35, 'clear of the green'); }
-});
-
-test('the date palms by the river play as trees', () => {
-  const i = H('The River Bank'), t = T[i];
-  assert.ok(HOLES[i].plants.length > 20 && HOLES[i].plants.every(p => p.type === 'palm'));
-  const TF = createTreeField(t.trees), p = HOLES[i].plants[0], g = t.groundAt(p.x, p.z);
-  assert.ok(TF.at(p.x, g + p.h * 0.9, p.z), 'a crown');
-  assert.ok(TF.at(p.x, g + 2, p.z), 'a trunk');
-  assert.equal(TF.at(p.x + p.cr * 0.8, g + 3, p.z), null, 'a ball flies under the crown');
+test('the ground is the same on neighbouring holes, and every file is there', () => {
+  const C = COURSE.land3d; assert.equal(C.G.length, C.W * C.H); for (const f of ['index.bin', 'land.bin', 'light.bin', 'mesh.bin', 'props.bin']) assert.ok(zlib.gunzipSync(fs.readFileSync(new URL(`../assets/dune/${f}`, import.meta.url))).length > 100, f);
+  for (const f of ['cliff-a', 'cliff-b', 'grain', 'turf', 'relief', 'sky', 'fill']) assert.ok(fs.statSync(new URL(`../assets/dune/${f}.webp`, import.meta.url)).size > 1000, f); for (let i = 1; i < 10; i++) assert.ok(fs.existsSync(new URL(`../assets/dune/mown-${i}.png`, import.meta.url)));
 });

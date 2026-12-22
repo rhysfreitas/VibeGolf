@@ -62,6 +62,18 @@ test('roofs play and buildings are solid: a ball over a roof lands on it, one in
   HOLES.forEach((h, k) => { const t = T[k]; for (let z = -300; z < 0; z += 7) for (let x = -90; x <= 90; x += 7) { const lo = t.groundAt(x, z, -99), hi = t.groundAt(x, z, 400); if (hi === null || lo === null || hi - lo < 8) continue; const mid = t.solidAt(x, (hi + lo) / 2 + (hi - lo) / 4, z); if (!mid) continue; n++; assert.notEqual(t.surfaceAt(x, z, hi + 0.1), 'void'); } });
   assert.ok(C && n > 200, `${n} roofs over the nine`);
 });
+test('the tips tees (Skyline) are planned on every hole and switched off; each has a clear shot', () => {
+  assert.equal(COURSE.tipsSet.id, 'skyline'); assert.ok(!SETS.includes('skyline'));
+  for (const h of HOLES) {
+    const t = T[h.n - 1], p = h.tips.tee; assert.ok(!('skyline' in h.tees) && !('skyline' in h.yards), h.name);
+    assert.ok(h.tips.yards > h.yards.roof + 9 && h.tips.yards < h.yards.roof + 42, `${h.name}: ${h.tips.yards}`);
+    const g = t.groundAt(...p); assert.ok(g !== null && ['desert', 'rough'].includes(t.surfaceAt(...p)), `${h.name}: on ${t.surfaceAt(...p)}`);
+    for (let y = 1; y < 45; y++) assert.ok(!t.solidAt(p[0], g + y, p[1]), `${h.name}: something ${y} m over it`);
+    const q = h.targets[0], o = shoot(h.n, p, q.pin ? h.pin : [q.x, q.z], h.par === 3 ? I7 : DR), l = o.P[o.r.landIdx] || o.P.at(-1);
+    assert.ok(dist([l[0], l[2]], p) > 150 * YD, `${h.name}: ${dist([l[0], l[2]], p).toFixed(0)} m`);
+  }
+  assert.equal(HOLES.reduce((s, h) => s + h.tips.yards, 0) > 3700, true);
+});
 test("the city's files are whole and are the ones the module was written for", () => {
   const D = 'assets/sunken/'; let kb = 0;
   for (const f of fs.readdirSync(D)) { const b = fs.readFileSync(D + f); kb += b.length / 1024; if (f.endsWith('.bin')) assert.ok(zlib.gunzipSync(b).length > 1000, f); }
