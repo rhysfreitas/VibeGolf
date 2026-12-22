@@ -7,7 +7,7 @@
 //   per frame: sv.update(dt) then render  // advances the ball, tracer and camera
 // The camera is fixed (src/stance.js): it doesn't follow the ball up or down.
 
-import { STANCE, stanceView, screenView, applyLens } from '../stance.js';
+import { STANCE, stanceView, screenView, applyLens, screenCross, tracerFrom } from '../stance.js';
 import { screenFit } from '../prefs.js';
 
 export const BALL_RADIUS = 0.02135;
@@ -58,6 +58,10 @@ export function createShotView(world, opts = {}) {
     const pts = r.pts.map(p => ({ t: p.t, phase: p.phase, p: [p.p[0], p.p[1] + startY * Math.max(0, 1 - p.t * 4), p.p[2]] }));
     const li = pts.findIndex(p => p.phase !== 'flight');
     flight = { r, pts, t: 0, landIdx: li < 0 ? pts.length - 1 : li, arr: [], done: false, landed: false, onLand: null, onDone: null };
+    // on a projector the real ball covers the way to the screen: the tracer starts where it goes through, and the
+    // game's ball shows from there (src/stance.js screenCross)
+    flight.cross = SCREEN ? screenCross(pts.length, i => pts[i].p, i => pts[i].t, addrBall, FWD, SCREEN.dist) : null;
+    if (flight.cross && flight.cross.t > 0) { ball.visible = false; flight.hidBall = true; }
     tell('fly', r);
     return flight;
   }
@@ -75,10 +79,10 @@ export function createShotView(world, opts = {}) {
     if (flight && !flight.done) {
       flight.t += dt;
       const idx = sample(flight.t, ball.position);
-      const arr = flight.arr; arr.length = 0;
-      const upto = Math.min(idx, flight.landIdx);
-      for (let i = 0; i <= upto; i += 3) arr.push(...flight.pts[i].p);
-      if (idx <= flight.landIdx) arr.push(ball.position.x, ball.position.y, ball.position.z);
+      const arr = tracerFrom(flight.cross, Math.min(idx, flight.landIdx), i => flight.pts[i].p, 3, flight.arr);
+      const past = !flight.cross || flight.t >= flight.cross.t;
+      if (past && idx <= flight.landIdx) arr.push(ball.position.x, ball.position.y, ball.position.z);
+      if (past && flight.hidBall) { flight.hidBall = false; ball.visible = true; }
       setLine(tracer.core, arr); setLine(tracer.glow, arr);
       if (!flight.landed && idx >= flight.landIdx) { flight.landed = true; tell('land', flight.r); flight.onLand && flight.onLand(); }
       if (flight.t >= flight.pts[flight.pts.length - 1].t) { flight.done = true; tell('done', flight.r); flight.onDone && flight.onDone(); }
@@ -91,7 +95,7 @@ export function createShotView(world, opts = {}) {
     shadow.position.set(ball.position.x - sunDir.x / sunDir.y * h, 0, ball.position.z - sunDir.z / sunDir.y * h);
     shadow.position.y = groundAt(shadow.position.x, shadow.position.z) + 0.012;
     const bs = BALL_RADIUS * 3.2 * ball.scale.x * (1 + h * 0.02);
-    shadow.scale.set(bs, bs, 1); shadow.material.opacity = flight ? Math.max(0, 0.75 - h / 40) : 0;
+    shadow.scale.set(bs, bs, 1); shadow.material.opacity = flight && !flight.hidBall ? Math.max(0, 0.75 - h / 40) : 0;
     // camera: standing over the ball, fixed (a window into the world, not a chase cam)
     // on a projector screen (src/prefs.js screenFit, src/stance.js applyLens) the eye stands straight over the ball
     // at the game's eye height and the lens is the screen's, so angles left and right come out true

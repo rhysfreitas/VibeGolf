@@ -23,7 +23,7 @@ import { createSimTool } from '../sim-tool.js';
 import { cumulusBanks, skyPines, clumpGeo, clumpMat } from '../world/sky-art.js';
 import { TRAJ_MUL } from '../minigames/aim.js';
 import { attachAimDrag } from '../aim-line.js';
-import { STANCE, stanceView, screenView, applyLens } from '../stance.js';
+import { STANCE, stanceView, screenView, applyLens, screenCross, tracerFrom } from '../stance.js';
 import { flyoverFor } from './flyover.js';
 import { FLYOVERS } from './flyovers.js';
 import * as PIC from '../shot-pictures.js';
@@ -2287,6 +2287,10 @@ function launch(raw) {
   r.landIdx = li < 0 ? W.length - 1 : li;
   r.apexT = W.reduce((b, p) => p.w.y > b.y ? { y: p.w.y, t: p.t } : b, { y: -1e9, t: 0 }).t;
   state.flight = { r, shot, raw, W, from: state.ball.clone(), fromLie: state.lie, arr: [], aim: state.previewLand ? state.previewLand.clone() : null, k: state.k };
+  // on a projector the real ball covers the way to the screen: the tracer starts where it goes through, square to the
+  // way you face (src/stance.js screenCross)
+  { const fl = state.flight; fl.cross = SCREEN ? screenCross(W.length, i => [W[i].w.x, W[i].w.y, W[i].w.z], i => W[i].t, fl.from, dirFromYaw(state.camYaw), SCREEN.dist) : null;
+    if (fl.cross && fl.cross.t > 0) { ball.visible = false; fl.hidBall = true; } }
   state.t = 0; state.phase = 'flight'; state.strokes++;
   if (room) room.post('shot', { h: state.holeIdx, s: state.strokes, from: [state.ball.x, state.ball.y, state.ball.z].map(v => Math.round(v * 100) / 100), yaw: Math.round(state.yaw * 1e4) / 1e4, pts: thinPath(W.map(p => [p.w.x, p.w.y, p.w.z])), dur: Math.round(W.at(-1).t * 100) / 100 });
   // the Overlook's pterosaur takes off from its spire with the round's first tee shot on its hole, once a round
@@ -2754,9 +2758,10 @@ function step(dt) {
     if (state.t >= W[hi].t) lo = hi; else { while (hi - lo > 1) { const m = (lo + hi) >> 1; if (W[m].t <= state.t) lo = m; else hi = m; } }
     const a = W[lo], b = W[Math.min(lo + 1, W.length - 1)], u = b.t > a.t ? (state.t - a.t) / (b.t - a.t) : 0;
     ball.position.lerpVectors(a.w, b.w, Math.min(1, u)); ball.position.y += BALL_RADIUS;
-    const upto = Math.min(lo, f.r.landIdx), arr = f.arr; arr.length = 0;
-    for (let i = 0; i <= upto; i += 3) arr.push(W[i].w.x, W[i].w.y, W[i].w.z);
-    if (lo <= f.r.landIdx) arr.push(ball.position.x, ball.position.y, ball.position.z);
+    const arr = tracerFrom(f.cross, Math.min(lo, f.r.landIdx), i => [W[i].w.x, W[i].w.y, W[i].w.z], 3, f.arr);
+    const past = !f.cross || state.t >= f.cross.t;
+    if (past && lo <= f.r.landIdx) arr.push(ball.position.x, ball.position.y, ball.position.z);
+    if (past && f.hidBall) { f.hidBall = false; ball.visible = true; }
     setLine(tracerCore, arr); setLine(tracerGlow, arr);
     if (lo >= f.r.landIdx && !f.picLanded) { f.picLanded = true; renderPics(); }
     if (lo >= f.r.landIdx && $('tagLand').hidden && f.r.landed) { $('tagLand').innerHTML = `<b>${Math.round(f.r.carry)}</b> carry`; $('tagLand').hidden = false; camState.landTag = W[f.r.landIdx].w.clone(); tick(140, 0.1, 0.25); }

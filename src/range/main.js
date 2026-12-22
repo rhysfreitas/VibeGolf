@@ -4,7 +4,7 @@ import { createSimTool } from '../sim-tool.js';
 import { toolBall, landOf, bearingOf, turnBall, turnPts, aimTurn } from '../minigames/aim.js';
 import { createAimLine } from '../aim-line.js';
 import { launchMonitor, mountLaunchMonitorUI, parseShot } from '../launch-monitor.js';
-import { STANCE, stanceView, screenView, applyLens } from '../stance.js';
+import { STANCE, stanceView, screenView, applyLens, screenCross, tracerFrom } from '../stance.js';
 import { CLUB_DELIVERY, deliveryFromBall, renderShotDetail } from './shot-detail.js';
 import { CLUBS } from '../world/clubs.js';
 import { createPracticeGround } from '../world/practice-ground.js';
@@ -91,8 +91,10 @@ const refLine = (() => { const m = new THREE.LineMaterial({ color: new THREE.Col
 const refRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xe9f1ff, transparent: true, opacity: 0.45, depthWrite: false, toneMapped: false }));
 refRing.visible = false; scene.add(refRing);
 function drawRef(r) {
-  const li = r.pts.findIndex(p => p.phase !== 'flight'), end = li < 0 ? r.pts.length - 1 : li, arr = [];
-  for (let i = 0; i < end; i += 3) arr.push(...r.pts[i].p);
+  const li = r.pts.findIndex(p => p.phase !== 'flight'), end = li < 0 ? r.pts.length - 1 : li;
+  // on a projector it starts at the screen too, as the shot's own tracer does
+  const cross = SCREEN ? screenCross(r.pts.length, i => r.pts[i].p, i => r.pts[i].t, addrBall, FWD, SCREEN.dist) : null;
+  const arr = tracerFrom(cross, end - 1, i => r.pts[i].p, 3);
   arr.push(...r.pts[end].p);
   if (arr.length < 6) return;
   setLinePositions(refLine, arr); refLine.computeLineDistances(); refLine.material.linewidth = 1.6 * PR();
@@ -442,6 +444,9 @@ function launch(shot, live) {
   r.apexT = apex.t; r.apexIdx = apex.i;
   if (ref) ref.pts.forEach(p => p.p[1] += startY * Math.max(0, 1 - p.t * 4));
   state.flight = { r, shot, live, tracer: makeTracer(state.club), bounced: 0, sampled: [], apexShown: false, ref, cond: condStamp(c), lied: lied.shot };
+  // on a projector the real ball covers the way to the screen: the tracer starts where it goes through (src/stance.js)
+  const fl = state.flight; fl.cross = SCREEN ? screenCross(r.pts.length, i => r.pts[i].p, i => r.pts[i].t, addrBall, FWD, SCREEN.dist) : null;
+  if (fl.cross && fl.cross.t > 0) { ball.visible = false; fl.hidBall = true; }
   apexDot.visible = false; $('tagApex').hidden = true;
   state.t = 0; state.phase = 'flight'; state.restTimer = 0;
   tool.setEnabled(false); aimLine.hide();
@@ -594,10 +599,10 @@ function step(dt) {
       state.t += dt;
       const idx = samplePos(r, state.t, ball.position);
       // tracer: flight portion only (plus first bounce), every ~2 samples
-      const upto = Math.min(idx, r.landIdx);
-      const arr = f.sampled; arr.length = 0;
-      for (let i = 0; i <= upto; i += 3) arr.push(r.pts[i].p[0], r.pts[i].p[1], r.pts[i].p[2]);
-      if (idx <= r.landIdx) arr.push(ball.position.x, ball.position.y, ball.position.z);
+      const arr = tracerFrom(f.cross, Math.min(idx, r.landIdx), i => r.pts[i].p, 3, f.sampled);
+      const past = !f.cross || state.t >= f.cross.t;
+      if (past && idx <= r.landIdx) arr.push(ball.position.x, ball.position.y, ball.position.z);
+      if (past && f.hidBall) { f.hidBall = false; ball.visible = true; }
       setTracerPts(f.tracer, arr);
       if (!f.apexShown && idx >= r.apexIdx && r.apexIdx > 0) {
         f.apexShown = true; const ap = r.pts[r.apexIdx].p;
@@ -640,7 +645,7 @@ function step(dt) {
   ballShadow.position.set(ball.position.x - sunDir.x / sunDir.y * hgt, 0, ball.position.z - sunDir.z / sunDir.y * hgt);
   ballShadow.position.y = groundAt(ballShadow.position.x, ballShadow.position.z) + 0.012;
   const bs = BALL_RADIUS * 3.2 * ball.scale.x * (1 + hgt * 0.02);
-  ballShadow.scale.set(bs, bs, 1); ballShadow.material.opacity = Math.max(0, 0.75 - hgt / 40) * (state.phase === 'idle' ? 0 : 1);
+  ballShadow.scale.set(bs, bs, 1); ballShadow.material.opacity = Math.max(0, 0.75 - hgt / 40) * (state.phase === "idle" || (f && f.hidBall) ? 0 : 1);
   // markers
   if (landRing.visible) { const s = THREE.MathUtils.clamp(camera.position.distanceTo(landRing.position) * 0.012, 0.6, 3.5); landRing.scale.setScalar(s * (1 + Math.max(0, 0.6 - (clock - landRing.userData.t0)) * 1.5)); }
   if (refRing.visible) refRing.scale.setScalar(THREE.MathUtils.clamp(camera.position.distanceTo(refRing.position) * 0.009, 0.5, 2.6));

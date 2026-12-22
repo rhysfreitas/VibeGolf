@@ -62,3 +62,21 @@ test('a game\'s own horizon moves level down the image and leaves left and right
     assert.ok(Math.abs(a.u - b.u) < 1e-9, `${deg}°`);
   }
 });
+
+test('a flight crosses a projector screen where its line meets the plane ahead', async () => {
+  const { screenCross, tracerFrom } = await import('../src/stance.js');
+  // straight down -z at 50 m/s, rising 10 m/s, sampled every 0.02 s
+  const pts = Array.from({ length: 50 }, (_, i) => ({ t: i * 0.02, p: [0, 0.05 + i * 0.2, -i * 1.0] }));
+  const P = i => pts[i].p, T = i => pts[i].t;
+  const c = screenCross(pts.length, P, T, { x: 0, z: 0 }, { x: 0, z: -1 }, 2.74);
+  assert.ok(Math.abs(c.p[2] + 2.74) < 1e-9 && Math.abs(c.t - 0.0548) < 1e-9 && c.i === 3);
+  const arr = tracerFrom(c, 10, P);
+  assert.deepEqual(arr.slice(0, 3), c.p);
+  assert.equal(arr[5], -3);
+  assert.equal(tracerFrom(c, 2, P).length, 0);                          // not there yet: nothing drawn
+  // turned 30 degrees right of -z: the plane is square to the way you face, not to the flight
+  const dir = { x: Math.sin(Math.PI / 6), z: -Math.cos(Math.PI / 6) };
+  const c2 = screenCross(pts.length, P, T, { x: 0, z: 0 }, dir, 2.74);
+  assert.ok(Math.abs(-c2.p[2] * Math.cos(Math.PI / 6) - 2.74) < 1e-9);
+  assert.equal(screenCross(3, P, T, { x: 0, z: 0 }, { x: 0, z: -1 }, 9), null);   // a short one never gets there
+});

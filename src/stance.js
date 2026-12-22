@@ -75,6 +75,35 @@ export function applyLens(camera, w, h, fit, horizon = SCREEN_HORIZON) {
   if (camera.view && camera.view.enabled) { camera.clearViewOffset(); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 }
 
+// Where a flight goes through a projector screen (Rhys, 21 December 2026: the tracer should start where the real ball
+// hits the screen). The screen is a plane `dist` metres ahead of `from` along `dir` (level, the way you face), as
+// screenLens sees it. n points, P(i) -> [x, y, z], T(i) -> seconds. Returns { i, t, p }: i the first point past the
+// screen, t and p where the flight crosses it; null when the ball never gets there (a tracer is then drawn as before).
+export function screenCross(n, P, T, from, dir, dist) {
+  const L = Math.hypot(dir.x, dir.z) || 1, dx = dir.x / L, dz = dir.z / L;
+  const ahead = q => (q[0] - from.x) * dx + (q[2] - from.z) * dz;
+  let prev = P(0), a = ahead(prev);
+  if (a >= dist) return { i: 0, t: T(0), p: prev.slice() };
+  for (let i = 1; i < n; i++) {
+    const q = P(i), b = ahead(q);
+    if (b >= dist) {
+      const f = (dist - a) / ((b - a) || 1);
+      return { i, t: T(i - 1) + (T(i) - T(i - 1)) * f, p: [prev[0] + (q[0] - prev[0]) * f, prev[1] + (q[1] - prev[1]) * f, prev[2] + (q[2] - prev[2]) * f] };
+    }
+    prev = q; a = b;
+  }
+  return null;
+}
+// A tracer's points from a crossing on: the crossing point, then every `step`th point up to `upto` (both indices).
+export function tracerFrom(cross, upto, P, step = 3, out = []) {
+  out.length = 0;
+  if (!cross) { for (let i = 0; i <= upto; i += step) out.push(...P(i)); return out; }
+  if (upto < cross.i) return out;
+  out.push(...cross.p);
+  for (let i = cross.i; i <= upto; i += step) out.push(...P(i));
+  return out;
+}
+
 // The part of the view a camera shows at distance D in front of it, in metres (left, right, top, bottom), honouring
 // a view offset; for laying things out against the screen (Shape It's monitor) whichever lens is on.
 export function viewRect(camera, D = 1) {
