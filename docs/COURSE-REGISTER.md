@@ -55,7 +55,7 @@ build"); Emberfell's row stays here until its layout is approved. Check a new co
 | Cloudrest (layout approved 15 November 2026; plan book round 1 the same night; a playable blockout 16 November, `?c=cloudrest`) | 4R The Overlook | 3 The Balcony | 5L ↓ The Hanging Valley | 3 The Needle (the drop, −18 m) | 4L The Broken Ridge | 5R ↑ The Stair | 3 The Alcove | 5L The Tea Terraces | 4S ↓ The Descent | 36 |
 | The Labyrinth (layout approved 15 November 2026; plan book round 1 in `tools/labyrinth/`) | 5L The Gate | 4 \| The Long Corridor | 4L (or R) The Elbow | 4R The Cistern | 3 The Tower Court | 4R The Hanging Garden | 3 The Two Doors | 3 ↓ The Parapet (the drop, −28 m) | 5R ↓ The Way Out | 35 |
 | Smallhaven (layout approved 6 December 2026; `claude/smallhaven-layout.md`) | 4L The Pins | 3 ↓ The Landing (the drop, −85 m) | 4L The Counter | 3 Eight Ball | 4R The Atlas | 4R The Deep End | 4R The Sandbox | 5L The Long Stripe | 4L The Mower | 35 |
-| Emerald Bay (layout approved 15 November 2026; re-laid on whole islands, layout round 3 approved 24 November, plan book rounds 2-8 on 24-27 November, `tools/emeraldbay/`; the blockout `?c=emeraldbay` is round 7's, round 8's beaches, cenote and wall features not yet built) | 5 The Village (stepped down) | 3 The Drop (the drop, −56 m) | 3 The Tongue | 5L The Coves | 4R The Sandbar (perched green) | 4L The Gap | 4R d The Overhang | 3 The Stack | 5L The Hong (over the sea to a triangular tidal island fairway, or three shots past a gap) | 36 |
+| Emerald Bay (retired 22 December 2026 for Emerald Bay Karst; layout approved 15 November 2026; re-laid on whole islands, layout round 3 approved 24 November, plan book rounds 2-8 on 24-27 November, `tools/emeraldbay/`; the blockout `?c=emeraldbay` is round 7's, round 8's beaches, cenote and wall features not yet built) | 5 The Village (stepped down) | 3 The Drop (the drop, −56 m) | 3 The Tongue | 5L The Coves | 4R The Sandbar (perched green) | 4L The Gap | 4R d The Overhang | 3 The Stack | 5L The Hong (over the sea to a triangular tidal island fairway, or three shots past a gap) | 36 |
 
 - Red Mesa Canyon (Rhys's picks, 21-22 December 2026; `claude/red-mesa-land-first.md` in the project;
   `tools/redmesa/canyon/`): the first land-first course. One cause, a river that cut down in stages, and what it left:
@@ -77,9 +77,9 @@ build"); Emberfell's row stays here until its layout is approved. Check a new co
   `tools/emeraldbay/karst/`): land first. One cause, a limestone tableland that rain rotted full of holes and the sea then
   drowned, and what it left: an undercut stack, two shorelines one over the other, an S-shaped sandbar, a thin wall with a
   window, a blue hole in a ring of sand, a cave whose roof fell in, shafts, a sinkhole with a beach, an island hollowed out
-  with one cave in. Holes: an island green on a stack, a high fairway with a bunker or a long safe beach, a snaking par 5
+  with one cave in. Holes: an island green on a stack, a high fairway cut in two by a bunker or a long safe beach, a snaking par 5
   the tide cuts up, a par 4 drivable through a window, a par 5 in a full circle, a climb inside a cave, a table top with
-  shafts in it, a drop into a sinkhole, a second through a sea cave. Sand ideas used: none (three holes), the gatekeeper,
+  shafts in it, a drop into a sinkhole, a second through a sea cave. Sand ideas used: none (three holes), the great divide,
   outside the bends, the string, the lip, the staircase, the long one.
 
 - The Reclaim: Sunken City (Rhys's picks, 21-22 December 2026; `claude/reclaim-land-first.md` in the project;

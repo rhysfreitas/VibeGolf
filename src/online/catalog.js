@@ -30,6 +30,10 @@ export const GAMES = [
   ['shooting-gallery', 'Shooting Gallery', 'shooting-gallery.html', STD], ['trouble-shooters', 'Trouble Shooters', 'trouble-shooters.html', STD], ['cannon-duel', 'Cannon Duel', 'cannon-duel.html', STD], ['carnival-derby', 'Photo Finish', 'carnival-derby.html', STD], ['spot-claim', 'Spot Claim', 'spot-claim.html', STD], ['on-a-roll', 'On a Roll', 'on-a-roll.html', STD], ['tumble-tower', 'Tumble Tower', 'tumble-tower.html', STD],
 ].map(([id, title, page, diffs]) => ({ id, title, page, difficulties: diffs.map(([id, label]) => ({ id, label })) }));
 
+// retired courses: off the menus, the backgrounds and the pickers, still open by address (course.html?c=<id>) and still
+// named here, so rounds already played on them read right (Emerald Bay: Rhys, 22 December 2026, for Emerald Bay Karst)
+export const RETIRED = ['emeraldbay'];
+export const courseList = () => COURSES.filter(c => !RETIRED.includes(c.id));
 export const courseById = id => COURSES.find(c => c.id === id) || null;
 export const gameById = id => GAMES.find(g => g.id === id) || null;
 
