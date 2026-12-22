@@ -5,6 +5,44 @@ done), and more passes later from the owner's notes. This is the standard way to
 Reclaim's first pass (November 2026) and Hollowmere's lighting work. `docs/COURSE-DESIGN.md` covers the
 layout; this covers how it looks. The tools are in `tools/review/` (see its README).
 
+## 0. The look standard (new 21 December 2026)
+
+What a hole should look like now. It comes from the Rimrock look test, which Rhys called "exactly the look I was
+thinking" and which ran at 60 frames a second on his phone. It is a standard for technique: nothing here copies
+another game's course. The canyon course is the worked example (`tools/redmesa/canyon/`,
+`src/course/canyon-world.js`).
+
+**Light and colour**
+
+- C1. The sun 25 to 40 degrees up, behind one shoulder, raking the main rock face: one lit side, one shaded side.
+  Golden hour turns red rock one flat orange, so it isn't the default.
+- C2. Shade crosses the fairway: trees, rock, or drifting cloud shade where there is nothing tall.
+- C3. Grass is the only saturated green. The ground round it is duller.
+- C4. A deep sky with photographed clouds. An empty pale sky makes everything look unfinished.
+- C5. Distance goes paler and bluer. Walls stand behind walls, four or more deep.
+
+**Surfaces**
+
+- S1. Sharp edges between cuts, drawn in the shader from a map of distances, not blended corner to corner.
+- S2. Scanned rock, ground and plants instead of canvas-drawn ones (Poly Haven, CC0: free to use, no credit needed).
+- S3. Three sizes of detail: the big shape, ledges and blocks of 1 to 5 m, then the scan.
+- S4. Darken cracks and the feet of walls. This is worked out once, ahead of time, and stored with the mesh.
+- S5. A messy margin of scrub, tufts and stones where the mown grass ends.
+- S6. White water where water meets rock.
+- S7. Rock in level beds that line up on every wall, near and far. That is what makes it one place. Cliffs step: a
+  sheer face, a ledge, a scree slope, a sheer face; never one smooth wall.
+- S8. The drop starts at the edge of the grass: turf, a strip of bare rock, then air.
+
+**Keeping it fast**
+
+- F1. Let the scans carry detail; spend triangles only on shapes seen against the sky or in shadow.
+- F2. Detail by distance from the hole: about 1 m columns on the near rim, 2 m across the canyon, 4 to 6 m on upper
+  walls, a few thousand triangles for the whole horizon.
+- F3. Work out open-sky shade and cavity darkening ahead of time.
+- F4. Bushes are flat cards made from scans; boulders are 250 to 440 triangles.
+- F5. A budget to aim for, from the back tee: 500,000 triangles or fewer and 150 draws or fewer. The look test was
+  445,000 and 130; the old Rimrock 1,333,000 and 195.
+
 ## 1. The art brief
 
 Start from references. The owner's photos come first: keep them in `tools/<course>/refs/` and match

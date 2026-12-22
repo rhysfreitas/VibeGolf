@@ -4,8 +4,8 @@ Read this before laying out a course or a hole. CLAUDE.md has the short version;
 what every course has already used; `docs/ART-PASS.md` is how a course gets its look.
 
 Reorganised 11 November 2026 (the rules review). Before that the rules sat here in the order they were agreed,
-and rules got dropped. Now: **fill in the cards first (Part 1), check the nine (Part 2), then the rules by topic
-(Part 3)**. Part 4 is the process, Part 5 the building notes and where each rule came from.
+and rules got dropped. Now: **draw the land first (Part 0, new
+21 December 2026), fill in the cards (Part 1), check the nine (Part 2), then the rules by topic (Part 3)**. Part 4 is the process, Part 5 the building notes and where each rule came from.
 
 ## What we're making
 
@@ -20,6 +20,54 @@ Every rule below is tagged:
 - **Should**: measured or looked at; break one on purpose, for a reason you can write on the hole card.
 - **Taste**: Rhys's standing preferences. No tool checks them; a review round does.
 
+# Part 0: the land first (Must for a new or re-laid course, new 21 December 2026)
+
+Rhys, on the Rimrock look test (Red Mesa's 1st redrawn with a real canyon beside it): "This is exactly the look I
+was thinking ... the canyon cliff actually plays with the hole so it feels just so much more real all around"; on
+the courses as they stood: "the golf layout feels repetitive and doesn't have enough truly thought out and unique
+features that makes every hole feel special". Then, on nine holes laid into one canyon: "I love what you did by
+designing the place first and laying the golf into it second. I would say do that but have some slight forward
+thinking towards what features could make interesting golf shots."
+
+Before this the cards ran story, outline, then ground, so the land was fitted to the fairway. Now the place comes
+first. **Order of work:**
+
+1. **What made this place?** One cause, in a sentence (a river cut down through a mesa in four stages; a glacier
+   retreated; a volcano's flank slid). Everything on the ground follows from it.
+2. **Draw the land with no golf on it.** The main line first (the river, the flow, the ice edge), with bends a hole
+   could sit inside; then what it left at each stage: the gorge, the benches, the spurs, a cut-off loop, an arch,
+   a point bar under a cut bank, a side canyon. **Three or more levels**, and a way between them.
+3. **Mark the shots the land offers** (this is the forward thinking). Walk the map and note every place where the
+   ground asks a golf question. Nudge the land to make a good one better; never add a landform that the cause in
+   step 1 wouldn't have made. Look for:
+   - a corner to cut over a drop · a leap off an edge to a lower level · a climb up a ridge or a landform's spine ·
+     a gap between two rocks to hit through · an arch everyone plays through "just because" · an arch or a notch as
+     a hero line · a river that splits a low fairway from a high one · the inside of a bend as a landing area and
+     the outside as the hazard · a bowl that gathers · a green on a point, under an overhang or on an island in a
+     dry bed · a fall that is the aim point.
+4. **Then lay the nine through it**, picking the best of those shots and joining them. A hole goes where its shot
+   is, not where the last one ended plus 60 m (a short walk between holes is fine; the player never sees it).
+5. **Then** the cards in Part 1, the forms, the dials and the checks. They finish a hole; they don't start one.
+
+**What a finished course has to show**
+
+| # | Rule | Tag | Checked by |
+|---|---|---|---|
+| P1 | The land was drawn before any hole, and one cause explains it | Must | the land map in the plan book, with no golf on it |
+| P2 | The main landform does golf work on **every** shot of a hole: the carry, the side to miss on, the next shot's angle, the green's drop | Must | the hole card's "The land's job" line, one entry a shot |
+| P3 | The ground leans, rises and dips for a reason you can point at (it drains to the river; the neck is a saddle) | Should | the hole card; `relief.mjs` |
+| P4 | **Moving the hole to another course would mean redrawing the land.** If it wouldn't, the hole isn't special yet | Must | read each card and ask |
+| P5 | The nine uses every level of the place. Rhys: "I wouldn't want the entire course just along the rim." No level holds more than half the holes, and at least two holes play down in the main landform, with it standing over them | Must | the level column of the routing table |
+| P6 | Two or three holes change level by a shot worth remembering (a leap, a long climb), and those are the big heights of the nine | Should | the elevation flow drawing |
+| P7 | You can see what the hole is about from its tee | Must | the tee render |
+| P8 | Another hole, or where you are going later, is in view from three or more tees | Should | tee renders |
+| P9 | Every hero shot is flown with the game's physics before it is drawn up: the gap's height and width at the ball's distance, the ball's height there, where it stops | Must | a shots script like `tools/redmesa/canyon/shots.mjs` |
+
+Two checks that caught real faults on the canyon: fly the shot **over its own tee's ground** (a ledge blocked its
+own drive), and from **both lanes** of a split fairway (a wall blocked every shot off one of them).
+
+The look that goes with it is in `docs/ART-PASS.md`, "The look standard".
+
 # Part 1: the cards
 
 Fill these in **before any shape is drawn**. They go in the plan book (the course card after the cover, each hole
@@ -31,6 +79,7 @@ formality: Lost Valley round 1 met every outline and slope rule and still read a
 | Line | What goes on it |
 |---|---|
 | **Hook** | The place, and the one piece of logic its fantasy obeys ("the clouds are a penalty area and islands drift", "lava plays as water"). Nothing too fantastical: no creature or magic that needs explaining. |
+| **The land** | The cause of the place in one sentence, its levels, and the map of it with no golf on it (Part 0). |
 | **Skeleton** | Par order, total par, where the big drop, the big climb, the drivable par 4, the long par 3 and the set pieces sit, how it opens and how it finishes. Checked against the register (see "Skeleton"). |
 | **Classics** | The four or five classic hole types this course dresses in its theme, none of them the same set as another course's. |
 | **Decisions** | Which two to four holes ask a real question, and of which type. No type twice on a course. |
@@ -43,10 +92,12 @@ formality: Lost Valley round 1 met every outline and slope rule and still read a
 | Line | What goes on it |
 |---|---|
 | **Story** | One line. "The giant: a monkey-puzzle alone in the fairway at the corner." If the hole could sit on any course, it isn't done. |
+| **The land's job** | What the main landform does on each shot, one entry a shot (Part 0, P2). Then the test: could this hole sit on another course without redrawing the land? |
 | **Type** | The classic it is built on, or "original". Its **fairway form** from the sheet (`docs/fairway-forms.svg`): spindle, hourglass, fan, funnel, bowl, hook, split, island, broken, stepping stones, double, scalloped. Choose the form for the hole's story before setting any numbers. |
 | **Feature and its job** | The feature, and what it does for the golf: hazard, aim point, frame, obstacle, lie-setter or helper (see "Features"). |
 | **Dial** | **The one thing this hole pushes well past normal** (see "Dials"): its length, its width, its green's size or shape, its height, the scale of one hazard, a carry, its bend, its bunker count. Everything else stays realistic. One hole a nine pushes its dial past anything on a real course. |
 | **The shots** | The tee shot it asks for (fade, draw, straight, low runner, high carry, a lay-up to a number) and the approach (high carry, run-up along the ground, bump into a bank, full wedge, long iron), and what hazard sits where (across, diagonal, down a side, in the centre, in front of the green, behind it). |
+| **The sand's idea** | What the bunkering does, in one line, from the list in "Bunkers": the question it asks and who it asks. Or "no sand", and why the land doesn't need it. |
 | **Green surround** | What a near miss finds: a tight mown run-off, a collection hollow, a bank that feeds, bunkers, rough, a drop. |
 | **Decision** | The type and the two routes with their numbers (what the bold line gains, what each risks), or "none: one clear line". |
 | **Miss map** | Where the small miss, the medium miss and the big miss finish on each side, and which side is the safe miss at the green. |
@@ -82,6 +133,7 @@ The plan-book tools (`tools/<course>/sample.mjs`) carry the same checks for a co
 | 19 | Greens deeper than wide, angled both ways; three of a style at most | Should | `analyse.mjs` |
 | 20 | Fairway width changes 30% or more along a par 4/5 | Should | `analyse.mjs` |
 | 21 | Every fairway bunker has a job and touches the fairway; no bunker pattern twice | Should | `analyse.mjs` |
+| 21b | Every hole's bunkering has an idea ("Bunkers with ideas"); no idea more than twice a nine; one hole a nine is remembered for its sand and one has none | Should | the hole cards |
 | 22 | A tips tee in the data on every hole, switched off (`COURSE.tipsSet`, `hole.tips`), its spot ready | Must when laying out or reworking | `tips.mjs`, the plan-book checks |
 | 23 | Grand visuals by layering; edges that wander; chasms that catch the eye; big sand now and then | Taste | a review round |
 | 24 | Fairway forms: no form more than twice, never two in a row, two plain strips at most, no two fairways measured alike | Must | `alike.mjs` |
@@ -602,6 +654,39 @@ slopes for strategy" (cross slopes to about 7% on level zones, 4–5% when also 
 
 ## Bunkers (Should)
 
+### Bunkers with ideas (new 21 December 2026)
+
+Rhys, on the canyon holes: they need "a lot more interesting use of bunkers". The rules below said how big a bunker
+is and where it touches; nothing said it should be interesting. **Each hole's sand is one idea, chosen from the
+question the land already asks, before any bunker is placed.** Ideas to choose from:
+
+| Idea | What it does |
+|---|---|
+| **The diagonal string** | Three to six bunkers in a slanting line across the drive: each one carried shortens the hole a little more. Every player picks the one they dare. |
+| **The centre bunker** | One in the middle of the best landing area. Left and right of it are different holes. |
+| **The deceiver** | A bunker 30-50 yd short of the green that looks as if it's at the green's edge. Hides open ground behind it. |
+| **The cape of sand** | One big bunker eating into the inside of a bend, with grass fingers, so the short way is over it. |
+| **The staircase** | Bunkers stepping up a climb or down a drop, one a level, so the height can be read. |
+| **The saver** | A long bunker between the short grass and the drop. It catches the ball that would have been lost: a helper. |
+| **The field** | Seven or more small pits scattered over one stretch, with ways through. |
+| **The great waste** | Sand as ground: a dry wash or a bar the fairway crosses or runs beside, 100 m or more long. |
+| **The mouth** | A bunker eating into the front of a green, which wraps round it. |
+| **The step-down** | A bunker cut into the bank below a raised green or a bench's lip, its face the bank itself. |
+| **The island in the sand** | A tongue or an island of grass inside one large bunker; a lucky lie and a good look. |
+| **The one bunker** | A single deep one that owns the green. Everything is about which side of it you are on. |
+
+- **Sand comes from the land.** Wind lays it in the lee of a rise, a river leaves it on the inside of a bend, a wash
+  carries it down a gully. Put bunkers where the place would have sand, and shape them the way it would lie.
+- **Draw them as places, not ovals.** A main bunker is three to seven lobes with bays, capes and a finger or two of
+  grass; the face toward the player stands up and shows sand; the back runs out low. Two or three to a group, of
+  clearly different sizes, never a pair of twins.
+- **Each group says who it's for**: the long hitter, the short hitter, the player who bailed out, the player who was
+  greedy. Across a nine all four get asked.
+- **No idea more than twice a nine.** One hole is remembered for its sand; one has none, because its land does the
+  work.
+
+### Size, place and shape
+
 - **Fairway bunkers on the larger side (agreed with the owner, Rimeholm round 3).** Out where drives land,
   a bunker 25–40 m across, or a long one that follows a fairway's edge for 100 m or more, reads as a real
   hazard; a 10 m dot reads as a placeholder. Let them bite into the fairway's edge without taking the landing
@@ -843,6 +928,8 @@ What the engine and the tools taught us. Read the part for the kind of course yo
 
 ## Where the rules came from
 
+- The canyon (21 December 2026): Part 0 (the land first, P1-P9), bunkers with ideas, and the look standard in
+  `docs/ART-PASS.md`. From the Rimrock look test and nine hole ideas laid into one river canyon.
 - The Aerie and Red Mesa (to 9 November 2026): the hole format, elevation on every hole, classics on Red Mesa,
   fairways 45–65 m, the ramp through The Climb's tiers.
 - Hollowmere (three review rounds): build height from the floor, no accidental plateaus, a miss must cost,
