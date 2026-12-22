@@ -141,7 +141,7 @@ for (const size of SIZES) {
   }
   if (ONLY.includes('whos')) {
     const { pg, errs } = await open('index.html', size);
-    await pg.evaluate(async () => { const m = await import('./src/players-ui.js'); window.__wp = m.whosPlaying({ sub: 'The Aerie · 9 holes', back: 'Courses', teeSets: [{ id: 'hawk', name: 'Hawk', color: '#2b2b2b', minDrive: 250 }, { id: 'swift', name: 'Swift', color: '#3a7bd5', minDrive: 210 }, { id: 'wren', name: 'Wren', color: '#e8e8e8', minDrive: 170 }, { id: 'finch', name: 'Finch', color: '#d64545', minDrive: 0 }], suggestTee: (await import('./src/course/conditions.js')).suggestTee, start: 'Start round' }); });
+    await pg.evaluate(async () => { const m = await import('./src/players-ui.js'); window.__wp = m.whosPlaying({ sub: 'Glenn Aerie · 9 holes', back: 'Courses', teeSets: [{ id: 'hawk', name: 'Hawk', color: '#2b2b2b', minDrive: 250 }, { id: 'swift', name: 'Swift', color: '#3a7bd5', minDrive: 210 }, { id: 'wren', name: 'Wren', color: '#e8e8e8', minDrive: 170 }, { id: 'finch', name: 'Finch', color: '#d64545', minDrive: 0 }], suggestTee: (await import('./src/course/conditions.js')).suggestTee, start: 'Start round' }); });
     await pg.waitForTimeout(200); await pg.click('[data-act="tog:p-sam"]'); await pg.click('[data-act="guest"]'); await pg.waitForTimeout(150);
     await shot(pg, 'whos-playing', size);
     if (errs.length) console.log('  errors:', errs.join(' | ')); await pg.close();

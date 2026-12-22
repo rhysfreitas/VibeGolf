@@ -460,6 +460,7 @@ export function createTerrain(hole) {
     const top = islandH(I, I.x + nx * 0.98, I.z + nz * 0.98, 0.98);
     curtains.push({ I, th: best.th, w, top, x: best.e.x + nx / nl * 1.5, z: best.e.z + nz / nl * 1.5, tx: -nz / nl, tz: nx / nl });
   }
+  for (const C of hole.curtains || []) curtains.push(C);   // a course with no islands gives its falls as sheets outright (Broken Tableland's 8th)
   const rocks = [...(hole.rocks || []), ...fallen, ...wedges, ...floats].map(R => prepRock(R.type === 'float' ? R : { ...R }, groundAt)).filter(R => R.solid !== false);
   // a cave (cavern.js): its walls, roof and columns are rock too, read from the course's volume
   const cave = hole.solidWorld ? hole.solidWorld.rock(groundAt) : hole.cavern ? cavernRock(hole.cavern, hole, groundAt) : null;

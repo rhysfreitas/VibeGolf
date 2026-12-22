@@ -41,7 +41,7 @@ test('catalog: every mini game on the menu, with its kit id and difficulties', a
 
 test('where a friend is, in a few words', () => {
   assert.equal(placeOf('/VibeGolf/course.html', '?c=redmesa'), 'Playing Red Mesa');
-  assert.equal(placeOf('/VibeGolf/course.html', ''), 'Playing The Aerie');
+  assert.equal(placeOf('/VibeGolf/course.html', ''), 'Playing Glenn Aerie');
   assert.equal(placeOf('/shape-it.html', ''), 'Shape It');
   assert.equal(placeOf('/range.html', '?mode=coach'), 'Practising');
   assert.equal(placeOf('/', ''), 'On the menu');

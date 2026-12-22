@@ -181,11 +181,12 @@ export function buildRing(h, k, { group }) {
   const T = C.trees.map(t => ({ ...t, d: near(t.x, t.y) })), a = LOW ? 46 : 70, b = LOW ? 150 : 220;
   for (let q = 0; q < 4; q++) { const L = T.filter(t => t.k === q); inst(geos[q][0], L.filter(t => t.d < a)); inst(geos[q][1], L.filter(t => t.d >= a && t.d < b)); inst(geos[q][2], L.filter(t => t.d >= b && t.d < b + 110)); for (const sd of [0, 1]) inst(geos[q][3], L.filter(t => t.d >= b + 110 && (t.y > C.Y0 + C.H / 2 ? 1 : 0) === sd)); }
   const dome = new THREE.Mesh(new THREE.SphereGeometry(6000, 32, 16), mats.dome); dome.renderOrder = -9; dome.frustumCulled = false; dome.name = 'dome'; dome.matrixAutoUpdate = false; W.add(dome);
-  mine.dome = dome; mine.tris = Math.round(tris);
+  mine.dome = dome; mine.roof = W.children.filter(o => o.name === 'roof'); mine.tris = Math.round(tris);
   return { anims: [(dt, clock) => { U.uT.value = clock % 3600; }], trees: [], tris: mine.tris };
 }
 // before a frame: where the eye is, in the land's axes
-export function eye(camera) { if (!NOW) return; NOW.W.updateMatrixWorld(); camera.updateMatrixWorld(); const p = D.U.cam.value.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(NOW.inv ||= new THREE.Matrix4().copy(NOW.W.matrixWorld).invert()), d = NOW.dome; D.U.camA.value = RR - Math.hypot(p.y - NOW.yb, RR - p.z); d.matrix.makeTranslation(p.x, p.y, p.z); d.matrixWorldNeedsUpdate = true; }
+// plan: the whole-hole view from above, with the roof lifted off
+export function eye(camera, plan) { if (!NOW) return; for (const o of NOW.roof) o.visible = !plan; NOW.W.updateMatrixWorld(); camera.updateMatrixWorld(); const p = D.U.cam.value.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(NOW.inv ||= new THREE.Matrix4().copy(NOW.W.matrixWorld).invert()), d = NOW.dome; D.U.camA.value = RR - Math.hypot(p.y - NOW.yb, RR - p.z); d.matrix.makeTranslation(p.x, p.y, p.z); d.matrixWorldNeedsUpdate = true; }
 export function sunDirOf(h, out) { const s = D.M.sun, [x, z] = frameMath(h.frame).vecToHole(s[0], s[1]); return out.set(x, s[2], z).normalize(); }
 
 /* ---------- the map and the lies ---------- */

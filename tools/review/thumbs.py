@@ -94,7 +94,7 @@ LAYOUTS = {
 PICK = {'golf': 'slices4'}
 
 # a gamma lift for a course whose tile reads too dark at menu size (its dusk is darker than the menu around it)
-LIFT = {'emberfell': 0.8}
+LIFT = {}
 
 if __name__ == '__main__':
   OUT = os.path.join(REPO, 'tools/review/out')

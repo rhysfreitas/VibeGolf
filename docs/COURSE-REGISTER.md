@@ -12,7 +12,7 @@ or up from tee to green.
 
 | Course | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | Par |
 |---|---|---|---|---|---|---|---|---|---|---|
-| The Aerie | 4R | 3 | 5 | 4L d | 4R | 3 | 4L | 4 | 5 | 36 |
+| Glenn Aerie (redrawn 22 December 2026; it replaced the first Aerie) | 4R | 4L d | 5S | 3 | 4 ↑ | 3 ↓ | 5 ↓ | 4 | 4R | 36 |
 | Red Mesa | 4R | 4 ↓ | 3 ↓ | 4L | 5S | 3 | 4R d | 4 | 5S ↑ | 36 |
 | Red Mesa Canyon (first build, 22 December 2026; `?c=canyon`) | 4R | 5R ↓ | 4R d | 3 | 4L ↓ | 4 ↑ | 5R ↓ | 3 | 4R | 36 |
 | The Fallen King (Eldergrove land first, first build, 22 December 2026; `?c=fallenking`) | 4R ↓ | 5S ↓ | 4L d | 3 ↓ | 5L d | 4R ↓ | 4L d | 3 ↓ | 4R d ↑ | 36 |
@@ -20,7 +20,7 @@ or up from tee to green.
 | The Reclaim: Sunken City (first build, 22 December 2026; `?c=sunken`) | 4 ↓ | 4R d ↓ | 3 ↓ | 5R | 4R ↑ | 4L | 3 | 4R d | 5 | 36 |
 | Hollowmere (redrawn 22 December 2026) | 4 | 3 | 5L ↓ | 4L d | 4R ↓ | 5S ↓ | 3 ↓ | 4R | 4L d | 36 |
 | Rimeholm | 4R ↓ | 4L | 3 | 5S | 4 d ↓ | 3 | 4R | 5L | 4L ↑ | 36 |
-| Emberfell (playable blockout, round 7) | 5L | 4 | 4L | 3 ↓ | 4R d | 5L | 4R | 3 | 4R | 36 |
+| Emberfell (redrawn 22 December 2026) | 4L | 4 | 5S ↑ | 3 ↓ | 4L d | 5S d | 4L d | 3 | 5L d | 37 |
 | The Lost Valley (playable blockout, reshaped 12 November) | 4R | 5R | 4L | 3 | 5L | 4 ↑ | 3 ↓ | 4 d | 5L | 37 |
 
 What repeats (11 November 2026):
@@ -319,7 +319,7 @@ middle; a long par 3 early.
 
 | Course | Its logic | Classics | Decision types | Set pieces and landmarks | Big sand |
 |---|---|---|---|---|---|
-| **The Aerie** | Clouds are a penalty area; islands drift between shots | Cape (5), punchbowl (6) | Bite off a carry (5), go or lay up (9) (both `bold: true`, 11 November); the long way round (3) is a showpiece, its right route measures as a trap | Waterfall that knocks a ball down (1), drifting island, hot-air balloon, rock pinnacle on the line (3), climb to the clubhouse (9) | None |
+| **Glenn Aerie** (22 December 2026) | One tableland broken apart: a miss is a cloud drop; cliffs soak a ball | Cape (9) | A side of the crack (1), drive the green (2), leap the bend (3), over the bite (9) (`bold: true`) | A shattered plate (2), a splinter for a green (4), a tipped slab (5), a block between two cliffs (6), five steps (7), a mountain overhead and its waterfall (8), the top of that mountain (9) | None on 4; one idea a hole elsewhere |
 | **Red Mesa** | A miss off the top plays from the canyon floor | Cape (1), speed slot to a punchbowl (2), Redan (3), Biarritz (6), Alps (9) | Bite the corner (1), go or lay up (5), drivable (7) (all `bold: true`, 11 November); the arch (4) is a frame and an obstacle: a one-line hole (Rhys, 11 November) | 70 m drop par 3 (3), natural arch (4), trestle and steam train (6), hoodoos (7), cliff dwellings, climb through the tiers (9) | Waste on 5 |
 | **Hollowmere** | Walls soak a ball; lit play in the dark | Punchbowl (5, 8) | Bite the corner (4), thread the stalagmites (3), over the trestle (7), drivable through the eyelet (9) (all `bold: true`, 11 November); the Adit (1) is one clear line | Ore cart that moves (1), Mirror Lake (2), terraces (3), the Deep and its falls (4, 6, 7), geode green (5), glowworm grotto (8), cenote (9) | None |
 | **The Reclaim** | Facades soak a ball; streets are native ground | Punchbowl (3), Redan and plateau greens, Bottle (4) | Drivable through the lobby (2, a great drive from the back tee only), the bottle at the crest (4), drivable, running on from the right (6), bite off the basin (8); two drivable par 4s on purpose (Rhys, 11 November): a thread and a carry up 9 m on the 2nd, a running shot on the 6th | The El (1, 6), gutted tower (2), subway cave-in (3), propped tower (4), stadium and sinkhole (5), fallen bridge (7), rift and leaning clubhouse (9) | None |
@@ -340,7 +340,7 @@ of fairways on different courses measure as alike.
 
 | Course | Forms | Pairs alike | Against the budget |
 |---|---|---|---|
-| The Aerie | broken 3, island, split, spindle, scalloped | 0 of 21 | Three broken (its islands), one over |
+| Glenn Aerie | not measured with `alike.mjs` yet | | |
 | Red Mesa | spindle 2, broken 2, scalloped, hourglass, split | 0 of 21 | Inside it. The most varied course |
 | Hollowmere | fan, island 2, spindle 2, split, funnel | 0 | Inside it (11 November: the Adit a fan, the Grotto a funnel; was spindle 4, four pairs alike). Alike with other courses' fairways: 8 pairs (was 26) |
 | The Reclaim | broken 2, island, spindle, hourglass, hook, fan (reshaped 11 November; the 2nd reads as an island since its courtyard approach became a second lane) | 0 | Inside it; six fairways match another course's (three Hollowmere's, three Rimeholm's), was 26. Was spindle 5, broken 2, six pairs alike |
@@ -478,38 +478,17 @@ A bold target out of reach from the tee is now scored as a second-shot choice (1
 - **Rhythm, measured, all five playable:** holes face all four quarters of the compass on every course; par 3s
   and par 5s are never back to back.
 
-### The Aerie (re-measured 11 November, 12 rounds gate, 24 decisions)
+### Glenn Aerie (22 December 2026, first build, 12 rounds gate)
 
-- **Gate:** passes. Worst hole +0.3 (Lantern and the Cape, back tees). No hole fails to finish.
-- **Forced carries (Must):** four holes break the 60% rule from the back tees: the 3rd and 5th 166 yd, the 9th
-  179 yd, the 8th 199 yd; the 8th also from the second and third tee sets (162 and 118 yd) and the 9th from the
-  second (133 yd). Kept, on purpose: carries between islands are what the course is, and the clouds give a drop,
-  not a lost ball. On the 8th (Long Roll), a player 80% as long as each set's drive carries about 185, 150 and
-  120 yd in the game's physics, so each has the next tee forward to carry from (the Swift-length player is close
-  even from the Swift tee: 120 against 118).
-- **View:** one blind tee shot (the 3rd, over the crest at the balloon). Fine.
-- **Decisions:** two marked `bold: true`. The Cape's cove (5th, bite off a carry): 39 yd less, pays the long
-  hitter 0.25 and the short one 0.29 with no penalty, so it is close to simply the line. The Ascent (9th, go or
-  lay up, added 11 November on the fairway short of the green): a second-shot choice 246 yd from the drive, 70 yd
-  less than the lay-up; pays the long hitter 0.5 (reaches in two) and the short one 0.37 (it goes as far as it
-  reaches). The 3rd's "Round the right" is unmarked: it costs both players over a stroke with 0.6–0.8 penalties
-  (the tool can't bend a ball round the pinnacle). The 4th is not a decision: every bold spot tried on its top
-  terrace costs the long hitter 0.75–1.7 (its card: "no hero carry, just a climb"). Marking 3, 4 and 5 would be
-  three in a row. (13 November: "Round the right" marked bold after all, with a fairway shelf right of the
-  pinnacle beside the green for a long second to land on; it now plays even with the lay-up, 4.83 against 4.75.)
-- **Variety changes (13 November 2026, Rhys's picks):** Lantern 171 → 211 yd (its tee island 37 m back and 3.5 m up,
-  so the forward tee islands don't hide the green; a 17 m drop); Long Way Round 510 → 490 (tee island 18 m forward)
-  with the shelf above; the Stair's green cut to about 380 m²; Long Roll 457 → 479 (a tee island of its own 20 m
-  back, the Hawk tee on its own pad) with a 6.8 m crest across the fairway island 223 m out, its far slope running
-  the ball on (the island's near end 10 m nearer, so the carry stays 199 yd); the Ascent 530 → 590 (tee island 55 m
-  back; carry 238 yd) in three steps of about 4.5 m (the drive's island +0.5, the upper fairway +5, a bank 420 m
-  out to the green's level +9.5, replacing the Alps ridge) to an 866 m² green. Gate: every hole within +0.4. Blind
-  tee shots two (3, and 8 over its crest). Tips now 3,776 yd: 452, 239, 528, 353, 480, 153, 445, 507, 619.
-- **Tips (as first set, 11 November):** the Albatross set, switched off, 3,692 yd: 452, 205, 549, 353, 480, 153, 445, 490, 565 (44, 29, 39,
-  33, 30, 25, 32, 33, 35 yd behind). No back tee had ground behind it, so each is a small tee island floating
-  behind the back tee (Rhys's pick, 11 November). Long Way Round's is blind over its crest like its back tee.
-- **Rhythm:** five straight holes (three at most); par 4s 320–479 yd, a good spread; par 3s 126 and 211 (from 13 November).
-- **Classics:** two (Cape, punchbowl). Short of four or five.
+- The first Aerie (floating islands, 9 November to 22 December 2026) is retired; its audit is in git before this date.
+  Lines above that say "the Aerie" in older counts mean that course.
+- **Gate:** passes. Worst hole +0.7 to par (the 9th, back tees), then +0.3 (1, 5 and 6). No hole fails to finish.
+- **Forced carries:** 2, 6 and 9 from the back tees are over 60% of that set's drive (about 160-175 yd). Kept: the gaps
+  are the course, and the clouds give a drop.
+- **View:** one blind landing, the 7th's second step.
+- **Decisions:** 1 even (4.17 safe, 4.08 bold); 2 the bold line pays both hitters; 9 pays the long hitter 0.5 and is even
+  for the short one; 3's leap is a second-shot choice.
+- **Bends:** five of nine play straight.
 
 ### Red Mesa (re-measured 11 November, 12 rounds gate, 24 decisions)
 
@@ -544,6 +523,27 @@ A bold target out of reach from the tee is now scored as a second-shot choice (1
 - **Rhythm:** four straight holes; par 4s 320–475 (from 13 November); par 3s 175 and 265 (far apart on the card, close plays-like
   because of the 70 m drop, as the shape review found).
 - **Classics:** five. The model for the rule.
+
+### Emberfell (redrawn land first, 22 December 2026; the rows about it above this date describe the old course)
+
+Cause: a lava lake that drained out through a split in the mountain. Levels: the sea, the flank (15-40 m), the split (28-62), the
+caldera floor and the lake (55-72), the high-lava ledge (95-104), the rim (143). Par 37, 4 4 5 3 4 5 4 3 5, 3,716 yd (Magma tips
+3,979, switched off).
+
+| # | Hole | The land's job | Sand's idea |
+|---|---|---|---|
+| 1 | Landfall, 420 | A bay to cut across | The beach is the bunker |
+| 2 | Skylights, 424 | A tube's roof fallen in three times down the middle; the hump sheds wide shots | None |
+| 3 | The Rift, 567 | A river that swaps sides at a 15 m step | Ash inside the bends |
+| 4 | The Crucible, 195 | A crater with a ring green round its vent, 56 m down | None: the walls feed |
+| 5 | The Plates, 423 | Three tilted rafts, lava in the cracks | A pocket on each raft |
+| 6 | High Mark, 614 (472 across) | A ledge round a bite in the wall | Strips on the wall side |
+| 7 | The Blade, 389 | A wall 50 m to nothing: pick your height | Red cinder on the safe side |
+| 8 | The Forge, 195 | Lava to carry, the lavafall behind | None |
+| 9 | The Tongs, 489 | Two arms round the lake, an island | Three pots, or one long one |
+
+New to the courses: a ring green, a hazard chosen by height rather than length, a beach as the only fairway sand. Gone with the old
+course: the double fairway either side of the tube, the terraces, the valley carry.
 
 ### Hollowmere (redrawn land first, 22 December 2026; the rows about it above this date describe the old course)
 

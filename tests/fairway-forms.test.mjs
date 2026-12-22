@@ -1,16 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeFairway } from '../tools/lostvalley/shapes.mjs';
-import { makeFairway as makeE } from '../tools/emberfell/shapes.mjs';
 import { signature, distance } from '../tools/review/alike.mjs';
 import { FORMS } from '../tools/review/forms.mjs';
 
 const LINE = [[0, 0], [0, -390]];
 const sig = fw => { const fd = makeFairway(LINE, fw); return signature(LINE, (x, z) => fd(x, z) < 0); };
 
-test('the plan tools draw lobes and bites as well as ribbons, the same in both toolsets', () => {
+test('the plan tools draw lobes and bites as well as ribbons', () => {
   const fw = [{ e: [[60, 20, 20], [300, 20, 20]], wob: 0 }, { lobes: [[200, 60, 30, 25]], wob: 0 }, { bite: [[150, 0, 12, 10]], wob: 0 }];
-  for (const mk of [makeFairway, makeE]) {
+  for (const mk of [makeFairway]) {
     const f = mk(LINE, fw);
     assert.ok(f(0, -100) < 0, 'inside the ribbon');
     assert.ok(f(0, -150) > 0, 'the bite is cut out of it');
