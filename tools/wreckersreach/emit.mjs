@@ -58,14 +58,15 @@ const allOutlines = (inside, box, st) => loops(edgeSegs(inside, ...box, st)).map
 
 // ---- the built things and wrecks, once, in world space (absolute heights): what links-world.js draws. `rot` is the
 // compass direction of a box's length (radians); a post's `lean` tips it toward the east (degrees)
-const BOXY = ['inn', 'lugger', 'hull', 'castle', 'wall', 'rib'], POSTS = ['mast', 'lantern', 'beacon', 'bell'];
+const BOXY = ['inn', 'lugger', 'hull', 'castle', 'wall', 'rib', 'bow'], POSTS = ['mast', 'lantern', 'beacon', 'bell'];
 const footOf = P => {
   if (P.sunk) return SEA_LEVEL - 1.5;
   const wa = waterAt(...P.at); if (wa) return wa.level - 1;
   return worldAt(...P.at).y - (P.kind === 'hull' || P.kind === 'castle' ? 0.8 : 0.3);
 };
+const shipY = worldAt(...PROPS.find(P => P.kind === 'bow').at).y;   // the sand inside the 7th's ship
 const BUILT_THINGS = PROPS.filter(P => P.at && (BOXY.includes(P.kind) || POSTS.includes(P.kind))).map(P => ({
-  kind: P.kind, at: P.at.map(r1), y: r1(footOf(P)), h: P.h,
+  kind: P.kind, at: P.at.map(P.part ? r2 : r1), y: P.kind === 'bow' ? r2(worldAt(...P.at).y) : P.part ? r2(shipY + P.y0) : r1(footOf(P)), h: P.part ? r2(P.h) : P.h, ...(P.part ? { part: P.part } : {}),
   ...(BOXY.includes(P.kind) ? { w: P.w, l: P.l, rot: r2(P.wrot || 0) } : { r: P.r }),
   ...(P.lean ? { lean: P.lean } : {}), ...(P.sunk ? { sunk: 1 } : {}), ...(P.wall ? { wall: 1 } : {}), ...(P.hole != null ? { hole: P.hole + 1 } : {}),
   ...(P.name || P.label ? { name: P.name || P.label } : {}),
@@ -109,12 +110,13 @@ function holeOut(hi) {
   const inBox = (x, z, m = 0) => x > x0 - m && x < x1 + m && z > z0 - m && z < z1 + m;
   const hd = h.place.heading * Math.PI / 180;
   for (const S of BUILT_THINGS) {
-    if (S.sunk) continue;                                  // the frigate's hull lies under the Cauldron: masts only
+    if (S.sunk || S.kind === 'bow') continue;               // the bow is drawn; her sides and ribs come as blocks
+    // the frigate's hull lies under the Cauldron: masts only
     const [x, z] = L(...S.at); if (!inBox(x, z, 20)) continue;
     const y = S.y - base;
     if (S.w) {
-      const soak = S.kind === 'hull' ? (S.wall ? 0 : 0.8) : S.kind === 'castle' ? 0.8 : S.kind === 'inn' ? 0.6 : S.kind === 'rib' ? 0 : 0.3;
-      rocks.push({ type: 'box', x: r1(x), z: r1(z), w: S.w, d: S.l, rot: r2(S.rot - hd), y: r1(y), h: r1(S.h + (S.kind === 'hull' || S.kind === 'castle' ? 0.8 : 0.3)), ...(soak ? { soak } : {}), draw: false, what: S.kind });
+      const soak = S.kind === 'hull' ? (S.wall ? 0 : 0.8) : S.kind === 'castle' ? 0.8 : S.kind === 'inn' ? 0.6 : S.part === 'deck' ? 0.5 : S.part ? 0.3 : S.kind === 'rib' ? 0 : 0.3;
+      rocks.push({ type: 'box', x: S.part ? r2(x) : r1(x), z: S.part ? r2(z) : r1(z), w: S.w, d: S.l, rot: r2(S.rot - hd), y: r1(y), h: r1(S.part ? S.h : S.h + (S.kind === 'hull' || S.kind === 'castle' ? 0.8 : 0.3)), ...(soak ? { soak } : {}), draw: false, what: S.kind });
     } else {
       // a post or a mast (a wedge from its foot to its top, so it can lean), the beacon a round tower about 8 m across
       const lean = (S.lean || 0) * Math.PI / 180, tx = Math.sin(lean) * S.h, ty = Math.cos(lean) * S.h;
@@ -288,8 +290,8 @@ const ART = {};
   // flocks wheeling over the wrecks, the hauling ground and the bar
   ART.gulls = [];
   for (const B of BUILT_THINGS) {
-    if (!['hull', 'castle', 'lugger', 'inn', 'rib'].includes(B.kind) || B.sunk) continue;
-    const n = B.kind === 'rib' ? (R() < 0.35 ? 1 : 0) : Math.round(Math.min(8, B.l / 6)), rot = B.rot || 0;
+    if (!['hull', 'castle', 'lugger', 'inn', 'rib'].includes(B.kind) || B.sunk || (B.part && B.part !== 'side')) continue;
+    const n = B.kind === 'rib' ? (R() < 0.12 && B.h > 2 ? 1 : 0) : Math.round(Math.min(8, B.l / 6)), rot = B.rot || 0;
     for (let i = 0; i < n; i++) { const u = (R() - 0.5) * (B.kind === 'inn' ? 0 : B.w * 0.5), v = (R() - 0.5) * B.l * 0.8;
       ART.gulls.push([r1(B.at[0] + u * Math.cos(rot) + v * Math.sin(rot)), r1(B.at[1] + u * Math.sin(rot) - v * Math.cos(rot)), r2(B.y + B.h), r2(R() * 6.28)]); }
   }

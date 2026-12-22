@@ -9,11 +9,12 @@
 // line, y up from the hole's `base`, the back tee's height). `route` turns the layout doc's world line ([x east,
 // n north]) into `legs` and `place`; `L(x, n)` turns a world point into the hole's frame. The height along each
 // line follows the world's floor (world.mjs), with `prof` knots [[s, dy]] added to it.
+import { walls } from '../../src/course/bow-shape.js';
 import { lineOf, lengthOf, at, headingAt, YD } from './geo.mjs';
 import { LINES, SHARED_FW, GALLEON } from './world.mjs';
 
 export const COURSE = {
-  id: 'wreckersreach', name: "Wrecker's Reach", theme: 'links', altFt: 30, turf: 'links',
+  id: 'wreckersreach', name: "The first Wrecker's Reach", theme: 'links', altFt: 30, turf: 'links',
   signature: { time: 'late afternoon', light: 'a storm clearing: dark squalls out to sea, sun shafts on the dunes, a bright wet beach', wind: 'Sea wind (14-20 mph) from the south-west, steady', weather: 'clearing', temp: 'cool' },
   teeSets: [
     { id: 'galleon', name: 'Galleon', color: '#1d2e4a', minDrive: 260 },
@@ -25,14 +26,14 @@ export const COURSE = {
   tipsSet: { id: 'manofwar', name: 'Man-of-War', color: '#b8862b', minDrive: 290 },
   card: {
     hook: 'A true links on a spit where a sandbar has been taking ships for centuries. No special rule: firm running turf (a drive runs about 35 yd), a strong steady sea wind, sod-faced pots that cost about a shot. The wrecks are the walls, the markers and the backstops. The dunes are pale sand with tussocks of dune grass; the sea, the lagoon, the Cauldron and the creek are the only penalty ground.',
-    skeleton: 'Par 36: 5 3 4 4 5 3 3 5 4, the first with three par 3s and three par 5s. Out and back: north up the spit to the point (1-5), home along the lagoon (6-9). A par 5 opener on a fairway shared with the 9th; a long par 3 early (the 2nd, 205 yd, to a double green it shares with the 8th); back-to-back par 3s (6, 7); home into the wind on the long 8th and the table-top 9th.',
+    skeleton: 'Par 36: 5 3 4 4 5 3 3 5 4, the first with three par 3s and three par 5s. Out and back: north up the spit to the point (1-5), home along the lagoon (6-9). A par 5 opener on a fairway shared with the 9th; a long par 3 early (the 2nd, 205 yd, to a double green it shares with the 8th); back-to-back par 3s, a short blind one and a long one (6, 7); home into the wind on the long 8th and the table-top 9th.',
     classics: 'Bottle and a Road green (4), Cape (5), Dell (6). Set pieces: the shared double green (2 and 8), the shared fairway (1 and 9); and two of the brief\'s own: a field of 22 pots (8), a blind shot over a dune (6).',
     decisions: 'Three, each a different type: a drivable par 4 (3: over the galleon), bite off what you dare (5: two cuts across the Cauldron\'s corners, reachable in two), high road or low road (9: onto the table or beside it). Never two in a row; one in the last two holes.',
     landmarks: 'The beacon tower on the point (seen from 1 to 5); the false light, a wreckers\' lantern on the dune behind the double green (2, 3, 8); the galleon\'s stern castle (2, 3, 4); the Wrecker\'s Inn (8, 9). The reveal: the 5th tee, where the point, the Cauldron and the open sea come into view at once.',
-    rhythm: 'A gentle downwind opener on the widest fairway of the nine. The hardest run is 4 and 5 (465 yd across the wind, then round the Cauldron). The back-to-back par 3s are the breather. Home into the wind on the 580 yd 8th through the pots and the table-top 9th. Par 3s 135, 165, 205; par 4s 330, 430, 465; par 5s 515, 540, 580.',
+    rhythm: 'A gentle downwind opener on the widest fairway of the nine. The hardest run is 4 and 5 (465 yd across the wind, then round the Cauldron). The back-to-back par 3s are the breather. Home into the wind on the 580 yd 8th through the pots and the table-top 9th. Par 3s 165, 205, 220; par 4s 330, 430, 465; par 5s 515, 540, 580.',
     forms: 'Six fairways, six forms: 1 funnel, 3 broken, 4 hourglass, 5 hook, 8 scalloped, 9 fan. A dune ridge beside every fairway, each doing a different job.',
     heights: 'Low on purpose: 1 crest and run, 2 uphill to a low table, 3 valley carry (bold), 4 half-pipe, 5 fall-away, 6 blind over a 9 m dune, 7 the drop (the only one), 8 level (the pots are the hole), 9 table top (bold).',
-    dials: 'One pushed on every hole: 1 width (a 90 m fairway, and the shared field beside it), 2 green size (a 2,200 m² double green: past real golf), 3 length (330 yd, drivable), 4 length (465 yd across the wind), 5 bend (125° clockwise round the rim), 6 green hidden in a hollow, 7 a carry (all the way over the creek), 8 bunker count (22 pots: past real golf), 9 height (a 5.5 m face onto a dune table).',
+    dials: 'One pushed on every hole: 1 width (a 90 m fairway, and the shared field beside it), 2 green size (a 2,200 m² double green: past real golf), 3 length (330 yd, drivable), 4 length (465 yd across the wind), 5 bend (125° clockwise round the rim), 6 green hidden in a hollow, 7 length (a 220 yd par 3 over the creek), 8 bunker count (22 pots: past real golf), 9 height (a 5.5 m face onto a dune table).',
     newBorrowed: 'New to the register: a shared double green; a shared fairway; a hole clockwise round a rim; back-to-back par 3s; a long par 3 early; a field of pots; a Dell; three par 5s and three par 3s; firm links turf. Borrowed (one): relics in the ground (the wrecks). No waterfall, bridge, chasm, punchbowl, ledge tee shot or climb to the clubhouse.',
   },
 };
@@ -280,36 +281,41 @@ export const HOLES = [
     }),
   }),
 
-  // 7. THE RIBS: down off a dune top across the tidal creek to a green inside a brig's ribs
-  hole({ n: 7, name: 'The Ribs', par: 3, world: LINES[6], tips: [-12, 0], shape: 'One shot, downhill over the creek',
+  // 7. THE RIBS: a long one over the tidal creek to a green inside the fore half of a great ship, bow up and half buried
+  // (bow-shape.js; Rhys, 22 December 2026). Her sides are the backstop; the hollow where her after half lay is the bunker
+  hole({ n: 7, name: 'The Ribs', par: 3, world: LINES[6], tips: [-13, 0], shape: 'One long shot, downhill over the creek',
     build: (P, L, len) => {
-      const eh = headingAt(L, len - 1), pin = L.at(-1), ribs = [];
-      for (let k = -5; k <= 5; k++) {   // the brig's ribs: an arc of timbers round the back of the green
-        const a = eh + k * 0.24, R = 19, x = pin[0] + Math.sin(a) * R, z = pin[1] - Math.cos(a) * R;
-        ribs.push({ kind: 'rib', x, z, w: 0.8, l: 1.6, h: 6.8 - Math.abs(k) * 0.42, rot: a + Math.PI / 2, label: k === 0 ? 'the brig\'s ribs' : null });
-      }
+      const eh = headingAt(L, len - 1), pin = L.at(-1), turn = 12, sh = eh + turn * Math.PI / 180, tr = turn * Math.PI / 180;
+      const S = (a, u) => [pin[0] + Math.sin(sh) * a + Math.cos(sh) * u, pin[1] - Math.cos(sh) * a + Math.sin(sh) * u];   // her axes -> the hole's frame
+      const inv = (x, z) => { const dx = x - pin[0], dz = z - pin[1]; return [dx * Math.sin(sh) - dz * Math.cos(sh), dx * Math.cos(sh) + dz * Math.sin(sh)]; };
+      const lobe = (a, u, rx, rz) => [a * Math.sin(tr) + u * Math.cos(tr), a * Math.cos(tr) - u * Math.sin(tr), rx, rz, turn];
+      const ends = [S(-5, -17), S(-30, 5)];   // the hollow her after half left, on a slant across the front left
       return {
-        tees: { galleon: 0, frigate: [7, -5], brig: { world: [150, 1310] }, lugger: { world: [170, 1301] } },
+        tees: { galleon: 0, frigate: [19, 5], brig: { world: [112, 1321] }, lugger: { world: [131, 1309] } },
         corridor: 12,
-        prof: [[0, 2.2], [14, 1.6], [34, 0], [len, 0]],
-        bunkers: [pot(P(len - 17, -10), 2.5)],
-        green: { lobes: [[0, 0, 11, 14, -15], [4, 8, 6.5, 5.5, 0]], apron: 3, contour: [{ fall: 0, pct: 1.2 }, { ridge: [[-7, 10], [7, 7]], h: 0.14, w: 3.4 }], style: 'Inside the ribs, falling 1.4% toward the creek, a low spine across it; the ribs behind kick a long ball back on' },
-        props: ribs.map(r => ({ ...r, at: [r.x, r.z] })),
-        clumps: [{ at: P(len + 2, 34), rx: 5.5, rz: 3, job: 'beside the green' }],
-        targets: [],
+        prof: [[0, 3], [16, 2.4], [44, 0], [len, 0]],
+        extraFw: [{ at: S(-33, 14), rx: 9, rz: 14, rot: tr + eh }],
+        bunkers: [{ at: [(ends[0][0] + ends[1][0]) / 2, (ends[0][1] + ends[1][1]) / 2], rx: 16.5, rz: 6, rot: Math.atan2(ends[1][1] - ends[0][1], ends[1][0] - ends[0][0]), p: 1.55, clear: 0.9, pot: true, depth: 1.75 }],
+        green: { lobes: [lobe(-12, 7, 7, 8.5), lobe(0, 1, 11.5, 13), lobe(12, 0.5, 7.5, 8)], apron: 4, wob: 1.2, contour: [{ fall: 0, pct: 2.2 }, { tier: [2, 9], up: 180, w: 3.6, h: 0.42 }], style: 'Long and narrow, filling the ship: falling 2.2% toward the creek, a 40 cm step up to a shelf in the bow' },
+        ship: { inv }, // scene.mjs: the sand banked against her, the short grass inside her
+        props: [{ kind: 'bow', at: S(0, 0), rot: sh, label: 'the bow' },
+          ...walls().map(w => ({ kind: 'rib', part: w.kind, at: S(w.a, w.u), rot: sh + w.turn, l: +w.l.toFixed(2), w: w.w, y0: w.y0, h: w.h })),
+          { kind: 'mast', at: S(22.5, 0.6), r: 0.5, h: 25, lean: -6, label: 'her foremast' }],
+        clumps: [{ at: S(6, 36), rx: 5.5, rz: 3, job: 'beside the green' }, { at: S(-20, 42), rx: 5, rz: 3, job: 'beside the approach' }],
+        targets: [{ name: 'Front right', at: S(-29, 13) }],
         words: {
-          story: 'The ribs: all that is left of a brig is her keel and her ribs, standing round the green like a fence.',
-          plays: 'The second par 3 in a row and the only drop: 135 yd down 8 m from a dune top, across the tidal creek, to a green inside a brig\'s ribs. From the back tees it is all carry over the water. The ribs stand round the back of the green and kick a long ball back on. The forward tees play from the near bank round the creek\'s end, with no carry at all. A pot short left.',
-          safe: 'A short iron at the middle; long is fine, the ribs bring it back.',
-          bold: null,
-          miss: 'Short, the creek: a stroke and a drop. Short left, the pot. Long, off the ribs; through a gap between them, fescue and dune.',
+          story: 'The Ribs: the front half of a great ship, driven bow first up the shore and half buried. The green lies inside her.',
+          plays: 'A long hybrid or a short wood: 220 yd, down off a dune and over the tidal creek, to a long, narrow green inside the front half of a ship. Her sides wrap round the back and throw a long ball back. The left side is still planked; the right is down to bare ribs, with gaps a ball can go through. The hollow where her other half lay is the bunker: deep, and slanting across the front left. The way in along the ground is front right.',
+          safe: 'Front right: land it on the short grass past the creek and let it run in.',
+          bold: 'At a left or back flag: all carry over the hollow, with the ship behind it.',
+          miss: 'Short, the creek: a stroke and a drop. Short left, the deep hollow. Right, through the ribs into the dunes. Long is the best miss: she sends it back.',
         },
         card: {
-          type: 'Original (a short par 3, the drop)', form: 'None (par 3)', feature: 'The creek and the brig\'s ribs', job: 'The creek is the hazard in front; the ribs are a helper behind (a backstop)',
-          decision: 'None: a par 3', miss: 'Small: the ribs, the fringe. Medium: the pot, the bank above the creek. Big: the creek, in front only (penalty on one side). Safe miss: long',
-          view: 'From the dune top: in front the drop; in the middle the creek and the green inside the ribs; beyond, the lagoon and the Strand. All of it shows',
-          ground: 'The drop (the only one): tee 17 m, the creek at sea level, the green 9 m (-8 m)',
-          height: 'Drop par 3', dial: 'A carry: all the way over the creek from the back tees', shots: { tee: null, approach: 'A high short iron that carries the creek' }, hazard: 'In front of the green: the creek', surround: 'The wall: the ribs behind',
+          type: 'Original (a long par 3)', form: 'None (par 3)', feature: 'The half-buried ship round the green, and the hollow her other half left', job: 'The ship is a backstop with a broken side; the hollow makes a left flag a full carry',
+          decision: 'None: a par 3', miss: 'Small: the planked side, the short grass. Medium: the hollow, the gaps on the right. Big: the creek, in front only. Safe miss: long, or short right past the creek',
+          view: 'From the dune top: the drop and the creek; the green running away into the ship, her bow and foremast standing over it; beyond, the lagoon and the Strand',
+          ground: 'Downhill: tee 19 m, the creek at sea level, the green 9 m (-10 m)',
+          height: 'Drop par 3', dial: 'Length: 220 yd, all carry over the creek from the back tees', shots: { tee: null, approach: 'A long hybrid or a short wood held up against a wall' }, hazard: 'In front of the green: the creek, then the hollow on a slant', surround: 'The wall: a ship round the back',
         },
       };
     },

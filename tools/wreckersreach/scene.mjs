@@ -11,6 +11,7 @@
 //
 // Off the grass, in order: fescue (cheap), the dunes (sand with tussocks of dune grass), the beach (firm wet sand).
 // Shared by the plans, profiles, sketches and checks. Pure. (After tools/buriedkingdom/scene.mjs.)
+import { drift, outside } from '../../src/course/bow-shape.js';
 import { seDist, seOutline, smooth, clamp, at, distLine, headingAt, lerp, project, lengthOf } from './geo.mjs';
 import { makeGreen, makeFairway, noise2 } from './shapes.mjs';
 import { HOLES } from './holes.mjs';
@@ -99,14 +100,14 @@ export function buildHole(h) {
   // the pots: small, sunk, a steep sod face toward the green; soft sand
   const bunkers = (h.bunkers || []).map((b, i) => {
     const side = Math.hypot(b.at[0] - h.pin[0], b.at[1] - h.pin[1]) < 45;
-    return { x: b.at[0], z: b.at[1], rx: b.rx, rz: b.rz, rot: b.rot || 0, seed: 40 + i + h.n * 9, side, job: b.job, pot: !!b.pot, relic: b.relic, depth: b.depth ?? (b.pot ? 1.6 : 0.9) }; });
+    return { x: b.at[0], z: b.at[1], rx: b.rx, rz: b.rz, rot: b.rot || 0, seed: 40 + i + h.n * 9, side, job: b.job, pot: !!b.pot, p: b.p, gap: b.clear ?? 2.5, relic: b.relic, depth: b.depth ?? (b.pot ? 1.6 : 0.9) }; });
   const bunkerE = (b, x, z) => seDist(b, x, z) + 0.1 * noise2(x / 3, z / 3, b.seed);
   for (const b of bunkers) {   // a greenside pot sits at least 2.5 m outside the green's edge
     if (!b.side) continue;
     const clear = () => Math.min(gm(b.x, b.z), ...seOutline({ ...b, rx: b.rx * 1.15, rz: b.rz * 1.15 }, 32).map(p => gm(...p)));
     let dx = b.x - h.pin[0], dz = b.z - h.pin[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
     b.was = [b.x, b.z];
-    for (let i = 0; i < 120 && clear() < 2.5; i++) { b.x += dx * 0.5; b.z += dz * 0.5; }
+    for (let i = 0; i < 120 && clear() < b.gap; i++) { b.x += dx * 0.5; b.z += dz * 0.5; }
     b.edge = clear(); b.moved = Math.hypot(b.x - b.was[0], b.z - b.was[1]);
   }
   const edgeM = (b, x, z) => (bunkerE(b, x, z) - 1) * Math.min(b.rx, b.rz);
@@ -159,6 +160,7 @@ export function buildHole(h) {
   function base(x, z) {
     const [X, Z] = Wh(x, z);
     let y = baseAbs(x, z) - h.base + shapesAt(X, Z);
+    if (h.ship) y += drift(...h.ship.inv(x, z));
     const go = gm(x, z);
     if (!SHG && go < 7 && h.green.contour) { const fade = 1 - smooth((go - 0.5) / 6), [u, v] = gUV(x, z); y += contourAt(h.green.contour, u, v) * fade; }
     for (const b of bunkers) { if (x < b.box[0] || x > b.box[2] || z < b.box[1] || z > b.box[3]) continue; const e = edgeM(b, x, z); if (e < 0.5) y -= b.depth * (1 - smooth((e + (b.pot ? 0.8 : 2)) / (b.pot ? 0.9 : 2.3))) * smooth((go - 0.5) / 1.5); }
@@ -198,6 +200,7 @@ export function buildHole(h) {
     if (go < 0) return 'green';
     if (waterAt(X, Z)) return 'water';
     for (const b of bunkers) if (inBunker(b)(x, z)) return 'pot';
+    if (h.ship) { const [a, u] = h.ship.inv(x, z), d = a > -6 && a < 50 && Math.abs(u) < 40 ? outside(a, u) : 99; if (d < 0 && a > (u < 0 ? -6 : 2)) return 'fringe'; if (d >= 0 && d < 18 && a > (u < 0 ? -12 : 4)) return 'dune'; }   // mown inside the wreck, blown sand against her
     if (go < (h.green.apron || 3)) return 'fringe';
     for (const t of teePads) if (onPad(t, x, z)) return 'tee';
     const cl = clusterAt(X, Z); if (cl && cl.onFw) return 'tussock';   // the screen down the shared fairway
@@ -362,6 +365,7 @@ export const BUILT = OWN.map((O, k) => {
   const objs = objsFor(k);
   for (const o of objs) {
     const g = ground(o.x, o.z);
+    if (o.part) { o.base = ground(...h.pin) + o.y0; continue; }
     o.base = o.sunk ? -base - 1.5 : o.kind === 'mast' && waterAt(...o.at) ? -base - 1 : g - (o.kind === 'hull' || o.kind === 'castle' ? 0.8 : 0.3);
   }
   const BOXY = ['inn', 'lugger', 'hull', 'castle', 'wall', 'rib'];

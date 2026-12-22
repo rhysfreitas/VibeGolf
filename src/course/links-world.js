@@ -20,6 +20,7 @@
 //                the luggers, a rowing boat on the lagoon
 // The ball's side of it (the rocks, the surfaces) is in the course module and terrain.js; everything here is drawn
 // only. Placements off the lines of play come from tools/wreckersreach/emit.mjs (COURSE.links).
+import * as BSH from './bow-shape.js';
 import { unpackHeights } from './field-code.js';
 
 const lin = c => c.map(v => Math.pow(v / 255, 2.2));
@@ -390,6 +391,41 @@ function hullGeo(o) {
   if (o.frames) for (let i = 1; i < n; i += o.frames) { const R0 = rings[i], pts = R0.ring.map(([u, v]) => [u * 0.95, v + 0.04, -R0.s]); sweep(B, pts, 0.26, 0.3, top.map(c => c * 0.75)); }
   return [hull, B.geo()];
 }
+const silver2 = lin([206, 204, 198]), weedK2 = lin([44, 54, 34]);
+// the fore half of a great ship round the 7th green (bow-shape.js, the same shape the ball hits): planks on her frames,
+// strake by strake with the odd one sprung or gone, her right side bare ribs, a forecastle deck, wales, stem and bowsprit
+function bowGeo(B, put, P, masts) {
+  const Bp = ubatch(), Bt = ubatch(), at = (a, sg, y, inn = 0) => { const [x, u] = BSH.skin(a, sg, y), b = BSH.halfBeam(a); return put(u - sg * Math.min(inn, b * 0.8), y, -(x - (a > 22 ? inn * 0.8 : 0))); };
+  const wood = (i, j, y) => { const k = 0.72 + 0.42 * hash(i * 3.7 + 1, j * 5.1), g = mixC(weedK2, silver2, Math.min(1, Math.max(0, (y - 0.7 + 0.5 * hash(i, 9)) / 1.6))); return g.map(c => c * k); };
+  const stem = BSH.BOW.stem, H = 0.5;
+  for (const sg of [-1, 1]) {
+    const A = []; for (let a = BSH.BOW.break[sg]; a < stem; a += a > 20 ? 0.7 : 0.875) A.push(a); A.push(stem);
+    for (let j = 0; j < 40; j++) {   // a strake at a time; each plank runs 5-8 m, its ends off its neighbours'
+      const y0 = -1.2 + j * H, y1 = y0 + H - 0.035; let id = 0, left = hash(j, sg) * 6;
+      for (let i = 0; i < A.length - 1; i++) {
+        const a0 = A[i], a1 = A[i + 1], am = (a0 + a1) / 2, top = Math.min(BSH.topAt(a0, sg), BSH.topAt(a1, sg)) - 0.35; left -= a1 - a0; if (left < 0) { id++; left = 5 + 3 * hash(j * 7 + id, sg); }
+        const gone = BSH.bareAt(am, sg) ? !(y0 < 0.4 && hash(id + 3, j + sg) < 0.75) && !(am > BSH.BOW.bare[1] - 5 && hash(id, j * 3) < 0.22) : hash(id * 1.3 + 2, j * 2.1 + sg) < (y1 > top - 1.6 ? 0.42 : am < BSH.BOW.break[sg] + 7 ? 0.3 : 0.05);
+        if (y1 > top || gone) continue;
+        const k = wood(id + 20 * (sg + 1), j, y0), sp = (hash(id, j + 40) - 0.5) * 0.09;
+        for (const inn of [sp, sp + 0.22]) Bp.quad(at(a0, sg, y0, inn), at(a1, sg, y0, inn), at(a1, sg, y1, inn), at(a0, sg, y1, inn), [a0 / 8, y0 / 4], [a1 / 8, y0 / 4], [a1 / 8, y1 / 4], [a0 / 8, y1 / 4], inn > sp ? k.map(c => c * 0.8) : k);
+        Bp.quad(at(a0, sg, y1, sp), at(a1, sg, y1, sp), at(a1, sg, y1, sp + 0.22), at(a0, sg, y1, sp + 0.22), [a0 / 8, 0], [a1 / 8, 0], [a1 / 8, 0.05], [a0 / 8, 0.05], k);
+      }
+    }
+    for (const a of BSH.frames(sg)) {   // her frames, standing up past the planking
+      const top = BSH.topAt(a, sg) + (BSH.bareAt(a, sg) ? 0 : 0.5 + 1.5 * hash(a, 3)) - (sg < 0 && a < 4 && hash(a, 8) < 0.45 ? 2.6 : 0), pts = []; for (let i = 0; i <= 9; i++) pts.push(at(a, sg, -1.2 + (top + 1.2) * i / 9, 0.42));
+      sweep(Bt, pts, 0.42, 0.52, mixC(weedK2, silver2, 0.55 + 0.35 * hash(a, sg)), 0.72);
+    }
+    for (const y of [3.1, 6.6, 9.4, 12.6]) { const pts = []; for (const a of A) if (!BSH.bareAt(a, sg) && a > BSH.BOW.break[sg] + 4 && BSH.topAt(a, sg) > y + 0.7) pts.push(at(a, sg, y, -0.12)); if (pts.length > 1) sweep(Bt, pts, 0.32, 0.42, silver2.map(c => c * 0.62)); }   // her wales
+    { const pts = []; for (const a of A) if (a > 12) pts.push(at(a, sg, BSH.topAt(a, sg) - 0.1, 0.1)); sweep(Bt, pts, 0.34, 0.3, silver2.map(c => c * 0.9)); }   // the rail
+  }
+  // the forecastle: beams and deck planks, broken off short
+  const dk = BSH.BOW.deck; for (let a = 15; a < 27; a += 1.75) { const b = BSH.halfBeam(a), whole = a > 18, w = b + 0.4; if (whole) sweep(Bt, [at(a, -1, dk - 0.35, 0.3), at(a, 1, dk - 0.35, 0.3)], 0.36, 0.42, silver2.map(c => c * 0.6)); else for (const sg of [-1, 1]) { const p = at(a, sg, dk - 0.35, 0.3), q = put(sg * w * (0.45 + 0.3 * hash(a, sg)), dk - 0.6, -a); sweep(Bt, [p, q], 0.36, 0.42, silver2.map(c => c * 0.6), 0.8); } }
+  for (let u = -14; u < 14; u += 0.42) { const a0 = BSH.BOW.deckFrom - 1.6 + 2.6 * hash(u, 1); let a1 = a0; while (a1 < 27 && BSH.halfBeam(a1) > Math.abs(u) + 0.5) a1 += 0.3; if (a1 - a0 < 0.8) continue; const k = silver2.map(c => c * (0.7 + 0.35 * hash(u, 2))), U = u + BSH.BOW.list * dk; for (const y of [dk, dk - 0.12]) Bp.quad(put(U, y, -a0), put(U + 0.39, y, -a0), put(U + 0.39, y, -a1), put(U, y, -a1), [a0 / 8, 0], [a0 / 8, 0.1], [a1 / 8, 0.1], [a1 / 8, 0], y < dk ? k.map(c => c * 0.6) : k); }
+  // stem, and bowsprit
+  { const st = []; for (let i = 0; i <= 8; i++) { const p = BSH.skin(stem, 1, -1.2 + 19.2 * i / 8); st.push(put(BSH.BOW.list * (-1.2 + 19.2 * i / 8), -1.2 + 19.2 * i / 8, -(p[0] + 0.25))); } sweep(Bt, st, 0.8, 0.95, silver2.map(c => c * 0.7), 0.85); }
+  sweep(Bt, [put(1.5, 13.4, -21), put(2.2, 18.8, -33), put(2.8, 24.5, -45)], 0.9, 0.9, silver2.map(c => c * 0.8), 0.6);
+  P.planks.push(Bp.geo(), Bt.geo()); void masts; void B;
+}
 // a square timber along a polyline (w across the bend, d along the hull)
 function sweep(B, pts, w, d, k, taper = 1) {
   const up = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), t = new THREE.Vector3(), s = new THREE.Vector3(), n = new THREE.Vector3();
@@ -671,7 +707,9 @@ export function buildLinks(hole, T, box, E, hi, { group, coarse, rockMat }) {
       sweep(Bt, [put(-0.2, B.h + 3.1, -B.l * 0.12), put(0.2, B.h + 3.6, -B.l * 0.46)], 0.42, 0.36, lin([96, 66, 48]), 0.7);
       sweep(Bt, [put(0, 0.3, B.l * 0.36), put(0, B.h + 2.0, B.l * 0.37)], 0.13, 0.13, spar, 0.7);
       P.plain.push(Bt.geo()); perch.push([B.at, B.y + B.h]);
-    } else if (B.kind === 'rib') {   // the brig's ribs: curved timbers out of the sand, bending in toward her middle; a few planks hang on
+    } else if (B.kind === 'bow') bowGeo(B, put, P, masts);
+    else if (B.part) continue;   // her sides and ribs as the ball meets them: drawn as one ship above
+    else if (B.kind === 'rib') {   // the brig's ribs: curved timbers out of the sand, bending in toward her middle; a few planks hang on
       const [x0, z0] = L(B.at[0], B.at[1]), [xc, zc] = L(...ribC), dl = Math.hypot(xc - x0, zc - z0) || 1, ix = (xc - x0) / dl, iz = (zc - z0) / dl, top = B.h * (0.82 + 0.18 * hash(B.at[0], 7));
       const pts = []; for (let k = 0; k <= 6; k++) { const t = k / 6; pts.push([x0 - ix * 0.5 + ix * 1.3 * t * t, y0 - 0.4 + top * t, z0 - iz * 0.5 + iz * 1.3 * t * t]); }
       const Bt = ubatch(); sweep(Bt, pts, 0.4, 0.48, mixC(silver, weedK, 0.35), 0.62); B._pts = pts; P.planks.push(Bt.geo());
