@@ -10,6 +10,7 @@
 //   my-game       the same, with its pose
 // main.js and the shared stage.js are left out: they change for everything, nearly every day. An art change made only
 // in main.js's shader (a course's define block) needs `node tools/review/menubg.mjs course-<id> --write` by hand.
+import { RETIRED } from '../../src/online/catalog.js';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
@@ -38,7 +39,7 @@ const THEME_FILES = {
 // every playable course in main.js: id -> module file
 export function gameCourses() {
   const m = read('src/course/main.js').match(/const COURSES = \{([^}]+)\}/)[1];
-  return Object.fromEntries([...m.matchAll(/(\w+): '\.\/([\w-]+\.js)'/g)].map(x => [x[1], 'src/course/' + x[2]]));
+  return Object.fromEntries([...m.matchAll(/(\w+): '\.\/([\w-]+\.js)'/g)].filter(x => !RETIRED.includes(x[1])).map(x => [x[1], 'src/course/' + x[2]]));
 }
 // every playable mini game on games.html (its tiles that link a page)
 export function menuGames() {

@@ -8,7 +8,7 @@ import { account } from '../account.js';
 import { profiles } from '../profiles.js';
 import { avatar, ensureStyles } from '../players-ui.js';
 import { sync } from '../sync.js';
-import { COURSES, GAMES, courseById, gameById } from './catalog.js';
+import { courseList, GAMES, courseById, gameById } from './catalog.js';
 import { cleanCode, showCode, codeLink, toPar, ago, ranked, feedLine, friendWords } from './view.js';
 import { watchFriends, startPresence } from './presence.js';
 import { connectRoom, rooms } from './rooms-net.js';
@@ -24,7 +24,7 @@ let prefs = {}; try { prefs = JSON.parse(localStorage.getItem(PREF) || '{}') || 
 const keep = () => { try { localStorage.setItem(PREF, JSON.stringify(prefs)); } catch (e) { /* blocked */ } };
 const S = {
   tab: 'play', code: null, friends: [], online: {}, feed: null,
-  board: { kind: prefs.kind || 'course', course: courseById(prefs.course) ? prefs.course : 'redmesa', game: prefs.game || 'shape-it', diff: prefs.diff || {} },
+  board: { kind: prefs.kind || 'course', course: courseList().some(c => c.id === prefs.course) ? prefs.course : 'redmesa', game: prefs.game || 'shape-it', diff: prefs.diff || {} },
   rows: null, busy: false,
   link: null, roomBusy: false,      // the room this device is in (room-link.js), part B
 };
@@ -147,7 +147,7 @@ function drawPlay() {
 function roomPanel(C, R) {
   const host = C.isHost && R.state === 'open', me = C.mine;
   const isCourse = R.mode === 'course', g = isCourse ? null : gameById(ROOM_GAME[R.mode]);
-  const c = courseById(R.target) || COURSES[0];
+  const c = courseById(R.target) || courseList()[0];
   const players = [...C.S.players.values()].filter(p => ['joined', 'invited'].includes(p.status)).sort((a, b) => (a.seat || 9) - (b.seat || 9));
   const teeOf = p => c.tees.find(t => t.id === p.tee);
   const diffOfP = p => (g ? g.difficulties.find(d => d.id === p.tee) || g.difficulties[1] : null);
@@ -160,7 +160,7 @@ function roomPanel(C, R) {
   return `<section class="glass on-play on-room">
     <div class="on-roomHead"><h2>${host ? 'Your room' : `${esc(hostName)}&rsquo;s room`}</h2>
       <div class="on-seg" role="group" aria-label="Mode">${[['course', 'Course'], ['horse', 'HORSE'], ['bowling', 'Bowling']].map(([m, t]) => `<button type="button" aria-pressed="${R.mode === m}" data-mode="${m}"${host ? '' : ' disabled'}>${t}</button>`).join('')}</div></div>
-    ${isCourse ? `<div class="on-pick"><span class="lbl">Course</span><div class="on-chips">${host ? COURSES.map(x => `<button type="button" class="on-chip" data-rcourse="${x.id}" aria-pressed="${x.id === c.id}">${esc(x.name)}</button>`).join('') : `<span class="on-chip" aria-pressed="true">${esc(c.name)}</span>`}</div></div>
+    ${isCourse ? `<div class="on-pick"><span class="lbl">Course</span><div class="on-chips">${host ? courseList().map(x => `<button type="button" class="on-chip" data-rcourse="${x.id}" aria-pressed="${x.id === c.id}">${esc(x.name)}</button>`).join('') : `<span class="on-chip" aria-pressed="true">${esc(c.name)}</span>`}</div></div>
     <div class="on-pick"><span class="lbl">Play</span><div class="on-seg" role="group" aria-label="How to play"><button type="button" data-play="turns" aria-pressed="${R.play === 'turns'}"${host ? '' : ' disabled'}>Take turns</button><button type="button" data-play="together" aria-pressed="${R.play === 'together'}"${host ? '' : ' disabled'}>All at once</button></div>
       <span class="note dim on-playNote">${R.play === 'turns' ? 'Farthest from the hole first; you watch each shot from their ball.' : 'Everyone hits when ready; you wait at the next tee for the others.'}</span></div>`
     : R.mode === 'horse' ? `<div class="on-pick"><span class="lbl">Play to</span><div class="on-seg" role="group" aria-label="Play to">${[['HORSE', 'HORSE'], ['PIG', 'PIG &middot; quick game']].map(([w, t]) => `<button type="button" data-word="${w}" aria-pressed="${(R.target === 'PIG' ? 'PIG' : 'HORSE') === w}"${host ? '' : ' disabled'}>${t}</button>`).join('')}</div>
@@ -202,7 +202,7 @@ function drawQR() {
 }
 function drawBoards() {
   const b = S.board, isC = b.kind === 'course';
-  const chips = isC ? COURSES.map(c => `<button type="button" class="on-chip" data-course="${c.id}" aria-pressed="${c.id === b.course}">${esc(c.name)}</button>`).join('')
+  const chips = isC ? courseList().map(c => `<button type="button" class="on-chip" data-course="${c.id}" aria-pressed="${c.id === b.course}">${esc(c.name)}</button>`).join('')
     : GAMES.map(g => `<button type="button" class="on-chip" data-game="${g.id}" aria-pressed="${g.id === b.game}">${esc(g.title)}</button>`).join('');
   const c = courseById(b.course) || { name: 'A retired course', par: 36 }, g = gameById(b.game), d = diffOf(b.game);   // an old round in Activity can lead to a course that has gone
   let body;
