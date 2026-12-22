@@ -367,7 +367,7 @@ export function pastShotsFigure(rows, { selected = -1, from = 0, clubLabel = '' 
 /* ---------- the two corners at address: the lie and the wind ---------- */
 // Bottom left: the club behind the ball on a strip of the surface, tilted to the slope (drawn 3x); the surface's name
 // and slope, and what they do to carry. Flat and calm are shown too ("just like other conditions").
-const SURF = { fairway: ['Fairway', '#5f9a48'], rough: ['Rough', '#3f6f33'], sand: ['Sand', '#d9c48d'], desert: ['Native', '#a2875e'], firstcut: ['First cut', '#538a40'], tee: ['Tee', '#5f9a48'], waste: ['Waste', '#c9b48a'], links: ['Links turf', '#8aa055'], beach: ['Beach', '#d8c79b'],
+const SURF = { fairway: ['Fairway', '#5f9a48'], rough: ['Rough', '#3f6f33'], sand: ['Sand', '#d9c48d'], desert: ['Native', '#a2875e'], firstcut: ['First cut', '#538a40'], tee: ['Tee', '#5f9a48'], waste: ['Waste', '#c9b48a'], bayice: ['Bay ice', '#a9c6d6'], links: ['Links turf', '#8aa055'], beach: ['Beach', '#d8c79b'],
   fringe: ['Fringe', '#6aa844'], green: ['Green', '#7cc65b'], ice: ['Ice', '#cfe6f2'], powder: ['Powder', '#eef2f6'], pot: ['Pot bunker', '#cdb784'], tussock: ['Dune grass', '#9a9a52'], water: ['Water', '#3f7f95'] };
 export function lieFigure({ surface = 'fairway', name = '', up = 0, side = 0, effect = '', extra = '' } = {}, { kind = 'iron' } = {}) {
   const [nm, col] = SURF[surface] || [name || surface, '#5f9a48'], gy = IMPACT.groundY, bx = IMPACT.ballX - 14;
