@@ -3,6 +3,8 @@
 import { simulate } from '../../src/physics.js';
 import { CLUBS } from '../../src/world/clubs.js';
 import { solveCustom, amateurMiss } from '../../src/minigames/aim.js';
+import { leftToGo } from '../../src/course/terrain.js';
+import { climbBack } from '../../src/course/dune-land.js';
 import { rng } from '../../src/course/noise.js';
 
 export function makePlayer(COURSE) {
@@ -21,7 +23,7 @@ function flyer(T, o, yaw, live) {
     });
     if (!live) return r;
     const e = r.pts.at(-1).p, x = wx(e[0], e[2]), z = wz(e[0], e[2]), up = e[1] + o.y + 0.3, g = T.groundAt(x, z, up);
-    return { x, z, y: g, surf: g === null || e[1] < T.voidY - o.y + 1 ? 'void' : T.surfaceAt(x, z, up) };
+    return { x, z, y: g, pts: r.pts, surf: g === null || e[1] < T.voidY - o.y + 1 ? 'void' : T.surfaceAt(x, z, up) };
   };
 }
 // is the line to (x, z) clear of rock and rising ground under a rough arc? The same test as the game's flightClear
@@ -56,8 +58,9 @@ function playHole(h, T, set, seed, opts = {}) {
       // as the game's auto-aim (nextLie in main.js): the first clear target in reach that is a real shot (60% of reach
       // or more), else the furthest clear one, else the pin, as far toward it as this lie reaches
       const flat = t => Math.hypot(t[0] - ball.x, t[1] - ball.z);
-      const ok = tg.filter(t => Math.hypot(pin[0] - t[0], pin[1] - t[1]) < dp - 5 && flat(t) <= reach * 1.02 && clear(T, ball, t[0], t[1]));
+      const ok = tg.filter(t => (h.wrap ? leftToGo(h, t[0], t[1]) < leftToGo(h, ball.x, ball.z) - 15 : Math.hypot(pin[0] - t[0], pin[1] - t[1]) < dp - 5) && flat(t) <= reach * 1.02 && clear(T, ball, t[0], t[1]));
       aim = ok.find(t => flat(t) >= 0.6 * reach) || ok.reduce((a, t) => (!a || flat(t) > flat(a) ? t : a), null);
+      if (!aim && h.wrap) { const t = tg.find(t => leftToGo(h, t[0], t[1]) < leftToGo(h, ball.x, ball.z) - 15); if (t) { const f = Math.min(1, reach / flat(t)); aim = [ball.x + (t[0] - ball.x) * f, ball.z + (t[1] - ball.z) * f]; } }
       if (!aim) { const f = Math.min(1, reach / dp); aim = [ball.x + (pin[0] - ball.x) * f, ball.z + (pin[1] - ball.z) * f]; }
     }
     const yaw = Math.atan2(aim[0] - ball.x, -(aim[1] - ball.z)), dist = Math.hypot(aim[0] - ball.x, aim[1] - ball.z);
@@ -65,6 +68,10 @@ function playHole(h, T, set, seed, opts = {}) {
     const sol = solveCustom(flat, CLUBS, { x: 0, z: -dist });
     const res = live(amateurMiss(sol.ball, R)); n++;
     if (res.surf === 'void' || res.surf === 'water') { n++; pen++; log.push(opts.trace ? `${res.surf}+1@${Math.round(res.x)},${Math.round(res.z)}(aim ${Math.round(aim[0])},${Math.round(aim[1])})` : `${res.surf}+1`); continue; } // a stroke, play again from here
+    if (COURSE.land3d) {   // the Buried Kingdom's offered drop, taken when nothing ahead is clear
+      const c = Math.cos(yaw), s = Math.sin(yaw), W = res.pts.map(({ p }) => ({ x: ball.x + p[0] * c - p[2] * s, z: ball.z + p[0] * s + p[2] * c })), d = climbBack(h, T, W, ball, res), dp2 = Math.hypot(pin[0] - res.x, pin[1] - res.z), dl = h.wrap ? leftToGo(h, res.x, res.z) - 15 : dp2 - 5;
+      if (d && !clear(T, res, pin[0], pin[1]) && !tg.some(t => (h.wrap ? leftToGo(h, t[0], t[1]) : Math.hypot(pin[0] - t[0], pin[1] - t[1])) < dl && clear(T, res, t[0], t[1]))) { n++; pen++; log.push(`drop@${Math.round(d.x)},${Math.round(d.z)}`); ball = { ...d, surf: T.surfaceAt(d.x, d.z) }; continue; }
+    }
     log.push(opts.trace ? `${res.surf}@${Math.round(res.x)},${Math.round(res.z)}(aim ${Math.round(aim[0])},${Math.round(aim[1])})` : res.surf); ball = res;
   }
   return { n, log, pen, stuck: true };

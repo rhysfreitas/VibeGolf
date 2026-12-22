@@ -2,7 +2,7 @@
 import { simulate } from '../physics.js';
 import { lieAdjust, lieShot as lieShotOf, slopeFromGradient } from '../lie.js';
 import { launchMonitor, mountLaunchMonitorUI } from '../launch-monitor.js';
-import { hash2, fbm, rng, sstep, islandF, edgeRadius, islandH, prepIsland, createTerrain } from './terrain.js';
+import { hash2, fbm, rng, sstep, islandF, edgeRadius, islandH, prepIsland, createTerrain, leftToGo } from './terrain.js';
 import { featureOutline } from './features.js';
 import { createTreeField } from './trees.js';
 import { habit as juniperHabit, bodyOf as juniperBody } from './juniper.js';
@@ -63,7 +63,7 @@ const VALLEY = COURSE.theme === 'valley';
 // a ring space station (Halcyon Ring): a sampled field with the ring's curve in it, parkland, glass onto space; ring-world.js draws the cylinder
 const RING = COURSE.theme === 'ring';
 // Egyptian ruins half buried in sand (The Buried Kingdom): a sampled field, firm sand that plays as a waste area, soft dunes as bunkers; kingdom-world.js draws the site
-const KINGDOM = COURSE.theme === 'kingdom';
+const DUNE = COURSE.theme === 'dune';   // The Buried Kingdom
 // a links on a spit of dunes (Wrecker's Reach): a sampled field, firm running turf (COURSE.turf), dunes as bunkers, tussocks, the beach; links-world.js draws the spit
 const LINKS = COURSE.theme === 'links';
 // the floor of an ancient forest (Eldergrove): a sampled field, giant trunks that soak (tree bodies), moss, fern and leaf litter; grove-world.js draws the forest
@@ -80,7 +80,8 @@ const CANYON = COURSE.theme === 'canyon' || KING || KARST;
 // a city its buried river has undermined (The Reclaim: Sunken City): one city shared by nine holes, roofs and decks over its
 // streets (sunken-land.js), light worked out ahead of time; sunken-world.js draws all of it, finished, so it needs no light or passes here
 const SUNK = COURSE.theme === 'sunken';
-const FIELD = SUNK || CITY || ICE || EMBER || VALLEY || RING || KINGDOM || LINKS || GROVE || CLOUD || BAY || CANYON;   // ground from a sampled field
+const OWN = SUNK || DUNE;   // drawn by their own world module from packed files, light and all (sunken-world.js, dune-world.js)
+const FIELD = OWN || CITY || ICE || EMBER || VALLEY || RING || LINKS || GROVE || CLOUD || BAY || CANYON;   // ground from a sampled field
 const MESA = COURSE.theme === 'mesa' || CAVE || FIELD;
 const DESERT = MESA && !FIELD; // the red-rock colours (fog, the ground shader's native earth)
 const REDROCK = DESERT && !CAVE; // Red Mesa itself: its art (junipers, talus, ragged far mesas)
@@ -100,7 +101,8 @@ const IW = ICE ? await import('./ice-world.js') : null;
 const EW = EMBER ? await import('./ember-world.js') : null;
 const VW = VALLEY ? await import('./valley-world.js') : null;
 const RW = RING ? await import('./ring-world.js') : null;
-const KW = KINGDOM ? await import('./kingdom-world.js') : null;
+const DW = DUNE ? await import('./dune-world.js') : null;
+if (DUNE) await DW.initDune(COURSE.land3d);
 const LW = LINKS ? await import('./links-world.js') : null;
 const GW = GROVE ? await import('./grove-world.js') : null;
 const CDW = CLOUD ? await import('./cloud-world.js') : null;
@@ -127,10 +129,10 @@ const surfaceAt = (x, z, y) => T.surfaceAt(x, z, y);
 const FIRM = COURSE.turf === 'links' ? 'links' : COURSE.turf === 'damp' ? 'damp' : 'fairway';
 const physSurface = (x, z, y) => { const s = surfaceAt(x, z, y); return s === 'tee' || s === 'fringe' || s === 'fairway' ? FIRM : s === 'void' ? 'rough' : s; };
 // what each lie is called, and its colour in the readout
-const LIE_NAMES = { tee: 'Tee', fairway: 'Fairway', fringe: 'Fringe', firstcut: GROVE ? 'Moss' : 'First cut', rough: LINKS ? 'Fescue' : GROVE ? 'Fern' : 'Rough', desert: CAVE ? 'Cave floor' : CITY || SUNK ? 'Street' : ICE ? 'Snow' : EMBER ? 'Lava rock' : VALLEY ? 'Meadow' : RING ? 'Lawn' : KINGDOM ? 'Rock' : LINKS ? 'Wreck' : GROVE ? 'Root' : CLOUD || BAY ? 'Rock' : MESA ? 'Native' : 'Rough', sand: KINGDOM || LINKS ? 'Dune' : 'Bunker', waste: EMBER ? 'Scoria' : KINGDOM || BAY || KARST ? 'Sand' : 'Waste area', water: EMBER ? 'Lava' : 'Water', green: 'Green', ice: 'Ice', powder: 'Powder', pot: 'Pot bunker', tussock: 'Dune grass', beach: GROVE ? 'Leaf litter' : BAY || KARST ? 'Wet sand' : 'Beach' };
+const LIE_NAMES = { tee: 'Tee', fairway: 'Fairway', fringe: 'Fringe', firstcut: GROVE ? 'Moss' : 'First cut', rough: LINKS ? 'Fescue' : GROVE ? 'Fern' : 'Rough', desert: CAVE ? 'Cave floor' : CITY || SUNK ? 'Street' : ICE ? 'Snow' : EMBER ? 'Lava rock' : VALLEY ? 'Meadow' : RING ? 'Lawn' : DUNE ? 'Rock' : LINKS ? 'Wreck' : GROVE ? 'Root' : CLOUD || BAY ? 'Rock' : MESA ? 'Native' : 'Rough', sand: DUNE || LINKS ? 'Dune' : 'Bunker', waste: EMBER ? 'Scoria' : DUNE || BAY || KARST ? 'Sand' : 'Waste area', water: EMBER ? 'Lava' : 'Water', green: 'Green', ice: 'Ice', powder: 'Powder', pot: 'Pot bunker', tussock: 'Dune grass', beach: GROVE ? 'Leaf litter' : BAY || KARST ? 'Wet sand' : 'Beach' };
 // the lie's name at a spot: the course's own name for native ground where it paints one (meadow, lawn, rock...)
 function lieLabel(lie, x, z) {
-  return SUNK && lie === 'desert' ? SKW.lieName(HOLE, x, z, state.ball.y) : CAVE && lie === 'desert' ? CW.lieName(HOLE, x, z) : CAVE && lie === 'waste' ? 'River sand' : CANYON && lie === 'desert' ? CYW.lieName(HOLE, x, z) : VALLEY && lie === 'desert' ? VW.lieName(HOLE, x, z) : RING && lie === 'desert' ? RW.lieName(HOLE, x, z) : KINGDOM && lie === 'desert' ? KW.lieName(HOLE, x, z) : LINKS && lie === 'desert' ? LW.lieName(HOLE, x, z) : GROVE && (lie === 'desert' || lie === 'rough') ? GW.lieName(HOLE, x, z, lie) : CLOUD && (lie === 'desert' || lie === 'rough') ? CDW.lieName(HOLE, x, z, lie) : BAY && lie === 'rough' ? BW.lieName(HOLE, x, z, lie) : KINGDOM && lie === 'rough' && KW.isField(HOLE, x, z) ? 'Field' : RING && lie === 'water' && RW.isGlass(HOLE, x, z) ? 'Glass' : LIE_NAMES[lie] || lie;
+  return SUNK && lie === 'desert' ? SKW.lieName(HOLE, x, z, state.ball.y) : CAVE && lie === 'desert' ? CW.lieName(HOLE, x, z) : CAVE && lie === 'waste' ? 'River sand' : CANYON && lie === 'desert' ? CYW.lieName(HOLE, x, z) : VALLEY && lie === 'desert' ? VW.lieName(HOLE, x, z) : RING && lie === 'desert' ? RW.lieName(HOLE, x, z) : DUNE && lie === 'desert' ? DW.lieName(HOLE, x, z) : LINKS && lie === 'desert' ? LW.lieName(HOLE, x, z) : GROVE && (lie === 'desert' || lie === 'rough') ? GW.lieName(HOLE, x, z, lie) : CLOUD && (lie === 'desert' || lie === 'rough') ? CDW.lieName(HOLE, x, z, lie) : BAY && lie === 'rough' ? BW.lieName(HOLE, x, z, lie) : RING && lie === 'water' && RW.isGlass(HOLE, x, z) ? 'Glass' : LIE_NAMES[lie] || lie;
 }
 const lieColor = l => (l === 'rough' || l === 'desert' || l === 'waste' ? 'var(--warn)' : l === 'sand' || l === 'powder' || l === 'pot' || l === 'beach' ? 'var(--sand)' : l === 'tussock' ? 'var(--warn)' : l === 'water' ? 'var(--bad)' : 'var(--ok)');
 
@@ -216,10 +218,10 @@ function lightPreset() {
   if (RING && t !== 'night') Object.assign(P, { sun: t === 'golden' ? 0xffbf80 : P.sun, si: t === 'golden' ? 3.1 : P.si, hs: 0x9fb0c8, hg: 0x55693a, hi: 0.5, exp: 0.64, fog: w === 'overcast' ? 0xb8bcbc : 0xd9c9a8, near: 600, far: w === 'clear' ? 7500 : 4500 });
   // the buried kingdom in blazing late-morning light: a hard white sun high up, a deep blue sky, short shadows, warm
   // bounce off the sand into them, the air clear to the horizon with a pale dust haze low down
-  if (KINGDOM && t !== 'night') Object.assign(P, t === 'midday' ? { sun: 0xfff0d6, si: 3.0, hs: 0xa8c0e0, hg: 0xc49a5e, hi: 0.52, exp: 0.46, turb: 1.8, ray: 2.2, mie: 0.0035 } : {}, { fog: w === 'overcast' ? 0xcbbfa6 : 0xe6d6b6, near: 700, far: w === 'clear' ? 9000 : 5000 });
   // the links in a storm clearing, late in the afternoon: a low gold sun under the last of the cloud, cool blue
   // bounce off the sea into the shadows, washed air with a grey-blue sea haze low down
   if (LINKS && t !== 'night') Object.assign(P, t === 'golden' ? { sun: 0xffc27e, si: 3.0, hs: 0xa8b3bd, hg: 0x9a8a62, hi: 0.55, exp: 0.6, turb: 5, ray: 2.4, mie: 0.007 } : {}, { fog: w === 'overcast' ? 0xa9b0b2 : 0xc3c6bf, near: 600, far: w === 'clear' ? 7000 : 4200 });
+  if (DUNE) return { ...P, sun: 0xfff0d6, si: 2.9, hs: 0xb8cdea, hg: 0xc49a5e, hi: 0.75, exp: 0.6 };   // for the ball, the pin and the markers only
   if (SUNK) return { ...P, sun: 0xffe6c4, si: 2.6, hs: 0xc4d6ea, hg: 0x6f7a55, hi: 0.7, exp: 0.62 };   // for the ball, the pin and the markers only
   if (CAVE) return { ...P, sun: 0xfff0dc, si: 0.35, hs: 0xffffff, hg: 0xb9b0a4, hi: 0.8, exp: 1 };   // for the ball, the pin and the markers only (caveLight): the cave carries its own light
   // Red Mesa's golden hour: a deep blue sky over a warm horizon, the low sun raking the walls, cool blue in the shadows, red bounce
@@ -261,10 +263,9 @@ function applySky(heading = 0) {
   scene.fog.color.copy(FOG_COLOR); // THREE.Fog copies its colour when it's made, so FOG_COLOR alone never reached it (every course played under the default pale fog until the art passes)
   if (ICE) { sky.visible = !T0.night; scene.background = T0.night ? FOG_COLOR : null; iceU.uMoon.value.copy(sunDir); }
   if (RING) { sky.visible = false; scene.background = new THREE.Color(0x010206); stars.visible = false; }
-  if (KINGDOM) { const dome = !T0.night && cond.weather !== 'overcast'; sky.visible = !dome; KW.sky(dome, sunDir); }   // blazing late morning: kingdom-world.js draws a deep blue dome (THREE.Sky goes pale with the sun this high)   // open to space: ring-world.js draws the sky (stars, the thin air)
   if (CANYON) { sky.visible = false; CYW.sky(cond.time, cond.weather); const lin = THREE.LinearSRGBColorSpace; sun.color.setHex(P.sun, lin); hemi.color.setHex(P.hs, lin); hemi.groundColor.setHex(P.hg, lin); FOG_COLOR.setHex(P.fog, lin); scene.fog.color.copy(FOG_COLOR); }   // a photographed sky (canyon-world.js)
   if (CAVE) { sky.visible = false; scene.background = null; scene.fog.near = 1e5; scene.fog.far = 2e5; sun.castShadow = false; stars.visible = false; scene.environment = null; CW.sunDirOf(HOLE, sunDir); return; }
-  if (SUNK) { sky.visible = false; scene.background = null; sun.castShadow = false; stars.visible = false; SKW.sunDirOf(HOLE, sunDir); }
+  if (OWN) { sky.visible = false; scene.background = null; sun.castShadow = false; stars.visible = false; (SKW || DW).sunDirOf(HOLE, sunDir); }
   sun.shadow.radius = cond.weather === 'overcast' ? 6 : 1;
   stars.visible = !!T0.night && cond.weather !== 'overcast';
   // the city in mist: under an overcast the sky is the fog itself, so the towers fade into it
@@ -385,7 +386,6 @@ islandMat.onBeforeCompile = sh => {
   if (EMBER) { sh.defines = { ...(sh.defines || {}), EMBER: '' }; sh.uniforms.uSurf2 = surf2U; }
   if (VALLEY) { sh.defines = { ...(sh.defines || {}), VALLEY: '', }; sh.uniforms.uSurf2 = surf2U; }
   if (RING) { sh.defines = { ...(sh.defines || {}), RING: '' }; sh.uniforms.uSurf2 = surf2U; }
-  if (KINGDOM) { sh.defines = { ...(sh.defines || {}), KINGDOM: '' }; sh.uniforms.uSurf2 = surf2U; Object.assign(sh.uniforms, KW.U); }
   if (LINKS) { sh.defines = { ...(sh.defines || {}), LINKS: '' }; sh.uniforms.uSurf2 = surf2U; Object.assign(sh.uniforms, LW.U); }
   if (GROVE) { sh.defines = { ...(sh.defines || {}), GROVE: '' }; sh.uniforms.uSurf2 = surf2U; }
   if (CLOUD) { sh.defines = { ...(sh.defines || {}), CLOUD: '' }; sh.uniforms.uSurf2 = surf2U; Object.assign(sh.uniforms, CDW.U); }
@@ -405,15 +405,12 @@ uniform sampler2D uSurf2; uniform vec3 uMoon; uniform vec2 uWind; uniform vec4 u
 uniform sampler2D uSurf2;
 float emberHeat = 0.0, emberGloss = 0.0;
 #endif
-#if defined(VALLEY) || defined(RING) || defined(KINGDOM) || defined(LINKS) || defined(GROVE) || defined(CLOUD) || defined(BAY)
+#if defined(VALLEY) || defined(RING) || defined(LINKS) || defined(GROVE) || defined(CLOUD) || defined(BAY)
 uniform sampler2D uSurf2;
 #endif
 #ifdef BAY
 uniform float uBSea;
 uniform sampler2D uBRock, uBCan;
-#endif
-#ifdef KINGDOM
-uniform float uKTime; uniform vec3 uKSky;
 #endif
 #ifdef CLOUD
 uniform float uCMist, uCTime;
@@ -629,28 +626,6 @@ scrub = mix(scrub, woods, s2.r);
 scrub = mix(scrub, garden, s2.g);
 scrub = mix(scrub, plaza, s2.b);
 scrub = mix(scrub, mownC, mownFar);
-dirt = scrub;
-#endif
-#ifdef KINGDOM
-// the buried kingdom (blockout): firm wind-packed sand off the grass, warm gold, darker where the wind has scoured it,
-// fine ripples close by; the fields along the river; pale limestone masonry. Inside the hole's box from uSurf2
-// (R fields, G masonry, A rock); beyond it from the world mesh's aW (x fields, 0.5 another hole's grass; y masonry)
-vec4 s2 = inTex > 0.5 ? texture2D(uSurf2, clamp(st, 0.0, 1.0)) : vec4(step(0.75, vW4.x), vW4.y, 0.0, 0.0);
-float kMown = inTex > 0.5 ? 0.0 : (1.0 - step(0.75, vW4.x)) * step(0.25, vW4.x);
-vec3 firm = mix(lin(vec3(0.74,0.57,0.35)), lin(vec3(0.82,0.65,0.42)), mid) * (0.9 + 0.14*fine);
-firm = mix(firm, lin(vec3(0.64,0.48,0.3)), smoothstep(0.5, 0.78, fb(p.xz*0.035 + 4.0)) * 0.5);
-firm *= 0.96 + 0.04*sin((p.x*0.94 + p.z*0.34)*5.5 + fb(p.xz*0.3)*5.0) * (1.0 - smoothstep(25.0, 90.0, camD));
-// art pass 1: megaripples a metre or two apart in bands, a gravel lag where the wind has scoured it, fading far off
-float kMega = sin((p.x*0.9 + p.z*0.42)*3.6 + fb(p.xz*0.05)*7.0) * smoothstep(0.35, 0.7, fb(p.xz*0.012 + 2.0));
-firm *= 1.0 + 0.05*kMega*(1.0 - smoothstep(60.0, 240.0, camD));
-firm = mix(firm, mix(lin(vec3(0.6,0.47,0.32)), lin(vec3(0.52,0.4,0.28)), vn(p.xz*1.7)), smoothstep(0.62, 0.8, fb(p.xz*0.02 + 11.0)) * 0.55);
-vec3 crops = mix(lin(vec3(0.27,0.42,0.16)), lin(vec3(0.36,0.5,0.2)), step(0.5, fract(p.x/26.0 + 0.3*vn(p.xz*0.02)))) * (0.85 + 0.25*fine);
-crops = mix(crops, lin(vec3(0.3,0.24,0.16)), step(0.72, vn(floor(p.xz/38.0))) * 0.7);
-vec3 paving = mix(lin(vec3(0.68,0.58,0.42)), lin(vec3(0.75,0.65,0.48)), vn(floor(p.xz/2.4))) * (0.9 + 0.12*fine);
-scrub = firm;
-scrub = mix(scrub, crops, s2.r);
-scrub = mix(scrub, paving, s2.g);
-scrub = mix(scrub, mix(lin(vec3(0.33,0.5,0.19)), lin(vec3(0.39,0.56,0.22)), mid), kMown);
 dirt = scrub;
 #endif
 #ifdef LINKS
@@ -880,14 +855,6 @@ msand = mix(lin(vec3(0.38,0.15,0.1)), lin(vec3(0.38,0.36,0.34)) * (0.94 + 0.06*s
 mrough = mix(lin(vec3(0.3,0.31,0.17)), lin(vec3(0.38,0.36,0.2)), mid) * (0.7 + 0.5*fine);
 mrough = mix(mrough, scrub, smoothstep(0.45, 0.75, fb(p.xz*0.5)) * 0.45);
 #endif
-#ifdef KINGDOM
-// soft sand (bunkers, the Sand Sea): paler and yellower than the firm sand, rippled; the rough a dry halfa grass,
-// thin, the sand showing through it
-msand = mix(lin(vec3(0.9,0.78,0.52)), lin(vec3(0.95,0.85,0.6)), mid) * (0.92 + 0.1*fine) * (0.95 + 0.05*sin((p.x*0.94 + p.z*0.34)*3.2 + fb(p.xz*0.2)*6.0));
-msand *= 1.0 - 0.16*smoothstep(0.08, 0.35, 1.0 - vWN.y);   // the steep slip faces darker
-mrough = mix(lin(vec3(0.5,0.5,0.25)), lin(vec3(0.6,0.56,0.3)), mid) * (0.74 + 0.44*fine);
-mrough = mix(mrough, scrub, smoothstep(0.5, 0.8, fb(p.xz*0.6)) * 0.5);
-#endif
 #ifdef LINKS
 // firm links turf: fine fescue fairways, more gold than green, faint stripes; the dune sand and the pots pale; the
 // rough a wispy golden fescue with sand showing through
@@ -932,7 +899,7 @@ col = mix(col, msand, smoothstep(0.35, 0.75, sf.b));
 // red sandstone: strata, pale bands and dark desert varnish down the faces
 float band = fb(vec2(p.y*0.16, (p.x+p.z)*0.003));
 float steep = 1.0 - abs(vWN.y);
-#if !defined(CITY) && !defined(EMBER) && !defined(VALLEY) && !defined(RING) && !defined(KINGDOM) && !defined(LINKS) && !defined(GROVE) && !defined(CLOUD) && !defined(BAY)
+#if !defined(CITY) && !defined(EMBER) && !defined(VALLEY) && !defined(RING) && !defined(LINKS) && !defined(GROVE) && !defined(CLOUD) && !defined(BAY)
 // Navajo sandstone: rust to salmon in thick sets, pale bleached bands, fine cross-bedding inside each set,
 // a harder pale caprock along the rim with a shadowed lip under it, and desert varnish streaking down from
 // the pour-offs (strongest near the top, fading down the face, never a full-height stripe)
@@ -1005,24 +972,6 @@ rock = mix(lin(vec3(0.72,0.69,0.62)), lin(vec3(0.82,0.79,0.72)), band) * (0.86 +
 vec2 cw2 = vec2(dot(p.xz, normalize(vec2(-vWN.z, vWN.x) + vec2(1e-4))), p.y);
 rock *= 1.0 - 0.16*(1.0 - smoothstep(0.0, 0.04, min(abs(fract(cw2.y/0.6) - 0.5), abs(fract(cw2.x/1.4 + 0.5*floor(cw2.y/0.6)) - 0.5))));
 #endif
-#ifdef KINGDOM
-// the wadi's cliffs: tawny limestone in thick beds, paler bands, a shadowed foot to each bed; masonry (the pyramids'
-// faces inside a hole's box, temple platforms) in pale courses
-{ float bedK = p.y*0.19 + fb(p.xz*0.007)*1.3, bfK = fract(bedK), hb = h21(vec2(floor(bedK), 2.3));
-rock = mix(lin(vec3(0.6,0.45,0.28)), lin(vec3(0.8,0.66,0.45)), hb) * (0.86 + 0.18*fine);   // deep ochre beds, some pale
-rock = mix(rock, lin(vec3(0.86,0.76,0.58)), smoothstep(0.66, 0.86, band) * 0.4);
-rock *= 1.0 - 0.38*(1.0 - smoothstep(0.0, 0.14, bfK)) * smoothstep(0.25, 0.6, steep);           // the shadowed undercut at each bed's foot
-vec2 cwJ = vec2(dot(p.xz, normalize(vec2(-vWN.z, vWN.x) + vec2(1e-4))), p.y);
-rock *= 1.0 - 0.25*smoothstep(0.86, 0.97, vn(vec2(cwJ.x*0.07, floor(bedK)*3.1))) * smoothstep(0.25, 0.6, steep);   // joints opening in the faces
-vec3 blocksK = mix(lin(vec3(0.68,0.57,0.4)), lin(vec3(0.76,0.65,0.47)), h21(vec2(floor(p.y/1.4), 5.1))) * (0.9 + 0.12*fine);
-blocksK *= 1.0 - 0.14*(1.0 - smoothstep(0.0, 0.08, fract(p.y/1.4)));
-// desert varnish in streaks down from the rim, thin flint bands in the beds
-{ vec2 cwK = vec2(dot(p.xz, normalize(vec2(-vWN.z, vWN.x) + vec2(1e-4))), p.y);
-float varn = smoothstep(0.58, 0.82, vn(vec2(cwK.x*0.09, cwK.y*0.006))) * smoothstep(0.4, 0.75, steep);
-rock = mix(rock, lin(vec3(0.36,0.26,0.17)), varn * 0.75);
-rock *= 1.0 - 0.12*(1.0 - smoothstep(0.0, 0.035, abs(fract(p.y*0.62 + fb(p.xz*0.01)*0.8) - 0.5))) * smoothstep(0.4, 0.75, steep) * (1.0 - smoothstep(200.0, 600.0, camD)); }
-rock = mix(rock, blocksK, s2.g); }
-#endif
 #ifdef LINKS
 // a blowout's face: slumped sand, a little darker and damper than the dune top, with old root lines; stone grey;
 // the pots' revetted faces: turf sods stacked in layers about 15 cm thick, dark soil between them
@@ -1092,9 +1041,6 @@ rw = max(rw, 1.0 - smoothstep(0.5, 0.8, vWN.y + (fb(p.xz*0.07 + 31.0) - 0.5)*0.3
 #ifdef LINKS
 rw = max(rw, smoothstep(0.15, 0.5, s2.a) * (1.0 - smoothstep(0.6, 0.86, vWN.y)));   // a pot's face, a little less steep than a blowout's
 #endif
-#ifdef KINGDOM
-rw = max(rw, max(s2.a, (1.0 - smoothstep(0.55, 0.78, vWN.y)) * (1.0 - s2.g)));   // the wadi's walls: painted rock, and any face steeper than about 40 degrees
-#endif
 col = mix(col, rock, rw);
 #ifdef BAY
 // under the sea (the round's tide): white sand seen through clear water, turquoise in the shallows going to deep blue
@@ -1106,13 +1052,6 @@ col = mix(col, seaC * (0.92 + 0.12*fine), smoothstep(-0.02, 0.5, dep)); }
 #endif
 #ifdef CLOUD
 col = mix(col, lin(vec3(0.9,0.88,0.85)), smoothstep(uCMist + 26.0, uCMist - 1.0, p.y) * 0.92);   // the stone and grass fade into the sea of clouds at the cliff's foot
-#endif
-#ifdef KINGDOM
-// heat shimmer (art pass 1): within a degree of the horizon, far off, the ground mirrors the sky and wavers
-{ float kE = (cameraPosition.y - p.y) / max(camD, 1.0);
-float kM = smoothstep(800.0, 2600.0, camD) * (1.0 - smoothstep(0.004, 0.016, kE)) * step(0.0, kE + 0.004);
-float kW = 0.55 + 0.45*sin(uKTime*1.3 + p.x*0.011 + p.z*0.007 + vn(p.xz*0.003)*8.0) * vn(vec2(p.x*0.004 + uKTime*0.12, p.z*0.004));
-col = mix(col, uKSky, kM * kW * 0.8); }
 #endif
 diffuseColor.rgb = col;
 #endif
@@ -1368,7 +1307,7 @@ const foliageMat = new THREE.MeshStandardMaterial({ roughness: 0.92, envMapInten
 const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3a2c, roughness: 1 });
 function buildTrees(list, group) {
   if (KING) return;   // king-world.js draws every tree
-  list = list.filter(t => t.type !== 'mushroom' && t.type !== 'ohia' && t.type !== 'karst' && !(VALLEY && VW.TYPES.has(t.type)) && !(KINGDOM && KW.TYPES.has(t.type)) && !(LINKS && LW.TYPES.has(t.type)) && !(GROVE && GW.TYPES.has(t.type)) && !t.ringFar);   // ring-world.js draws Halcyon's trees well off the line (ringFar) // cave-world.js draws the giant mushrooms, ember-world.js the ohia, valley-world.js the valley's trees (they still play)
+  list = list.filter(t => t.type !== 'mushroom' && t.type !== 'ohia' && t.type !== 'karst' && !(VALLEY && VW.TYPES.has(t.type)) && !(LINKS && LW.TYPES.has(t.type)) && !(GROVE && GW.TYPES.has(t.type)) && !t.ringFar);   // ring-world.js draws Halcyon's trees well off the line (ringFar) // cave-world.js draws the giant mushrooms, ember-world.js the ohia, valley-world.js the valley's trees (they still play)
   if (!MESA) return skyPines(list, group);
   const pines = list.filter(t => t.type === 'pine'), oaks = list.filter(t => t.type !== 'pine');
   const cones = new THREE.InstancedMesh(coneGeo, foliageMat, pines.length * (ICE ? 6 : 3));
@@ -1518,13 +1457,13 @@ function buildHole(h) {
   const box = holeBox(h); playBox = MESA ? box : null;
   if (surf2U.value) { surf2U.value.dispose(); surf2U.value = null; }
   if (CAVE) mesaCtx = CW.buildCavern(h, HOLES.indexOf(h), { group: holeGroup });
+  if (DUNE) mesaCtx = DW.buildDune(h, HOLES.indexOf(h), { group: holeGroup });
   if (SUNK) mesaCtx = SKW.buildSunken(h, HOLES.indexOf(h), { group: holeGroup });
-  if (!CAVE && !CANYON && !SUNK && (MESA || SHAPED)) { // paint texture first: the island shader reads it
+  if (!CAVE && !CANYON && !OWN && (MESA || SHAPED)) { // paint texture first: the island shader reads it
     const tex = ICE ? (() => { const [a, b] = IW.surfaceTextures(T, h, box, coarse ? 1.1 : 0.75, COURSE.ice); surf2U.value = b; return a; })()
       : EMBER ? (() => { const [a, b] = EW.surfaceTextures(T, h, box, coarse ? 1.1 : 0.75); surf2U.value = b; return a; })()
       : VALLEY ? (() => { const [a, b] = VW.surfaceTextures(T, h, box, coarse ? 1.1 : 0.75); surf2U.value = b; return a; })()
       : RING ? (() => { const [a, b] = RW.surfaceTextures(T, h, box, coarse ? 1.1 : 0.75); surf2U.value = b; return a; })()
-      : KINGDOM ? (() => { const [a, b] = KW.surfaceTextures(T, h, box, coarse ? 1.1 : 0.75); surf2U.value = b; return a; })()
       : LINKS ? (() => { const [a, b] = LW.surfaceTextures(T, h, box, coarse ? 1.1 : 0.75); surf2U.value = b; return a; })()
       : GROVE ? (() => { const [a, b] = GW.surfaceTextures(T, h, box, coarse ? 1.1 : 0.75); surf2U.value = b; return a; })()
       : CLOUD ? (() => { const [a, b] = CDW.surfaceTextures(T, h, box, coarse ? 1.1 : 0.75); surf2U.value = b; return a; })()
@@ -1535,7 +1474,7 @@ function buildHole(h) {
   const R = rng(h.par * 101 + yardsOf(h));
   const a = new THREE.Vector2(h.tee[0], h.tee[1]), b = new THREE.Vector2(h.pinPos.x, h.pinPos.z);
   const segDist = (x, z) => { const ab = b.clone().sub(a), t = THREE.MathUtils.clamp(new THREE.Vector2(x, z).sub(a).dot(ab) / ab.lengthSq(), 0, 1); return new THREE.Vector2(x, z).distanceTo(a.clone().addScaledVector(ab, t)); };
-  if (CAVE || SUNK) { /* drawn above */ } else if (MESA) {
+  if (CAVE || OWN) { /* drawn above */ } else if (MESA) {
     if (!FIELD) { const decos = MW.decoMesas(h, T, h.pinPos, coarse);
       for (const I of LAYERS ? decos.concat(ML.layerIslands(h, T, decos)) : decos) buildIsland(I, { seg: I.layerSeg || (LAYERS ? Math.max(48, Math.min(120, Math.round(I.rx * 0.85))) : Math.max(40, Math.min(90, Math.round(I.rx * 0.6)))), side: 10 }, holeGroup, trees); }
     if (!FIELD) MW.buildFloor(T, box, islandMat, coarse, holeGroup, true);
@@ -1554,7 +1493,6 @@ function buildHole(h) {
     else if (CLOUD) { mesaCtx = CDW.buildCloud(h, T, box, COURSE.cloud, HOLES.indexOf(h), { group: holeGroup, coarse, rockMat: islandMat, sunDir }); trees.push(...mesaCtx.trees); }
     else if (BAY) { mesaCtx = BW.buildBay(h, T, box, COURSE.bay, HOLES.indexOf(h), { group: holeGroup, coarse, rockMat: islandMat, sunDir }); trees.push(...mesaCtx.trees); }
     else if (GROVE) { mesaCtx = GW.buildGrove(h, T, box, COURSE.grove, HOLES.indexOf(h), { group: holeGroup, coarse, rockMat: islandMat, sunDir }); trees.push(...mesaCtx.trees); }
-    else if (KINGDOM) { mesaCtx = KW.buildKingdom(h, T, box, COURSE.kingdom, HOLES.indexOf(h), { group: holeGroup, coarse, rockMat: islandMat, sunDir }); trees.push(...mesaCtx.trees); }
     else if (CITY) { mesaCtx = CTW.buildCity(h, T, box, COURSE.city, HOLES.indexOf(h), { group: holeGroup, coarse, groundMat: playMat, sunDir, beams: cond.weather !== 'overcast' && cond.time !== 'night' }); trees.push(...mesaCtx.trees); }
     else {
       MW.talus(talusPts, coarse, holeGroup); talusPts = null;
@@ -1607,7 +1545,7 @@ function buildHole(h) {
     mesaCtx = SHAPED ? skyCtx : null;
   }
   trees.push(...T.trees);
-  if (!CAVE && !SUNK) buildTrees(trees, holeGroup);   // cavern-world.js draws its own
+  if (!CAVE && !OWN) buildTrees(trees, holeGroup);   // cavern-world.js draws its own
   if (LAYERS) for (const t of trees) if ((t.type === 'juniper' || t.type === 'pinyon' || t.type === 'oak') && t.cr == null) Object.assign(t, juniperBody(t));   // the ball meets the tree as it is drawn
   treeField = createTreeField(trees); // every tree plays
   // pin, flag, cup, tee markers (every set, in its colour)
@@ -1648,7 +1586,7 @@ function buildHole(h) {
     rocks: T.rocks.map(r => ({ type: r.type, x: r.x, z: r.z, r: r.type === 'arch' ? r.ao : r.capR, rot: r.rot || 0, d: r.d || 0, ai: r.ai || 0 })),
     fit: h.line ? [...Object.values(h.tees).map(t => (Array.isArray(t) ? t : [t.x, t.z])), [pp.x, pp.z]] : null,
     // a city course: the map is painted from the ground's surfaces, with the buildings in dark grey
-    paint: SUNK ? SKW.mapPaint(T, h) : CAVE ? CW.mapPaint(T, h) : CANYON ? CYW.mapPaint(T, h) : ICE ? IW.mapPaint(T, h) : EMBER ? EW.mapPaint(T, h) : VALLEY ? VW.mapPaint(T, h) : RING ? RW.mapPaint(T, h) : KINGDOM ? KW.mapPaint(T, h) : LINKS ? LW.mapPaint(T, h) : GROVE ? GW.mapPaint(T, h) : CLOUD ? CDW.mapPaint(T, h) : BAY ? BW.mapPaint(T, h) : CITY ? (() => { const blds = T.rocks.filter(r => r.type === 'box' && r.soak), C = { desert: '#77746d', rough: '#3d6a2b', firstcut: '#4c7d33', fairway: '#5e9a3a', fringe: '#6aa844', green: '#7cc65b', tee: '#86b85e', sand: '#e8d29a', waste: '#c9b98a', water: '#3f7f95', void: '#15110f' };
+    paint: DUNE ? DW.mapPaint(T, h) : SUNK ? SKW.mapPaint(T, h) : CAVE ? CW.mapPaint(T, h) : CANYON ? CYW.mapPaint(T, h) : ICE ? IW.mapPaint(T, h) : EMBER ? EW.mapPaint(T, h) : VALLEY ? VW.mapPaint(T, h) : RING ? RW.mapPaint(T, h) : LINKS ? LW.mapPaint(T, h) : GROVE ? GW.mapPaint(T, h) : CLOUD ? CDW.mapPaint(T, h) : BAY ? BW.mapPaint(T, h) : CITY ? (() => { const blds = T.rocks.filter(r => r.type === 'box' && r.soak), C = { desert: '#77746d', rough: '#3d6a2b', firstcut: '#4c7d33', fairway: '#5e9a3a', fringe: '#6aa844', green: '#7cc65b', tee: '#86b85e', sand: '#e8d29a', waste: '#c9b98a', water: '#3f7f95', void: '#15110f' };
       return (x, z) => { for (const r of blds) { const dx = x - r.x, dz = z - r.z; if (Math.abs(dx * r.c + dz * r.s) < r.w / 2 && Math.abs(-dx * r.s + dz * r.c) < r.d / 2) return '#3b3a37'; } return C[T.surfaceAt(x, z)] || '#77746d'; }; })() : null,
     feat: { greens: T.features.greens.map(G => featureOutline(G, 'green')), bunkers: T.features.bunkers.map(B => featureOutline(B, 'bunker', 24)), tees: T.features.tees.map(t => featureOutline(t, 'tee')), water: T.features.water.map(W => featureOutline(W, 'water')) },
   });
@@ -1874,6 +1812,7 @@ function targetPoint(i) {
   return t.pin ? HOLE.pinPos.clone() : new THREE.Vector3(t.x, groundAt(t.x, t.z) ?? state.ball.y, t.z);
 }
 function availableTargets() { // only those still ahead of the ball
+  if (HOLE.wrap) { const left = leftToGo(HOLE, state.ball.x, state.ball.z); return HOLE.targets.map((t, i) => ({ t, i, p: targetPoint(i) })).filter(o => o.t.pin || (leftToGo(HOLE, o.p.x, o.p.z) < left - 15 && o.p.distanceTo(state.ball) > 25)); }
   const pinD = state.ball.distanceTo(HOLE.pinPos);
   return HOLE.targets.map((t, i) => ({ t, i, p: targetPoint(i) })).filter(o => o.t.pin || (o.p.distanceTo(HOLE.pinPos) < pinD - 15 && o.p.distanceTo(state.ball) > 25));
 }
@@ -1990,7 +1929,7 @@ function renderPlan() {
     tw.appendChild(b);
   }
   if (state.aimCustom) { const b = document.createElement('button'); b.className = 'tgt'; b.setAttribute('aria-pressed', 'true'); b.innerHTML = `<b>Your spot</b><span>${yd(Math.hypot(state.aimCustom.x - state.ball.x, state.aimCustom.z - state.ball.z))} yd</span>`; tw.appendChild(b); }
-  const lieNames = { tee: 'Tee box', fairway: 'Fairway', fringe: 'Fringe', firstcut: (GROVE ? 'Moss' : 'First cut') + ' −2%', rough: (LINKS ? 'Fescue' : GROVE ? 'Fern' : 'Rough') + ' −6%', sand: (KINGDOM || LINKS ? 'Dune' : 'Bunker') + ' −14%', waste: (KINGDOM || BAY || KARST ? 'Sand' : 'Waste area') + ' −6%', desert: (CAVE ? 'Cave floor' : KINGDOM || CLOUD || BAY ? 'Rock' : GROVE ? 'Root' : MESA ? 'Native' : 'Rough') + ' −10%', green: 'Green', pot: 'Pot bunker: out ~85 yd at most', tussock: 'Dune grass: hack out ~50 yd', beach: (GROVE ? 'Leaf litter' : BAY ? 'Wet sand' : 'Beach') + ' −3%' };
+  const lieNames = { tee: 'Tee box', fairway: 'Fairway', fringe: 'Fringe', firstcut: (GROVE ? 'Moss' : 'First cut') + ' −2%', rough: (LINKS ? 'Fescue' : GROVE ? 'Fern' : 'Rough') + ' −6%', sand: (DUNE || LINKS ? 'Dune' : 'Bunker') + ' −14%', waste: (DUNE || BAY || KARST ? 'Sand' : 'Waste area') + ' −6%', desert: (CAVE ? 'Cave floor' : DUNE || CLOUD || BAY ? 'Rock' : GROVE ? 'Root' : MESA ? 'Native' : 'Rough') + ' −10%', green: 'Green', pot: 'Pot bunker: out ~85 yd at most', tussock: 'Dune grass: hack out ~50 yd', beach: (GROVE ? 'Leaf litter' : BAY ? 'Wet sand' : 'Beach') + ' −3%' };
   const pct = state.k < 0.995 ? ` · ${Math.round(state.k * 100)}%` : '';
   const L = lieSlope(), slopeTxt = [Math.abs(L.up) >= 2 ? `${L.up > 0 ? 'uphill' : 'downhill'} ${Math.round(Math.abs(L.up))}°` : '', Math.abs(L.side) >= 2 ? `ball ${L.side > 0 ? 'above' : 'below'} feet` : ''].filter(Boolean).join(', ');
   // the lie and the air, as they change this club's carry (worked out through the flight model, so they're the club's
@@ -2361,6 +2300,7 @@ function finishShot() {
       toast(KARST && surfaceAt(end.x, end.z) === 'void' ? 'Lost up on the rock' : SUNK && SKL.isLost(COURSE.city3d, HOLE, end.x, end.z) ? 'Into the gorge' : CAVE && CW.isLost(HOLE, end.x, end.z) ? (HOLE.below === false ? 'Down through the roof' : 'Into the Deep') : EMBER ? 'Into the lava' : VALLEY && VW.isTar(HOLE, end.x, end.z) ? 'Into the tar' : RING && RW.isGlass(HOLE, end.x, end.z) ? 'On the glass' : 'In the water', '+1. Dropping beside where it went in.', 3000);
       res = '<span style="color:var(--bad)">Water +1</span>';
     }
+    if (DUNE) state.rimDrop = DW.climbBack(HOLE, T, f.W, f.from, end);   // down the dune's face or off the pyramid
     if (HOLE.pinPos.y - end.y > 12) { // under a rim it can't climb: offer a drop back up where it went over (+1)
       for (let i = f.W.length - 1; i >= 0; i--) {
         const p = f.W[i].w, g = groundAt(p.x, p.z), I = islandAt(p.x, p.z);
@@ -2435,7 +2375,7 @@ function nextLie() {
   // that would only be a short shot (under 60% of reach) when a further one is also in reach and clear
   const ok = av.filter(o => !o.t.pin && flat(o) < reach * 1.02 && clear(o));
   let pick = pinO && flat(pinO) < reach * 0.9 && clear(pinO) ? pinO
-    : (ok.find(o => flat(o) >= reach * 0.6) || ok.reduce((a, o) => (!a || flat(o) > flat(a) ? o : a), null) || pinO);
+    : (ok.find(o => flat(o) >= reach * 0.6) || ok.reduce((a, o) => (!a || flat(o) > flat(a) ? o : a), null) || (HOLE.wrap && av.find(o => !o.t.pin)) || pinO);
   state.target = pick ? pick.i : HOLE.targets.length - 1;
   placeBall();
   selectTarget(state.target);
@@ -2831,7 +2771,7 @@ function step(dt) {
 /* ---------- the picture: straight to the screen, or through the cave's own passes (cavern-world.js) ---------- */
 function drawScene(dt) {
   if (KING) CYW.mirror(renderer, scene, camera, dt);   // the lake's reflection first
-  if (SUNK) SKW.eye(camera);
+  if (OWN) (SKW || DW).eye(camera);
   if (!CAVE) { renderer.render(scene, camera); return; }
   caveLight(); CW.render(renderer, scene, camera, dt, state.cam === 'map' && state.phase !== 'flight' && state.phase !== 'intro');
 }
