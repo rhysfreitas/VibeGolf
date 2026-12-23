@@ -22,6 +22,10 @@ tools/derby/bake/tex
 tools/derby/bake/ph
 tools/derby/bake/glb
 tools/derby/bake/fonts
+tools/minigames/horse/out
+tools/minigames/horse/bake/out
+tools/minigames/horse/bake/tex
+tools/minigames/horse/bake/md
 tools/minigames/spot-claim/bake/out
 tools/minigames/spot-claim/bake/tex
 tools/minigames/spot-claim/bake/lib
