@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="src/gate.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101c22">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/icon-192.png">
+<title>Credits · VibeGolf</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@400;500;600;700&family=Hanken+Grotesk:wght@400;500;600&family=Cormorant+SC:wght@600;700&display=swap">
+<style>
+/* Whose work is in the game. The Shooting Gallery's models are assets/credits.json, written by its bake (tools/minigames/shooting-gallery/bake/get.py); the other games' are read from assets/plates/CREDITS.md. */
+:root { color-scheme: dark; --bone: #f2efe6; --mist: #a9bcc2; --line: rgba(214,228,232,0.16); --flag: #f5c542; --f-data: "Saira Semi Condensed", "Arial Narrow", sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #101c22; color: var(--bone); font: 400 15px/1.5 "Hanken Grotesk", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 2px solid var(--flag); outline-offset: 3px; }
+main { max-width: 820px; margin: 0 auto; padding: calc(env(safe-area-inset-top, 0px) + 18px) max(18px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 40px) max(18px, env(safe-area-inset-left, 0px)); }
+header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+h1 { margin: 0; font: 700 clamp(30px, 5vw, 42px)/1 "Cormorant SC", Georgia, serif; }
+h2 { margin: 28px 0 4px; font: 600 18px/1.3 var(--f-data); letter-spacing: 0.03em; }
+p { margin: 0 0 8px; color: var(--mist); max-width: 64ch; }
+a { color: var(--bone); text-underline-offset: 3px; } a:hover { color: var(--flag); }
+.back { text-decoration: none; color: var(--mist); font: 500 13px/1 var(--f-data); letter-spacing: 0.1em; text-transform: uppercase; padding: 12px; margin-right: -12px; }
+ul { list-style: none; margin: 8px 0 0; padding: 0; columns: 2; column-gap: 28px; } li { break-inside: avoid; padding: 6px 0; border-bottom: 1px solid var(--line); line-height: 1.35; } li small { display: block; color: var(--mist); font-size: 13px; }
+@media (max-width: 620px) { ul { columns: 1; } }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Credits</h1><a class="back" href="index.html">‹ Home</a></header>
+  <h2>Shooting Gallery models</h2>
+  <p>These 3D models are shared by their makers on Sketchfab under the <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">Creative Commons Attribution 4.0</a> licence. VibeGolf lit and rendered them into the scenes, and recoloured or trimmed some.</p>
+  <ul id="sketchfab"></ul>
+  <div id="plates"></div>
+  <h2>Poly Haven</h2>
+  <p>More models, textures and skies in the mini games come from <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a>, which gives its work to everyone (CC0). In the Shooting Gallery: <span id="polyhaven"></span></p>
+  <h2>Golf Zombies</h2>
+  <p>The zombies are repainted from the Microsoft Rocketbox avatar library, © 2020 Microsoft, under the <a href="assets/zombies/LICENSE-rocketbox.md" target="_blank" rel="noopener">MIT licence</a>.</p>
+  <h2>Code</h2>
+  <p><a href="https://threejs.org" target="_blank" rel="noopener">three.js</a> draws the game, <a href="https://github.com/pmndrs/cannon-es" target="_blank" rel="noopener">cannon-es</a> tumbles the towers, and fflate, meshoptimizer, jsQR and qrcode-generator do quieter jobs. Their licences are beside them in the game's files.</p>
+</main>
+<script type="module">
+  const $ = id => document.getElementById(id), C = await (await fetch('assets/credits.json')).json();
+  for (const m of C.sketchfab) {
+    const li = document.createElement('li'), a = Object.assign(document.createElement('a'), { href: m.url, target: '_blank', rel: 'noopener', textContent: m.name }), s = document.createElement('small');
+    s.textContent = `${m.by} · ${m.for.join(', ')}`; li.append(a, s); $('sketchfab').append(li);
+  }
+  // assets/plates/CREDITS.md: for each game a paragraph 'Game...: what they are. The licence and what was changed.', then - "name" by author: link
+  const md = await fetch('assets/plates/CREDITS.md').then(r => r.ok ? r.text() : '').catch(() => ''), el = (t, x) => Object.assign(document.createElement(t), { textContent: x });
+  let ul = null;
+  for (const line of md.split('\n').map(l => l.trim())) {
+    const m = line.match(/^- "(.+)" by (.+): (https:\/\/\S+)$/);
+    if (m) {
+      if (!ul) $('plates').append(ul = document.createElement('ul'));
+      const li = document.createElement('li'); li.append(Object.assign(el('a', m[1]), { href: m[3], target: '_blank', rel: 'noopener' }), el('small', m[2])); ul.append(li);
+    } else if (line && !line.startsWith('#')) {
+      ul = null; const [, game, rest] = line.match(/^([^:]+?): (.*)$/) || [, 'Other models', line];
+      $('plates').append(el('h2', game + ' models'), el('p', (rest[0].toUpperCase() + rest.slice(1)).replace(/ \(https:[^)]+\)/g, '')));
+    }
+  }
+  $('polyhaven').textContent = C.polyhaven.map(n => n.replace(/_\d+$/, '').replace(/_/g, ' ')).filter((n, i, L) => L.indexOf(n) === i).join(', ') + '.';
+</script>
+</body>
+</html>

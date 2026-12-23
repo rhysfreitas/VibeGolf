@@ -1,5 +1,5 @@
 // Spot Claim: render each scene in the game and play a little, headlessly.
-//   node tools/spot/check.mjs [--scenes=table,tourney,chess] [--sizes=844x390,...] [--views=play,clean,wide,seats] [--play]
+//   node tools/spot/check.mjs [--scenes=table,tourney,chess] [--sizes=844x390,...] [--views=play,clean,claim,wide] [--screen=9x12] [--play]
 // Pictures go to tools/review/out/spot_<scene>_<view>_<size>.png. --play also plays a game against the computer with
 // Ideal swings, and a three-player game in turns, and prints how each ended.
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
@@ -7,7 +7,7 @@ import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
 let chromium; try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require('/opt/npm-tools/node_modules/playwright')); }
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), OUT = path.join(REPO, 'tools/review/out'); fs.mkdirSync(OUT, { recursive: true });
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/json' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/json', '.webp': 'image/webp', '.bin': 'application/octet-stream' };
 const args = process.argv.slice(2), flag = (k, d) => ((args.find(a => a.startsWith(`--${k}=`)) || '').split('=')[1] || d);
 const scenes = flag('scenes', 'table,tourney,chess').split(','), sizes = flag('sizes', '844x390').split(',').map(s => s.split('x').map(Number)), views = flag('views', 'play,clean,wide').split(',');
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -19,7 +19,7 @@ async function open(scene, W, H, init = () => {}) {
     const f = path.join(REPO, decodeURIComponent(u.pathname)); try { return r.fulfill({ body: fs.readFileSync(f), contentType: MIME[path.extname(f)] || 'application/octet-stream' }); } catch (e) { return r.fulfill({ status: 404, body: '' }); } });
   await pg.addInitScript(() => { window.__lowq = true; window.__endingMs = 300; try { localStorage.clear(); } catch (e) { /* off */ } });
   await pg.addInitScript(init);
-  await pg.goto(`http://vibegolf.local/spot-claim.html?scene=${scene}`); await pg.waitForFunction(() => window.__advance && window.__kit, null, { timeout: 120000 }); await pg.waitForTimeout(800);
+  await pg.goto(`http://vibegolf.local/spot-claim.html?scene=${scene}${flag('screen', '') ? '&screen=' + flag('screen', '') : ''}`); await pg.waitForFunction(() => window.__advance && window.__kit, null, { timeout: 120000 }); await pg.waitForTimeout(800);
   return pg;
 }
 const start = pg => pg.evaluate(() => { const b2 = [...document.querySelectorAll('.mg-go')].find(x => /start/i.test(x.textContent)); b2.click(); });
@@ -35,7 +35,9 @@ for (const scene of scenes) for (const [W, H] of sizes) {
   await pg.addStyleTag({ content: 'body > *:not(#stage){visibility:hidden!important}' });
   await pg.evaluate(() => { const R = __world.renderer, orig = R.render.bind(R); window.__orig = orig; R.render = (s, c) => { s.traverse(o => { if ((o.isLine2 && o.renderOrder === 3) || (o.isSprite && o.renderOrder === 6)) o.visible = false; }); orig(s, c); }; __advance(0); });
   if (views.includes('clean')) await pg.screenshot({ path: name('clean') });
-  if (views.includes('seats')) for (const k of [1, 2, 3]) { await pg.evaluate(k2 => { __world.setSeat(k2); __advance(0); }, k); await pg.screenshot({ path: name('seat' + k) }); }
+  // a spot changing hands (three moments), and the winning line
+  if (views.includes('claim')) { await pg.evaluate(() => { __world.aim(7); __advance(1, 3); __world.show([-1, 0, 2, 1, 0, -1, 3, 0, 1], null); __world.claim(7, 0, -1); __world.show([-1, 0, 0, 1, 0, -1, 3, 0, 1], null); __world.claim(2, 0, 2); }); for (const k of [1, 2, 3]) { await pg.evaluate(() => __advance(0.17, 1)); await pg.screenshot({ path: name('claim' + k) }); }
+    await pg.evaluate(() => { __world.aim(null); __world.show([-1, 0, 0, 1, 0, -1, 3, 0, 1], [1, 4, 7]); __world.finish([1, 4, 7], 0); __advance(0.6, 1); }); await pg.screenshot({ path: name('win') }); await pg.evaluate(() => { __world.finish(null); __world.show([-1, 0, 2, 1, 0, -1, 3, -1, 1], null); __advance(1, 3); }); }
   // --pose=x,y,z,lx,ly,lz[,fov]: one more render from any camera, in seat 0's frame (to look closely at a piece of scenery)
   if (flag('pose', '')) { const P = flag('pose', '').split(',').map(Number); await pg.evaluate(P => { __world.setSeat(0); const R = __world.renderer, o = R.render.bind(R); R.render = (s, cam) => { cam.position.set(P[0], P[1], P[2]); cam.up.set(0, 1, 0); cam.fov = P[6] || 50; cam.updateProjectionMatrix(); cam.lookAt(P[3], P[4], P[5]); cam.updateMatrixWorld(); o(s, cam); }; }, P);
     await pg.evaluate(() => __advance(0.2)); await pg.waitForTimeout(250); await pg.evaluate(() => { const c = __world.renderer.domElement; for (const e of document.querySelectorAll("body *")) if (!e.contains(c) && !c.contains(e)) e.style.visibility = "hidden"; }); await pg.screenshot({ path: name("pose") }); await pg.close(); continue; }

@@ -3,8 +3,8 @@
 // down and it falls in a real physics tumble (tumble/sim.js, cannon-es). Every goblin out clears it.
 //   Endless run   builds come small first and grow; the ball bank starts at 8, a clear gives balls back (book 3's rule)
 //   Race          you and Grub clear the same three builds, each on your own copy, both hitting when ready; first wins
-// The camera glides in for the fall and back for the next ball. Rules: tumble-logic.js. Scene: scenes/tumble-mine.js.
-// Not built yet: other scenes (the six Rhys liked), friends online, several players at one device, the name check.
+// The camera glides in for the fall and back for the next ball. Rules: tumble-logic.js. Scenes: scenes/tumble-place.js.
+// Not built yet: more scenes (of the six Rhys liked), friends online, several players at one device, the name check.
 
 import { simulate } from '../physics.js';
 import { createKit } from './kit.js';
@@ -14,7 +14,7 @@ import { toolBall, amateurMiss } from './aim.js';
 import * as TL from './tumble-logic.js';
 import * as PD from './play-data.js';
 import { createSim } from './tumble/sim.js';
-import { createMine } from './scenes/tumble-mine.js';
+import { createPlace } from './scenes/tumble-place.js';
 import { createYardTags } from './yard-tags.js';
 
 const { YD, DIFFICULTIES, RIVALS, CHALLENGES, TUNE_V, POINTS, BANK, RACE_TO } = TL;
@@ -29,7 +29,7 @@ const SCENE_ID = [new URLSearchParams(location.search).get('scene'), stored, 'mi
 try { localStorage.setItem(SCENE_KEY, JSON.stringify(SCENE_ID)); } catch (e) { /* private mode */ }
 const SC = TL.useScene(SCENE_ID);
 const stage = document.getElementById('stage');
-const world = createMine(stage, SCENE_ID);
+const world = await createPlace(stage, SCENE_ID);
 const { renderer, scene, camera } = world;
 const sv = createShotView(world, { tracerColor: '#fff3c4', stance: { back: 5.2, up: 1.6, fov: 46, screenHorizon: 0.72 } });   // on a projector, level 72% of the way down: the pads sit a few degrees below it and the tallest builds reach 33 above
 
@@ -129,6 +129,7 @@ function drawPanel() {
   }
 }
 
+let glide = 0;      // how far in the camera is for a fall (applyGlide)
 /* ===================== a build: up on its pad ===================== */
 // what the build plays: the swing through its middle, low down (a third of the way up, 5 m at most), and where its tag
 // stands (over its top)
@@ -147,6 +148,7 @@ function placeTags() {
 }
 function setBuild(B, padIndex) {
   if (G.cur) G.cur.view.remove();
+  glide = 0;      // the close picture changes with the pad
   const pad = world.pads[padIndex], S = TL.sized(B, G.L), sim = createSim(S), view = world.build(S, padIndex);
   view.pose(sim); view.rise(0);
   G.cur = { B, S, sim, view, pad, padIndex, close: world.closeView(pad, S), balls: 0, rise: 0, ...buildYards(S, pad) };
@@ -166,7 +168,7 @@ kit.on('ideal', s => launch(s.ball, 'Ideal'));
 kit.on('club', i => { sv.address(CLUBS[i].tee); });
 kit.live(shot => launch(shot, 'R10'), () => G.step === 'ready');
 
-const simBall = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
+const simBall = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 })); simBall.castShadow = true;
 simBall.visible = false; scene.add(simBall);
 function launch(ball, src) {
   const C = cur(); if (!C || G.ended || G.step !== 'ready') return;
@@ -313,17 +315,18 @@ function stepCpu(dt, ticking) {
 }
 
 /* ===================== the camera: glide in for the fall, back for the next ball ===================== */
-let glide = 0;
 const smooth = u => { u = Math.max(0, Math.min(1, u)); return u * u * u * (u * (u * 6 - 15) + 10); };
 const p0 = new THREE.Vector3(), l0 = new THREE.Vector3(), dir = new THREE.Vector3();
 function applyGlide(dt) {
   const C = cur(); if (!C) return;
   const fl = sv.flight, goingIn = (G.step === 'fly' && G.shot && G.shot.A && fl && fl.t > G.shot.dur - 1.3) || G.step === 'tumble' || G.step === 'flee';
   glide = goingIn ? Math.min(1, glide + dt / 1.3) : Math.max(0, glide - dt / 1.1);
-  if (glide <= 0) { sv.tracerFade(0); return; }
+  if (camera.zoom !== 1) { camera.zoom = 1; camera.updateProjectionMatrix(); }
+  if (glide <= 0) { sv.tracerFade(0); world.glide(0); return; }
   const k = smooth(glide);
   p0.copy(camera.position); camera.getWorldDirection(dir); l0.copy(p0).addScaledVector(dir, 120);
   camera.position.lerpVectors(p0, C.close.pos, k); l0.lerp(C.close.look, k); camera.lookAt(l0);
+  camera.zoom = 1 + (C.close.zoom - 1) * k; camera.updateProjectionMatrix(); world.glide(k);      // the place is a picture from each end and a relief between (tumble-place.js)
   sv.tracerFade(Math.min(1, k * 1.4) * 0.8);
 }
 
@@ -382,10 +385,10 @@ function stepSim(dt) {
   sv.update(dt); applyGlide(dt); world.animate(clock, dt); placeTags();
 }
 // window.__pose = { pos, look, fov }: a fixed camera for the review tools (check.mjs's creature portrait)
-const posed = () => { const P = window.__pose; if (!P) return; camera.position.set(...P.pos); camera.lookAt(...P.look); if (P.fov && camera.fov !== P.fov) { camera.fov = P.fov; camera.updateProjectionMatrix(); } };
+const posed = () => { const P = window.__pose; if (!P) return; if (P.glide !== undefined) world.glide(P.glide); camera.position.set(...P.pos); camera.lookAt(...P.look); if (P.fov && camera.fov !== P.fov) { camera.fov = P.fov; camera.updateProjectionMatrix(); } };
 function frame(now) { const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; fitToScreen(); stepSim(dt); posed(); renderer.render(scene, camera); requestAnimationFrame(frame); }
 window.__advance = (sec, n) => { for (let i = 0; i < sec * 30; i++) { stepSim(1 / 30); if (n && i % n === 0) renderer.render(scene, camera); } posed(); renderer.render(scene, camera); };
-window.__tt = { G, TL, launch, solveNow, refreshAim, end: why => endGame(why || 'out'), pick: i => { G.manual = i; G.promptHtml = ''; refreshAim(); } };
+window.__tt = { G, TL, setBuild, get glide() { return glide; }, launch, solveNow, refreshAim, end: why => endGame(why || 'out'), pick: i => { G.manual = i; G.promptHtml = ''; refreshAim(); } };
 window.__kit = kit; window.__world = world;
 window.__widePose = world.wide; window.__wideHide = o => !!o.userData.aimMark;      // the review tools' wide view (games.mjs, the menu background)
 

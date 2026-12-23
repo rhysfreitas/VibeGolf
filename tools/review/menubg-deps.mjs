@@ -88,11 +88,13 @@ export function deps(name) {
     // On a Roll: the snowfield is built on the duel stage, its ground from the rules
     if (/^roll-/.test(scene || '')) data.push('src/minigames/scenes/duel-stage.js', 'src/minigames/roll-logic.js');
     // Tumble Tower: the mine is drawn from the scene data, the builds and the rules (what stands on the landing)
-    if (/^tumble-/.test(scene || '')) data.push('src/minigames/tumble/mine.js', 'src/minigames/tumble/builds.js', 'src/minigames/tumble-logic.js');
+    if (/^tumble-/.test(scene || '')) data.push('src/minigames/tumble/mine.js', 'src/minigames/tumble/builds.js', 'src/minigames/tumble-logic.js', 'src/minigames/scenes/tumble-kit.js', 'assets/plates/tumble/mine_wide.webp');
+    // the Shooting Gallery: the camp is a picture with depth, its targets cut-outs of the same render
+    if (id === 'shooting-gallery') data.push('src/world/plate.js', 'src/minigames/gallery/backwoods.js', 'src/minigames/gallery/sheet-backwoods.js', 'assets/plates/gallery_backwoods_wide.webp', 'assets/plates/gallery_backwoods_wide_t.webp');
     // Shape It: its first scene is a picture with depth (src/world/plate.js)
     if (id === 'shape-it') data.push('src/world/plate.js', 'assets/plates/bay_wide.webp');
-    // Spot Claim: its first scene is built on the shared spot stage (itself on the duel stage), from the rules' board
-    if (/^spot-/.test(scene || '')) data.push('src/minigames/scenes/spot-stage.js', 'src/minigames/scenes/duel-stage.js', 'src/minigames/spot-logic.js');
+    // Spot Claim: its first scene is a picture with depth and the pictures of its board (src/world/plate.js, spot-plates.js)
+    if (/^spot-/.test(scene || '')) data.push('src/minigames/scenes/spot-plates.js', 'src/minigames/scenes/duel-stage.js', 'src/minigames/spot-logic.js', 'src/world/plate.js', 'assets/plates/spot_table_wide.webp', 'assets/plates/spot_table.json');
     return { files: [mod, ...(scene ? ['src/minigames/scenes/' + scene] : []), ...data], view: 'wide' };
   }
   const shot = name === 'my-game' ? MYGAME_SHOT : (PRACTICE_SHOTS[name] || [])[0];

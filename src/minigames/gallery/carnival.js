@@ -37,30 +37,25 @@ const SIZE = { S: 1.5, M: 1, L: 0.75 };
 const pay = (d, y, size) => Math.max(75, Math.round((40 + d * 1.5 + Math.max(0, y) * 5) * SIZE[size] / 25) * 25);
 
 // the big wheel: its hub as seen from the tee, its radius, and the gondolas a full swing can reach (the upper half)
-export const WHEEL = { u: 0.4 * SQUEEZE, v: 0.13, d: 101, r: 10, at: [20, 55, 90, 125, 160] };
+export const WHEEL = { u: 0.4 * SQUEEZE, v: 0.13, d: 101, r: 10, at: [20, 55, 90, 125] };
 const wheelXY = a => { const Z = WHEEL.d + CAMB, r = a * Math.PI / 180; return [WHEEL.u * Z + WHEEL.r * Math.cos(r), CAMU + WHEEL.v * Z + WHEEL.r * Math.sin(r)]; };
 
 // [name, size, set, row (0-5) or [x, y, d], u, w, h, gag kind, when hit, extra]
 const T = [
   // the can shelf, 46 yd-ish: the near, easy row
   ['Tin can 1', 'M', 'cans', 0, -0.4, 3.2, 2.8, 'flip', 'Flies off the shelf and clatters back'],
-  ['Tin can 2', 'M', 'cans', 0, -0.2, 3.2, 2.8, 'flip', 'Flies off the shelf and clatters back'],
-  ['Tin can 3', 'M', 'cans', 0, 0.0, 3.2, 2.8, 'flip', 'Flies off the shelf and clatters back'],
-  ['Tin can 4', 'M', 'cans', 0, 0.2, 3.2, 2.8, 'flip', 'Flies off the shelf and clatters back'],
-  ['Tin can 5', 'M', 'cans', 0, 0.4, 3.2, 2.8, 'flip', 'Flies off the shelf and clatters back'],
+  ['Tin can 2', 'M', 'cans', 0, 0.0, 3.2, 2.8, 'flip', 'Flies off the shelf and clatters back'],
+  ['Tin can 3', 'M', 'cans', 0, 0.4, 3.2, 2.8, 'flip', 'Flies off the shelf and clatters back'],
   ['Milk bottles 1', 'L', 'cans', 0, -0.56, 4.2, 3.0, 'shake', 'The pyramid wobbles and topples'],
   ['Milk bottles 2', 'L', 'cans', 0, 0.56, 4.2, 3.0, 'shake', 'The pyramid wobbles and topples'],
   // the spinner shelf
   ['Star spinner 1', 'M', 'spin', 1, -0.3, 3.6, 3.2, 'spin', 'Whirls and throws sparks'],
   ['Star spinner 2', 'M', 'spin', 1, 0.0, 3.6, 3.2, 'spin', 'Whirls and throws sparks'],
-  ['Star spinner 3', 'M', 'spin', 1, 0.3, 3.6, 3.2, 'spin', 'Whirls and throws sparks'],
-  ['Pinwheel 1', 'S', 'spin', 1, -0.15, 2.8, 2.8, 'spin', 'Spins up to a blur of colour'],
-  ['Pinwheel 2', 'S', 'spin', 1, 0.15, 2.8, 2.8, 'spin', 'Spins up to a blur of colour'],
+  ['Pinwheel', 'S', 'spin', 1, 0.15, 2.8, 2.8, 'spin', 'Spins up to a blur of colour'],
   ['Tin cat', 'S', 'spin', 1, -0.45, 2.8, 3.0, 'pop', 'Arches, yowls and drops behind the shelf'],
-  ['Lever', 'L', 'spin', 1, 0.46, 3.4, 3.6, 'swing', 'Clunks over', { surprise: 'All aboard: the rides start up' }],
   ['The shy one', 'S', 'spin', 1, -0.6, 2.6, 2.6, 'pop', 'A tin duck with no dot peeks out of the end cabinet', { hidden: true }],
-  // the duck row: six ducks that never stop
-  ...[0, 1, 2, 3, 4, 5].map(k => [`Duck ${k + 1}`, 'M', 'ducks', 2, 0, 4.0, 3.4, 'flip', 'Flips flat with a quack and pops up again', { moving: true, ride: 'ducks' }]),
+  // the duck row: four ducks that never stop
+  ...[0, 1, 2, 3].map(k => [`Duck ${k + 1}`, 'M', 'ducks', 2, 0, 4.0, 3.4, 'flip', 'Flips flat with a quack and pops up again', { moving: true, ride: 'ducks' }]),
   // the third shelf: the carousel on the left, the bullseyes in the middle, the high striker at the right
   ['Carousel horse 1', 'M', 'carousel', 3, -0.55, 4.4, 4.2, 'pop', 'Leaps on its pole'],
   ['Carousel horse 2', 'M', 'carousel', 3, -0.44, 4.4, 4.2, 'pop', 'Leaps on its pole'],
@@ -68,19 +63,15 @@ const T = [
   ['Bullseye board 1', 'L', 'boards', 3, -0.17, 5.2, 4.2, 'flip', 'Drops back and springs up'],
   ['Bullseye board 2', 'L', 'boards', 3, -0.02, 5.2, 4.2, 'flip', 'Drops back and springs up'],
   ['Bullseye board 3', 'L', 'boards', 3, 0.13, 5.2, 4.2, 'flip', 'Drops back and springs up'],
-  ['Bullseye board 4', 'L', 'boards', 3, 0.27, 5.2, 4.2, 'flip', 'Drops back and springs up'],
   ['High striker', 'L', 'boards', 3, 0.6, 4.6, 4.2, 'pop', 'The puck shoots up the tower', { surprise: 'Ring the bell: the lights race up the tower' }],
   // the fourth shelf: the big bell, the jackpot star, the pennant (the carousel's canopy fills its left)
   ['Swing chair 1', 'S', 'carousel', 5, -0.52, 3.8, 4.2, 'swing', 'Swings out wide on its chains'],
-  ['Swing chair 2', 'S', 'carousel', 5, -0.42, 3.8, 4.2, 'swing', 'Swings out wide on its chains'],
-  ['Swing chair 3', 'S', 'carousel', 5, -0.32, 3.8, 4.2, 'swing', 'Swings out wide on its chains'],
-  ['Swing chair 4', 'S', 'carousel', 5, -0.22, 3.8, 4.2, 'swing', 'Swings out wide on its chains'],
+  ['Swing chair 2', 'S', 'carousel', 5, -0.32, 3.8, 4.2, 'swing', 'Swings out wide on its chains'],
   ['Big bell', 'M', 'boards', 4, -0.07, 5.0, 4.2, 'shake', 'Clangs; every bulb on the wall flashes'],
   ['Jackpot star', 'M', 'coaster', 4, 0.08, 5.0, 4.2, 'spin', 'Spins and showers sparks', { surprise: 'Jackpot: the whole machine goes off' }],
   ['Striker bell', 'S', 'boards', [0.6 * SQUEEZE * (96 + CAMB), CAMU + 0.2 * (96 + CAMB), 96], 0, 4.0, 3.6, 'shake', 'Dings; the tower lights top to bottom'],
   // the top shelf: the swing ride on the left, the coaster cars, the calliope
   ['Calliope', 'L', 'coaster', 5, 0.0, 6.2, 4.4, 'shake', 'Wheezes into a waltz', { surprise: 'The calliope plays: the carousel and the swings go round' }],
-  ['Pennant', 'S', 'coaster', 4, 0.2, 4.0, 4.2, 'swing', 'Runs up its pole and snaps'],
   // the coaster's train: four cars that never stop, on a track that swoops across the whole wall (COASTER, below)
   ...[0, 1, 2, 3].map(k => [`Coaster car ${k + 1}`, 'M', 'coaster', [0, 0, 80], 0, 5.4, 4.4, 'rock', 'Rattles and throws sparks off its wheels', { moving: true, ride: 'coaster' }]),
   // the big wheel, off centre to the right, standing on the fourth shelf
@@ -102,18 +93,17 @@ export const TARGETS = T.map(([name, size, set, row, u, w0, h, gag, says, extra 
 });
 
 export const SURPRISES = {
-  'Lever': { word: 'ALL ABOARD!', wakes: ['Coaster car 1', 'Coaster car 2', 'Coaster car 3', 'Gondola 1', 'Gondola 2', 'Gondola 3', 'Gondola 4', 'Gondola 5', 'Wheel hub'] },
   'High striker': { word: 'RING THE BELL!', wakes: ['Striker bell', 'Big bell'] },
-  'Calliope': { word: 'THE CALLIOPE PLAYS!', wakes: ['Carousel horse 1', 'Carousel horse 2', 'Carousel horse 3', 'Swing chair 1', 'Swing chair 2', 'Swing chair 3', 'Swing chair 4'] },
+  'Calliope': { word: 'THE CALLIOPE PLAYS!', wakes: ['Carousel horse 1', 'Carousel horse 2', 'Carousel horse 3', 'Swing chair 1', 'Swing chair 2'] },
   'Jackpot star': { word: 'JACKPOT!', wakes: 'all' },
 };
 
-// The duck row: six ducks on a belt that never stops, 1.2 m/s left to right across the third row, out of one end
+// The duck row: four ducks on a belt that never stops, 1.2 m/s left to right across the third row, out of one end
 // cabinet and into the other and round again behind the shelf. place(t, seconds) is where duck t's plate stands, its
 // foot on the belt; away while it is inside a cabinet.
 export const DUCKS = { d: ROWS[2].d, u0: -0.72 * SQUEEZE, u1: 0.72 * SQUEEZE, show: 0.62 * SQUEEZE, speed: 1.2 };
 const duckFoot = CAMU + ROWS[2].v * (ROWS[2].d + CAMB) - 3.4 / 2;
-export function duckU(k, sec) { const L = DUCKS.u1 - DUCKS.u0, Z = DUCKS.d + CAMB; return DUCKS.u0 + (((k / 6) * L + (DUCKS.speed / Z) * sec) % L + L) % L; }
+export function duckU(k, sec) { const L = DUCKS.u1 - DUCKS.u0, Z = DUCKS.d + CAMB; return DUCKS.u0 + (((k / 4) * L + (DUCKS.speed / Z) * sec) % L + L) % L; }
 
 // The coaster (Rhys, 12 December 2026: "it would be cool to have a roller coaster incorporated somehow"): one track
 // that swoops across the whole wall, in front of the shelves, from the left tower down a big drop, round a loop, over
