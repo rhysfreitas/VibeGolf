@@ -1,38 +1,54 @@
 // Island Hopper — hop island to island above the clouds without falling in.
 // Rules: island-logic.js. HUD, turns, scoring feedback: the shared kit (survival-run mode).
+// Three places to choose from on the start screen (?scene=sky|lotus|glow, remembered; look only, bests shared): the Sky
+// Islands (scenes/sky-islands.js, as it was), the Lotus Pond and the Glowwood (scenes/hop-lotus.js, hop-glow.js over
+// hop-plates.js: 23 December 2026, Rhys's picks from three drafts, "Keep today's scene" for the islands).
 
 import { simulate } from '../physics.js';
 import { createKit } from './kit.js';
-import { createSkyIslands } from './scenes/sky-islands.js';
 import { createShotView } from '../world/shot-view.js';
 import { CLUBS } from './shape-it-logic.js';
 import { YD, LIVES, VOID_Y, DIFFICULTIES, CHALLENGES, BANDS, band, startIsland, makeOptions, resolveHop, solveHop, distYd, padRadius, teeSpot, TUNE_V } from './island-logic.js';
 import * as PD from './play-data.js';
 
+const SCENES = [
+  { id: 'sky', label: 'Sky Islands', draw: './scenes/sky-islands.js', make: 'createSkyIslands', one: 'island', many: 'islands', over: 'above the clouds', takes: 'the clouds take', into: 'the clouds', tracer: '#fff3c4' },
+  { id: 'lotus', label: 'The Lotus Pond', draw: './scenes/hop-lotus.js', make: 'createLotusPond', one: 'leaf', many: 'leaves', over: 'across a misty pond', takes: 'the pond takes', into: 'the pond', tracer: '#fffbe8' },
+  { id: 'glow', label: 'The Glowwood', draw: './scenes/hop-glow.js', make: 'createGlowwood', one: 'mushroom', many: 'mushrooms', over: 'through the wood at night', takes: 'the dark takes', into: 'the dark', tracer: '#fff3c4' },
+];
+const SCENE_KEY = 'vibegolf.mg.island-hopper.opt.scene';
+let stored = null; try { stored = JSON.parse(localStorage.getItem(SCENE_KEY)); } catch (e) { /* private mode */ }
+const S = SCENES.find(q => q.id === new URLSearchParams(location.search).get('scene')) || SCENES.find(q => q.id === stored) || SCENES[0];
+try { localStorage.setItem(SCENE_KEY, JSON.stringify(S.id)); } catch (e) { /* private mode */ }
+const cap = t => t[0].toUpperCase() + t.slice(1);
+// the rules' words for the place you're in
+const W = t => (S.id === 'sky' ? t : t.replace(/an island/g, 'a ' + S.one).replace(/islands/g, S.many).replace(/Islands/g, cap(S.many)).replace(/island/g, S.one).replace(/Island/g, cap(S.one)).replace(/A ball in the clouds/g, 'A ball in ' + S.into));
+
 const stage = document.getElementById('stage');
-const world = createSkyIslands(stage);
+const world = await (await import(S.draw))[S.make](stage);
 const { renderer, scene, camera } = world;
 // stand a little higher and further back than usual so you can see over your island's edge to the targets below
-const sv = createShotView({ ...world, groundAt: world.safeGround }, { tracerColor: '#fff3c4', stance: { back: 6, up: 4.2, ballAt: 0.86 } });
+const sv = createShotView({ ...world, groundAt: world.safeGround }, { tracerColor: S.tracer, stance: { back: 6, up: 4.2, ballAt: 0.86 } });
 
 const kit = createKit({
   id: 'island-hopper', title: 'Island Hopper', accent: '#6dffb0', mode: 'run', idealShot: true, clubs: CLUBS, tune: TUNE_V, logic: new URL('./island-logic.js', import.meta.url),
-  blurb: 'Hop from island to island above the clouds. Farther islands score more, but miss and the clouds take your ball.',
+  blurb: `Hop from ${S.one} to ${S.one} ${S.over}. Farther ${S.many} score more, but miss and ${S.takes} your ball.`,
+  options: [{ id: 'scene', label: 'Scene', def: S.id, choices: SCENES.map(q => ({ id: q.id, label: q.label })) }],
   rules: [
     'Each hop offers three islands: <b>Short</b> 100, <b>Mid</b> 200, <b>Long</b> 350.',
     'Stop on the glowing pad for <b>PERFECT</b>: double points.',
     'You have <b>3 lives</b>. A ball in the clouds costs one. Hops in a row build your streak.',
     'After each hop you play on from the front of the island you landed on. Islands shrink the further you go.',
     'Tap an island or the map to pick your target.',
-  ],
-  difficulties: DIFFICULTIES, challenges: CHALLENGES,
+  ].map(W),
+  difficulties: DIFFICULTIES.map(d => ({ ...d, note: W(d.note) })), challenges: CHALLENGES.map(c => ({ ...c, text: W(c.text) })),
   summary: p => `${p.stats.hops || 0} hops · longest ${Math.round(p.stats.bestHop || 0)} yd`,
 });
 
 /* ===================== HUD extras: lives + map ===================== */
 const livesEl = document.createElement('div'); livesEl.className = 'ih-lives glass';
 document.getElementById('mg').appendChild(livesEl);
-function renderLives() { livesEl.innerHTML = `<span class="lbl">Lives</span>${Array.from({ length: LIVES }, (_, i) => `<i class="${i < G.lives ? 'on' : ''}">●</i>`).join('')}<span class="ih-hop">Island <b>${G.hop + 1}</b></span>`; }
+function renderLives() { livesEl.innerHTML = `<span class="lbl">Lives</span>${Array.from({ length: LIVES }, (_, i) => `<i class="${i < G.lives ? 'on' : ''}">●</i>`).join('')}<span class="ih-hop">${cap(S.one)} <b>${G.hop + 1}</b></span>`; }
 const mapWrap = document.createElement('div'); mapWrap.className = 'ih-map vg-map glass';
 mapWrap.innerHTML = '<canvas aria-label="Island map. Tap an island to aim at it."></canvas>';
 document.querySelector('#mg .mg-tr').appendChild(mapWrap);
@@ -90,6 +106,7 @@ function optLabel(I) { const b = band(I.band); return [String(b.points), `${b.na
 function spawnOptions(rise) {
   G.options = makeOptions(G.from, G.hop, diff, Math.random, [G.current]);
   G.optionObjs = G.options.map(I => world.addIsland(I, { labelText: optLabel(I), rise: rise ? 70 + Math.random() * 30 : 0 }));
+  if (world.dress) world.dress(G.from, G.optionObjs);
   // nothing picked (Rhys, 18 December 2026: the game shouldn't pick one for you, since with a real swing you're looking
   // at the ball, not the screen; any island counts). G.target is the game's own choice until you tap one, which only
   // steers the simulated shot in test mode and the play data.
@@ -121,7 +138,7 @@ function renderPrompt() {
   G.solve = solveFor(I); kit.setClub(G.solve.club, true);
   const b = band(I.band), dy = I.y - G.from.y;
   if (!G.picked) {
-    kit.setPrompt(`<span class="kick">Hop to</span><span class="big">Any island</span>
+    kit.setPrompt(`<span class="kick">Hop to</span><span class="big">Any ${S.one}</span>
     <span class="sub">The farther, the more points</span>
     <span class="ih-opts">${G.options.map(o => `<button data-opt="${o.id}" style="--c:${BCOL[o.band]}">${band(o.band).name}</button>`).join('')}</span>`);
     kit.els.prompt.querySelectorAll('[data-opt]').forEach(btn => btn.onclick = () => selectTarget(G.options.find(o => o.id === +btn.dataset.opt)));
@@ -152,7 +169,7 @@ kit.live(shot => launch(shot, 'R10'));
 function launch(ball, src) {
   kit.phase = 'flight';
   const r = simulate(ball, { groundAt: world.groundAt, voidY: VOID_Y });
-  G.shot = { r, src };
+  G.shot = { r, src, wet: false };
   const fl = sv.fly(r);
   kit.sfx.tone(160, { len: 0.08, vol: 0.25, type: 'triangle' }); kit.sfx.noise(0.08, 3000, 0.5);
   fl.onDone = () => setTimeout(resolveShot, 500);
@@ -165,6 +182,7 @@ function resolveShot() {
   if (G.target) { const lp = PD.landOf(r.pts), pd = PD.island({ target: G.target, from: G.from, res, land: { x: lp[0] + G.from.x, z: lp[2] + G.from.z }, padRm: padRadius(G.target), options: G.options.length }); kit.record(pd.ask, pd.outcome); }
   if (res.kind === 'hop') {
     const b = band(res.island.band);
+    if (world.landed) world.landed(G.optionObjs.find(q => q.I === res.island), res.pad);
     if (res.pad) { kit.splash('PERFECT', { gold: true, sub: `${b.name} hop` }); kit.sfx.perfect(); kit.stat('pads'); }
     else kit.splash(b.id === 'long' ? 'LONG HOP!' : 'HOP!', { gold: b.id === 'long' });
     kit.sfx.chime(b.id === 'short' ? 0 : b.id === 'mid' ? 1 : 2);
@@ -177,7 +195,7 @@ function resolveShot() {
     return;
   }
   if (res.kind === 'stayed') {
-    kit.toast('Stayed on your island · no life lost', 1800);
+    kit.toast(W('Stayed on your island · no life lost'), 1800);
     kit.sfx.miss(); kit.endShot(false); showResult(res);
     setTimeout(() => { sv.address(false); kit.next(); }, 1500);
     return;
@@ -187,7 +205,7 @@ function resolveShot() {
   sv.ball.visible = false;
   if (res.rolledOff) kit.soClose(0, 'rolled off the edge');
   else if (res.missYd < 8) kit.soClose(Math.max(0.1, res.missYd));
-  kit.splash('INTO THE CLOUDS', { sub: G.lives ? `${G.lives} ${G.lives === 1 ? 'life' : 'lives'} left` : 'Out of lives' });
+  kit.splash('INTO ' + S.into.toUpperCase(), { sub: G.lives ? `${G.lives} ${G.lives === 1 ? 'life' : 'lives'} left` : 'Out of lives' });
   kit.sfx.tone(300, { len: 0.9, vol: 0.2, type: 'triangle', slide: 0.3 });
   kit.endShot(false); showResult(res);
   if (G.lives <= 0) { kit.finishRun(); setTimeout(() => kit.next(), 3000); }
@@ -197,12 +215,12 @@ function resolveShot() {
 function showResult(res) {
   const shotPts = kit.player.shotPts, r = G.shot.r;
   const line = res.kind === 'hop' ? `<span><b>${band(res.island.band).name} hop</b> · ${Math.round(res.yd)} yd${res.pad ? ' · <b>on the pad</b>' : ''}</span>`
-    : res.kind === 'stayed' ? '<span>Stayed on your island</span>'
-    : `<span>Into the clouds${res.rolledOff ? ' · rolled off the edge' : Number.isFinite(res.missYd) ? ` · ${res.missYd < 10 ? res.missYd.toFixed(1) : Math.round(res.missYd)} yd from ${band(res.island.band).name.toLowerCase()}` : ''}</span>`;
+    : res.kind === 'stayed' ? W('<span>Stayed on your island</span>')
+    : `<span>Into ${S.into}${res.rolledOff ? ' · rolled off the edge' : Number.isFinite(res.missYd) ? ` · ${res.missYd < 10 ? res.missYd.toFixed(1) : Math.round(res.missYd)} yd from ${band(res.island.band).name.toLowerCase()}` : ''}</span>`;
   kit.showResult(`
     <div class="top"><span class="lbl">${kit.player.name} · ${G.shot.src}</span><span class="pts ${shotPts ? '' : 'zero'}">${shotPts ? '+' + shotPts : '0'}</span></div>
     <div class="items">${line}</div>
-    <div class="meta"><span>Island <b>${G.hop + 1}</b></span><span><b>${Math.round(r.carry)}</b> yd carry</span></div>`);
+    <div class="meta"><span>${cap(S.one)} <b>${G.hop + 1}</b></span><span><b>${Math.round(r.carry)}</b> yd carry</span></div>`);
 }
 
 // Fly to the island: slide the world so the ball's resting spot becomes the new origin.
@@ -218,6 +236,7 @@ function hopTo(res) {
     G.current = keep; G.currentObj = keptObj; G.options = []; G.optionObjs = [];
     // walk to the front of the island for the next shot
     const t = teeSpot(keep);
+    if (world.glide) world.glide(0, keptObj);
     tween.from.copy(world.origin); tween.to.set(t.x, t.y, t.z); tween.t = 0; tween.on = true;
   }, 1300);
 }
@@ -225,7 +244,7 @@ function stepTween(dt) {
   if (!tween.on) return;
   tween.t = Math.min(1, tween.t + dt / 1.6);
   const e = tween.t < 0.5 ? 2 * tween.t * tween.t : 1 - Math.pow(-2 * tween.t + 2, 2) / 2;
-  world.setOrigin(tween.from.clone().lerp(tween.to, e));
+  world.setOrigin(tween.from.clone().lerp(tween.to, e)); if (world.glide) world.glide(tween.t);
   if (tween.t >= 1) {
     tween.on = false;
     G.from = { x: tween.to.x, y: tween.to.y, z: tween.to.z }; G.track = null; solveCache.clear();
@@ -237,7 +256,7 @@ function stepTween(dt) {
 
 /* ===================== run flow ===================== */
 kit.on('runStart', () => resetRun());
-kit.on('turn', () => { renderPrompt(); kit.setShotLabel(`Island ${G.hop + 1} · ${'●'.repeat(G.lives)}${'○'.repeat(LIVES - G.lives)}`); });
+kit.on('turn', () => { renderPrompt(); kit.setShotLabel(`${cap(S.one)} ${G.hop + 1} · ${'●'.repeat(G.lives)}${'○'.repeat(LIVES - G.lives)}`); });
 
 /* ===================== loop ===================== */
 let fitW = 0, fitH = 0, last = performance.now(), clock = 0, mapT = 0;
@@ -252,11 +271,19 @@ function step(dt) {
   stepTween(dt);
   world.animate(clock, dt);
   sv.update(dt);
+  // the ball meets the water, or the ferns, on its way down
+  if (world.splash && G.shot && !G.shot.wet && sv.flight && !sv.flight.done && sv.ball.position.y < world.floorY) { G.shot.wet = true; world.splash(sv.ball.position.x, sv.ball.position.z); kit.sfx.noise(0.35, S.id === 'lotus' ? 900 : 400, 0.35); }
   if (sv.flight && !sv.flight.done) { mapT -= dt; if (mapT <= 0) { mapT = 1 / 12; G.track = sv.flight.pts.slice(0, Math.max(2, sv.flight.pts.findIndex(q => q.t > sv.flight.t))).filter((_, i) => i % 6 === 0).map(q => q.p); drawMap(); } }
 }
 function frame(now) { const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; fitToScreen(); step(dt); renderer.render(scene, camera); requestAnimationFrame(frame); }
 window.__advance = (sec, n) => { for (let i = 0; i < sec * 30; i++) { step(1 / 30); if (n && i % n === 0) renderer.render(scene, camera); } renderer.render(scene, camera); };
-window.__ih = G; window.__kit = kit; window.__world = world;
+// another scene picked on the start screen: open the page in it
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-opt="scene"]'); if (!b || b.dataset.val === S.id) return;
+  try { localStorage.setItem(SCENE_KEY, JSON.stringify(b.dataset.val)); } catch (err) { /* private mode */ }
+  const u = new URL(location.href); u.searchParams.set('scene', b.dataset.val); location.replace(u);
+}, true);
+window.__ihLaunch = b => launch(b, "Sim"); window.__ih = G; window.__kit = kit; window.__world = world;
 
 resize();
 sv.address(false);

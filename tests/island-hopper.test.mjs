@@ -1,10 +1,12 @@
 // Island Hopper rules: island options, landings, pads, falls, and the hop solver.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { simulate } from '../src/physics.js';
 import { CLUBS } from '../src/minigames/shape-it-logic.js';
 import { YD, DIFFICULTIES, BANDS, startIsland, makeOptions, groundAt, islandAt, resolveHop, solveHop, padRadius, distYd, VOID_Y } from '../src/minigames/island-logic.js';
 
+const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const diff = id => DIFFICULTIES.find(d => d.id === id);
 function rng(seed) { let s = seed >>> 0; return () => { s = Math.imul(s ^ (s >>> 15), 2246822507) + 0x6d2b79f5 >>> 0; return (s >>> 8) / 16777216; }; }
 const local = (islands, from) => (x, z) => { const v = groundAt(islands, x + from.x, z + from.z); return v === null ? null : v - from.y; };
@@ -75,4 +77,27 @@ test('the next tee is on the front of the island you landed on', async () => {
   const I = { id: 99, band: 'mid', x: 10, y: -5, z: -120, r: 15, seed: 2 };
   const t = teeSpot(I);
   assert.ok(t.z < I.z && islandAt([I], t.x, t.z) === I);
+});
+
+// the Lotus Pond and the Glowwood (scenes/hop-*.js): live leaves and caps in front of a picture
+test('no leaf or cap is ever sent up under the water or the ferns', () => {
+  const floor = { lotus: +read('src/minigames/scenes/hop-lotus.js').match(/const WL = (-?\d+)/)[1], glow: +read('src/minigames/scenes/hop-glow.js').match(/const FL = (-?\d+)/)[1] + 6 };
+  for (const [k, y] of Object.entries(floor)) for (const b of BANDS) assert.ok(b.dy[0] > y + 6, `${k}: ${b.id} can stand at ${b.dy[0]}, the floor is at ${y}`);
+  assert.ok(VOID_Y < Math.min(...Object.values(floor)));
+});
+test('the pictures keep out of the cone the next ones stand in', () => {
+  let wide = 0; // the bake (lotus.py `free`) leaves 33 degrees either side clear, less a leaf's own width
+  for (let s = 1; s < 300; s++) for (const I of makeOptions({ x: 0, y: 0, z: 0 }, s % 12, diff('amateur'), rng(s), [])) wide = Math.max(wide, Math.abs(Math.atan2(I.x, -I.z)) * 180 / Math.PI);
+  assert.ok(wide <= 31, `an island stood ${wide.toFixed(1)} degrees off line`);
+});
+test('the live light and the bake use the same air', () => {
+  const py = read('tools/minigames/island-hopper/bake/air.py');
+  for (const k of ['lotus', 'glow']) {
+    const a = py.slice(py.indexOf(k + '=dict(')).split('\n')[0], js = read(`src/minigames/scenes/hop-${k}.js`).match(/air: \{(.*)\}/)[1];
+    const nums = (t, n) => (t.match(new RegExp(`\\b${n}[=:] ?[\\[(]?([-\\d., ]+)`))[1].match(/-?\d*\.?\d+/g) || []).map(Number);
+    for (const n of ['hz', 'up', 'sg', 'd0', 'L', 'low', 'h0', 'hh']) assert.deepEqual(nums(js, n), nums(a, n), `${k} ${n}`);
+  }
+});
+test('both places have their pictures, one an eye', () => {
+  for (const k of ['lotus', 'glow']) for (const e of ['wide', 'screen']) for (const f of ['.webp', '_z.png']) assert.ok(fs.existsSync(new URL(`../assets/plates/ih_${k}_${e}${f}`, import.meta.url)), `ih_${k}_${e}${f}`);
 });
