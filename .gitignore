@@ -19,3 +19,6 @@ tools/derby/bake/tex
 tools/derby/bake/ph
 tools/derby/bake/glb
 tools/derby/bake/fonts
+tools/minigames/spot-claim/bake/out
+tools/minigames/spot-claim/bake/tex
+tools/minigames/spot-claim/bake/lib
