@@ -271,6 +271,8 @@ function stepFrame(dt) {
 function frame(now) { const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; fitToScreen(); stepFrame(dt); renderer.render(scene, camera); requestAnimationFrame(frame); }
 window.__advance = (sec, n) => { for (let i = 0; i < sec * 30; i++) { stepFrame(1 / 30); if (n && i % n === 0) renderer.render(scene, camera); } renderer.render(scene, camera); };
 window.__kit = kit; window.__world = world; window.__state = G; window.__bw = { launch: (b, src = 'Sim') => launch(b, src), aimFor, shot: () => shot };
+// the review tools' wide view (games.mjs, the menu background): the scene is a picture from the tee, so it is the tee's view
+Object.defineProperty(window, '__widePose', { get: () => { const p = camera.position, d = camera.getWorldDirection(new THREE.Vector3()); return { pos: p.toArray(), look: p.clone().addScaledVector(d, 100).toArray() }; } });
 
 resize();
 sv.address(false);
