@@ -7,9 +7,10 @@
 import { heights, frameMath } from './cavern.js';
 import { nearHole } from './reach-land.js';
 import * as SH from './reach-shaders.js';
+import { wreckMesh } from './reach-wreck.js';
 
 const LOW = matchMedia('(pointer: coarse)').matches || !!window.__lowq;
-let D = null, NOW = null;
+let D = null, NOW = null; const D0 = {};
 const F = (a, n) => new THREE.Float32BufferAttribute(a, n), V = v => ({ value: v });
 
 export async function initReach(C) {
@@ -21,6 +22,11 @@ export async function initReach(C) {
   const half = T3.DataUtils.toHalfFloat, d2 = (a, w, h, f, ty, fi) => { const t = new T3.DataTexture(a, w, h, f, ty); t.minFilter = t.magFilter = fi; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
   const sh = new Uint16Array(n * 4), lut = new Uint16Array(65536); for (let i = 0; i < 65536; i++) lut[i] = half(i / 100 - 40);
   [0, 1, 2, 3].forEach((c, q) => { const h = heights(lb, n * 2 * q, W, H); for (let i = 0; i < n; i++) sh[i * 4 + c] = lut[h[i]]; });
+  // the 6th's wreck (reach-wreck.js): her shadow on the land (the sun's rays walked back to her blocks), and the sand banked against her
+  if (C.wreck) { const [sx, sy, sz] = M.sun, sl = Math.hypot(sx, sy), ux = sx / sl, uy = sy / sl, rise = sz / sl, BX = C.wreck.boxes.map(([x, y, w, d, a, hi, lo]) => ({ x, y, w: w / 2, d: d / 2, c: Math.cos(a), s: Math.sin(a), hi, lo }));
+    const block = (x, y) => { let top = -40; for (const b of BX) { const dx = x - b.x, dy = y - b.y, pu = dx * b.c + dy * b.s, pv = -dx * b.s + dy * b.c, du = ux * b.c + uy * b.s, dv = -ux * b.s + uy * b.c; const f = (p, d, h) => Math.abs(d) < 1e-6 ? (Math.abs(p) < h ? [-1e9, 1e9] : [1, -1]) : [(-h - p) / d, (h - p) / d].sort((m, n) => m - n); const A = f(pu, du, b.w), E = f(pv, dv, b.d), t = Math.max(A[0], E[0], 0.3), e = Math.min(A[1], E[1]); if (e > t) top = Math.max(top, b.hi - t * rise); } return top; };
+    D0.see = (p, q = 0.35) => { let hit = 0; for (const b of BX) { const dx = p[0] + sx * q - b.x, dy = p[1] + sy * q - b.y, dz = p[2] + sz * q, pu = dx * b.c + dy * b.s, pv = -dx * b.s + dy * b.c, du = sx * b.c + sy * b.s, dv = -sx * b.s + sy * b.c, f = (v, d, lo, hi) => Math.abs(d) < 1e-6 ? (v > lo && v < hi ? [-1e9, 1e9] : [1, -1]) : [(lo - v) / d, (hi - v) / d].sort((m, n) => m - n), A = f(pu, du, -b.w, b.w), E = f(pv, dv, -b.d, b.d), Z = f(dz, sz, b.lo, b.hi), t = Math.max(A[0], E[0], Z[0], 0.25), e = Math.min(A[1], E[1], Z[1]); if (e > t) { hit = 1; break; } } const k = C.idx(p[0], p[1]); return hit ? 0 : p[2] > shR[k] / 100 - 40 ? 1 : 0.1; };
+    const shR = heights(lb, 0, W, H); for (let y = 1060; y < 1175; y++) for (let x = 205; x < 335; x++) { const k = (y - Y0) * W + x - X0, z = G[k] / 100 - 40, t = block(x, y); sh[k * 4 + 3] = half(z); if (t > z) { sh[k * 4] = half(Math.max(t, shR[k] / 100 - 40)); sh[k * 4 + 2] = half(Math.max(0, 0.15 * (1 - (t - z)))); } } }
   // which way the ground faces, and its height (b); a cliff's is read over 9 m, so a wall across the grid is one face and not its steps
   const nm = new Uint16Array(n * 4), nl = new Uint16Array(2049); for (let i = 0; i < 2049; i++) nl[i] = half((i - 1024) / 1024);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -72,6 +78,7 @@ function fixed() {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('aC', new THREE.BufferAttribute(K, 4, true)); g.setAttribute('aL', new THREE.BufferAttribute(Lg, 4, true)); g.setIndex(new THREE.BufferAttribute(I, 1));
     put(g, mats.thing, 'things');
   }
+  if (D.C.wreck) { const lit = (p, n) => { const up = 0.5 + 0.5 * n[2], w = Math.max(0, -n[0]) * 0.12, s = D0.see([p[0] + n[0] * 0.1, p[1] + n[1] * 0.1, p[2]]); return [0.42 + 0.16 * up + w, 0.41 + 0.17 * up + w * 0.8, 0.40 + 0.19 * up + w * 0.5, s]; }, m = wreckMesh(D.C, lit), g = new THREE.BufferGeometry(); g.setAttribute('position', F(m.P, 3)); g.setAttribute('normal', F(m.N, 3)); g.setAttribute('aC', F(m.K, 4)); g.setAttribute('aL', F(m.Q, 4)); g.setIndex(m.I); put(g, mats.thing, 'wreck'); }
   { const f = M.far, nx = f.nx, ny = f.ny, n = nx * ny, z = buf(f.z, Uint16Array, n), hd = buf(f.h, Uint8Array, n), P = new Float32Array(n * 3);
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; P[k * 3] = f.x[i]; P[k * 3 + 1] = f.y[j]; P[k * 3 + 2] = (z[k] - 4000) / 20; }
     const pa = new THREE.BufferAttribute(P, 3), S = 38;

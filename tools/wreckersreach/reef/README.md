@@ -3,7 +3,7 @@
 One cause: a reef of tilted rock broke the sea and a spit of sand grew behind it; the reef takes ships, and the sand buries them.
 The nine run out along the reef, over the great dune ridge and home by the lagoon to the old harbour. Land axes: X east, Y north,
 Z up, metres, 0 at the sea. The thinking behind it is in `claude/wreckers-reach-land-first.md` in the project. The first
-Wrecker's Reach (`tools/wreckersreach/`, one folder up) is off the menus and still opens at `?c=wreckersreach`.
+Wrecker's Reach is gone (in git at `49f677e`); `?c=wreckersreach` opens this one.
 
 Run in this order (python3 with numpy, scipy, opencv, scikit-image, shapely; gcc):
 
@@ -18,6 +18,9 @@ Run in this order (python3 with numpy, scipy, opencv, scikit-image, shapely; gcc
 
 `node look.mjs [holes] --v=game,tee,land,green` renders the game to `out/`. After a bake: `node --test tests/reach.test.mjs`,
 `tools/review/design.mjs reach`, `tips.mjs reach`, `flyover.mjs reach --write`, the tile and `menubg.mjs --write`.
+
+The wreck round the 6th green isn't in the bake: `src/course/reach-wreck.js` puts her in as the land loads. If the 6th's or 7th's
+ground there changes, look at her again.
 
 Traps:
 - A target must sit on fairway or the bake stops.

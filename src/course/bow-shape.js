@@ -1,8 +1,9 @@
-// The fore half of a great ship, bow up and half buried, standing round the back of Wrecker's Reach's 7th green (Rhys,
-// 22 December 2026: "half of a ship that is half buried and half sticking up behind the green ... somewhat enclosing the
-// back side"). One shape for the ball (tools/wreckersreach/holes.mjs turns `walls()` into blocks) and for the picture
-// (links-world.js). Ship's axes: a = metres toward the bow, u = metres to the right looking at the bow, y = metres over
-// the sand inside her. Her left side is planked nearly to the break; her right side is down to bare ribs with gaps.
+// The fore half of a great ship, bow up and half buried, round the 6th green on Wrecker's Reach (Rhys, 22 December 2026:
+// "half of a ship that is half buried and half sticking up behind the green ... somewhat enclosing the back side").
+// One shape for the ball and for the picture; reach-wreck.js sets it on the land, smaller and turned over. First made for
+// the 7th green of the first Wrecker's Reach. Ship's axes: a = metres toward the bow, u = metres to the right looking at
+// the bow, y = metres over the sand inside her. Her left side is planked nearly to the break; her right side is down to
+// bare ribs with gaps.
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), sm = t => { t = cl(t, 0, 1); return t * t * (3 - 2 * t); };
 const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 export const BOW = { stem: 28, beam: 17.5, break: { '-1': -11, 1: -6 }, step: 1.75, list: 0.13, deck: 10.6, deckFrom: 20.5, bare: [-6, 14] };

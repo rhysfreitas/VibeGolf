@@ -32,7 +32,7 @@ export const MYGAME_SHOT = 'myA';
 const THEME_FILES = {
   tableland: ['aerie-world.js', 'aerie-plants.js'], mesa: [], cave: ['cavern-world.js'],
   ember: ['ember-world.js', 'ember-land.js', 'ember-shaders.js'], valley: ['valley-world.js', 'valley-plants.js', 'karst-plants.js'], ring: ['ring-world.js', 'ring-land.js', 'ring-shaders.js'], glacier: ['glacier-world.js', 'glacier-land.js', 'glacier-shaders.js', 'dune-land.js'], dune: ['dune-world.js', 'dune-land.js', 'dune-shaders.js'],
-  coast: ['reach-world.js', 'reach-land.js', 'reach-shaders.js'], links: ['links-world.js'], cloud: ['cloud-world.js'], bay: ['bay-world.js'], canyon: ['canyon-world.js'], karst: ['karst-world.js', 'karst-plants.js'], king: ['king-world.js'],
+  coast: ['reach-world.js', 'reach-land.js', 'reach-shaders.js', 'reach-wreck.js'], cloud: ['cloud-world.js'], bay: ['bay-world.js'], canyon: ['canyon-world.js'], karst: ['karst-world.js', 'karst-plants.js'], king: ['king-world.js'],
   sunken: ['sunken-world.js', 'sunken-land.js', 'sunken-shaders.js'],
 };
 
@@ -81,8 +81,8 @@ export function deps(name) {
     // Trouble Shooters: its first scene's data (src/minigames/trouble/<scene>.js), the shared ground, the shared drawing and its picture
     const tdata = (read(mod).match(/data: '\.\/(trouble\/[\w-]+\.js)'/) || [])[1];
     if (tdata) data.push('src/minigames/' + tdata, 'src/minigames/trouble/ground.js', 'src/minigames/scenes/trouble-scene.js', 'src/minigames/scenes/trouble-fx.js', 'src/world/plate.js', 'assets/plates/ts_greenkeeper_wide.webp');
-    // Carnival Derby: its first scene is built on the shared derby stage
-    if (/^derby-/.test(scene || '')) data.push('src/minigames/scenes/derby-stage.js', 'src/minigames/derby-logic.js');
+    // Photo Finish: its first scene is a picture with depth and a picture a part
+    if (/^derby-/.test(scene || '')) data.push('src/minigames/scenes/derby-plates.js', 'src/world/plate.js', 'src/world/plate-layers.js', 'assets/plates/pf_derby_wide.webp', 'assets/plates/derby/derby.json', 'src/minigames/derby-logic.js');
     // Cannon Duel: its first scene is a picture with depth and a picture a piece (src/world/plate.js, plate-layers.js)
     if (/^duel-/.test(scene || '')) data.push('src/minigames/scenes/duel-plates.js', 'src/minigames/scenes/duel-stage.js', 'src/minigames/scenes/duel-crew.js', 'src/world/plate.js', 'src/world/plate-layers.js', 'assets/plates/duel_forts_wide.webp', 'assets/plates/duel/forts.json', 'src/minigames/duel/scenes.js', 'src/minigames/cannon-duel-logic.js');
     // On a Roll: the snowfield is built on the duel stage, its ground from the rules

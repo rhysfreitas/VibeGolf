@@ -18,7 +18,7 @@ export const PICKS = {
   sunken: [7, 'orbit@150/85/6/8/56'], glacier: [9, 'orbit@0/62/12/8/54'], emberfell: [9, 'orbit@150/80/16/4/54/10/8'],
   lostvalley: [9, 'orbit@152/100/14/16/60'], halcyon: [6, 'orbit@152/68/22/4/70'], buriedkingdom: [7, 'orbit@196/66/7/12/54'],
   reach: [8, 'stopgap'],
-  wreckersreach: [7, 'orbit@150/52/8/7/56'], fallenking: [6, 'orbit@0/58/18/8/60'], cloudrest: [4, 'orbit@62/100/20/0/50'],
+  fallenking: [6, 'orbit@0/58/18/8/60'], cloudrest: [4, 'orbit@62/100/20/0/50'],
   karst: [4, 'orbit@180/240/60/10/54/-60/0'], emeraldbay: [2, 'tee+6'],
 };
 // extra poses in a hole's frame: [pos, look, fov]; a y of '+h' is h metres above the ground there

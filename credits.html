@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@400;500;600;700&family=Hanken+Grotesk:wght@400;500;600&family=Cormorant+SC:wght@600;700&display=swap">
 <style>
-/* Whose work is in the game. The list of models is assets/credits.json, written by the bake (tools/minigames/shooting-gallery/bake/get.py). */
+/* Whose work is in the game. The Shooting Gallery's models are assets/credits.json, written by its bake (tools/minigames/shooting-gallery/bake/get.py); the other games' are read from assets/plates/CREDITS.md. */
 :root { color-scheme: dark; --bone: #f2efe6; --mist: #a9bcc2; --line: rgba(214,228,232,0.16); --flag: #f5c542; --f-data: "Saira Semi Condensed", "Arial Narrow", sans-serif; }
 * { box-sizing: border-box; }
 body { margin: 0; background: #101c22; color: var(--bone); font: 400 15px/1.5 "Hanken Grotesk", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
@@ -33,13 +33,7 @@ ul { list-style: none; margin: 8px 0 0; padding: 0; columns: 2; column-gap: 28px
   <h2>Shooting Gallery models</h2>
   <p>These 3D models are shared by their makers on Sketchfab under the <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">Creative Commons Attribution 4.0</a> licence. VibeGolf lit and rendered them into the scenes, and recoloured or trimmed some.</p>
   <ul id="sketchfab"></ul>
-  <h2>Trouble Shooters models</h2>
-  <p>The three cars parked in Wildfire are from Sketchfab too, under the same licence, resized, trimmed and re-lit.</p>
-  <ul>
-    <li><a href="https://sketchfab.com/3d-models/679354c151984747bb74310ec5af8995" target="_blank" rel="noopener">Low Poly Car - Chevrolet C10 Pickup 1963</a><small>ROH3D</small></li>
-    <li><a href="https://sketchfab.com/3d-models/22732575b0644cc9b65cf21857288189" target="_blank" rel="noopener">Eugene MK6 '65 - Low poly model</a><small>Daniel Zhabotinsky</small></li>
-    <li><a href="https://sketchfab.com/3d-models/1cd8895e61bd40409e70330e9807cd12" target="_blank" rel="noopener">Farm Truck (Free Raw Scan)</a><small>Renafox</small></li>
-  </ul>
+  <div id="plates"></div>
   <h2>Poly Haven</h2>
   <p>More models, textures and skies in the mini games come from <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a>, which gives its work to everyone (CC0). In the Shooting Gallery: <span id="polyhaven"></span></p>
   <h2>Golf Zombies</h2>
@@ -52,6 +46,19 @@ ul { list-style: none; margin: 8px 0 0; padding: 0; columns: 2; column-gap: 28px
   for (const m of C.sketchfab) {
     const li = document.createElement('li'), a = Object.assign(document.createElement('a'), { href: m.url, target: '_blank', rel: 'noopener', textContent: m.name }), s = document.createElement('small');
     s.textContent = `${m.by} · ${m.for.join(', ')}`; li.append(a, s); $('sketchfab').append(li);
+  }
+  // assets/plates/CREDITS.md: for each game a paragraph 'Game...: what they are. The licence and what was changed.', then - "name" by author: link
+  const md = await fetch('assets/plates/CREDITS.md').then(r => r.ok ? r.text() : '').catch(() => ''), el = (t, x) => Object.assign(document.createElement(t), { textContent: x });
+  let ul = null;
+  for (const line of md.split('\n').map(l => l.trim())) {
+    const m = line.match(/^- "(.+)" by (.+): (https:\/\/\S+)$/);
+    if (m) {
+      if (!ul) $('plates').append(ul = document.createElement('ul'));
+      const li = document.createElement('li'); li.append(Object.assign(el('a', m[1]), { href: m[3], target: '_blank', rel: 'noopener' }), el('small', m[2])); ul.append(li);
+    } else if (line && !line.startsWith('#')) {
+      ul = null; const [, game, rest] = line.match(/^([^:]+?): (.*)$/) || [, 'Other models', line];
+      $('plates').append(el('h2', game + ' models'), el('p', (rest[0].toUpperCase() + rest.slice(1)).replace(/ \(https:[^)]+\)/g, '')));
+    }
   }
   $('polyhaven').textContent = C.polyhaven.map(n => n.replace(/_\d+$/, '').replace(/_/g, ' ')).filter((n, i, L) => L.indexOf(n) === i).join(', ') + '.';
 </script>
