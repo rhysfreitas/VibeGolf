@@ -187,6 +187,7 @@ def finish(name,exposure,T,movers={}):
         except Exception:pass
         sc.render.image_settings.file_format='PNG';sc.render.image_settings.color_depth='8';r=sc.render;half='halves' in a and s!='M' # two overlapping halves: denoising a whole one takes more memory than 8 GB leaves the camp
         for h in range(2 if half else 1):
+            if half and 'resume' in a and os.path.exists(OUT+f'{name}_{eye}_{s}_{h}.exr'):continue # a queue that was stopped: keep the halves that are done
             if half:o=24/W_;r.use_border=r.use_crop_to_border=True;r.border_min_x,r.border_max_x,r.border_min_y,r.border_max_y=((0,.5+o),(.5-o,1))[h]+(0,1)
             try:sc.render.image_settings.media_type='IMAGE'
             except Exception:pass
