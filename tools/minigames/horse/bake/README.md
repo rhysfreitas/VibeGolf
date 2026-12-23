@@ -14,7 +14,7 @@ both, `horse-street.js`, `horse-farm.js`).
 
 **The rules' numbers (`src/minigames/horse-logic.js`) are the brief:** rings, hoop, street, deck. `cam.mjs` writes them and
 the stance out. The rings are the game's own: their size is the player's level. Change the hoop, the street, the deck or the
-stance and render again. The ground stays level wherever a ring can lie (`tests/horse.test.mjs`).
+stance and render again. The ground stays within 35 cm of level wherever a ring can lie (`tests/horse.test.mjs`).
 
 | file | what |
 |---|---|
