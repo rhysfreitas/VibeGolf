@@ -98,6 +98,8 @@ export function deps(name) {
     if (id === 'shape-it') data.push('src/world/plate.js', 'assets/plates/bay_wide.webp');
     // Spot Claim: its first scene is a picture with depth and the pictures of its board (src/world/plate.js, spot-plates.js)
     if (/^spot-/.test(scene || '')) data.push('src/minigames/scenes/spot-plates.js', 'src/minigames/scenes/duel-stage.js', 'src/minigames/spot-logic.js', 'src/world/plate.js', 'assets/plates/spot_table_wide.webp', 'assets/plates/spot_table.json');
+    // Golf Bowling: its first scene is a picture with depth, the pins live in front of it
+    if (id === 'golf-bowling') data.push('src/minigames/bowling-logic.js', 'assets/plates/bowling/room_wide.webp', 'assets/plates/bowling/room.json');
     // Wedge Ladder: its first scene is a picture with depth and the shared zones and lights
     if (id === 'wedge-ladder') data.push('src/minigames/scenes/wedge-stage.js', 'src/world/plate.js', 'assets/plates/wl_airfield_wide.webp');
     return { files: [mod, ...(scene ? ['src/minigames/scenes/' + scene] : []), ...data], view: 'wide' };

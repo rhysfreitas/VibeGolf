@@ -1,10 +1,12 @@
-// Golf Bowling — ten frames down the runner rug of a giant toy room. Fly the ball into the
-// pocket: its speed and the angle it comes in at decide how the pins go. Rules + pin action: bowling-logic.js. Scene: scenes/toy-room.js.
+// Golf Bowling — ten frames of bowling with giant pins. Fly the ball into the pocket: its speed and the angle it comes in
+// at decide how the pins go. Two places, chosen on the start screen (?scene=room|neon, remembered; look only, so bests are
+// shared): a toy room on a Saturday morning, and Starlite Lanes on a desert town's old main street.
+// Rules + pin action: bowling-logic.js. Scenes: scenes/bowling-place.js.
 // HUD, turns and feedback: the shared kit (manual turns, so each player bowls a whole frame).
 
 import { simulate } from '../physics.js';
 import { createKit } from './kit.js';
-import { createToyRoom } from './scenes/toy-room.js';
+import { createBowling, closeEye } from './scenes/bowling-place.js';
 import { createShotView } from '../world/shot-view.js';
 import * as BL from './bowling-logic.js';
 import * as PD from './play-data.js';
@@ -12,7 +14,15 @@ import { playOnline } from './online.js';
 const { YD, CLUBS, DIFFICULTIES, CHALLENGES, ALL_PINS, SHAPES, FRAMES } = BL;
 
 const stage = document.getElementById('stage');
-const world = createToyRoom(stage);
+const SCENES = [
+  { id: 'room', label: 'Toy Room', lane: 'down the rug of a giant toy room' },
+  { id: 'neon', label: 'Starlite Lanes', lane: 'down the old main street of a desert town, laid with alley boards and lit with neon' },
+];
+const SCENE_KEY = 'vibegolf.mg.golf-bowling.opt.scene';
+let stored = null; try { stored = JSON.parse(localStorage.getItem(SCENE_KEY)); } catch (e) { /* private mode */ }
+const sceneDef = SCENES.find(q => q.id === new URLSearchParams(location.search).get('scene')) || SCENES.find(q => q.id === stored) || SCENES[0];
+try { localStorage.setItem(SCENE_KEY, JSON.stringify(sceneDef.id)); } catch (e) { /* private mode */ }
+const world = await createBowling(stage, sceneDef.id);
 const { renderer, scene, camera, groundAt, surfaceAt } = world;
 const sv = createShotView(world, { tracerColor: '#ffe39a', stance: { back: 6, up: 2.6, ballAt: 0.93, fov: 36 } });
 
@@ -20,7 +30,8 @@ const kit = createKit({
   id: 'golf-bowling', title: 'Golf Bowling', accent: '#ee5a3c', mode: 'manual', idealShot: true, clubs: CLUBS, tune: BL.TUNE_V, logic: new URL('./bowling-logic.js', import.meta.url),
   multiplier: false,
   badge: p => { const r = p.strikeRun || 0; return { text: r > 3 ? `X×${r}` : 'X'.repeat(Math.max(1, r)), level: r ? Math.min(4, r + 1) : 1 }; },
-  blurb: 'Ten frames of bowling down the hallway rug of a giant toy room. Fly the ball into the pins: the harder it comes in, the bigger the crash.',
+  blurb: `Ten frames of bowling ${sceneDef.lane}. Fly the ball into the pins: the harder it comes in, the bigger the crash.`,
+  options: [{ id: 'scene', label: 'Scene', def: sceneDef.id, choices: SCENES.map(q => ({ id: q.id, label: q.label })) }],
   rules: [
     '<b>Fly it into the pocket</b>, just off the head pin, below the tops of the pins. Speed makes the pins explode: a low, hot punch hits hardest. A ball that lands short rolls in weakly.',
     '<b>Shape counts</b>, like a hook in bowling: a draw curving into the 1-3 pocket (or a fade into the 1-2) carries more pins than a straight ball, which tends to get knocked off line and leave one standing. Straight on the nose usually leaves a split.',
@@ -206,6 +217,7 @@ function skipTurn({ penalty }, p) {
   resolve();
 }
 kit.on('start', ({ players }) => {
+  world.preload(players.map(p => p.difficulty.lane)).catch(() => {});   // the pictures of every lane this game plays on
   players.forEach(p => Object.assign(p, { frames: [], splits: [], up: ALL_PINS.slice(), strikeRun: 0, markRun: 0, splitOpen: false }));
   G.frame = 0; shot = null; dollyOut = true;
   kit.turnTo(0, { announce: players.length > 1, sub: 'Frame 1' });
@@ -218,8 +230,9 @@ function clack(v = 1) { kit.sfx.noise(0.07, 2200 + Math.random() * 1600, 0.32 * 
 function rackSound() { for (let i = 0; i < 10; i++) setTimeout(() => clack(0.4), 380 + i * 45); }
 function sweepSound() { kit.sfx.tone(160, { len: 0.12, vol: 0.12, type: 'square' }); setTimeout(() => kit.sfx.noise(0.5, 700, 0.12), 400); }
 let birdT = 6;
-function ambience(dt) { // birds in the garden now and then
+function ambience(dt) { // birds in the garden now and then; crickets out in the desert
   birdT -= dt; if (birdT > 0) return; birdT = 7 + Math.random() * 9;
+  if (sceneDef.id === 'neon') { const f = 4100 + Math.random() * 500, k = 2 + (Math.random() * 3 | 0); for (let j = 0; j < k; j++) for (let i = 0; i < 3; i++) kit.sfx.tone(f, { t: j * 0.42 + i * 0.055, len: 0.035, vol: 0.012, type: 'triangle' }); return; }
   const f0 = 2600 + Math.random() * 900, n = 2 + (Math.random() * 3 | 0);
   for (let i = 0; i < n; i++) kit.sfx.tone(f0 * (1 + (i % 2) * 0.12), { t: i * 0.13, len: 0.09, vol: 0.025, slide: 1.25 });
 }
@@ -233,11 +246,11 @@ const smooth = u => { u = Math.max(0, Math.min(1, u)); return u * u * u * (u * (
 function applyDolly(dt) {
   if (shot && sv.flight && !dollyOut) dolly = Math.max(dolly, smooth((sv.flight.t - shot.apexT) / shot.dDur));
   else if (dollyOut) dolly = Math.max(0, dolly - dt / 1.1);
-  if (dolly <= 0) { sv.tracerFade(0); return; }
+  if (dolly <= 0) { sv.tracerFade(0); world.glide(0); return; }
   const L = world.L, k = dollyOut ? smooth(dolly) : dolly;
-  dPos.set(0, 9.5, -L + 36); dLook.set(0, 3, -L - 7);
+  dPos.set(...closeEye(L).pos); dLook.set(...closeEye(L).look);   // the eye the lane's close picture was taken from
   p0.copy(camera.position); camera.getWorldDirection(dir); l0.copy(p0).addScaledVector(dir, 60);
-  camera.position.lerpVectors(p0, dPos, k); l0.lerp(dLook, k); camera.lookAt(l0);
+  camera.position.lerpVectors(p0, dPos, k); l0.lerp(dLook, k); camera.lookAt(l0); world.glide(k > 0.9995 ? 1 : k);
   sv.tracerFade(Math.min(1, k * 1.4) * 0.85);
 }
 
@@ -257,13 +270,19 @@ function stepFrame(dt) {
 }
 function frame(now) { const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; fitToScreen(); stepFrame(dt); renderer.render(scene, camera); requestAnimationFrame(frame); }
 window.__advance = (sec, n) => { for (let i = 0; i < sec * 30; i++) { stepFrame(1 / 30); if (n && i % n === 0) renderer.render(scene, camera); } renderer.render(scene, camera); };
-window.__kit = kit; window.__world = world; window.__state = G;
+window.__kit = kit; window.__world = world; window.__state = G; window.__bw = { launch: (b, src = 'Sim') => launch(b, src), aimFor, shot: () => shot };
 
 resize();
 sv.address(false);
 world.setLane(DIFFICULTIES[0]); world.setPins(ALL_PINS); shown = ALL_PINS.slice();
 sheet.hidden = true;
 requestAnimationFrame(t => { last = t; frame(t); });
+// a tap on the other scene on the start screen: remember it and reload into it
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-opt="scene"]'); if (!b || b.dataset.val === sceneDef.id) return;
+  try { localStorage.setItem(SCENE_KEY, JSON.stringify(b.dataset.val)); } catch (err) { /* private mode */ }
+  const u = new URL(location.href); u.searchParams.set('scene', b.dataset.val); location.replace(u);
+});
 // from a room (online.html, ?room=): friends' seats play from the room; otherwise the start screen as ever
 const online = await playOnline(kit, {
   mode: 'bowling',
