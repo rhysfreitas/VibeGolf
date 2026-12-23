@@ -50,6 +50,7 @@ build"); Emberfell's row stays here until its layout is approved. Check a new co
 | Emberfell (drawn in round 6; the row above) | 5 Kipuka | 4 Barranco | 4 Lava Tube | 3 ↓ The Crown | 4 d Terraces | 5 Lavafall | 4 The Lake | 3 Cinder Cone (now inside the caldera) | 4 The Heart | 36 |
 | Halcyon Ring (redone land first, 22 December 2026; replaced the first one, which is in git before that date) | 4L The Keys | 5L The Banked Turn | 3 The Glasshouse | 4L The Gate | 4 ↓ The Checkerboard | 3 ↓ The Cradle | 5S ↑ The Louvres | 4R d The Weir | 3 ↓ The Great Window | 35 |
 | The Buried Kingdom (redone land first, 22 December 2026; replaced the first one, which is in git before that date) | 3 The Hall | 4R The Canal | 5R ↑ The Builders' Ramp | 4S The Knife Edge | 4 ↓ The Giant's Stair | 5S The Lightning Bolt | 3 ↓ Between the Paws | 4 The Combed Ground | 4 ↓ The Cleft | 36 |
+| Moonfall (land first, 23 December 2026) | 4 ↓ d First Light | 3 ↓ The Cradle | 4 d The Crust | 5L ↓ d The Lean-To | 3 The Eye | 4 d The Keel | 4R d The Glowing Crack | 4 d The Turtleback | 5 d The Great Shell | 36 |
 | Cloudrest: The Fold (land first, beside today's Cloudrest, 22 December 2026) | 4L ↓ The Pass | 5L ↓ d The Mirrors | 4R d The Curtains | 4L ↓ The Lip | 3 The Wafer | 4 ↓ d The Parting | 3 The Vault | 5 d The Gates | 4R The Raked Court | 36 |
 | Wrecker's Reach (redone land first, 22 December 2026) | 4L The Breach | 5R The Reef | 4S d The Fleet | 3 The Dell | 4L ↑ The Chute | 3 ↓ The Slide | 5L d The Graveyard | 4R d The Stopgap | 4 The Harbour | 36 |
 | The first Wrecker's Reach (art pass 1, 15 November 2026; off the menus since 22 December) | 5 The Hauling Ground | 3 The False Light | 4R d The Galleon | 4L Man-of-War | 5R The Cauldron | 3 The Dell | 3 The Ribs | 5R The Graveyard | 4L The Wrecker's Inn | 36 |
@@ -528,6 +529,14 @@ A bold target out of reach from the tee is now scored as a second-shot choice (1
 - **Rhythm:** four straight holes; par 4s 320–475 (from 13 November); par 3s 175 and 265 (far apart on the card, close plays-like
   because of the 70 m drop, as the shape review found).
 - **Classics:** five. The model for the rule.
+
+### Moonfall (land first, 23 December 2026)
+What it has used, so the next course doesn't: pieces of a round shell as the features, lying every way up. A leaning blade that splits
+the drive; a dish that feeds a par 3; a slab for a whole fairway with one fifty-yard crater of sand in the drive zone; a slab on a
+ledge as an arch, with a low road round it; a hole through a standing ring; a slab over the floor that wants a punch, or a bank and a
+high one; a glowing crack as the lost ground; a dome to kick a ball off; a ninety-yard bunker on the safe side of the last hole. Par
+order 4 3 4 5 3 4 4 4 5. Quickplay from the back tees 41 (first seed). Tips tees in the data, off; from there a 290 yd drive on the 8th
+runs out of fairway short of the shell, which is what the hole asks.
 
 ### Emberfell (redrawn land first, 22 December 2026; the rows about it above this date describe the old course)
 

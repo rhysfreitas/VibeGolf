@@ -15,6 +15,7 @@ export const COURSES = [
   ['reach', "Wrecker's Reach", 36, 'galleon Galleon #1d2e4a|frigate Frigate #8c2f1e|brig Brig #ece6d4|lugger Lugger #2f7f8c'],
   ['fallenking', 'Eldergrove', 36, 'king King #7a2e1f|root Root #b5762e|bough Bough #4f7f3a|twig Twig #d9c27a'],
   ['cloudfold', 'Cloudrest: The Fold', 36, 'summit Summit #7b2d26|ridge Ridge #c8962e|ledge Ledge #2f6f6a|terrace Terrace #e8e2d0'],
+  ['moonfall', 'Moonfall', 36, 'full Full #e9eef6|gibbous Gibbous #6fb7f2|half Half #8a78c8|crescent Crescent #d8b45a'],
   ['cloudrest', 'Cloudrest', 36, 'summit Summit #7b2d26|ridge Ridge #c8962e|ledge Ledge #2f6f6a|terrace Terrace #e8e2d0'],
   ['karst', 'Emerald Bay', 36, 'marlin Marlin #1f4e79|manta Manta #2a8c8c|turtle Turtle #5f8f3a|clownfish Clownfish #e8772e'],
   ['emeraldbay', 'The first Emerald Bay', 36, 'marlin Marlin #1f4e79|manta Manta #2a8c8c|turtle Turtle #5f8f3a|clownfish Clownfish #e8772e'],

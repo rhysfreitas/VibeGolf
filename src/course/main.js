@@ -40,7 +40,7 @@ import { createCourseRoom, COURSE_ROOM_CSS } from './online.js';
 
 THREE.ColorManagement.legacyMode = false;
 
-const COURSES = { cloudfold: './cloudfold.js', reach: './reach.js', glacier: './glacier.js', karst: './karst.js', fallenking: './fallenking.js', sunken: './sunken.js', canyon: './canyon.js', emeraldbay: './emeraldbay.js', cloudrest: './cloudrest.js', aerie: './aerie.js', hollowmere: './hollowmere.js', emberfell: './emberfell.js', lostvalley: './lostvalley.js', halcyon: './halcyon.js', buriedkingdom: './buriedkingdom.js' };
+const COURSES = { moonfall: './moonfall.js', cloudfold: './cloudfold.js', reach: './reach.js', glacier: './glacier.js', karst: './karst.js', fallenking: './fallenking.js', sunken: './sunken.js', canyon: './canyon.js', emeraldbay: './emeraldbay.js', cloudrest: './cloudrest.js', aerie: './aerie.js', hollowmere: './hollowmere.js', emberfell: './emberfell.js', lostvalley: './lostvalley.js', halcyon: './halcyon.js', buriedkingdom: './buriedkingdom.js' };
 const OLD = { aerie2: 'aerie', reclaim: 'sunken', eldergrove: 'fallenking', rimeholm: 'glacier', redmesa: 'canyon', wreckersreach: 'reach' };   // old addresses (the first Reclaim, Eldergrove, Rimeholm, Red Mesa and Wrecker's Reach were retired on 22 December 2026)
 const ASK = new URLSearchParams(location.search).get('c'), CID = COURSES[OLD[ASK] || ASK] ? OLD[ASK] || ASK : 'aerie';
 // a course is several megabytes: say so while it comes (taken away when the first hole is built)
@@ -78,7 +78,9 @@ const GLACIER = COURSE.theme === 'glacier';
 const COAST = COURSE.theme === 'coast';
 // one bed of stone folded back and forth above the clouds (Cloudrest, land first): one shared land (fold-land.js), drawn whole by fold-world.js; damp turf, thin air, an arch over the 7th
 const FOLD = COURSE.theme === 'fold';
-const OWN = SUNK || DUNE || EMBER || RING || GLACIER || COAST || FOLD;   // drawn by their own world module from packed files, light and all (sunken-world.js, dune-world.js, ember-world.js, ring-world.js, glacier-world.js, reach-world.js, fold-world.js)
+// a high valley at night, full of the pieces of a broken moon (Moonfall): one shared land with a finer map a hole (moon-land.js), drawn whole by moon-world.js; the glowing cracks are lost ground
+const MOON = COURSE.theme === 'moon';
+const OWN = SUNK || DUNE || EMBER || RING || GLACIER || COAST || FOLD || MOON;   // drawn by their own world module from packed files, light and all (sunken-world.js, dune-world.js, ember-world.js, ring-world.js, glacier-world.js, reach-world.js, fold-world.js, moon-world.js)
 const FIELD = OWN || CLOUD || BAY || CANYON;   // ground from a sampled field
 const MESA = COURSE.theme === 'mesa' || CAVE || FIELD;
 const DESERT = MESA && !FIELD; // the warm fog colours (Hollowmere's cave starts from them)
@@ -102,7 +104,10 @@ if (COAST) await RCW.initReach(COURSE.coast3d);
 const FLL = FOLD ? await import('./fold-land.js') : null;
 const FLW = FOLD ? await import('./fold-world.js') : null;
 if (FOLD) await FLW.initFold(COURSE.fold3d);
-const OWNW = SKW || DW || EW || RW || GLW || RCW || FLW;
+const MNL = MOON ? await import('./moon-land.js') : null;
+const MNW = MOON ? await import('./moon-world.js') : null;
+if (MOON) await MNW.initMoon(COURSE.moon3d);
+const OWNW = SKW || DW || EW || RW || GLW || RCW || FLW || MNW;
 const CDW = CLOUD ? await import('./cloud-world.js') : null;
 const BW = BAY ? await import('./bay-world.js') : null;
 const CYW = KING ? await import('./king-world.js') : KARST ? await import('./karst-world.js') : TABLE ? await import('./aerie-world.js') : VALLEY ? await import('./valley-world.js') : CANYON ? await import('./canyon-world.js') : null;
@@ -126,10 +131,10 @@ const surfaceAt = (x, z, y) => T.surfaceAt(x, z, y);
 const FIRM = COURSE.turf === 'links' ? 'links' : COURSE.turf === 'damp' ? 'damp' : 'fairway';
 const physSurface = (x, z, y) => { const s = surfaceAt(x, z, y); return s === 'tee' || s === 'fringe' || s === 'fairway' ? FIRM : s === 'void' ? 'rough' : s; };
 // what each lie is called, and its colour in the readout
-const LIE_NAMES = { tee: 'Tee', fairway: 'Fairway', fringe: 'Fringe', firstcut: 'First cut', bayice: 'Bay ice', rough: GLACIER ? 'Snow' : COAST ? 'Fescue' : 'Rough', desert: CAVE ? 'Cave floor' : SUNK ? 'Street' : EMBER ? 'Lava rock' : RING ? 'Stone' : DUNE || GLACIER || FOLD ? 'Rock' : CLOUD || BAY ? 'Rock' : MESA ? 'Native' : 'Rough', sand: DUNE ? 'Dune' : 'Bunker', waste: FOLD ? 'Gravel' : COAST ? 'Dune' : EMBER ? 'Black sand' : DUNE || BAY || KARST ? 'Sand' : VALLEY ? 'Gravel' : 'Waste area', water: EMBER ? 'Lava' : 'Water', green: 'Green', ice: 'Ice', powder: 'Powder', pot: 'Pot bunker', tussock: 'Dune grass', beach: BAY || KARST ? 'Wet sand' : 'Beach' };
+const LIE_NAMES = { tee: 'Tee', fairway: 'Fairway', fringe: 'Fringe', firstcut: 'First cut', bayice: 'Bay ice', rough: MOON ? 'Heather' : GLACIER ? 'Snow' : COAST ? 'Fescue' : 'Rough', desert: CAVE ? 'Cave floor' : SUNK ? 'Street' : EMBER ? 'Lava rock' : RING ? 'Stone' : DUNE || GLACIER || FOLD ? 'Rock' : CLOUD || BAY ? 'Rock' : MESA ? 'Native' : 'Rough', sand: DUNE ? 'Dune' : 'Bunker', waste: FOLD ? 'Gravel' : COAST ? 'Dune' : EMBER ? 'Black sand' : DUNE || BAY || KARST ? 'Sand' : VALLEY ? 'Gravel' : 'Waste area', water: EMBER ? 'Lava' : 'Water', green: 'Green', ice: 'Ice', powder: 'Powder', pot: 'Pot bunker', tussock: 'Dune grass', beach: BAY || KARST ? 'Wet sand' : 'Beach' };
 // the lie's name at a spot: the course's own name for native ground where it paints one (meadow, lawn, rock...)
 function lieLabel(lie, x, z) {
-  return FOLD && (lie === 'desert' || lie === 'rough' || lie === 'waste' || lie === 'sand') ? FLW.lieName(HOLE, x, z, lie) : EMBER && lie === 'desert' ? EW.lieName(HOLE, x, z) : SUNK && lie === 'desert' ? SKW.lieName(HOLE, x, z, state.ball.y) : CAVE && lie === 'desert' ? CW.lieName(HOLE, x, z) : CAVE && lie === 'waste' ? 'River sand' : CANYON && lie === 'desert' ? CYW.lieName(HOLE, x, z) : RING && lie === 'desert' ? RW.lieName(HOLE, x, z) : DUNE && lie === 'desert' ? DW.lieName(HOLE, x, z) : COAST && lie === 'desert' ? RCW.lieName(HOLE, x, z) : CLOUD && (lie === 'desert' || lie === 'rough') ? CDW.lieName(HOLE, x, z, lie) : BAY && lie === 'rough' ? BW.lieName(HOLE, x, z, lie) : RING && lie === 'rough' && RW.isFlower(HOLE, x, z) ? 'Flowers' : RING && lie === 'water' && RW.isGlass(HOLE, x, z) ? 'Glass' : LIE_NAMES[lie] || lie;
+  return MOON && (lie === 'desert' || lie === 'beach') ? MNW.lieName(HOLE, x, z, lie) : FOLD && (lie === 'desert' || lie === 'rough' || lie === 'waste' || lie === 'sand') ? FLW.lieName(HOLE, x, z, lie) : EMBER && lie === 'desert' ? EW.lieName(HOLE, x, z) : SUNK && lie === 'desert' ? SKW.lieName(HOLE, x, z, state.ball.y) : CAVE && lie === 'desert' ? CW.lieName(HOLE, x, z) : CAVE && lie === 'waste' ? 'River sand' : CANYON && lie === 'desert' ? CYW.lieName(HOLE, x, z) : RING && lie === 'desert' ? RW.lieName(HOLE, x, z) : DUNE && lie === 'desert' ? DW.lieName(HOLE, x, z) : COAST && lie === 'desert' ? RCW.lieName(HOLE, x, z) : CLOUD && (lie === 'desert' || lie === 'rough') ? CDW.lieName(HOLE, x, z, lie) : BAY && lie === 'rough' ? BW.lieName(HOLE, x, z, lie) : RING && lie === 'rough' && RW.isFlower(HOLE, x, z) ? 'Flowers' : RING && lie === 'water' && RW.isGlass(HOLE, x, z) ? 'Glass' : LIE_NAMES[lie] || lie;
 }
 const lieColor = l => (l === 'rough' || l === 'desert' || l === 'waste' ? 'var(--warn)' : l === 'sand' || l === 'powder' || l === 'pot' || l === 'beach' ? 'var(--sand)' : l === 'tussock' ? 'var(--warn)' : l === 'water' ? 'var(--bad)' : 'var(--ok)');
 
@@ -197,6 +202,7 @@ function lightPreset() {
   if (RING) return { ...P, sun: 0xfff2e0, si: 2.6, hs: 0xb9cdf0, hg: 0x6f7f58, hi: 0.7, exp: 0.62 };   // for the ball, the pin and the markers only
   // the buried kingdom in blazing late-morning light: a hard white sun high up, a deep blue sky, short shadows, warm
   // bounce off the sand into them, the air clear to the horizon with a pale dust haze low down
+  if (MOON) return { ...P, sun: 0xdfeaff, si: 1.5, hs: 0x9fb6e0, hg: 0x59687c, hi: 0.8, exp: 0.85 };   // for the ball, the pin and the markers only
   if (FOLD) return { ...P, sun: 0xfff0d8, si: 2.9, hs: 0xcfe0f0, hg: 0x8f9a70, hi: 0.95, exp: 0.7 };   // for the ball, the pin and the markers only
   if (COAST) return { ...P, sun: 0xffe0b8, si: 3.4, hs: 0xd2dcea, hg: 0xb0a078, hi: 1.5, exp: 0.8 };   // for the ball, the pin and the markers only
   if (GLACIER) return { ...P, sun: 0xffc79a, si: 1.9, hs: 0x9fb4e6, hg: 0x7f8fb4, hi: 0.95, exp: 0.62 };   // for the ball, the pin and the markers only
@@ -245,7 +251,7 @@ function applySky(heading = 0) {
   if (CAVE) { sky.visible = false; scene.background = null; scene.fog.near = 1e5; scene.fog.far = 2e5; sun.castShadow = false; stars.visible = false; scene.environment = null; CW.sunDirOf(HOLE, sunDir); return; }
   if (OWN) { sky.visible = false; scene.background = null; sun.castShadow = false; stars.visible = false; OWNW.sunDirOf(HOLE, sunDir); }
   sun.shadow.radius = cond.weather === 'overcast' ? 6 : 1;
-  stars.visible = !!T0.night && cond.weather !== 'overcast';
+  stars.visible = !!T0.night && cond.weather !== 'overcast' && !OWN;
   if (BAY) { const dome = !T0.night && cond.weather !== 'overcast'; sky.visible = !dome; BW.sky(dome, sunDir); }   // a tropical blue dome with fair-weather cumulus (bay-world.js)
   ball.material.emissive.set(T0.night ? 0xbfe8ff : 0x000000); ball.material.emissiveIntensity = T0.night ? 1.4 : 0;
   // image-based light from the same sky
@@ -903,6 +909,7 @@ function buildHole(h) {
   const box = holeBox(h); playBox = MESA ? box : null;
   if (surf2U.value) { surf2U.value.dispose(); surf2U.value = null; }
   if (CAVE) mesaCtx = CW.buildCavern(h, HOLES.indexOf(h), { group: holeGroup });
+  if (MOON) mesaCtx = MNW.buildMoon(h, HOLES.indexOf(h), { group: holeGroup });
   if (FOLD) mesaCtx = FLW.buildFold(h, HOLES.indexOf(h), { group: holeGroup });
   if (COAST) mesaCtx = RCW.buildReach(h, HOLES.indexOf(h), { group: holeGroup });
   if (GLACIER) mesaCtx = GLW.buildGlacier(h, HOLES.indexOf(h), { group: holeGroup });
@@ -967,7 +974,7 @@ function buildHole(h) {
     fairways: h.fairways || [], sand: h.sand || [], washes: T.floor ? T.floor.washes : [], rivers: T.features.rivers.map(V => ({ pts: V.line, w: V.w })),
     rocks: T.rocks.map(r => ({ type: r.type, x: r.x, z: r.z, r: r.type === 'arch' ? r.ao : r.capR, rot: r.rot || 0, d: r.d || 0, ai: r.ai || 0 })),
     fit: h.line ? [...Object.values(h.tees).map(t => (Array.isArray(t) ? t : [t.x, t.z])), [pp.x, pp.z]] : null,
-    paint: FOLD ? FLW.mapPaint(T, h) : COAST ? RCW.mapPaint(T, h) : GLACIER ? GLW.mapPaint(T, h) : DUNE ? DW.mapPaint(T, h) : SUNK ? SKW.mapPaint(T, h) : CAVE ? CW.mapPaint(T, h) : CANYON ? CYW.mapPaint(T, h) : EMBER ? EW.mapPaint(T, h) : RING ? RW.mapPaint(T, h) : CLOUD ? CDW.mapPaint(T, h) : BAY ? BW.mapPaint(T, h) : null,
+    paint: MOON ? MNW.mapPaint(T, h) : FOLD ? FLW.mapPaint(T, h) : COAST ? RCW.mapPaint(T, h) : GLACIER ? GLW.mapPaint(T, h) : DUNE ? DW.mapPaint(T, h) : SUNK ? SKW.mapPaint(T, h) : CAVE ? CW.mapPaint(T, h) : CANYON ? CYW.mapPaint(T, h) : EMBER ? EW.mapPaint(T, h) : RING ? RW.mapPaint(T, h) : CLOUD ? CDW.mapPaint(T, h) : BAY ? BW.mapPaint(T, h) : null,
     feat: { greens: T.features.greens.map(G => featureOutline(G, 'green')), bunkers: T.features.bunkers.map(B => featureOutline(B, 'bunker', 24)), tees: T.features.tees.map(t => featureOutline(t, 'tee')), water: T.features.water.map(W => featureOutline(W, 'water')) },
   });
 }
@@ -1309,7 +1316,7 @@ function renderPlan() {
     tw.appendChild(b);
   }
   if (state.aimCustom) { const b = document.createElement('button'); b.className = 'tgt'; b.setAttribute('aria-pressed', 'true'); b.innerHTML = `<b>Your spot</b><span>${yd(Math.hypot(state.aimCustom.x - state.ball.x, state.aimCustom.z - state.ball.z))} yd</span>`; tw.appendChild(b); }
-  const lieNames = { tee: 'Tee box', fairway: 'Fairway', fringe: 'Fringe', firstcut: 'First cut' + ' −2%', bayice: 'Bay ice −2%', rough: (GLACIER ? 'Snow' : COAST ? 'Fescue' : 'Rough') + ' −6%', sand: (DUNE ? 'Dune' : 'Bunker') + ' −14%', waste: (FOLD ? 'Gravel' : COAST ? 'Dune' : DUNE || BAY || KARST ? 'Sand' : VALLEY ? 'Gravel' : 'Waste area') + ' −6%', desert: (CAVE ? 'Cave floor' : DUNE || GLACIER || CLOUD || BAY ? 'Rock' : RING ? 'Stone' : MESA ? 'Native' : 'Rough') + ' −10%', green: 'Green', pot: 'Pot bunker: out ~85 yd at most', tussock: 'Dune grass: hack out ~50 yd', beach: (BAY ? 'Wet sand' : 'Beach') + ' −3%' };
+  const lieNames = { tee: 'Tee box', fairway: 'Fairway', fringe: 'Fringe', firstcut: 'First cut' + ' −2%', bayice: 'Bay ice −2%', rough: (MOON ? 'Heather' : GLACIER ? 'Snow' : COAST ? 'Fescue' : 'Rough') + ' −6%', sand: (DUNE ? 'Dune' : 'Bunker') + ' −14%', waste: (FOLD ? 'Gravel' : COAST ? 'Dune' : DUNE || BAY || KARST ? 'Sand' : VALLEY ? 'Gravel' : 'Waste area') + ' −6%', desert: (MOON ? 'Moon crust' : CAVE ? 'Cave floor' : DUNE || GLACIER || CLOUD || BAY ? 'Rock' : RING ? 'Stone' : MESA ? 'Native' : 'Rough') + ' −10%', green: 'Green', pot: 'Pot bunker: out ~85 yd at most', tussock: 'Dune grass: hack out ~50 yd', beach: (MOON ? 'Moon crust' : BAY ? 'Wet sand' : 'Beach') + ' −3%' };
   const pct = state.k < 0.995 ? ` · ${Math.round(state.k * 100)}%` : '';
   const L = lieSlope(), slopeTxt = [Math.abs(L.up) >= 2 ? `${L.up > 0 ? 'uphill' : 'downhill'} ${Math.round(Math.abs(L.up))}°` : '', Math.abs(L.side) >= 2 ? `ball ${L.side > 0 ? 'above' : 'below'} feet` : ''].filter(Boolean).join(', ');
   // the lie and the air, as they change this club's carry (worked out through the flight model, so they're the club's
@@ -1669,7 +1676,7 @@ function finishShot() {
     state.ball.copy(end); state.lie = surfaceAt(end.x, end.z, end.y);
     res = `<span style="color:${lieColor(state.lie)}">${lieLabel(state.lie, end.x, end.z)}</span>`;
     state.rimDrop = null;
-    if (state.lie === 'water' || ((KARST || TABLE || VALLEY || FOLD) && state.lie === 'void')) { // a stroke, and a drop beside where it went in, no nearer the hole
+    if (state.lie === 'water' || ((KARST || TABLE || VALLEY || FOLD || MOON) && state.lie === 'void')) { // a stroke, and a drop beside where it went in, no nearer the hole
       state.strokes++;
       let entry = f.from.clone();
       for (let i = f.W.length - 1; i >= 0; i--) { const p = f.W[i].w, sf = surfaceAt(p.x, p.z, p.y); if (sf !== 'water' && sf !== 'void' && !(FOLD && sf === 'desert') && groundAt(p.x, p.z) !== null) { entry = p.clone(); break; } }
@@ -1677,8 +1684,8 @@ function finishShot() {
       const drop = back.lengthSq() > 9 ? entry.clone().add(back.setLength(3)) : f.from.clone();
       drop.y = groundAt(drop.x, drop.z, entry.y) ?? f.from.y;
       state.ball.copy(drop); state.lie = surfaceAt(drop.x, drop.z, drop.y); if (state.lie === 'water') { state.ball.copy(f.from); state.lie = f.fromLie; }
-      toast(FOLD ? FLL.gone(COURSE.fold3d, HOLE, end.x, end.z, f.from.y) : (KARST || TABLE || VALLEY) && surfaceAt(end.x, end.z) === 'void' ? (VALLEY && end.y < f.from.y - 6 ? 'Over the edge' : 'Lost up on the rock') : SUNK && SKL.isLost(COURSE.city3d, HOLE, end.x, end.z) ? 'Into the gorge' : CAVE && CW.isLost(HOLE, end.x, end.z) ? (HOLE.below === false ? 'Down through the roof' : 'Into the Deep') : EMBER ? EW.wet(HOLE, end.x, end.z) : VALLEY && CYW.isTar(HOLE, end.x, end.z) ? 'Into the tar' : RING && RW.isGlass(HOLE, end.x, end.z) ? 'On the glass' : GLACIER && GLL.isLost(COURSE.ice3d, HOLE, end.x, end.z) ? 'Down a crevasse' : 'In the water', '+1. Dropping beside where it went in.', 3000);
-      res = `<span style="color:var(--bad)">${FOLD && surfaceAt(end.x, end.z) === 'void' ? 'Lost' : 'Water'} +1</span>`;
+      toast(MOON ? MNL.gone(COURSE.moon3d, HOLE, end.x, end.z) : FOLD ? FLL.gone(COURSE.fold3d, HOLE, end.x, end.z, f.from.y) : (KARST || TABLE || VALLEY) && surfaceAt(end.x, end.z) === 'void' ? (VALLEY && end.y < f.from.y - 6 ? 'Over the edge' : 'Lost up on the rock') : SUNK && SKL.isLost(COURSE.city3d, HOLE, end.x, end.z) ? 'Into the gorge' : CAVE && CW.isLost(HOLE, end.x, end.z) ? (HOLE.below === false ? 'Down through the roof' : 'Into the Deep') : EMBER ? EW.wet(HOLE, end.x, end.z) : VALLEY && CYW.isTar(HOLE, end.x, end.z) ? 'Into the tar' : RING && RW.isGlass(HOLE, end.x, end.z) ? 'On the glass' : GLACIER && GLL.isLost(COURSE.ice3d, HOLE, end.x, end.z) ? 'Down a crevasse' : 'In the water', '+1. Dropping beside where it went in.', 3000);
+      res = `<span style="color:var(--bad)">${(FOLD || MOON) && surfaceAt(end.x, end.z) === 'void' ? 'Lost' : 'Water'} +1</span>`;
     }
     if (GLACIER) state.rimDrop = GLW.climbBack(HOLE, T, f.W, f.from, end);   // off the ribbon, or into the hollow under the rock
     if (DUNE) state.rimDrop = DW.climbBack(HOLE, T, f.W, f.from, end);   // down the dune's face or off the pyramid
@@ -1984,7 +1991,7 @@ function camTarget(dt) {
       return { pos, look, fov, k };
     }
     const landing = state.t > Math.max(r.apexT, landT * 0.6) || ph === 'rest';
-    if (landing && r.outcome !== 'void' && camState.landAt && !((VALLEY || FOLD) && surfaceAt(camState.landAt.x, camState.landAt.z) === 'void')) {   // over an edge in the valley: watch it go, there is only jungle down there
+    if (landing && r.outcome !== 'void' && camState.landAt && !((VALLEY || FOLD || MOON) && surfaceAt(camState.landAt.x, camState.landAt.z) === 'void')) {   // over an edge in the valley: watch it go, there is only jungle down there
       if (!camState.landCut) { camState.landCut = true; camState.cut = true; }
       const L = camState.landAt, d = camState.landDir, side = new THREE.Vector3(-d.z, 0, d.x);
       // hang in the air short of the landing spot, off to one side, so the cliff and the drop read

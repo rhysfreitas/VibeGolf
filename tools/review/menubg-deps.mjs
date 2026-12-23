@@ -33,7 +33,7 @@ const THEME_FILES = {
   tableland: ['aerie-world.js', 'aerie-plants.js'], mesa: [], cave: ['cavern-world.js'],
   ember: ['ember-world.js', 'ember-land.js', 'ember-shaders.js'], valley: ['valley-world.js', 'valley-plants.js', 'karst-plants.js'], ring: ['ring-world.js', 'ring-land.js', 'ring-shaders.js'], glacier: ['glacier-world.js', 'glacier-land.js', 'glacier-shaders.js', 'dune-land.js'], dune: ['dune-world.js', 'dune-land.js', 'dune-shaders.js'],
   fold: ['fold-world.js', 'fold-land.js', 'fold-shaders.js', 'aerie-plants.js'],
-  coast: ['reach-world.js', 'reach-land.js', 'reach-shaders.js', 'reach-wreck.js'], cloud: ['cloud-world.js'], bay: ['bay-world.js'], canyon: ['canyon-world.js'], karst: ['karst-world.js', 'karst-plants.js'], king: ['king-world.js'],
+  moon: ['moon-world.js', 'moon-land.js', 'moon-shaders.js'], coast: ['reach-world.js', 'reach-land.js', 'reach-shaders.js', 'reach-wreck.js'], cloud: ['cloud-world.js'], bay: ['bay-world.js'], canyon: ['canyon-world.js'], karst: ['karst-world.js', 'karst-plants.js'], king: ['king-world.js'],
   sunken: ['sunken-world.js', 'sunken-land.js', 'sunken-shaders.js'],
 };
 
