@@ -148,7 +148,7 @@ IDEA={1:('savers','Two long bunkers between the narrow fairway and the crack: th
 4:('none','No sand: there is no room for any on the splinter.'),
 5:('the staircase','Long slanted bunkers up the climb, one after another, so you can read how steep it is.'),
 6:('one corner','One small bunker at the front right corner of the block, the only place a short ball can stop.'),
-7:('step-downs','A bunker under each edge, swapping from side to side, and one more by the green.'),
+7:('step-downs','A bunker under each edge, swapping from side to side, and three more by the green.'),
 8:('the dry side','Two on the right, where you go to stay clear of the falls, and one behind the green.'),
 9:('the cape','A long bunker along the far lip of the bite, for the drive that only just makes it over.')}
 

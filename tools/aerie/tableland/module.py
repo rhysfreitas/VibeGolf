@@ -57,7 +57,7 @@ for h in H:
     for b in list(h['bk'])+(GRN.polys(GQ[n]) if n in GQ else []):
         c0=np.mean(b,0);bx=np.arange(c0[0]-40,c0[0]+40,.4);by=np.arange(c0[1]-40,c0[1]+40,.4);D=np.full((len(by),len(bx)),9.);pb=bunkp(b) if b in h['bk'] else Polygon(b).buffer(0)
         from shapely import contains_xy,distance,points
-        BX,BY=np.meshgrid(bx,by);D=samp(dB[LY],BX,BY);inb=contains_xy(pb.buffer(3),BX,BY);D=np.where(inb,D,9.)
+        BX,BY=np.meshgrid(bx,by);D=samp(dB[LY],BX,BY);inb=contains_xy(pb.buffer(3 if b in h['bk'] else 1.2),BX,BY);D=np.where(inb,D,9.)
         for p in loops(D,bx[0],by[0],.4):
             o=outl(p);cx_,cz_=np.mean(o,0);bks.append(dict(x=r2(cx_),z=r2(cz_),rx=r2(np.ptp([v[0] for v in o])/2),rz=r2(np.ptp([v[1] for v in o])/2),outline=o,keepGround=True,lie='sand'))
     pl=[[r2(v) for v in Lf(*p)] for p in pins];go=np.mean(outl(lp),0);yd_=dict(zip(SETS,h['ty']))

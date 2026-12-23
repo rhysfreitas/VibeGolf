@@ -100,7 +100,7 @@ for h in H:                         # tees, greens, fairways, sand
     for it,t in enumerate(h['tees']):
         tip=it==4                                                       # the tips: a bigger pad, 2.6 m up
         u=A(nx,float)-A(t[:2]);u/=np.hypot(*u);q=Polygon([tuple(A(t[:2])+u*a+A([-u[1],u[0]])*b) for a,b in(((-6.2,-5.2),(-6.2,5.2),(6.2,5.2),(6.2,-5.2)) if tip else ((-5,-3.6),(-5,3.6),(3.6,3.6),(3.6,-3.6)))]);d=sd(q);z=float(samp(gaussian_filter(T,3),*t[:2]))+(2.6 if tip else 1.1+BACK.get(h['n'],0)*(it==0)*.2 if it in lip else (2.2,2.6,1.,.6)[it]);k=ss(9.5 if tip else 5.5 if it in lip else 8.,.6,d);T[:]=T*(1-k)+z*k;dT[L]=dT[L] if tip else np.minimum(dT[L],d);h['tz'].append([float(t[0]),float(t[1]),float(np.arctan2(u[1],u[0])),z])
-    for b in list(h['bk'])+[Polygon(b).buffer(0) for b in (GRN.polys(q) if q is not None else [])]:
+    for b in list(h['bk'])+[Polygon(b).buffer(0) for b in (GRN.polys(GQ[h['n']]) if h['n'] in GQ else [])]:
         d=sd(b if isinstance(b,Polygon) else bunkp(b));dB[L]=np.minimum(dB[L],d);T-=1.7*ss(.3,-2.6,d)-.30*ss(3.5,.6,d)*ss(-.4,.6,d)
 GRN.save('data/greens.json',GQ)
 turf=[np.minimum.reduce([dF[L],dG[L]-3,dT[L]-1]) for L in(0,1)]

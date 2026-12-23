@@ -34,8 +34,8 @@ test('tees are tees with nothing over them, pins are on the green at 3% or less,
   });
 });
 test('Two Shorelines: one bunker cuts the upper fairway, so you lay up to about 185; a drive pushed along the cliff leaves 140 to 150', () => {
-  const h = HOLES[1], t = T[1], tee = h.tees.marlin, up = target(2, 'Short of the sand'), low = target(2, 'Along the cliff'), left = p => dist(p, h.pin) / YD; assert.equal(h.bunkers.length, 1);
-  const b = h.bunkers[0]; assert.ok(t.groundAt(...up) - t.groundAt(...low) > 8, 'one stands over the other'); assert.ok(dist([b.x, b.z], low) > 45, 'no sand trap below');
+  const h = HOLES[1], t = T[1], tee = h.tees.marlin, up = target(2, 'Short of the sand'), low = target(2, 'Along the cliff'), left = p => dist(p, h.pin) / YD; const far = h.bunkers.filter(b => dist([b.x, b.z], h.pin) > 40); assert.equal(far.length, 1);      // the others stand by the green
+  const b = far[0]; assert.ok(t.groundAt(...up) - t.groundAt(...low) > 8, 'one stands over the other'); assert.ok(dist([b.x, b.z], low) > 45, 'no sand trap below');
   assert.ok(Math.abs(left(up) - 187) < 8, `the lay-up leaves ${left(up).toFixed(0)}`);
   for (let x = -14; x <= 8; x += 2) { let sand = 0; for (let z = -285; z <= -225; z++) if (t.surfaceAt(x, z) === 'sand') sand++; assert.ok(sand > 20, `a way through at x ${x}: ${sand} m of sand`); }
   assert.equal(shoot(t, tee, [0, -250], DR).surf, 'sand', 'a full tour drive up top finds it');
@@ -64,8 +64,8 @@ test('high tide cuts the Serpent into islands; it has its own targets', () => {
   const wet = t => { let n = 0; const h = HOLES[2], F = h.field; for (let j = 0; j < F.nz; j += 2) for (let i = 0; i < F.nx; i += 2) { const k = j * F.nx + i; if (F.codes[F.s[k]] === 'fairway' && t.surfaceAt(F.x0 + i * F.cell, F.z0 + j * F.cell) === 'water') n++; } return n; };
   assert.equal(wet(T[2]), 0, 'dry at low tide'); assert.ok(wet(HIGH[2]) > 40, `${wet(HIGH[2])} cells of fairway under the sea`); assert.notDeepEqual(HT.map(q => q.name), HOLES[2].targets.map(q => q.name));
 });
-test('every hole has its sand idea written down, and three have none', () => {
-  for (const h of HOLES) assert.ok(h.idea.length === 2 && h.idea[1].length > 40, h.name); assert.deepEqual(HOLES.filter(h => !h.bunkers.length).map(h => h.n), [1, 7, 8]);
+test('every hole has its sand idea written down, and two have none', () => {
+  for (const h of HOLES) assert.ok(h.idea.length === 2 && h.idea[1].length > 40, h.name); assert.deepEqual(HOLES.filter(h => !h.bunkers.length).map(h => h.n), [1, 8]);
 });
 test('the picture files are there and whole', () => {
   const dir = new URL('../assets/karst/', import.meta.url); let sum = 0;

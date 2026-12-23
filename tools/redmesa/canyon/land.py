@@ -58,7 +58,7 @@ for h in H:
     if h['n'] in GD:
         own=lambda x,y,A=dG,s=s:map_coordinates(A[s],[np.asarray(y,float)-GY[s][0,0],np.asarray(x,float)-GX[s][0,0]],order=1,mode='nearest')
         q=GQ[h['n']]=GRN.Green(GD[h['n']],own=own,seed=h['n']);h['gsand']=GRN.polys(q)
-        if not q.q.get('keep'): h['bk']=[b for b in h['bk'] if min(float(own([l[0]],[l[1]])[0])-max(l[2],l[3]) for l in b)>14]
+        if not q.q.get('keep'): h['bk']=[b for b in h['bk'] if min(max(float(own([l[0]],[l[1]])[0]),float(np.hypot(l[0]-h['green'][0][0],l[1]-h['green'][0][1]))-20)-max(l[2],l[3]) for l in b)>14]
         dG[s]=np.where(own(GX[s],GY[s])<12,np.maximum(dG[s],0)*0+q.sd(GX[s],GY[s]),dG[s]).astype(np.float32);dB[s]=np.minimum(dB[s],q.sdb(GX[s],GY[s])).astype(np.float32)
     for t in h['tees']: s=local([t],24);c,q=np.cos(t[2]),np.sin(t[2]);u=(GX[s]-t[0])*c+(GY[s]-t[1])*q;v=-(GX[s]-t[0])*q+(GY[s]-t[1])*c;put(dT,s,np.maximum(np.abs(u+2.4)-5.8,np.abs(v)-5)-.3)
     for P in h.get('ws',[]): s=local(P,40);put(dW,s,band(GX[s],GY[s],[(p[0],p[1],p[2],p[2]) for p in P])+3.4*(fbm(GX[s]/9+5,GY[s]/9,3)-.5))

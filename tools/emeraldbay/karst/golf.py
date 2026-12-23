@@ -69,7 +69,7 @@ IDEA={1:('No sand','The sea has eaten the rock away under the green. There is no
  4:('The string','Bunkers on a slant along the inside of the way round. The straighter you cut it, the more of them you carry.'),
  5:('The lip','The bunkers sit on the lip of the blue hole. A ball drifting toward the deep stops in sand first.'),
  6:('The staircase','A bunker at every step of the climb, first one side, then the other.'),
- 7:('No sand','Three shafts drop through the island to the sea. They do the work of every bunker you would have put here.'),
+ 7:('Only by the green','Three shafts drop through the island to the sea, so there is no sand until the green: one long bunker on its right, and a pot in front.'),
  8:('The beach itself','The whole floor of the sinkhole is sand. It plays, so a miss is a splash shot off the beach.'),
  9:('The long one','One long bunker down the left of the drive, on the side that opens the cave.')}
 for h in H: h['targets']=TG.get(h['n'],[]);h['idea']=IDEA[h['n']];h['goGreen']=h['n']==4

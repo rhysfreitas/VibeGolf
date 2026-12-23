@@ -92,14 +92,14 @@ TG={1:_t(('The open side',(420,268),1),('The easy side',(438,158)),('Beside the 
  6:_t(('The big block',(822,786)),('The small block',(937,768),1)),
  7:_t(('The first tooth',(1140,392)),('The second tooth',(1272,452))),
  9:_t(('Down the right bank',(1612,836)),('Over the river',(1556,930),1),('Below the pool',(1560,1010)))}
-IDEA={1:('The guard','One bunker down the right edge, on the side you want to be, and one hard by the green.'),
+IDEA={1:('The guard','One bunker down the right edge, on the side you want to be, and two close to the green.'),
  2:('No sand','Two seams of tar do the work of every bunker you would have put here.'),
  3:('The savers','Long bunkers down the low edge of the slab. They catch a ball before it goes over.'),
- 4:('The gateposts','Two small bunkers past the crossing, one either side of the green, for the shot straight over.'),
+ 4:('The gateposts','Three small bunkers past the crossing, two in front of the green and one behind, for the shot straight over.'),
  5:('The centre blade','One long blade of sand splits the landing area into two lanes. The right one is the way to the tip.'),
- 6:('The kerb','One bunker on the low edge of the big block and one long one behind the green: the last thing between you and the drop.'),
+ 6:('The kerb','One bunker on the low edge of the big block and one long one behind the green, the last thing between you and the drop, with a small one on its right.'),
  7:('The wide ends','A shallow strip at the wide end of each triangle, for the player who bails out too far.'),
- 8:('The far side','One bunker right of the green, where the slot opens out.'),
+ 8:('The far side','One bunker right of the green, where the slot opens out, and a small one short left.'),
  9:('The gravel bars','Long bars of gravel where the river has been, down the left of the drive and the right of the lay-up.')}
 BLURB={1: 'Slabs of cliff fell, landed on end and stuck. Four of them stand by the green, all turned one way: from the right-hand fairway you look down the lanes between them, from the left-hand one you face a wall.', 2: 'Two of the cracks filled with tar, and something large walked into each of them. The green is a slanting sliver between the two. Short left and long right are grass; the other corners are tar.', 3: 'The biggest piece of the cliff to come down leans against the wall it fell from, cracked once across. Play up it: carry the step to the top plate, or lay up below it. The low edge is on the right.', 4: 'Two canyons cross. You stand in one corner and the green is in the opposite one. Go left to the wide low corner, right to the high narrow one, or straight over the crossing.', 5: 'A wedge of tabletop hangs over the valley like the bow of a ship. The fairway starts 200 yards wide and ends in a point, so every yard closer is a yard narrower.', 6: 'The blocks this cliff has already lost, let down like a broken stair. Hit down to the big one, then down again to the green, or take the small one for a wedge. No fairway joins anything.', 7: 'The falls stood in each of these reaches once, and turned at every crack. The hole runs straight and the gorge zigzags across it. Two jammed blocks on the wide ends are the dry way over.', 8: 'One crack runs clean through a block 60 metres high and comes out in the gorge. Hit down the street of rock to the green past its far end, with the Great Falls behind.', 9: 'This is where the falls stand now. Drive down the right bank, then cross the slanting river to a green on a spear of rock in the pool.'}
 for h in H: h['blurb']=BLURB[h['n']];h['targets']=TG.get(h['n'],[]);h['idea']=IDEA[h['n']];h['goGreen']=h['n']==4

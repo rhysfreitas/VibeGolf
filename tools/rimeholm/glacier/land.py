@@ -1,7 +1,10 @@
+import sys;sys.path.insert(0,'../../greens');import greens as GRN
+from shapely.geometry import Polygon
+from scipy.ndimage import distance_transform_edt
 import numpy as np,cv2,json,time
 from scipy.spatial import cKDTree
 from util import *;NH=H;from spec import *
-t0=time.time();TAB={}
+t0=time.time();TAB={};GD=GRN.load('greens.json');GQ={}
 def wn(X,Y,cell,seed,oct=4,ridged=False,gain=.5):
     o=np.zeros(X.shape,np.float32);a=1;t=0;am=1
     for k in range(oct):

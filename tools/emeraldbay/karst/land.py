@@ -46,7 +46,7 @@ for h in H:
     if h['n'] in GD:
         own=lambda x,y,A=dG,s=s:map_coordinates(A[s],[np.asarray(y,float)-GY[s][0,0],np.asarray(x,float)-GX[s][0,0]],order=1,mode='nearest')
         q=GQ[h['n']]=GRN.Green(GD[h['n']],own=own,seed=h['n']);h['gs']=GRN.polys(q)
-        if not q.q.get('keep'): h['bk']=[b for b in h['bk'] if min(float(own([l[0]],[l[1]])[0])-max(l[2],l[3]) for l in b)>14]
+        if not q.q.get('keep'): h['bk']=[b for b in h['bk'] if min(max(float(own([l[0]],[l[1]])[0]),float(np.hypot(l[0]-h['green'][0][0],l[1]-h['green'][0][1]))-20)-max(l[2],l[3]) for l in b)>14]
         dG[s]=np.where(own(GX[s],GY[s])<12,np.maximum(dG[s],0)*0+q.sd(GX[s],GY[s]),dG[s]).astype(np.float32);dB[s]=np.minimum(dB[s],q.sdb(GX[s],GY[s])).astype(np.float32)
     P2=h['line'][1];
     h['tz']=[]
