@@ -81,6 +81,8 @@ export function deps(name) {
     // Trouble Shooters: its first scene's data (src/minigames/trouble/<scene>.js), the shared ground, the shared drawing and its picture
     const tdata = (read(mod).match(/data: '\.\/(trouble\/[\w-]+\.js)'/) || [])[1];
     if (tdata) data.push('src/minigames/' + tdata, 'src/minigames/trouble/ground.js', 'src/minigames/scenes/trouble-scene.js', 'src/minigames/scenes/trouble-fx.js', 'src/world/plate.js', 'assets/plates/ts_greenkeeper_wide.webp');
+    // Golf HORSE: its first scene is a picture with depth
+    if (id === 'horse') data.push('src/minigames/scenes/horse-plates.js', 'src/world/plate.js', 'assets/plates/gh_street_wide.webp', 'src/minigames/horse-logic.js');
     // Photo Finish: its first scene is a picture with depth and a picture a part
     if (/^derby-/.test(scene || '')) data.push('src/minigames/scenes/derby-plates.js', 'src/world/plate.js', 'src/world/plate-layers.js', 'assets/plates/pf_derby_wide.webp', 'assets/plates/derby/derby.json', 'src/minigames/derby-logic.js');
     // Cannon Duel: its first scene is a picture with depth and a picture a piece (src/world/plate.js, plate-layers.js)

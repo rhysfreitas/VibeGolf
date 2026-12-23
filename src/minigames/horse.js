@@ -1,11 +1,11 @@
 // Golf HORSE — call a shot on the scoreboard, make it, and make everyone else copy it.
-// Rules: horse-logic.js. Scene: scenes/cul-de-sac.js. HUD, turns, scoring feedback: the shared kit
+// Rules: horse-logic.js. Two places to choose from on the start screen (?scene=street|farm, remembered; look only, bests
+// shared): scenes/horse-street.js, scenes/horse-farm.js. HUD, turns, scoring feedback: the shared kit
 // in 'manual' mode (this file decides who plays next and when the game ends).
 
 import { simulate } from '../physics.js';
 import { createKit } from './kit.js';
 import { amateurMiss } from './aim.js';
-import { createCulDeSac } from './scenes/cul-de-sac.js';
 import { createShotView } from '../world/shot-view.js';
 import { CLUBS } from './shape-it-logic.js';
 import * as H from './horse-logic.js';
@@ -14,9 +14,20 @@ import { playOnline } from './online.js';
 
 const { TARGETS, YD, FT, TEE_H } = H;
 const stage = document.getElementById('stage');
-const world = createCulDeSac(stage);
+// the scenes: the kit's start screen shows the choice; changing it reloads the page into that scene
+const SCENES = [
+  { id: 'street', label: 'Cul-de-sac', draw: './scenes/horse-street.js', make: 'createStreet', from: 'Dusty from down the street' },
+  { id: 'farm', label: 'Horse farm', draw: './scenes/horse-farm.js', make: 'createFarm', from: 'Dusty from the next farm over' },
+];
+const SCENE_KEY = 'vibegolf.mg.horse.opt.scene';
+const stored = (() => { try { return JSON.parse(localStorage.getItem(SCENE_KEY)); } catch (e) { return null; } })();
+const sceneDef = SCENES.find(q => q.id === new URLSearchParams(location.search).get('scene')) || SCENES.find(q => q.id === stored) || SCENES[0];
+try { localStorage.setItem(SCENE_KEY, JSON.stringify(sceneDef.id)); } catch (e) { /* private mode */ }
+const world = (await import(sceneDef.draw))[sceneDef.make](stage);
+await world.ready.catch(e => console.warn('Golf HORSE: a picture did not load', e));   // the place is in before the first frame
 const { renderer, scene, camera } = world;
-// stand a little taller than usual: the bay is up on the garage roof and the targets are on the street
+// stand a little taller than usual: the deck is up on a roof and the targets are on the ground. The pictures are taken
+// from here (scenes/horse-plates.js STANCE, tools/minigames/horse/bake/): change it and they are rendered again
 const sv = createShotView(world, { tracerColor: '#fff3c4', stance: { back: 7, up: 2.2, ballAt: 0.9, fov: 36 } });
 
 const G = { word: 'HORSE', setter: 0, role: 'set', call: { ring: 3, shape: 'any', height: 'any' }, queue: [], matchers: 0, stumped: 0, calls: 0, landings: [], shot: null, sol: null, busy: false };
@@ -29,11 +40,11 @@ const kit = createKit({
     'Make your own call and everyone else must match it. <b>Miss your call</b> and the call passes on, no letters.',
     'Land in the ring with the right shape and height to <b>MATCH</b>. The bright centre is a <b>PERFECT MATCH</b>.',
     'Miss a match and take a letter. Spell the word and you\'re out. Last one standing wins.',
-    'Difficulty sets each player\'s ring size and how clearly a shape has to show. Playing alone? Dusty from down the street joins in.',
+    'Difficulty sets each player\'s ring size and how clearly a shape has to show. Playing alone? ' + sceneDef.from + ' joins in.',
   ],
   difficulties: H.DIFFICULTIES, challenges: H.CHALLENGES,
   minPlayers: 2, cpu: { name: 'Dusty', diff: 'amateur' },
-  options: [{ id: 'word', label: 'Play to', def: 'HORSE', choices: [{ id: 'HORSE', label: 'HORSE' }, { id: 'PIG', label: 'PIG · quick game' }] }],
+  options: [{ id: 'scene', label: 'Scene', def: sceneDef.id, choices: SCENES.map(q => ({ id: q.id, label: q.label })) }, { id: 'word', label: 'Play to', def: 'HORSE', choices: [{ id: 'HORSE', label: 'HORSE' }, { id: 'PIG', label: 'PIG · quick game' }] }],
   rankBy: (a, b) => (a.letters || 0) - (b.letters || 0) || (b.outAt ?? 1e9) - (a.outAt ?? 1e9) || b.score - a.score,
   summary: p => (p.letters ? `${G.word.slice(0, p.letters)}${p.letters >= G.word.length ? ' · out' : ''}` : 'no letters'),
 });
@@ -86,9 +97,9 @@ function renderBoard() {
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function stampLetter(i) { const el = [...HB.players.querySelectorAll(`[data-p="${i}"] .lt i.on`)].pop(); if (el) el.classList.add('stamp'); }
 
-/* ===================== map: the street from above ===================== */
+/* ===================== map: the place from above ===================== */
 const mapWrap = document.createElement('div'); mapWrap.className = 'ho-map vg-map glass';
-mapWrap.innerHTML = '<canvas aria-label="Street map. Tap a target to call it."></canvas>';
+mapWrap.innerHTML = '<canvas aria-label="Map. Tap a target to call it."></canvas>';
 document.querySelector('#mg .mg-tr').appendChild(mapWrap);
 const mapCv = mapWrap.querySelector('canvas');
 const MAPYD = 262;
@@ -100,12 +111,15 @@ function drawMap() {
   if (mapCv.width !== Math.round(W * dpr)) { mapCv.width = Math.round(W * dpr); mapCv.height = Math.round(Hh * dpr); }
   const g = mapCv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, Hh);
   const k = mapK(Hh);
-  g.fillStyle = 'rgba(70,110,60,0.35)'; g.fillRect(0, 0, W, Hh);
-  // asphalt: straight + bulb
-  g.fillStyle = 'rgba(30,32,38,0.9)';
-  const [sx0, sy0] = mapXY(-H.STREET.half, 6, W, Hh), [sx1, sy1] = mapXY(H.STREET.half, H.STREET.end, W, Hh);
-  g.fillRect(sx0, sy1, sx1 - sx0, sy0 - sy1);
-  const [bx, by] = mapXY(0, H.STREET.end, W, Hh); g.beginPath(); g.arc(bx, by, H.STREET.bulbR * k, 0, 7); g.fill();
+  if (world.mapPaint) world.mapPaint(g, { xy: (x, z) => mapXY(x, z, W, Hh), k, W, H: Hh });
+  else {
+    g.fillStyle = 'rgba(70,110,60,0.35)'; g.fillRect(0, 0, W, Hh);
+    // asphalt: straight + bulb
+    g.fillStyle = 'rgba(30,32,38,0.9)';
+    const [sx0, sy0] = mapXY(-H.STREET.half, 6, W, Hh), [sx1, sy1] = mapXY(H.STREET.half, H.STREET.end, W, Hh);
+    g.fillRect(sx0, sy1, sx1 - sx0, sy0 - sy1);
+    const [bx, by] = mapXY(0, H.STREET.end, W, Hh); g.beginPath(); g.arc(bx, by, H.STREET.bulbR * k, 0, 7); g.fill();
+  }
   const d = kit.player.difficulty;
   for (const T of TARGETS) {
     const [x, y] = mapXY(T.px, T.pz, W, Hh), r = Math.max(2.5, H.ringR(T, d) * k);
@@ -369,7 +383,13 @@ function step(dt) {
 }
 function frame(now) { const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; fitToScreen(); step(dt); renderer.render(scene, camera); requestAnimationFrame(frame); }
 window.__advance = (sec, n) => { for (let i = 0; i < sec * 30; i++) { step(1 / 30); if (n && i % n === 0) renderer.render(scene, camera); } renderer.render(scene, camera); };
-window.__horse = G; window.__kit = kit; window.__world = world;
+window.__horse = G; window.__kit = kit; window.__world = world; window.__widePose = world.wide;
+// another scene picked on the start screen: open the page in it
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-opt="scene"]'); if (!b || b.dataset.val === sceneDef.id) return;
+  try { localStorage.setItem(SCENE_KEY, JSON.stringify(b.dataset.val)); } catch (err) { /* private mode */ }
+  const u = new URL(location.href); u.searchParams.set('scene', b.dataset.val); location.replace(u);
+}, true);
 
 resize();
 sv.address(false);
