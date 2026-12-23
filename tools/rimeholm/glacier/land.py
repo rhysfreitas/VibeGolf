@@ -152,7 +152,7 @@ if __name__=='__main__':
     for n,q in GQ.items():              # a green's own surface (greens.json), and the ground beside it brought up to it for the sand
         w=win(H[n]['green'],26);d=q.sd(X[w],Y[w])
         if not q.plain: zc=float(np.median(z[w][d<-2]));a=ss(9,1,d);z[w]=z[w]*(1-a)+(zc+q.z(X[w],Y[w]))*a
-        if q.masks: ij=distance_transform_edt(d>-.6,return_distances=False,return_indices=True);a=ss(6,1.5,q.sdb(X[w],Y[w]))*ss(-.2,1.5,d);z[w]=z[w]*(1-a)+(z[w][ij[0],ij[1]]-.1)*a
+        if q.masks: ij=distance_transform_edt(d>-.6,return_distances=False,return_indices=True);a=ss(13,1.5,q.sdb(X[w],Y[w]))*ss(-.2,1.5,d);z[w]=z[w]*(1-a)+(z[w][ij[0],ij[1]]-.1)*a
     for n in H:                         # sand
         for p in H[n]['sand']: w=win(p,10);s=psd(S(p),X[w],Y[w]);z[w]=np.where(s>-.3,np.maximum(z[w]-ss(-.3,2.6,s)*1.1,np.minimum(z[w],.35)),z[w]);z[w]+=np.exp(-((s+1.2)/1.1)**2)*.25;fB[w]=np.maximum(fB[w],s)
     ed=.9*(wn(X,Y,6,105,2));fF=np.where(fF>-6,fF+ed*0,fF)

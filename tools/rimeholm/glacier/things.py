@@ -161,7 +161,7 @@ K=np.asarray(KIND);jj,ii=np.nonzero(K==6);sel=rng.integers(0,len(jj),3000);c=0
 for s in sel:
     x,y=x0+R*ii[s],y0+R*jj[s];a=mk(x,y)
     r_=min(rng.lognormal(-.6,.55),2.2,(-a[0]-1.5)*.17)
-    if a[0]<-2.2 and a[1]<-7 and a[2]<-1.5 and a[3]<-3-r_ and r_>.2 and seen(x,y): rockb(x,y,r_);c+=1
+    if a[0]<-2.2 and a[1]<-7 and a[2]<-3-r_*1.5 and a[3]<-3-r_ and r_>.2 and seen(x,y): rockb(x,y,r_);c+=1
 print('boulders',c)
 # ---------------- the expedition camp
 def tent(x,y,a,L,Wd,Ht,col):
