@@ -1,4 +1,5 @@
-// The fore half of a great ship, bow up and half buried, standing round the back of Wrecker's Reach's 7th green (Rhys,
+// The fore half of a great ship, bow up and half buried: round the 6th green on Wrecker's Reach (reach-wreck.js, smaller and
+// turned over) and, first, round the 7th green on the first Wrecker's Reach (Rhys,
 // 22 December 2026: "half of a ship that is half buried and half sticking up behind the green ... somewhat enclosing the
 // back side"). One shape for the ball (tools/wreckersreach/holes.mjs turns `walls()` into blocks) and for the picture
 // (links-world.js). Ship's axes: a = metres toward the bow, u = metres to the right looking at the bow, y = metres over

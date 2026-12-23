@@ -19,6 +19,9 @@ Run in this order (python3 with numpy, scipy, opencv, scikit-image, shapely; gcc
 `node look.mjs [holes] --v=game,tee,land,green` renders the game to `out/`. After a bake: `node --test tests/reach.test.mjs`,
 `tools/review/design.mjs reach`, `tips.mjs reach`, `flyover.mjs reach --write`, the tile and `menubg.mjs --write`.
 
+The wreck round the 6th green isn't in the bake: `src/course/reach-wreck.js` puts her in as the land loads. If the 6th's or 7th's
+ground there changes, look at her again.
+
 Traps:
 - A target must sit on fairway or the bake stops.
 - The 1st and 8th share one green. Each takes its pins within 26 m of its own flag.

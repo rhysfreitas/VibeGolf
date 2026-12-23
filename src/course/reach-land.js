@@ -4,6 +4,7 @@
 //
 // Land axes: X east, Y north, Z up, metres; 0 is the sea. A hole's frame is cavern.js frameMath's.
 import { bytes, heights, frameMath } from './cavern.js';
+import { setWreck } from './reach-wreck.js';
 
 export const CODES = ['desert', 'rough', 'fairway', 'fringe', 'pot', 'tee', 'sand', 'firstcut', 'water', 'waste', 'beach', 'tussock'];   // 0: rock, stone or timber; 6: blowouts and the harbour's pits; 9: bare dune
 
@@ -22,7 +23,7 @@ export async function loadReach(url) {
     for (let i = 0; i < m; i++) { L[i * 8] = q[i] / 30 + X0; L[i * 8 + 1] = q[m + i] / 30 + Y0; L[i * 8 + 2] = q[2 * m + i] / 100 - 40; L[i * 8 + 3] = q[3 * m + i] / 10000; L[i * 8 + 4] = q[4 * m + i] / 1000; L[i * 8 + 5] = q[5 * m + i] / 1000; L[i * 8 + 6] = b[i]; L[i * 8 + 7] = b[m + i] / 255; }
     props[k] = L;
   }
-  return { M, X0, Y0, W, H, G, kS, kind, hAt, idx, props, bytes: name => bytes(url(name)), url };
+  const C = { M, X0, Y0, W, H, G, kS, kind, hAt, idx, props, bytes: name => bytes(url(name)), url }; setWreck(C); return C;
 }
 
 export const segD = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t); };
@@ -42,7 +43,7 @@ function field(C, h) {
 // the ship in the cut and the harbour's buildings as turned boxes, masts as leaning poles: solid for the ball
 function world(C, h) {
   const { toCourse, vecToHole } = frameMath(h.frame), base = h.frame.base, near = nearHole(C, h.n - 1);
-  const boxes = C.M.boxes.map(([x, y, w, d, a, hi]) => ({ x, y, w: w / 2, d: d / 2, c: Math.cos(a), s: Math.sin(a), hi, r: Math.hypot(w, d) / 2 })).filter(b => near(b.x, b.y) < 160 + b.r);
+  const boxes = C.M.boxes.map(([x, y, w, d, a, hi, lo = -99]) => ({ lo, x, y, w: w / 2, d: d / 2, c: Math.cos(a), s: Math.sin(a), hi, r: Math.hypot(w, d) / 2 })).filter(b => near(b.x, b.y) < 160 + b.r);
   const caps = C.M.caps.map(([x, y, z, u, v, w, r]) => ({ x, y, z, dx: u - x, dy: v - y, dz: w - z, r, l2: (u - x) ** 2 + (v - y) ** 2 + (w - z) ** 2 })).filter(b => near(b.x, b.y) < 160);
   const wall = (nx, ny, nz) => { const [a, b] = vecToHole(nx, ny), l = Math.hypot(a, b, nz), n = [a / l, nz / l, b / l]; n.soak = 0.45; return n; };
   return {
@@ -55,7 +56,7 @@ function world(C, h) {
           if (l < b.r) return l > 0.01 ? wall(u / l, v / l, w / l) : wall(1, 0, 0);
         }
         for (const b of boxes) {
-          const dx = X - b.x, dy = Y - b.y; if (Z > b.hi || dx * dx + dy * dy > b.r * b.r) continue;
+          const dx = X - b.x, dy = Y - b.y; if (Z > b.hi || Z < b.lo || dx * dx + dy * dy > b.r * b.r) continue;
           const lid = b.hi - Z < 0.9 ? 1.2 : 0, u = dx * b.c + dy * b.s, v = -dx * b.s + dy * b.c, ou = b.w - Math.abs(u), ov = b.d - Math.abs(v); if (ou < 0 || ov < 0) continue;   // lid: up and off a deck or a roof, never at rest there
           return ou < ov ? wall(Math.sign(u) * b.c, Math.sign(u) * b.s, lid) : wall(-Math.sign(v) * b.s, Math.sign(v) * b.c, lid);
         }
