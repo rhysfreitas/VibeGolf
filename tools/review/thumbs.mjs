@@ -17,12 +17,12 @@ export const PICKS = {
   aerie: [8, 'orbit@0/62/18/12/58/0/0/-18'], canyon: [7, 'orbit@180/250/64/-6/54/-60/0'], hollowmere: [7, 'orbit@0/50/12/8/62'],
   sunken: [7, 'orbit@150/85/6/8/56'], glacier: [9, 'orbit@0/62/12/8/54'], emberfell: [9, 'orbit@150/80/16/4/54/10/8'],
   lostvalley: [9, 'orbit@152/100/14/16/60'], halcyon: [6, 'orbit@152/68/22/4/70'], buriedkingdom: [7, 'orbit@196/66/7/12/54'],
-  reach: [8, 'stopgap'],
+  reach: [8, 'stopgap'], cloudfold: [7, 'arch'],
   fallenking: [6, 'orbit@0/58/18/8/60'], cloudrest: [4, 'orbit@62/100/20/0/50'],
   karst: [4, 'orbit@180/240/60/10/54/-60/0'], emeraldbay: [2, 'tee+6'],
 };
 // extra poses in a hole's frame: [pos, look, fov]; a y of '+h' is h metres above the ground there
-export const POSES = { 'reach:stopgap': [[-49,-6,-222.4],[-27.5,1,-148.3],46] };   // Wrecker's Reach, the 8th: the ship in the cut from the safe side
+export const POSES = { 'cloudfold:arch': [[26.4,15,-96.4],[-9.1,29,-202.3],64], 'reach:stopgap': [[-49,-6,-222.4],[-27.5,1,-148.3],46] };   // Wrecker's Reach, the 8th: the ship in the cut from the safe side
 
 export function orbit(h, T, view) {
   const [turn, away, up, look, fov = 50, ahead = 0, right = 0, pan = 0] = view.slice(6).split('/').map(Number), L = h.line || [Object.values(h.tees)[0], h.pin], a = L.at(-2), b = h.pin, G = h.green;
