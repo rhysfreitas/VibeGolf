@@ -3,7 +3,7 @@
 One cause: a reef of tilted rock broke the sea and a spit of sand grew behind it; the reef takes ships, and the sand buries them.
 The nine run out along the reef, over the great dune ridge and home by the lagoon to the old harbour. Land axes: X east, Y north,
 Z up, metres, 0 at the sea. The thinking behind it is in `claude/wreckers-reach-land-first.md` in the project. The first
-Wrecker's Reach (`tools/wreckersreach/`, one folder up) is off the menus and still opens at `?c=wreckersreach`.
+Wrecker's Reach is gone (in git at `49f677e`); `?c=wreckersreach` opens this one.
 
 Run in this order (python3 with numpy, scipy, opencv, scikit-image, shapely; gcc):
 

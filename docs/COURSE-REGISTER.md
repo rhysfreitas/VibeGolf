@@ -262,7 +262,7 @@ build"); Emberfell's row stays here until its layout is approved. Check a new co
   measure). 97 trunks placed on purpose, about 1,560 in the far forest. Ironwood tips 3,770 yd. Measured from the
   approved lines, the 1st bends left 26° (the layout's table said right) and the 9th right 76° (it said 50°).
 
-- Wrecker's Reach (Rhys's picks, 13-14 November 2026; `claude/wreckers-reach-layout.md`,
+- Wrecker's Reach, the first one (retired and deleted 22 December 2026, in git at `49f677e`; Rhys's picks, 13-14 November 2026; `claude/wreckers-reach-layout.md`,
   `claude/brief-wreckers-reach.md` and `claude/brief-addendum-wreckers-reach-vegetation.md` in the project;
   `tools/wreckersreach/`): the first true links. A ship-graveyard shore on a spit of dunes, sea west, lagoon east,
   age of sail only (galleons, frigates, brigs, luggers), an invented coast, in a storm clearing. No special rule:

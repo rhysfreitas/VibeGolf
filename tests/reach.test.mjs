@@ -10,7 +10,7 @@ import { createTreeField } from '../src/course/trees.js';
 import { HOLES, COURSE } from '../src/course/reach.js';
 import { frameMath } from '../src/course/cavern.js';
 import { inHer } from '../src/course/reach-wreck.js';
-import { RETIRED, courseById } from '../src/online/catalog.js';
+import { courseById } from '../src/online/catalog.js';
 
 const SETS = COURSE.teeSets.map(s => s.id), YD = 0.9144, dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const T = HOLES.map(h => { const t = createTerrain(h); t.tf = createTreeField(t.trees); return t; });
@@ -79,9 +79,9 @@ test('every file is there', () => {
   const C = COURSE.coast3d; assert.equal(C.G.length, C.W * C.H); for (const f of ['index.bin', 'land.bin', 'light.bin', 'mesh.bin', 'props.bin']) assert.ok(zlib.gunzipSync(fs.readFileSync(new URL(`../assets/reach/${f}`, import.meta.url))).length > 100, f);
   for (const f of ['fill.webp', 'far.webp', 'grain.webp', 'turf.webp', 'sky.webp', 'mown.png', ...HOLES.map((h, i) => `mown-${i + 1}.png`)]) assert.ok(fs.statSync(new URL(`../assets/reach/${f}`, import.meta.url)).size > 500, f);
 });
-test("the first Wrecker's Reach is off the menus, still named and still open by address", () => {
-  assert.ok(RETIRED.includes('wreckersreach')); assert.match(courseById('wreckersreach').name, /first/); const read = f => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
-  for (const f of ['courses.html', 'src/menu-bg.js']) assert.ok(!read(f).includes('wreckersreach'), f); assert.match(read('src/course/main.js'), /wreckersreach: '\.\/wreckersreach\.js'/);
+test("the first Wrecker's Reach has gone: its address opens this one and rounds on it still have a name", () => {
+  const read = f => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'); assert.match(read('src/course/main.js'), /wreckersreach: 'reach'/); assert.equal(courseById('wreckersreach').name, "Wrecker's Reach"); assert.ok(courseById('wreckersreach').gone);
+  for (const f of ['courses.html', 'src/menu-bg.js']) assert.ok(!read(f).includes('wreckersreach'), f); assert.ok(!fs.existsSync(new URL('../src/course/wreckersreach.js', import.meta.url)));
 });
 test('the Slide: a wreck round the back of the green keeps a long ball, leaves the right club alone and stays off the 7th', () => {
   const h = HOLES[5], t = T[5], fm = frameMath(h.frame), n = 60; let k = 11; const U = () => (k = (k * 16807) % 2147483647) / 2147483647, G = () => Math.sqrt(-2 * Math.log(U() + 1e-9)) * Math.cos(6.2832 * U());

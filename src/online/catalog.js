@@ -17,7 +17,6 @@ export const COURSES = [
   ['cloudrest', 'Cloudrest', 36, 'summit Summit #7b2d26|ridge Ridge #c8962e|ledge Ledge #2f6f6a|terrace Terrace #e8e2d0'],
   ['karst', 'Emerald Bay', 36, 'marlin Marlin #1f4e79|manta Manta #2a8c8c|turtle Turtle #5f8f3a|clownfish Clownfish #e8772e'],
   ['emeraldbay', 'The first Emerald Bay', 36, 'marlin Marlin #1f4e79|manta Manta #2a8c8c|turtle Turtle #5f8f3a|clownfish Clownfish #e8772e'],
-  ['wreckersreach', "The first Wrecker's Reach", 36, 'galleon Galleon #1d2e4a|frigate Frigate #8c2f1e|brig Brig #ece6d4|lugger Lugger #2f7f8c'],
 ].map(([id, name, par, tees]) => ({ id, name, par, tees: tees.split('|').map(t => { const [tid, tname, color] = t.split(' '); return { id: tid, name: tname, color }; }) }));
 
 const STD = [['beginner', 'Beginner'], ['amateur', 'Amateur'], ['pro', 'Pro'], ['tour', 'Tour']];
@@ -29,12 +28,12 @@ export const GAMES = [
 ].map(([id, title, page, diffs]) => ({ id, title, page, difficulties: diffs.map(([id, label]) => ({ id, label })) }));
 
 // retired courses: off the menus, the backgrounds and the pickers, still open by address (course.html?c=<id>) and still
-// named here, so rounds already played on them read right (the first Emerald Bay and the first Wrecker's Reach, 22 December 2026)
-export const RETIRED = ['emeraldbay', 'wreckersreach'];
+// named here, so rounds already played on them read right (the first Emerald Bay, 22 December 2026)
+export const RETIRED = ['emeraldbay'];
 export const courseList = () => COURSES.filter(c => !RETIRED.includes(c.id));
 // courses that have gone from the game (each redrawn under a new id): their address opens the new one (OLD in main.js);
 // named here so a round played on one still reads right
-const GONE = { redmesa: 'Red Mesa', rimeholm: 'Rimeholm', reclaim: 'The Reclaim', eldergrove: 'Eldergrove' };
+const GONE = { redmesa: 'Red Mesa', rimeholm: 'Rimeholm', reclaim: 'The Reclaim', eldergrove: 'Eldergrove', wreckersreach: "Wrecker's Reach" };
 export const courseById = id => COURSES.find(c => c.id === id) || (Object.hasOwn(GONE, id) ? { id, name: GONE[id], par: 36, tees: [], gone: true } : null);
 export const gameById = id => GAMES.find(g => g.id === id) || null;
 
