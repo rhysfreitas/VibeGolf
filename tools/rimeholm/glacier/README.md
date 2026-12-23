@@ -22,3 +22,6 @@ Run in this order (python3 with numpy, scipy, opencv, scikit-image, fast-simplif
 Traps: a target must sit on fairway or the bake stops; the ground's colours live in `rt.c` and in `src/course/glacier-shaders.js`
 both; the pack ice is drawn by the water's shader from the kind map (no mesh); boulders are kept out of the way of every tee
 shot (`seen` in things.py) and the ball passes through them; the surface `bayice` is in `src/physics.js`.
+
+**Greens and the sand beside them** are in `greens.json` (outline, bunkers, tilt, the one idea in the surface, flags), drawn by `tools/greens/greens.py`; its
+README says how. Fairway sand is still in the course's own spec. Where `form` is null the surface is still `GREENS` in `spec.py`; the 4th and 8th are not in it. `untex.py` makes `data/tex.npz` from the shipped picture when the scans are not to hand.

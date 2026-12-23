@@ -25,3 +25,6 @@ Traps
 - `golf.py` draws rough outlines with corners. `land.py` makes them natural: `flow` (fairways, greens, sand), `worn` and `bend` (the pieces; one warp for all, so both sides of a crack still match, held still round greens, tees and landing spots).
 - Clipped ground must be welded before it is thinned, or every edge triangle is locked and the hole doubles in size.
 - Scanned rock: Poly Haven (CC0).
+
+**Greens and the sand beside them** are in `greens.json` (outline, bunkers, tilt, the one idea in the surface, flags), drawn by `tools/greens/greens.py`; its
+README says how. Fairway sand is still in the course's own spec. The 4th and 6th are not in it.

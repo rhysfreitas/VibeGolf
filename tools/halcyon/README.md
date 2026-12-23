@@ -26,3 +26,6 @@ already level. For a mown pad add the spots to `te` in `land.py`.
 Traps: a fairway ball only keeps rolling on ground steeper than about 22% (the 2nd's bank and chute); glass shows from a tee only
 when the tee stands at the lip; an edge drawn clean needs its line in `cuts.json` (`ringw` in `things.py`); a target must sit on
 fairway (the bake says so when one doesn't); surfaces under a hung lawn come from the masks, so mow it in `spec.py`'s `fw`.
+
+**Greens and the sand beside them** are in `greens.json` (outline, bunkers, tilt, the one idea in the surface, flags), drawn by `tools/greens/greens.py`; its
+README says how. Fairway sand is still in the course's own spec. The 1st and 6th hang over the chasm, so their surfaces go with their decks (`s` in `decks.json`, read by `ring-land.js`).

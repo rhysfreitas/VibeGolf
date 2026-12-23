@@ -23,3 +23,6 @@ After a change: `node --test tests/hollowmere.test.mjs`, `node tools/review/desi
 `node tools/review/menubg.mjs --write`.
 
 The rock, ground, turf, plant and sky textures in `assets/hollowmere/*.webp` are Poly Haven scans (CC0), not made here.
+
+**Greens and the sand beside them** are in `greens.json` (outline, bunkers, tilt, the one idea in the surface, flags), drawn by `tools/greens/greens.py`; its
+README says how. Fairway sand is still in the course's own spec. Four flags a green come from it.

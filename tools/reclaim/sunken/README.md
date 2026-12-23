@@ -32,3 +32,6 @@ After a bake: `node --test tests/sunken.test.mjs`, `node tools/review/design.mjs
 
 In the game: `sunken-land.js` (pure) reads the maps, gives the ball its ground at the level it is on (street, deck or
 rooftop) and its solid walls; `sunken-world.js` draws it; `sunken-shaders.js` is the look, light already worked out.
+
+**Greens and the sand beside them** are in `greens.json` (outline, bunkers, tilt, the one idea in the surface, flags), drawn by `tools/greens/greens.py`; its
+README says how. Fairway sand is still in the course's own spec. The 7th is not in it: its green is part of the bridge (`land.py`).

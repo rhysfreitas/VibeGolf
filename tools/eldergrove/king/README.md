@@ -26,3 +26,6 @@ it) each carry their own ground, the trunk being ground on one and rock on the o
 open air, since a ball that came to rest on them could not be played; a deck's ball stands near its front edge, or the
 fixed view hides the green below; a curved chain of prisms sticks out 4 m behind each piece.
 Pictures: Poly Haven (CC0), made smaller.
+
+**Greens and the sand beside them** are in `greens.json` (outline, bunkers, tilt, the one idea in the surface, flags), drawn by `tools/greens/greens.py`; its
+README says how. Fairway sand is still in the course's own spec. The 2nd is not in it.

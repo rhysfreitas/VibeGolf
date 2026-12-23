@@ -29,3 +29,6 @@ must be filled from the low ground, or the space under a leaning wall counts as 
 with the lip two metres in front of the ball (the 8th); everything `land.py` writes to `data/` must be fresh before `./mesh`.
 The palm frond in `assets/karst/tex/` was redrawn by hand after `textures.py` (thinner leaflets), so rerunning it brings the old one back.
 `node tide.mjs 3` shows a hole at high tide.
+
+**Greens and the sand beside them** are in `greens.json` (outline, bunkers, tilt, the one idea in the surface, flags), drawn by `tools/greens/greens.py`; its
+README says how. Fairway sand is still in the course's own spec. Where `form` is null the surface is still `CT` in `land.py`; the 1st and 8th are not in it.

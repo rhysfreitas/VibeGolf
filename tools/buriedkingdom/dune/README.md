@@ -21,3 +21,6 @@ The scans behind the textures are from Poly Haven (CC0).
 Traps: the 3rd carries `wrap` (auto-aim reads progress along the line); carved meshes come out of marching cubes with their normals
 turned in (bake.py turns them); a target must sit on fairway or the bake stops; ground colours live in `rt.c` and in
 `src/course/dune-shaders.js` both.
+
+**Greens and the sand beside them** are in `greens.json` (outline, bunkers, tilt, the one idea in the surface, flags), drawn by `tools/greens/greens.py`; its
+README says how. Fairway sand is still in the course's own spec. `untex.py` makes `data/tex.npz` from the shipped pictures when the scans are not to hand.

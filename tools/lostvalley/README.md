@@ -30,3 +30,6 @@ scikit-image, opencv, shapely, Pillow.
 Traps met: a tee raised on its own stands on a mound, so the land comes up to it over several times its height (`fine`), and a
 tall tee's slope then blocks the next one's view; a forward tee straight ahead hides the ground beyond it; light written as
 64-bit numbers by accident shows as a chequerboard; ground may only be dropped under rock that is really drawn there.
+
+**Greens and the sand beside them** are in `greens.json` (outline, bunkers, tilt, the one idea in the surface, flags), drawn by `tools/greens/greens.py`; its
+README says how. Fairway sand is still in the course's own spec.

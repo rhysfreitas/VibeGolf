@@ -25,3 +25,6 @@ finished height map), `assets.py` (packs each hole). `stones.py` adds light vers
 Traps met: ground heights for the shade must be the finished ones (a green cut into a ridge baked black); where the rim
 drops from one level to the next a buttress closes the corner; low ground away from the river is held above the water;
 greens and tees push the rim back, except on 5 and 7, which play down on the floor.
+
+**Greens and the sand beside them** are in `greens.json` (outline, bunkers, tilt, the one idea in the surface, flags), drawn by `tools/greens/greens.py`; its
+README says how. Fairway sand is still in the course's own spec. Where `form` is null the surface is still `ct` in `spec.mjs`; only the 2nd, 3rd, 7th and 9th are in it.
