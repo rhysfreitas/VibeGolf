@@ -61,14 +61,10 @@ for h in H:
         for q_ in(1.,1.6): sl=np.maximum(sl,np.abs(zf(XY[:,0]+q_*np.cos(a),XY[:,1]+q_*np.sin(a))-zf(XY[:,0],XY[:,1]))/q_)
     ok=XY[sl<.026]
     if len(ok)<4: ok=XY[np.argsort(sl)[:12]]
-    pins=[ok[np.argmin(np.hypot(*(ok-np.array(h['line'][-1])).T))]]
-    while len(pins)<4:
-        d=np.min([np.hypot(*(ok-p).T) for p in pins],0);k=np.argmax(d)
-        if d[k]<4: break
-        pins.append(ok[k])
+    pins=GRN.pins(ok,GQ[n].flags() if n in GQ else None,first=h['line'][-1])
     bks=[]
-    for b in h['bk']:
-        c0=np.mean([l[:2] for l in b],0);bx=np.arange(c0[0]-40,c0[0]+40,.4);by=np.arange(c0[1]-40,c0[1]+40,.4);BX,BY=np.meshgrid(bx,by);D=samp(dB,BX,BY);D=np.where(np.min([np.hypot(BX-l[0],BY-l[1])-max(l[2],l[3]) for l in b],0)<4,D,5.)
+    for b in h['bk']+list(h.get('gs',[])):
+        c0=np.mean([l[:2] for l in b],0);bx=np.arange(c0[0]-40,c0[0]+40,.4);by=np.arange(c0[1]-40,c0[1]+40,.4);BX,BY=np.meshgrid(bx,by);D=samp(dB,BX,BY);D=np.where(GRN.within(b,BX,BY) if len(b[0])==2 else np.min([np.hypot(BX-l[0],BY-l[1])-max(l[2],l[3]) for l in b],0)<4,D,5.)
         for p in loops(D,bx[0],by[0],.4):
             o=outl(p);cx_,cz_=np.mean(o,0);bks.append(dict(x=r2(cx_),z=r2(cz_),rx=r2(np.ptp([v[0] for v in o])/2),rz=r2(np.ptp([v[1] for v in o])/2),outline=o,keepGround=True,lie='sand'))
     pl=[[r2(v) for v in L(*p)] for p in pins];go=np.mean(outl(lp),0);ids=SETS;yd_=dict(zip(ids,h['ty'][:4]))

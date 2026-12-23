@@ -108,6 +108,11 @@ if __name__=='__main__':
         p=np.array(p,float)
         for _ in range(3): q=np.roll(p,-1,0);p=np.stack([p*(1-k)+q*k,p*k+q*(1-k)],1).reshape(-1,2)
         return p
+    for n,q in GD.items():              # greens.json: the outline (null: the old one) and the sand beside it
+        P0=S(H[n]['green']);gp=Polygon(P0).buffer(0);q=GQ[n]=GRN.Green(q,own=lambda x,y,P0=P0:-psd(P0,np.asarray(x),np.asarray(y)),seed=n)
+        if not q.q.get('keep'): H[n]['sand']=[b for b in H[n]['sand'] if Polygon(b).distance(gp)>16]
+        H[n]['green']=GRN.edge(q);H[n]['sand']=list(H[n]['sand'])+GRN.polys(q)
+    GRN.save('data/greens.json',GQ);json.dump({n:H[n]['sand'] for n in H},open('data/sand.json','w'))
     G={1:(dict(pts=[(479,1956,150.5),(482,1932,148),(495,1878,143),(512,1858,140.5),(528,1842,139),(548,1870,140),(576,1790,135.6),(560,1735,133),(606,1735,132.4),(600,1690,131.6),(540,1665,131),(484,1592,128),(466,1590,129),(508,1590,126.8),(470,1550,128),(530,1508,125.5),(577,1452,124.6),(560,1440,124.6),(594,1462,124.2),(582,1430,124.9)],B=60,mode='bank',mat=1),[151,147,144.4,142.4]),
      2:(dict(pts=[(652,1418,115),(700,1450,115.5),(760,1475,116.5),(752,1494,117),(806,1490,120.8),(790,1530,124.4),(846,1506,125),(835,1562,131),(872,1520,130.6),(866,1578,135),(915,1565,141.5),(905,1592,142),(930,1590,146.2),(944,1590,149.3),(953,1604,149.8),(966,1600,149.9),(958,1622,150.4)],B=34),[116.6,116.8,117.4,118]),
      3:(dict(pts=[(*f3(56,0),119.5),(*f3(84,0),116),(*f3(120,0),114),(*f3(130,50),114.5),(*f3(170,-50),112.4),(*f3(212,50),111),(*f3(212,72),112.6),(*f3(212,0),111.6),(*f3(250,0),110.6),(*f3(250,-60),110.8),(*f3(290,-48),109.4),(*f3(300,60),108),(*f3(350,50),107),(*f3(385,2),106.4),(*f3(388,-30),106.4),(*f3(406,-10),106.9),(*f3(418,-30),107.4),(*f3(404,-56),107),(*f3(424,-52),107.8)],B=9),[136,131,118.5,116.4]),
@@ -131,16 +136,22 @@ if __name__=='__main__':
             pass
         for p in H[n]['fair']: w=win(p,25);fF[w]=np.maximum(fF[w],psd(S(p,.1),X[w],Y[w]))
         w=win(H[n]['green'],25);fG[w]=np.maximum(fG[w],psd(S(H[n]['green']),X[w],Y[w]));tees(n,zs)
-        for p in H[n]['sand']: w=win(p,10);s=psd(S(p),X[w],Y[w]);z[w]=np.where(s>-.3,np.maximum(z[w]-ss(-.3,2.6,s)*1.1,np.minimum(z[w],.35)),z[w]);z[w]+=np.exp(-((s+1.2)/1.1)**2)*.25;fB[w]=np.maximum(fB[w],s)
     fF=np.where(abs(fF)<20,fF+wn(X,Y,24,110,3)*5*(1-ss(-9,-1,fG)),fF)
     LK=np.zeros(X.shape,bool);w=win(LD,20);LK[w]=pline(LD,X[w]+jx[w]*12,Y[w]+jy[w]*12,[10,8.5,7,0])[0]<pline(LD,X[w]+jx[w]*12,Y[w]+jy[w]*12,[10,8.5,7,0])[2][0];z=np.where(LK,-12,z);fF=np.where(LK,-20,fF)
     # smooth greens
     q=cv2.GaussianBlur(z,(0,0),1.65/R);a=ss(-1,1.5,fG);z=z*(1-a)+q*a
     for n,(k,shp) in GREENS.items():
+        if n in GQ and not GQ[n].plain: continue
         w=win(H[n]['green'],16);x_,y_=H[n]['pin'];zp=z[int(round((y_-Y0)/R)),int(round((x_-X0)/R))];a=ss(-7,-1,fG[w]);q=zp+(z[w]-zp)*k
         for kind,px,py,ang,amp,wd in shp:
             c_,s_=np.cos(np.radians(ang)),np.sin(np.radians(ang));dd=(X[w]-px)*c_+(Y[w]-py)*s_;q=q+(amp*ss(-wd,wd,dd) if kind=='tier' else amp*np.exp(-(dd/wd)**2) if kind=='ridge' else amp*np.exp(-((X[w]-px)**2+(Y[w]-py)**2)/wd**2))
         z[w]=z[w]*(1-a)+q*a
+    for n,q in GQ.items():              # a green's own surface (greens.json), and the ground beside it brought up to it for the sand
+        w=win(H[n]['green'],26);d=q.sd(X[w],Y[w])
+        if not q.plain: zc=float(np.median(z[w][d<-2]));a=ss(9,1,d);z[w]=z[w]*(1-a)+(zc+q.z(X[w],Y[w]))*a
+        if q.masks: ij=distance_transform_edt(d>-.6,return_distances=False,return_indices=True);a=ss(6,1.5,q.sdb(X[w],Y[w]))*ss(-.2,1.5,d);z[w]=z[w]*(1-a)+(z[w][ij[0],ij[1]]-.1)*a
+    for n in H:                         # sand
+        for p in H[n]['sand']: w=win(p,10);s=psd(S(p),X[w],Y[w]);z[w]=np.where(s>-.3,np.maximum(z[w]-ss(-.3,2.6,s)*1.1,np.minimum(z[w],.35)),z[w]);z[w]+=np.exp(-((s+1.2)/1.1)**2)*.25;fB[w]=np.maximum(fB[w],s)
     ed=.9*(wn(X,Y,6,105,2));fF=np.where(fF>-6,fF+ed*0,fF)
     z=z.astype(np.float32)
     # kinds: 0 snow 1 rock 2 glacier ice 3 sea ice 4 melt water 5 water

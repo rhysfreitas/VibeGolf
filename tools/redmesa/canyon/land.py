@@ -33,6 +33,7 @@ def poly(P,sm=True):
 def sdf(m): return ((edt(~m)-edt(m))*R).astype(np.float32)
 def circ(x,y,cx,cy,r,s=1.): return np.hypot((x-cx),(y-cy)*s)-r
 # ---------- holes ----------
+import sys;sys.path.insert(0,'../../greens');import greens as GRN;GD=GRN.load('greens.json');GQ={}      # greens.json: each green, its surface and the sand beside it
 H=json.load(open('holes.json'));SMALL=len(sys.argv)>9
 from scipy.interpolate import PchipInterpolator as PI
 def band(x,y,P):
@@ -54,6 +55,11 @@ for h in H:
     s=local([(g[0],g[1]) for g in h['green']],50);d=None
     for g in h['green']: e=ell(GX[s],GY[s],*g);d=e if d is None else smin(d,e,5)
     put(dG,s,d+.8*(fbm(GX[s]/8,GY[s]/8,2)-.5))
+    if h['n'] in GD:
+        own=lambda x,y,A=dG,s=s:map_coordinates(A[s],[np.asarray(y,float)-GY[s][0,0],np.asarray(x,float)-GX[s][0,0]],order=1,mode='nearest')
+        q=GQ[h['n']]=GRN.Green(GD[h['n']],own=own,seed=h['n']);h['gsand']=GRN.polys(q)
+        if not q.q.get('keep'): h['bk']=[b for b in h['bk'] if min(float(own([l[0]],[l[1]])[0])-max(l[2],l[3]) for l in b)>14]
+        dG[s]=np.where(own(GX[s],GY[s])<12,np.maximum(dG[s],0)*0+q.sd(GX[s],GY[s]),dG[s]).astype(np.float32);dB[s]=np.minimum(dB[s],q.sdb(GX[s],GY[s])).astype(np.float32)
     for t in h['tees']: s=local([t],24);c,q=np.cos(t[2]),np.sin(t[2]);u=(GX[s]-t[0])*c+(GY[s]-t[1])*q;v=-(GX[s]-t[0])*q+(GY[s]-t[1])*c;put(dT,s,np.maximum(np.abs(u+2.4)-5.8,np.abs(v)-5)-.3)
     for P in h.get('ws',[]): s=local(P,40);put(dW,s,band(GX[s],GY[s],[(p[0],p[1],p[2],p[2]) for p in P])+3.4*(fbm(GX[s]/9+5,GY[s]/9,3)-.5))
     for b in h['bk']:
@@ -71,6 +77,7 @@ for h in H:
     for b in h['bk']:
         s_=local(b,80)
         for l in b: put(rG,s_,ell(GX[s_],GY[s_],*l)+4.5)
+    if h['n'] in GQ: s_=local([(g[0],g[1]) for g in h['green']],60);put(rG,s_,np.minimum(GQ[h['n']].sd(GX[s_],GY[s_]),GQ[h['n']].sdb(GX[s_],GY[s_])+4.5).astype(np.float32))
 # tees that stand on a rim hold it back too; the ones down on the canyon floor don't
 rT=big();FLOORT={5:('mesa','sage','lizard'),7:('mesa','sage','lizard')}
 for h in H:
@@ -192,6 +199,9 @@ def fine(x,y,h):   # what the greenkeeper did: tees level, greens with their con
     for i,q in enumerate(H):
         g=np.mean([l[:2] for l in q['green']],0);r=np.hypot(x-g[0],y-g[1]);k=(1-ss(1.5,15,dg))*(r<60)
         if np.any(k>0): u=(x-g[0])*q['gd'][0]+(y-g[1])*q['gd'][1];w=-(x-g[0])*q['gd'][1]+(y-g[1])*q['gd'][0];h=h*(1-k)+(q['gz']+q['gt']*u-q['gs']*w+contour(q,u,w,r)*(1-ss(-1,6,dg)))*k
+        if q['n'] in GQ:
+            _q=GQ[q['n']];_d=_q.sd(x,y)
+            if not _q.plain: k=np.maximum(1-ss(3,18,_d),(1-ss(2,14,_q.sdb(x,y)))*(_d<22));h=h*(1-k)+(q['gz']+_q.z(x,y))*k
     dp=np.full(np.shape(x),BKd)
     for q in H:
         if 'deep' in q: g=q['green'][0];dp=np.where(np.hypot(x-g[0],y-g[1])<60,q['deep'],dp)

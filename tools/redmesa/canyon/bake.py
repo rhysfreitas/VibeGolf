@@ -88,15 +88,11 @@ for h in H:
         a=k/8*6.283;xx=XY[:,0]+1.5*np.cos(a);yy=XY[:,1]+1.5*np.sin(a);sl_=np.maximum(sl_,np.abs(ground(xx,yy)-ground(XY[:,0],XY[:,1]))/1.5)
     ok=XY[sl_<.028];pins=[]
     if len(ok)<4: ok=XY[np.argsort(sl_)[:12]]
-    P0=ok[np.argmin(np.hypot(*(ok-np.array(h['line'][-1])).T))];pins=[P0]
-    while len(pins)<4:
-        d=np.min([np.hypot(*(ok-p).T) for p in pins],0);k=np.argmax(d)
-        if d[k]<4: break
-        pins.append(ok[k])
+    pins=GRN.pins(ok,GQ[n].flags() if n in GQ else None,first=h['line'][-1])
     bks=[]
-    for b in h['bk']:
+    for b in h['bk']+list(h.get('gsand',[])):
         c0=np.mean([l[:2] for l in b],0);bx=np.arange(c0[0]-30,c0[0]+30,.4);by_=np.arange(c0[1]-30,c0[1]+30,.4);BX,BY=np.meshgrid(bx,by_);D=samp(dB,BX.astype(np.float32),BY.astype(np.float32))
-        near=np.min([np.hypot(BX-l[0],BY-l[1])-max(l[2],l[3]) for l in b],0);D=np.where(near<4,D,5.)
+        near=GRN.within(b,BX,BY) if len(b[0])==2 else np.min([np.hypot(BX-l[0],BY-l[1])-max(l[2],l[3]) for l in b],0)<4;D=np.where(near,D,5.)
         for p in loops(D,bx[0],by_[0],.4):
             o=outl(p);cx,cz=np.mean(o,0);bks.append(dict(x=r2(cx),z=r2(cz),rx=r2(np.ptp([v[0] for v in o])/2),rz=r2(np.ptp([v[1] for v in o])/2),outline=o,keepGround=True,lie='sand'))
     pl=[[r2(v) for v in L(*p)] for p in pins];go=np.mean(outl(lp),0)

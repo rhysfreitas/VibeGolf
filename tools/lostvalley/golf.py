@@ -71,7 +71,7 @@ for h in H:
         q=np.array(b,float);g=Polygon(b).distance(gp);v=c-q.mean(0);v/=np.hypot(*v)
         if g<22 and h['n']!=3 or g<9:
             while Polygon(q).distance(gp)>3.2: q=q+v*.4
-        bk.append([tuple(p) for p in q])
+        if Polygon(q).distance(gp)>14: bk.append([tuple(p) for p in q])                # the sand beside a green is in greens.json
     h['bk']=bk
     L=np.array(h['line'],float);L[-1]=h['pin'];h['line']=[tuple(map(float,p)) for p in L];h['len']=float(np.hypot(*np.diff(L,axis=0).T).sum());h['yd']=round(yd(h['len']))
     if h.get('bold'): B=np.array(h['bold'],float);B[-1]=h['pin'];h['bold']=[tuple(map(float,p)) for p in B];h['byd']=round(yd(np.hypot(*np.diff(B,axis=0).T).sum()))

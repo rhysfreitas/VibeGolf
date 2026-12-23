@@ -1,4 +1,5 @@
 import numpy as np,cv2,json,sys
+sys.path.insert(0,'../../greens');import greens as GRN;GD=GRN.load('greens.json')
 from shapely.geometry import Polygon,LineString,MultiPolygon,Point
 from shapely.ops import unary_union
 from scipy.interpolate import PchipInterpolator,CubicSpline
@@ -197,6 +198,10 @@ def main():
     for h in H:
         F=unary_union([rnd(p,5 if h['n'] not in(5,) else 2.5) for p in h['fw']]) if h['fw']!='crest' else rnd(crest_fw,8)
         h['_f']=F;h['_g']=rnd(h['green'],5.5 if h['n'] not in(3,1) else 3);h['_b']=[rnd(b,1.6) for b in h['bk']]
+        q=GD[h['n']];A=None if q.get('g') else g.sd(h['_g'],R);own=lambda x,y:-cv2.remap(A,((x-X0)/R).astype(np.float32),((y-Y0)/R).astype(np.float32),cv2.INTER_LINEAR)
+        h['_q']=q=GRN.Green(q,own=None if q.get('g') else own,seed=h['n']);gp=h['_g'];h['_g']=Polygon(GRN.edge(q)).buffer(0)       # greens.json: the green, its surface and the sand beside it
+        if not q.q.get('keep'): h['bk']=[b for b in h['bk'] if Polygon(b).distance(gp)>14];h['_b']=[rnd(b,1.6) for b in h['bk']]
+        sb=GRN.polys(q);h['bk']=h['bk']+sb;h['_b']=h['_b']+[Polygon(b).buffer(0) for b in sb]
         fw.append(F);gr.append(h['_g']);bk+=h['_b'];d=np.array(h['line'][1])-np.array(h['tees'][0]);
         for i,tt in enumerate(h['tees']):
             d=np.array(h['line'][1])-np.array(tt);d=d/np.hypot(*d);n_=np.array([-d[1],d[0]]);tt=np.array(tt);te.append((Polygon([tt+d*4.2+n_*3.1,tt+d*4.2-n_*3.1,tt-d*4.2-n_*3.1,tt-d*4.2+n_*3.1]),h['n'],i))
@@ -216,10 +221,8 @@ def main():
     Z=Z.astype(np.float32);del s,t,bn,rp,bump,ww,w,turf;gc.collect()
     for h in H:
         dg=g.sd(h['_g'],1.);c0=np.array(h['_g'].centroid.coords[0]);p0=np.array(h['pin']);i,j=int((c0[1]-Y0)/R),int((c0[0]-X0)/R);z0=float(np.median(sm[i-16:i+17,j-16:j+17])) if h['n']not in(1,3,5,7) else {1:5.6,3:48.5,5:9.6,7:11.0}[h['n']]
-        ap=np.array(h['line'][-2]);u=(p0-ap)/np.hypot(*(p0-ap));v=np.array([-u[1],u[0]]);S=(X-c0[0])*u[0]+(Y-c0[1])*u[1];T=(X-c0[0])*v[0]+(Y-c0[1])*v[1]
-        k=h['n'];sg=1 if k%2 else -1
-        zg=z0+.013*S+sg*.006*T+.23*np.exp(-(((S-9)/7)**2+((T-sg*9)/8)**2))-.17*np.exp(-(((S+8)/8)**2+((T-sg*8)/9)**2))+.17*np.exp(-((S+2)/5)**2)*ss(3,13,-sg*T)
-        wg=ss(-9,1.0,dg);Z=Z*(1-wg)+(zg)*wg;kind[(dg>-2)]=np.where(kind[(dg>-2)]==2,2,kind[(dg>-2)])
+        w_=np.s_[max(0,i-150):i+151,max(0,j-150):j+151];q=h['_q'];zg=z0+q.z(X[w_],Y[w_]);dg=dg[w_]
+        wg=np.maximum(ss(-9,1.0,dg),ss(6,1.5,q.sdb(X[w_],Y[w_]))*ss(-15,-12,dg)).astype(np.float32);Z[w_]=Z[w_]*(1-wg)+zg*wg          # its sand is cut from the same ground
         h['zg']=z0
     for poly,n_,i in te:
         c0=np.array(poly.centroid.coords[0]);a_,b_=int((c0[1]-Y0)/R),int((c0[0]-X0)/R);z=float(Z[a_-6:a_+7,b_-6:b_+7].mean())+.5
@@ -237,7 +240,7 @@ def main():
     json.dump(dict(near=[X0,Y0,R,g.w,g.h]),open('data/meta.json','w'))
     out=[{k:v for k,v in h.items() if not k.startswith('_')} for h in H]
     for o,h in zip(out,H): o['fpoly']=[list(map(list,p.exterior.coords)) for p in ([h['_f']] if isinstance(h['_f'],Polygon) else h['_f'].geoms)]
-    json.dump(out,open('data/holes.json','w'))
+    json.dump(out,open('data/holes.json','w'));GRN.save('data/greens.json',{h['n']:h['_q'] for h in H})
 def shade():
     w,h=int((X1-X0)/R),int((Y1-Y0)/R);Z=np.fromfile('data/Z.f32',np.float32).reshape(h,w)[::2,::2].copy();kind=np.fromfile('data/kind.u8',np.uint8).reshape(h,w)[::2,::2];M=np.memmap('data/mask.i16',np.int16,'r',shape=(h,w,4))[::2,::2].astype(np.float32)/100;dF,dG,dB,dT=[np.array(M[...,k]) for k in range(4)]
     gx=cv2.Sobel(Z,cv2.CV_32F,1,0,ksize=3)/8/(2*R);gy=cv2.Sobel(Z,cv2.CV_32F,0,1,ksize=3)/8/(2*R);n=1/np.sqrt(1+gx*gx+gy*gy);S=np.array([-.80,.25,.62]);S/=np.linalg.norm(S);sh=np.clip((-gx*S[0]-gy*S[1]+S[2])*n,0,1)

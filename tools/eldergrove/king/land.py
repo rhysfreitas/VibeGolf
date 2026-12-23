@@ -1,5 +1,6 @@
 # Eldergrove, land first. One tree fell. x east, y north, metres. Lake level 0, forest shoulder about 42.
 import numpy as np, json, cv2
+import sys;sys.path.insert(0,'../../greens');import greens as GRN;GD=GRN.load('greens.json');GQ={}      # greens.json: each green, its surface and the sand beside it
 from scipy.ndimage import map_coordinates, gaussian_filter, distance_transform_edt as edt
 from scipy.interpolate import PchipInterpolator as PI, CubicSpline
 X0,X1,Y0,Y1=-780,820,-820,780
@@ -92,6 +93,11 @@ for h in H:
     s=loc(h['green'],60);d=None
     for g in h['green']: e=ell(GX[s],GY[s],*g);d=e if d is None else smin(d,e,5)
     dG[s]=np.minimum(dG[s],d+.8*n2(GX[s],GY[s],9,1,2))
+    if h['n'] in GD:
+        own=lambda x,y,A=dG,s=s:map_coordinates(A[s],[np.asarray(y,float)-GY[s][0,0],np.asarray(x,float)-GX[s][0,0]],order=1,mode='nearest')
+        q=GQ[h['n']]=GRN.Green(GD[h['n']],own=own,seed=h['n']);h['gs']=GRN.polys(q)
+        if not q.q.get('keep'): h['bk']=[b for b in h['bk'] if min(float(own([l[0]],[l[1]])[0])-max(l[2],l[3]) for l in b)>14]
+        dG[s]=np.where(own(GX[s],GY[s])<12,np.maximum(dG[s],0)*0+q.sd(GX[s],GY[s]),dG[s]).astype(np.float32);dB[s]=np.minimum(dB[s],q.sdb(GX[s],GY[s])).astype(np.float32)
     if h['n'] not in(2,8):
         for t in h['tees']:
             u=U(t[:2],(h['bold'] or h['line'])[1]);s=loc([t],24);a=(GX[s]-t[0])*u[0]+(GY[s]-t[1])*u[1];b=-(GX[s]-t[0])*u[1]+(GY[s]-t[1])*u[0];dT[s]=np.minimum(dT[s],np.maximum(np.abs(a)-6,np.abs(b)-4.5)-.6)
@@ -154,7 +160,11 @@ def fine(x,y,h):
     for q in H:
         g=q['green'][0];r=np.hypot(x-g[0],y-g[1]);k=1-ss(17,31,r)
         if q['n']==4: k=(r<STUMP[2]-1)*1.
-        if np.any(k>0): u=(x-g[0])*q['gd'][0]+(y-g[1])*q['gd'][1];w=-(x-g[0])*q['gd'][1]+(y-g[1])*q['gd'][0];h=h*(1-k)+(q['gz']+q['gt']*u-.012*w+.28*np.sin(w/6.5)*np.exp(-(r/15)**4))*k
+        if q['n'] in GQ:
+            _q=GQ[q['n']];_d=_q.sd(x,y)
+            if q['n']!=4: k=np.maximum(1-ss(3,18,_d),(1-ss(2,14,_q.sdb(x,y)))*(_d<22))
+            if np.any(k>0): h=h*(1-k)+(q['gz']+_q.z(x,y))*k-_q.deeper(x,y)
+        elif np.any(k>0): u=(x-g[0])*q['gd'][0]+(y-g[1])*q['gd'][1];w=-(x-g[0])*q['gd'][1]+(y-g[1])*q['gd'][0];h=h*(1-k)+(q['gz']+q['gt']*u-.012*w+.28*np.sin(w/6.5)*np.exp(-(r/15)**4))*k
         if q['n'] in(2,8): continue
         for t in q['tees']:
             wd=16. if q['n']==4 and t[2]<17 else 7.

@@ -1,5 +1,6 @@
 # python3 bake.py : Halcyon Ring for the game, after spec.py, land.py and "things.py game". Writes src/course/halcyon.js and
 # assets/ring/. "module" writes the module only.
+import sys;sys.path.insert(0,'../greens');import greens as GRN
 import numpy as np,cv2,json,gzip,os,sys,ctypes as ct,hashlib,shutil
 from skimage.measure import find_contours
 from scipy.ndimage import map_coordinates
@@ -8,11 +9,14 @@ from spec import *
 SPEC=H;ROOT='../../';AS=ROOT+'assets/ring/';os.makedirs(AS,exist_ok=True)
 m=json.load(open('data/meta.json'));X0,Y0,R,w5,h5=m['near'];W,Hh=w5//2,h5//2;N=W*Hh
 rd=lambda n,t,*s:np.fromfile('data/'+n,t).reshape(h5,w5,*s)
-Z5=rd('Z.f32',np.float32);K5=rd('kind.u8',np.uint8);MK=np.memmap('data/mask.i16',np.int16,'r',shape=(h5,w5,4));dK=np.load('data/dk.npy');DK=json.load(open('data/decks.json'))
+Z5=rd('Z.f32',np.float32);K5=rd('kind.u8',np.uint8);MK=np.memmap('data/mask.i16',np.int16,'r',shape=(h5,w5,4));dK=np.load('data/dk.npy');GJ=json.load(open('data/greens.json'));DK=json.load(open('data/decks.json'))
 SO=json.load(open('data/solids.json'));TR=json.load(open('data/trees.json'));HJ=json.load(open('data/holes.json'))
 XX,YY=np.meshgrid(X0+R*np.arange(w5),Y0+R*np.arange(h5));ZT=Z5.copy();DM=np.zeros((h5,w5),bool)      # ZT: with the decks laid over it
+def deckz(d,x,y):      # a hung green's own surface over its plane
+    if 's' not in d: return 0.
+    a,b,w_,h_,v=d['s'];return map_coordinates(np.array(v,np.float32).reshape(h_,w_)/1000,[y-b,x-a],order=1,mode='constant')
 for d in DK:
-    q=np.zeros((h5,w5),np.uint8);cv2.fillPoly(q,[np.round((np.array(d['p'])-[X0,Y0])/R*8).astype(np.int32)],1,shift=3);q=q>0;ZT[q]=(d['z']+d['gx']*(XX-d['c'][0])+d['gy']*(YY-d['c'][1]))[q];DM|=q
+    q=np.zeros((h5,w5),np.uint8);cv2.fillPoly(q,[np.round((np.array(d['p'])-[X0,Y0])/R*8).astype(np.int32)],1,shift=3);q=q>0;ZT[q]=(d['z']+d['gx']*(XX-d['c'][0])+d['gy']*(YY-d['c'][1])+deckz(d,XX,YY))[q];DM|=q
 Z=Z5[::2,::2].copy();kind=K5[::2,::2].copy();F,FG,FB,FT=[np.array(MK[::2,::2,k],np.float32)/100 for k in range(4)];dm=DM[::2,::2];dk=dK[::2,::2]
 samp=lambda A,x,y:map_coordinates(A,[(np.atleast_1d(np.asarray(y,float))-Y0)/R,(np.atleast_1d(np.asarray(x,float))-X0)/R],order=1,mode='nearest')
 # ---------- what each metre plays as: 0 stone, 1 rough, 2 fairway, 3 fringe, 5 tee, 6 sand, 7 first cut, 8 water and glass
@@ -61,12 +65,10 @@ for h,hj in zip(SPEC,HJ):
     yy,xx=np.mgrid[gc[1]-34:gc[1]+34:.5,gc[0]-34:gc[0]+34:.5];xx=xx.ravel();yy=yy.ravel();ins=samp(np.array(MK[...,1],np.float32)/100,xx,yy)>3.2;xx=xx[ins];yy=yy[ins];z=cz(xx,yy);sq=np.zeros(len(xx))
     for q in np.arange(8)/8*2*np.pi:
         for e in(1.,2.): sq=np.maximum(sq,abs(cz(xx+e*np.cos(q),yy+e*np.sin(q))-z)/e)
-    ok=np.argsort(sq);ok=ok[sq[ok]<.027] if (sq<.027).sum()>30 else ok[:30];C=np.c_[xx,yy][ok];pins=[C[np.argmin(np.hypot(*(C-g).T))]]
-    while len(pins)<4:
-        d=np.min([np.hypot(*(C-p).T) for p in pins],0);pins.append(C[np.argmax(d)])
+    ok=np.argsort(sq);ok=ok[sq[ok]<.027] if (sq<.027).sum()>30 else ok[:30];C=np.c_[xx,yy][ok];pins=GRN.pins(C,GJ['flags'][str(n)])
     pin=pins[0];u=pin-t0;L=np.hypot(*u);u/=L;base=float(samp(ZT,*t0)[0]);rx,ry=u[1],-u[0];toH=lambda x,y:[r2((x-t0[0])*rx+(y-t0[1])*ry),r2(-((x-t0[0])*u[0]+(y-t0[1])*u[1]))];ol=lambda q:[toH(*v) for v in q]
     bks=[]
-    for b in ([[b5((c-2.5)*CS+a*CS,(r-3.5)*CS+e*CS) for a,e in((0,0),(1,0),(1,1),(0,1))] for r,row in enumerate(BOARD) for c,ch in enumerate(row) if ch=='S'] if n==5 else h['bk']):
+    for b in ([[b5((c-2.5)*CS+a*CS,(r-3.5)*CS+e*CS) for a,e in((0,0),(1,0),(1,1),(0,1))] for r,row in enumerate(BOARD) for c,ch in enumerate(row) if ch=='S']+GJ['sand']['5'] if n==5 else hj['bk']):
         c=np.mean(b,0);best=min(contour(2,*c,55),key=lambda q:np.hypot(*(q.mean(0)-c)));o=ol(best);X=[v[0] for v in o];ZZ=[v[1] for v in o];bks.append(dict(x=r2(np.mean(X)),z=r2(np.mean(ZZ)),rx=r2(np.ptp(X)/2),rz=r2(np.ptp(ZZ)/2),outline=o,keepGround=True,lie='sand'))
     tg=[]
     for T in TG[n]:
@@ -176,6 +178,6 @@ o=np.zeros((1024,1024,3),np.float32);L.earth_tex(1024,fp(o));cv2.imwrite(AS+'ear
 NP=14;FS=2320;FL=290*NP;o=np.zeros((FL//2,450,3),np.float32);L.floor_tex(f(FS),f(2.),450,FL//2,NP,fp(o));o2=np.zeros_like(o);L.floor_tex(f(FS+FL),f(2.),450,FL//2,NP,fp(o2));wt=np.clip(np.arange(FL//2)/220.,0,1)[:,None,None];o=o2*(1-wt)+o*wt;print('floor',np.percentile(o,[5,50,99]).round(2));cv2.imwrite(AS+'floor.webp',sq(o,4.)[...,::-1],[cv2.IMWRITE_WEBP_QUALITY,88])
 shutil.copy(ROOT+'assets/dune/turf.webp',AS+'turf.webp')
 ax=np.zeros(10,np.float32);L.earth_axes(fp(ax))
-wr('index.bin',json.dumps(dict(map=[X0,Y0,W,Hh],sun=[round(float(v),5) for v in sun],earth=[round(float(v),5) for v in ax],floor=[FS,FL],chunks=chunks,cuts=cuts,props=head,kinds=[dict(name=a,h=TS[a][0],r=TS[a][1],low=TS[a][2]) for a in KD],decks=[dict(p=[[r2(v) for v in q] for q in d['p']],c=[r2(v) for v in d['c']],z=round(d['z'],3),gx=round(d['gx'],5),gy=round(d['gy'],5),th=d['th'],nm=d['nm']) for d in DK],
+wr('index.bin',json.dumps(dict(map=[X0,Y0,W,Hh],sun=[round(float(v),5) for v in sun],earth=[round(float(v),5) for v in ax],floor=[FS,FL],chunks=chunks,cuts=cuts,props=head,kinds=[dict(name=a,h=TS[a][0],r=TS[a][1],low=TS[a][2]) for a in KD],decks=[dict(p=[[r2(v) for v in q] for q in d['p']],c=[r2(v) for v in d['c']],z=round(d['z'],3),gx=round(d['gx'],5),gy=round(d['gy'],5),th=d['th'],nm=d['nm'],**({'s':d['s']} if 's' in d else {})) for d in DK],
     solids=[[round(float(v),3) for v in b] for b in SO],gate=json.load(open('data/spoke.json'))['gate'],mown=boxes,lines=LINES,tees=[[[r2(v) for v in t] for t in h['tees']]+[[r2(v) for v in tp]] for h,tp in zip(SPEC,TIPS)]),separators=(',',':')).encode())
 sig=hashlib.sha1(b''.join(open(AS+n,'rb').read() for n in sorted(os.listdir(AS)) if n.endswith('.bin') or n.endswith('.png') or n=='fill.webp')).hexdigest()[:12];json.dump(sig,open('data/sig.json','w'));module(sig)

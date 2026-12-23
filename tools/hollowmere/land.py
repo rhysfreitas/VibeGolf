@@ -1,5 +1,6 @@
 # Hollowmere, one place: a river that sank through the rock level by level. z=0 is the live river.
 import sys;sys.argv=[''];import numpy as np, json, cv2, ctypes, subprocess, os
+sys.path.insert(0,'../greens');import greens as GRN;GD=GRN.load('greens.json');GQ={}     # each green, its surface and the sand beside it: greens.json
 exec(open('lookbake.py').read().split("# ---------- the hole")[0].replace("print('regions')",""))
 from scipy.interpolate import RBFInterpolator, PchipInterpolator as PI
 X0,X1,Y0,Y1=-100,1844,20,1140;R=1.0
@@ -35,7 +36,9 @@ for h in H:
     for P in h['fw']: s=local(P,60);put(A['F'],s,band(GX[s],GY[s],P)+2.0*(fbm(GX[s]/19+3,GY[s]/19,2)-.5))
     s=local(h['green'],60);d=None
     for g in h['green']: e=ell(GX[s],GY[s],*g);d=e if d is None else smin(d,e,5)
-    put(A['G'],s,d+.8*(fbm(GX[s]/8,GY[s]/8,2)-.5))
+    d=d+.8*(fbm(GX[s]/8,GY[s]/8,2)-.5);own=lambda x,y,d=d,s=s:map_coordinates(d,[(np.asarray(y,float)-GY[s][0,0])/R,(np.asarray(x,float)-GX[s][0,0])/R],order=1,mode='nearest')
+    q=GQ[h['n']]=GRN.Green(GD[h['n']],own=own,seed=h['n']);put(A['G'],s,q.sd(GX[s],GY[s]).astype(np.float32));put(A['B'],s,q.sdb(GX[s],GY[s]).astype(np.float32));h['gs']=GRN.polys(q)
+    if not q.q.get('keep'): h['bk']=[b for b in h['bk'] if min(float(own([l[0]],[l[1]])[0])-max(l[2],l[3]) for l in b)>14]
     for i,(t,b) in enumerate(zip(h['tees'],h['tb'])):
         s=local([t],70);c,q=np.cos(b),np.sin(b);u=(GX[s]-t[0])*c+(GY[s]-t[1])*q;u=u+2.3*(h['n']==7 and i<2);v=-(GX[s]-t[0])*q+(GY[s]-t[1])*c;put(LV[tl(h,i)]['T'],s,np.maximum(np.abs(u)-(5.2 if i==0 else 4.2),np.abs(v)-(4 if i==0 else 3.4))-.6)
     for b in h['bk']:
@@ -113,9 +116,8 @@ def fine(F,k):
     A=LV[k]
     for h in H:
         if h['lev']==k:
-            g=h['green'][0];r=np.hypot(GX-g[0],GY-g[1]);w=1-ss(16,34,r);z=float(samp(F,g[0],g[1]))+{4:.4,1:.3}.get(h['n'],0.);z={7:5.8,2:74.6,9:5.4}.get(h['n'],z);GZ[h['n']]=z
-            u=(GX-g[0])*h['gd'][0]+(GY-g[1])*h['gd'][1];v=-(GX-g[0])*h['gd'][1]+(GY-g[1])*h['gd'][0];sg=1 if h['n']%2 else -1
-            F=F*(1-w)+(z+.019*u+sg*.010*v+.06*np.sin(v/6.5)*np.exp(-(r/15)**4))*w
+            g=h['green'][0];q=GQ[h['n']];s=local([g],75);w=np.maximum(1-ss(3,20,q.sd(GX[s],GY[s])),(1-ss(2,8,q.sdb(GX[s],GY[s])))*(q.sd(GX[s],GY[s])<18));z=float(samp(F,g[0],g[1]))+{4:.4,1:.3}.get(h['n'],0.);z={7:5.8,2:74.6,9:5.4}.get(h['n'],z);GZ[h['n']]=z
+            F[s]=F[s]*(1-w)+(z+q.z(GX[s],GY[s]))*w
         for i,(t,b) in enumerate(zip(h['tees'],h['tb'])):
             kk=tl(h,i)
             if kk!=k: continue
@@ -123,5 +125,7 @@ def fine(F,k):
     d=A['B'];return F-1.35*ss(.15,-2.2,d)*(.75+.25*ss(0,-3,d))+.34*np.exp(-((d-1.1)/1.)**2)
 for h in H: h['tz']={}
 FB=fine(FB,'B').astype(np.float32);FC=fine(FC,'C').astype(np.float32);FS=fine(FS,'S').astype(np.float32);FD=FD.astype(np.float32)
+for h in H:                    # four flags a green, on its calm ground
+    q=GQ[h['n']];s=local([h['green'][0]],40);F={'B':FB,'C':FC,'S':FS}[h['lev']];g_=np.hypot(*np.gradient(F[s]));m=(q.sd(GX[s],GY[s])<-3.2)&(cv2.dilate(g_,np.ones((3,3)))<.028);h['pins']=[[round(float(v),2) for v in p] for p in GRN.pins(np.c_[GX[s][m],GY[s][m]],q.flags())]
 isB=(DB<0);DEEP=np.minimum(dCh,1e3)<0
 G=np.where(isB,np.where(SWm>0,20.,FB),np.where(DEEP&(GX<1215),FD,FC)).astype(np.float32)     # the ground below, whichever level it is on

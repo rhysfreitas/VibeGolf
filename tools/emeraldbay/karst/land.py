@@ -36,12 +36,18 @@ def put(A,s,v): A[s]=np.minimum(A[s],v)
 def B(*P,w=None): d=big(200);s=loc(P,190);d[s]=band(GX[s],GY[s],[p if len(p)>2 else (*p,w,w) for p in P]);return d
 def E(cx,cy,rx,ry,rot=0): return ell(GX,GY,cx,cy,rx,ry,rot).astype(np.float32)
 # ---------- turf ----------
+import sys;sys.path.insert(0,'../../greens');import greens as GRN;GD=GRN.load('greens.json');GQ={}      # greens.json: each green, its surface and the sand beside it
 dF,dG,dT,dB=big(),big(),big(),big();n19=N(19,3,2);n8=N(8,4,2);n3=N(3.4,5,2)
 for h in H:
     for P in h['fw']: s=loc(P,60);put(dF,s,band(GX[s],GY[s],P)+2.0*n19[s])
     s=loc(h['green'],50);d=None
     for g in h['green']: e=ell(GX[s],GY[s],*g);d=e if d is None else smin(d,e,5)
     put(dG,s,d+.7*n8[s])
+    if h['n'] in GD:
+        own=lambda x,y,A=dG,s=s:map_coordinates(A[s],[np.asarray(y,float)-GY[s][0,0],np.asarray(x,float)-GX[s][0,0]],order=1,mode='nearest')
+        q=GQ[h['n']]=GRN.Green(GD[h['n']],own=own,seed=h['n']);h['gs']=GRN.polys(q)
+        if not q.q.get('keep'): h['bk']=[b for b in h['bk'] if min(float(own([l[0]],[l[1]])[0])-max(l[2],l[3]) for l in b)>14]
+        dG[s]=np.where(own(GX[s],GY[s])<12,np.maximum(dG[s],0)*0+q.sd(GX[s],GY[s]),dG[s]).astype(np.float32);dB[s]=np.minimum(dB[s],q.sdb(GX[s],GY[s])).astype(np.float32)
     P2=h['line'][1];
     h['tz']=[]
     for t in h['tees']:
@@ -163,7 +169,10 @@ CT={1:lambda u,w,r:.16*np.exp(-(w/4.5)**2),2:lambda u,w,r:.17*np.tanh((u-3)/2.2)
 def fine(h):
     for q in H:
         g=q['green'][0];s=loc([g],60);r=np.hypot(GX[s]-g[0],GY[s]-g[1]);k=1-ss(16,32,r);u=(GX[s]-g[0])*q['gd'][0]+(GY[s]-g[1])*q['gd'][1];w=-(GX[s]-g[0])*q['gd'][1]+(GY[s]-g[1])*q['gd'][0]
-        z=q['gz']+.8*q['gt']*u+.006*w+CT[q['n']](u,w,r)*np.exp(-(r/17)**4);kk=k*((np.abs(h[s]-z)<9)|(q['n']==6));h[s]=h[s]*(1-kk)+z*kk
+        z=q['gz']+.8*q['gt']*u+.006*w+CT[q['n']](u,w,r)*np.exp(-(r/17)**4)
+        if q['n'] in GQ:
+            _q=GQ[q['n']];_d=_q.sd(GX[s],GY[s]);k=np.maximum(k if _q.plain else 0,np.maximum(1-ss(3,18,_d),(1-ss(2,14,_q.sdb(GX[s],GY[s])))*(_d<22)));z=(z if _q.plain else q['gz']+_q.z(GX[s],GY[s]))-_q.deeper(GX[s],GY[s])
+        kk=k*((np.abs(h[s]-z)<9)|(q['n']==6));h[s]=h[s]*(1-kk)+z*kk
         for x,y,a,z in q['tz']:
             s=loc([(x,y)],20);c,p=np.cos(a),np.sin(a);dd=np.maximum(np.abs((GX[s]-x)*c+(GY[s]-y)*p)-4.4,np.abs(-(GX[s]-x)*p+(GY[s]-y)*c)-3.4);k=ss(6.5,.3,dd)*(np.abs(h[s]-z)<12);h[s]=h[s]*(1-k)+z*k
     return h-1.25*ss(.15,-2.4,dB)*(.75+.25*ss(0,-3,dB))+.32*np.exp(-((dB-1.1)/1.)**2)

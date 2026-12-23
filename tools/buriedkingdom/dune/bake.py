@@ -1,6 +1,7 @@
 # python3 bake.py : the Buried Kingdom for the game, after spec.py, land.py and things.py. Writes src/course/buriedkingdom.js and
 # assets/dune/. "module" writes the module only; "tex" the pictures too (needs data/tex.npz from tex.py).
 import numpy as np,cv2,json,gzip,os,sys,ctypes as ct,hashlib
+sys.path.insert(0,'../../greens');import greens as GRN
 from skimage.measure import find_contours
 from scipy.ndimage import map_coordinates
 from spec import H as SPEC,TG,GO,TXT,TIPS,YD,seg
@@ -9,7 +10,7 @@ m=json.load(open('data/meta.json'));X0,Y0,R,w5,h5=m['near'];W,Hh=w5//2,h5//2;N=W
 rd=lambda n,t,*s:np.fromfile('data/'+n,t).reshape(h5,w5,*s)
 Z5=rd('Z.f32',np.float32);Z=Z5[::2,::2].copy();kind=rd('kind.u8',np.uint8)[::2,::2].copy();MK=np.memmap('data/mask.i16',np.int16,'r',shape=(h5,w5,4))
 F,FG,FB,FT=[np.array(MK[::2,::2,k],np.float32)/100 for k in range(4)]
-SO=json.load(open('data/solids.json'));P=json.load(open('data/props.json'));H=json.load(open('data/holes.json'))
+SO=json.load(open('data/solids.json'));P=json.load(open('data/props.json'));H=json.load(open('data/holes.json'));GF=json.load(open('data/greens.json'))['flags']
 samp=lambda A,x,y:map_coordinates(A,[np.atleast_1d(np.asarray(y,float)-Y0),np.atleast_1d(np.asarray(x,float)-X0)],order=1,mode='nearest')
 # ---------- what each metre plays as: 0 rock and stone, 1 rough, 2 fairway, 3 fringe, 5 tee, 6 sand, 7 first cut, 8 water, 9 firm sand
 k=np.full((Hh,W),9,np.uint8);hard=np.isin(kind,[1,2,4,5]);gy,gx=np.gradient(Z);sl=np.hypot(gx,gy)
@@ -34,9 +35,7 @@ for h,sp in zip(H,SPEC):
     yy,xx=np.mgrid[gc[1]-22:gc[1]+22:.5,gc[0]-22:gc[0]+22:.5];xx=xx.ravel();yy=yy.ravel();ins=samp(FG,xx,yy)>3.2;xx=xx[ins];yy=yy[ins];z=samp(Z,xx,yy);sq=np.zeros(len(xx))
     for q in np.arange(8)/8*2*np.pi:
         for e in(1.,2.): sq=np.maximum(sq,abs(samp(Z,xx+e*np.cos(q),yy+e*np.sin(q))-z)/e)
-    ok=np.argsort(sq);ok=ok[sq[ok]<.026] if (sq<.026).sum()>30 else ok[:30];C=np.c_[xx,yy][ok];pins=[C[np.argmin(np.hypot(*(C-g).T))]]
-    while len(pins)<4:
-        d=np.min([np.hypot(*(C-p).T) for p in pins],0);pins.append(C[np.argmax(d)])
+    ok=np.argsort(sq);ok=ok[sq[ok]<.026] if (sq<.026).sum()>30 else ok[:30];C=np.c_[xx,yy][ok];pins=GRN.pins(C,GF[str(n)])
     pin=pins[0];u=pin-t0;L=np.hypot(*u);u/=L;base=float(samp(Z,*t0)[0]);rx,ry=u[1],-u[0];toH=lambda x,y:[r2((x-t0[0])*rx+(y-t0[1])*ry),r2(-((x-t0[0])*u[0]+(y-t0[1])*u[1]))];ol=lambda q:[toH(*v) for v in q]
     bks=[]
     for b in h['bk']:

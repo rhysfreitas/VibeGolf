@@ -1,3 +1,4 @@
+import sys;sys.path.insert(0,'../greens');import greens as GRN;GD=GRN.load('greens.json')
 import numpy as np,cv2,json,time
 from shapely.geometry import Polygon,LineString,box as sbox,Point
 from shapely.ops import unary_union
@@ -92,7 +93,11 @@ for h in H:
     elif n==8: F=rnd(crest,4);bb=[rnd(b,2) for b in h['bk']]
     else: F=unary_union([rnd(p,{1:4,7:1.2,6:3,2:6}.get(n,4)) for p in h['fw']]);bb=[rnd(b,1.2 if n==7 else 2) for b in h['bk']]
     if n==1: F=unary_union([rnd(unary_union([Polygon(h['fw'][0])]+[Polygon(p) for p in FING]).buffer(9).buffer(-9),2)])
-    h['_f'],h['_g'],h['_b']=F,rnd(scale(Polygon(h['green']),*([.86]*2 if n in(2,4,5,7,8,9) else [1,1])),3.5),bb;fw.append(F);gr.append(h['_g']);bk+=bb
+    h['_f'],h['_g'],h['_b']=F,rnd(scale(Polygon(h['green']),*([.86]*2 if n in(2,4,5,7,8,9) else [1,1])),3.5),bb
+    q=GD[n];A=None if q.get('g') else g.sd(h['_g'],R);own=lambda x,y,A=A:-cv2.remap(A,((x-X0)/R).astype(np.float32),((y-Y0)/R).astype(np.float32),cv2.INTER_LINEAR);gp=h['_g']
+    h['_q']=q=GRN.Green(q,own=own,seed=n);h['_g']=Polygon(GRN.edge(q)).buffer(0);sb=GRN.polys(q)      # greens.json: the green, its surface and the sand beside it
+    if n!=5 and not q.q.get('keep'): j_=[i for i,b in enumerate(h['bk']) if Polygon(b).distance(gp)>14];h['bk']=[h['bk'][i] for i in j_];bb=[bb[i] for i in j_]
+    h['bk']=list(h['bk'])+sb;bb=bb+[Polygon(b).buffer(0) for b in sb];h['_b']=bb;fw.append(F);gr.append(h['_g']);bk+=bb
     for i,tt in enumerate(h['tees']):
         d=np.array(h['line'][1])-np.array(tt);d=d/np.hypot(*d);n_=np.array([-d[1],d[0]]);tt=np.array(tt);te.append((Polygon([tt+d*5+n_*4,tt+d*5-n_*4,tt-d*5-n_*4,tt-d*5+n_*4]),n,i))
 dF=g.sd(unary_union(fw),R);dG=g.sd(unary_union(gr),R);dB=g.sd(unary_union(bk),R);dT=g.sd(unary_union([t[0] for t in te]),R);pr('masks')
@@ -134,6 +139,10 @@ def plane(poly,z,h,sx=0,sy=0,th=5.,nm=''):
 dz=lambda d,x,y:d['z']+d['gx']*(x-d['c'][0])+d['gy']*(y-d['c'][1])
 for k,p in enumerate(FING): plane(p,.6-.3*k*0,H[0],.018,.012*(-1)**k,5,'finger')
 plane(GR1,1.0,H[0],.018,.010,6,'green1');plane(CRAD,-7.,H[5],.016,.006,3.2,'cradle')
+# a hung green's own surface: metres over the deck's plane, on a 1 m grid
+for h,nm in((H[0],'green1'),(H[5],'cradle')):
+    d=[d for d in DK if d['nm']==nm][0];q=h['_q'];P_=np.array(d['p']);a,b=np.floor(P_.min(0))-1,np.ceil(P_.max(0))+2;gx_,gy_=np.meshgrid(np.arange(a[0],b[0]),np.arange(a[1],b[1]));sl_=-(d['c'][1]-h['y0'])/RR
+    o_=(q.z(gx_,gy_)-d['gx']*(gx_-d['c'][0])-(d['gy']-sl_)*(gy_-d['c'][1]))*ss(5,1.5,q.sd(gx_,gy_));d['s']=[int(a[0]),int(a[1]),gx_.shape[1],gx_.shape[0],[int(v) for v in np.round(o_*1000).ravel()]]
 # gangway slopes down from the bank to the cradle; the bridge is level
 c=np.array(Polygon(GANG).centroid.coords[0]);plane(GANG,-3.3,H[5],7.4/43,0,2.2,'gang');plane(BRID,.5,H[3],0,0,4,'bridge');plane(WALK,-1.9,H[8],-.050,0,4,'walk')
 te0=te
@@ -141,9 +150,9 @@ te0=te
 for h in H:
     n=h['n']
     if n in(1,6): continue
-    dg=g.sd(h['_g'],1.);p0=np.array(h['pin']);ap=np.array(h['line'][-2]);u=(p0-ap)/np.hypot(*(p0-ap));v=np.array([-u[1],u[0]]);A=(X-p0[0])*u[0]+(Y-p0[1])*u[1];T_=(X-p0[0])*v[0]+(Y-p0[1])*v[1];sg=1 if n%2 else -1
-    zg=h['zg']+.015*A+sg*.006*T_+.30*np.exp(-(((A-9)/7)**2+((T_-sg*9)/8)**2))-.22*np.exp(-(((A+9)/8)**2+((T_-sg*8)/9)**2))-(circ(Y-h['y0'])-circ(p0[1]-h['y0']))
-    wg=ss({9:-9,5:-5,3:-20,4:-16}.get(n,-15),1.,dg);wg=np.where((dK>-.2),0,wg);wg=np.where(dP<1,wg,wg) if n!=5 else np.where(dP>1,wg,0);Z=Z*(1-wg)+zg*wg;k=(wg>.4)&(kind==1);kind[k]=0;k=(dg>-5)&(kind!=2);kind[k]=0
+    dg=g.sd(h['_g'],1.);p0=np.array(h['pin']);q=h['_q']
+    zg=h['zg']+q.z(X,Y)-(circ(Y-h['y0'])-circ(p0[1]-h['y0']))
+    wg=ss({9:-9,5:-5,3:-20,4:-16}.get(n,-15),1.,dg);wg=np.maximum(wg,ss(17,1.5,q.sdb(X,Y))*(dg>-26));wg=np.where((dK>-.2),0,wg);wg=np.where(dP<1,wg,wg) if n!=5 else np.where(dP>1,wg,0);Z=Z*(1-wg)+zg*wg;k=(wg>.4)&(kind==1);kind[k]=0;k=(dg>-5)&(kind!=2);kind[k]=0
 # the 9th's green sits on a terrace down at the glass, with a wall behind
 j=(X>118)&(Y>1440)&(Y<1590);w=ss(-30,-2,g.sd(Polygon([(150,1462),(222,1462),(226,1584),(150,1584)]),1.))
 q=g.sd(Polygon(JUT9).union(Polygon([(140,1462),(222,1462),(226,1584),(150,1584)])).difference(keel0.buffer(.01)),1.);zz=H[8]['zg']+.012*(X-166)-(circ(Y-1476)-circ(1513-1476))+bump*.3
@@ -177,7 +186,7 @@ Z=Z.astype(np.float32);Z.tofile('data/Z.f32');kind.tofile('data/kind.u8')
 mask=np.dstack([dF,dG,dB,dT]);(mask.clip(-30,30)*100).astype(np.int16).tofile('data/mask.i16')
 lie=np.full(X.shape,1,np.uint8);lie[kind==1]=3;lie[kind==6]=3;lie[(dF>0)|(dT>0)]=4;lie[dG>0]=5;lie[dB>0]=6;lie[(kind==3)|((kind==2))|(dK>0)]=7;lie.tofile('data/lie.u8')
 np.zeros(1)
-json.dump(dict(near=[X0,Y0,R,g.w,g.h]),open('data/meta.json','w'));np.save('data/dk.npy',dK.astype(np.float32));json.dump(DK,open('data/decks.json','w'))
+json.dump(dict(near=[X0,Y0,R,g.w,g.h]),open('data/meta.json','w'));np.save('data/dk.npy',dK.astype(np.float32));json.dump(DK,open('data/decks.json','w'));GRN.save('data/greens.json',{h['n']:h['_q'] for h in H})
 cc=lambda p:[list(map(list,q.exterior.coords)) for q in (p.geoms if hasattr(p,'geoms') else [p])]
 json.dump([{**{k:v for k,v in h.items() if k[0]!='_'},'fpoly':cc(h['_f']),'gpoly':cc(h['_g'])} for h in H],open('data/holes.json','w'))
 json.dump(dict(keel=cc(keel0),pit=cc(pit),lake=cc(lake),crest=cc(crest)),open('data/shapes.json','w'))

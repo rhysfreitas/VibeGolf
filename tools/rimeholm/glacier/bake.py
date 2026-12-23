@@ -33,16 +33,16 @@ def contour(c,x,y,r):
         for v in q[1:]:
             if np.hypot(*(v-d[-1]))>.8: d.append(v)
         yield np.array(d)
+sys.path.insert(0,'../../greens');import greens as GRN;GJ=json.load(open('data/greens.json'))['flags'];SJ=json.load(open('data/sand.json'))
 for h in H:
     n=h['n'];t0=np.array(h['tees'][0],float);g=np.array(h['pin'],float);gl=max(contour(1,*g,42),key=len);gc=gl.mean(0)
     yy,xx=np.mgrid[gc[1]-26:gc[1]+26:.5,gc[0]-26:gc[0]+26:.5];xx=xx.ravel();yy=yy.ravel();ins=samp(FG,xx,yy)>3.0;xx=xx[ins];yy=yy[ins];z=samp(Z,xx,yy);sq=np.zeros(len(xx))
     for q in np.arange(8)/8*2*np.pi:
         for e in(1.,2.): sq=np.maximum(sq,abs(samp(Z,xx+e*np.cos(q),yy+e*np.sin(q))-z)/e)
-    ok=np.argsort(sq);ok=ok[sq[ok]<.026] if (sq<.026).sum()>30 else ok[:30];C=np.c_[xx,yy][ok];pins=[C[np.argmin(np.hypot(*(C-g).T))]]
-    while len(pins)<4: d=np.min([np.hypot(*(C-p).T) for p in pins],0);pins.append(C[np.argmax(d)])
+    ok=np.argsort(sq);ok=ok[sq[ok]<.026] if (sq<.026).sum()>30 else ok[:30];C=np.c_[xx,yy][ok];pins=GRN.pins(C,GJ.get(str(n)),first=g)
     pin=pins[0];u=pin-t0;L=np.hypot(*u);u/=L;base=float(samp(Z,*t0)[0]);rx,ry=u[1],-u[0];toH=lambda x,y:[r2((x-t0[0])*rx+(y-t0[1])*ry),r2(-((x-t0[0])*u[0]+(y-t0[1])*u[1]))];ol=lambda q:[toH(*v) for v in q]
     bks=[]
-    for b in h['sand']:
+    for b in SJ[str(n)]:
         c=np.mean(b,0);best=min(contour(2,*c,55),key=lambda q:np.hypot(*(q.mean(0)-c)));o=ol(best);X=[v[0] for v in o];ZZ=[v[1] for v in o];bks.append(dict(x=r2(np.mean(X)),z=r2(np.mean(ZZ)),rx=r2(np.ptp(X)/2),rz=r2(np.ptp(ZZ)/2),outline=o,keepGround=True,lie='sand'))
     tg=[]
     for T in TG[n]:

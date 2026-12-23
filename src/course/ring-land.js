@@ -20,9 +20,11 @@ export async function loadRing(url) {
   const inP = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
   for (const d of M.decks) d.b = [Math.min(...d.p.map(p => p[0])), Math.min(...d.p.map(p => p[1])), Math.max(...d.p.map(p => p[0])), Math.max(...d.p.map(p => p[1]))];
   const deckAt = (X, Y) => M.decks.find(d => X >= d.b[0] && Y >= d.b[1] && X <= d.b[2] && Y <= d.b[3] && inP(d.p, X, Y)) || null;
+  // a hung green's own surface over its plane, millimetres every metre
+  const over = ([x0, y0, w, h, v], X, Y) => { const x = Math.min(w - 1.001, Math.max(0, X - x0)), y = Math.min(h - 1.001, Math.max(0, Y - y0)), i = x | 0, j = y | 0, p = x - i, q = y - j, k = j * w + i; return ((v[k] * (1 - p) + v[k + 1] * p) * (1 - q) + (v[k + w] * (1 - p) + v[k + w + 1] * p) * q) / 1000; };
   // the ground's height over the ring's floor, the hung lawns included
   const hAt = (X, Y) => {
-    const d = deckAt(X, Y); if (d) return d.z + d.gx * (X - d.c[0]) + d.gy * (Y - d.c[1]);
+    const d = deckAt(X, Y); if (d) return d.z + d.gx * (X - d.c[0]) + d.gy * (Y - d.c[1]) + (d.s ? over(d.s, X, Y) : 0);
     const x = Math.min(W - 1.001, Math.max(0, X - X0)), y = Math.min(H - 1.001, Math.max(0, Y - Y0)), i = x | 0, j = y | 0, u = x - i, v = y - j, k = j * W + i;
     return ((G[k] * (1 - u) + G[k + 1] * u) * (1 - v) + (G[k + W] * (1 - u) + G[k + W + 1] * u) * v) / 100 - 40;
   };

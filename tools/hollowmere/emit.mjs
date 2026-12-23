@@ -19,7 +19,7 @@ for(const k of KIND){const L=P[k],b=Buffer.alloc(L.length*12);L.forEach((p,i)=>{
 const hj=Buffer.from(JSON.stringify({head,q:Q})),len=Buffer.alloc(4);len.writeUInt32LE(hj.length);fs.writeFileSync(`${OUT}/props.bin`,zlib.gzipSync(Buffer.concat([len,hj,...parts]),{level:9}));
 // ---- the holes
 const D=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),segd=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p[0]-a[0]-dx*t,p[1]-a[1]-dy*t)};
-const HOLES=M.holes.map(h=>{const t0=h.tees[0],pin=h.green[0].slice(0,2),l=D(t0,pin),f=[(pin[0]-t0[0])/l,(pin[1]-t0[1])/l],r=[f[1],-f[0]],base=h.tz['0'],L=q=>[r2((q[0]-t0[0])*r[0]+(q[1]-t0[1])*r[1]),r2(-((q[0]-t0[0])*f[0]+(q[1]-t0[1])*f[1]))],w=W[h.n];
+const HOLES=M.holes.map(h=>{const t0=h.tees[0],pin=h.pins[0],l=D(t0,pin),f=[(pin[0]-t0[0])/l,(pin[1]-t0[1])/l],r=[f[1],-f[0]],base=h.tz['0'],L=q=>[r2((q[0]-t0[0])*r[0]+(q[1]-t0[1])*r[1]),r2(-((q[0]-t0[0])*f[0]+(q[1]-t0[1])*f[1]))],w=W[h.n];
  const targets=[...w.t.map(([name,q,b])=>({name,x:L(q)[0],z:L(q)[1],...(b?{bold:true}:{})})),{name:'Green',pin:true,...(w.go?{bold:true}:{})}];
  const G=h.gout.map(L),bk=h.bout.map(o=>{const q=o.map(L),x=q.reduce((s,p)=>s+p[0],0)/q.length,z=q.reduce((s,p)=>s+p[1],0)/q.length;return{x:r1(x),z:r1(z),outline:q,keepGround:true,lie:'sand'}});
  const path=[h.line,...(h.bold?[h.bold]:[]),...h.tees.map(t=>[t,h.line[1]])],near=q=>Math.min(...path.flatMap(p=>p.slice(1).map((b,i)=>segd(q,p[i],b))));
@@ -28,8 +28,8 @@ const HOLES=M.holes.map(h=>{const t0=h.tees[0],pin=h.green[0].slice(0,2),l=D(t0,
  const plants=P.tree.filter(p=>p[5]>2.4&&lvl(p)&&near(p)<55).map(p=>{const q=L(p);return{type:'cavetree',x:q[0],z:q[1],h:r1(p[5]),cr:r1(p[4]*.36),low:.25,tr:.1}});
  const light=['t','a','s'].map(k=>POSE[h.n+k]).filter(Boolean).map(p=>[...p.pos.map(r1),p.ex,h.n===9?.0005:p.den,h.n===9?.4:p.bmk]);if(h.n===7)light.push([1340,650,10,1.25,.0006,.5]);if(h.n===9)light.push([1600,200,14,.95,.0005,.5]);if(h.n===1)light.push([420,600,72,2.6,.0009,1]);
  const o={name:h.name,par:h.par,shape:w.shape,idea:w.idea,blurb:w.b,heading:Math.round((Math.atan2(f[0],f[1])*180/Math.PI+360)%360),frame:{at:t0,base:r2(base),dir:f.map(v=>+v.toFixed(6))},
-  tees:Object.fromEntries(h.tees.map((t,i)=>[ID[i],L(t)])),teePads:Object.fromEntries(ID.map((k,i)=>[k,i?{w:5.6,l:7,h:0}:{w:6.6,l:9,h:0}])),yards:Object.fromEntries(h.yds.map((y,i)=>[ID[i],y])),line:h.line.map(L),pin:L(pin),targets,drops:[],
-  green:{x:L(pin)[0],z:L(pin)[1],outline:G,keepGround:true,apron:3,pins:[L(pin)]},bunkers:bk,rocks,plants,light};
+  tees:Object.fromEntries(h.tees.map((t,i)=>[ID[i],L(t)])),teePads:Object.fromEntries(ID.map((k,i)=>[k,i?{w:5.6,l:7,h:0}:{w:6.6,l:9,h:0}])),yards:Object.fromEntries(h.yds.map((y,i)=>[ID[i],y])),line:[...h.line.slice(0,-1),pin].map(L),pin:L(pin),targets,drops:[],
+  green:{x:r1(G.reduce((s,p)=>s+p[0],0)/G.length),z:r1(G.reduce((s,p)=>s+p[1],0)/G.length),outline:G,keepGround:true,apron:3,pins:h.pins.map(L)},bunkers:bk,rocks,plants,light};
  if(top){o.top=true;if(h.n===6)o.below=false;else{o.levels={y:700,split:60};o.stance={up:5.2,back:4.2,tees:['eagle','hawk']}}}if(h.n===8)o.dark=2.3;if(h.n===2)o.lively=[466,848,54];return o});
 const hash=crypto.createHash('sha1');for(const n of fs.readdirSync(OUT).filter(f=>f.endsWith('.bin')||f.startsWith('mask')).sort())hash.update(n).update(fs.readFileSync(`${OUT}/${n}`));
 const src=`// Hollowmere: nine holes that follow a river which sank through the rock level by level (course.html?c=hollowmere).

@@ -1,5 +1,5 @@
 # The ground of the sunken city: one buried river came back up and took the middle of town with it.
-import numpy as np,cv2,json
+import numpy as np,cv2,json,sys
 from scipy.ndimage import gaussian_filter as GF, map_coordinates
 from scipy.interpolate import splprep,splev
 from spec import H,arc
@@ -95,18 +95,24 @@ def ribbon(rows):
     return np.r_[p+nn*l[:,None],cap(p[-1],g[-1],l[-1],rr[-1],1),(p-nn*rr[:,None])[::-1],cap(p[0],g[0],l[0],rr[0],-1)[::-1]]
 def rect(c,hx,hy,a):
     ca,sa=np.cos(a),np.sin(a);return np.array([[c[0]+x*ca-y*sa,c[1]+x*sa+y*ca] for x,y in[(-hx,-hy),(hx,-hy),(hx,hy),(-hx,hy)]])
-fp=[ribbon(f) for h in H for f in h['fw']];gp=[ell(c) for h in H for c in h['green']];tp=[rect(t,4.6,3.6,b) for h in H for t,b in zip(h['tees'],h['tb'])]
-bp=[ell(c) for h in H for g_ in h['bk'] for c in g_];wells=[rect(w[:2],w[2]/2,w[3]/2,.27 if w[1]>560 else .08) for w in H[3]['wells']]
+def Dsamp(A,x,y): return map_coordinates(A,[np.atleast_1d(np.asarray(y,float)-Y0),np.atleast_1d(np.asarray(x,float)-X0)],order=1,mode='nearest')
+# each green, its surface and the sand beside it: greens.json, drawn by tools/greens/greens.py
+sys.path.insert(0,'../../greens');import greens as GRN
+GD=GRN.load('greens.json');GQ={}
+for h in H:
+    if h['n'] not in GD: continue
+    q=GD[h['n']];A_=None if q.get('g') and q.get('keep') else dt([ell(c) for c in h['green']])[::Q,::Q]
+    q=GQ[h['n']]=GRN.Green(q,own=lambda x,y:Dsamp(A_,np.ravel(x),np.ravel(y)).reshape(np.shape(x)),seed=h['n']);h['gs']=GRN.polys(q)
+    if not q.q.get('keep'): h['bk']=[b for b in h['bk'] if min(float(Dsamp(A_,c[0],c[1])[0])-max(c[2],c[3]) for c in b)>14]
+fp=[ribbon(f) for h in H for f in h['fw']];gp=[p for h in H for p in ([GRN.edge(GQ[h['n']])] if h['n'] in GQ else [ell(c) for c in h['green']])];tp=[rect(t,4.6,3.6,b) for h in H for t,b in zip(h['tees'],h['tb'])]
+bp=[ell(c) for h in H for g_ in h['bk'] for c in g_]+[b for h in H for b in h.get('gs',[])];wells=[rect(w[:2],w[2]/2,w[3]/2,.27 if w[1]>560 else .08) for w in H[3]['wells']]
 F=np.minimum(dt(fp),dt(tp)+0.);FG=dt(gp);B=dt(bp);WL=dt(wells);BA=np.minimum(B,WL);F1,FG1,B1,TP=F[::Q,::Q],FG[::Q,::Q],B[::Q,::Q],dt(tp)[::Q,::Q]
 # ground under the play: heaves eased, greens given one plane and one shoulder, sand cut in
 soft=GF(G,7);w=ss(6,-3,F1)*(abs(soft-G)<2.2);G=mix(G,mix(G,soft,.8)+noise(71,42,2)*.35,w)
-def Dsamp(A,x,y): return map_coordinates(A,[np.atleast_1d(np.asarray(y,float)-Y0),np.atleast_1d(np.asarray(x,float)-X0)],order=1,mode='nearest')
 DECKG={7}
 for h in H:
     if h['n'] in(6,7): continue
-    x,y=h['green'][0][:2];z=float(np.median(G[int(y-Y0)-5:int(y-Y0)+6,int(x-X0)-5:int(x-X0)+6]));u=h['gd'];al=(gx-x)*u[0]+(gy-y)*u[1];ac=-(gx-x)*u[1]+(gy-y)*u[0]
-    sh={1:(.018,.012,.5),2:(.010,-.006,.3),3:(-.012,.02,.6),4:(.022,.01,.5),5:(.011,-.006,.3),6:(.018,.016,.5),8:(.010,-.008,.3),9:(.02,.0,.8)}[h['n']]
-    pl=z+.3+sh[0]*al+sh[1]*ac+sh[2]*ss(3,10,al+.4*ac)*.9-.25*np.exp(-((ac-6)/4)**2)*(al<4);R=np.hypot(gx-x,gy-y);m=ss(9,-1,FG1)*(R<40);G=mix(G,pl,m)
+    x,y=h['green'][0][:2];z=float(np.median(G[int(y-Y0)-5:int(y-Y0)+6,int(x-X0)-5:int(x-X0)+6]));q=GQ[h['n']];pl=z+.3+q.z(gx,gy);m=np.maximum(ss(9,-1,FG1),ss(6,2,q.sdb(gx,gy))*(FG1<16))*(np.hypot(gx-x,gy-y)<48);G=mix(G,pl,m)
 for h in H:
     for i,(t,b) in enumerate(zip(h['tees'],h['tb'])):
         if h['n']==7 and i<2 or h['n']==9 or (h['n'] in(1,4) and i==0): continue
@@ -135,7 +141,7 @@ for d in DK:
     if d['k']=='tower': zz=zz+.045*np.clip(SD_,-20,20)*np.sin(T_/70+.6)+n_*.45-1.*ss(1.2,-.6,WL[::Q,::Q])*1.6
     if d['k'] in('roofA','roofB','roofG'): zz=zz+.022*SD_+n_*.5-1.1*ss(.1,-2.2,B1)
     if d['k']=='roofG':
-        al=-(gx-150)*.767-(gy-164)*.641;ac=(gx-150)*.641-(gy-164)*.767;zz=mix(zz,7.+.016*al+.012*ac+.5*ss(3,10,al),ss(12,0,FG1))-1.*ss(.1,-2.2,B1)
+        q=GQ[6];zz=mix(zz,7.2+q.z(gx,gy),np.maximum(ss(12,0,FG1),ss(6,2,q.sdb(gx,gy))))-1.1*ss(.1,-2.2,B1)
     if d['k']=='bridgeN':
         x,y=60,722;al=gy-y;ac=gx-x;zz=mix(zz,9.4+.018*al+.012*ac+.5*ss(3,10,al),ss(12,0,FG1))
     DTg=G-zz
@@ -153,7 +159,7 @@ if __name__=='__main__':
     G.tofile('data/G.f32');np.nan_to_num(DT,nan=-999).astype(np.float32).tofile('data/D.f32');surf.tofile('data/surf.u8')
     np.savez('data/land.npz',G=G,DT=DT,DS=DS,UND=UND,WZ=WZ,S=S.astype(np.float32),RIV=rr.astype(np.float32),fdd=fdd.astype(np.float32),F=F1,FG=FG1,hp=hp.astype(np.float32),R8=R8,dq=dq.astype(np.float32),yard=yard,d3=d3)
     enc=lambda d:np.uint8(np.clip(.5-d/16,0,1)*255+.5);cv2.imwrite('data/mask.png',np.dstack([enc(BA),enc(FG),enc(F)]))
-    json.dump(dict(map=[X0,Y0,W,Hh],decks=DK,water=[wat,FLOOD,POND8,-13.6]),open('data/geo.json','w'));json.dump(H,open('data/holes2.json','w'))
+    json.dump(dict(map=[X0,Y0,W,Hh],decks=DK,water=[wat,FLOOD,POND8,-13.6]),open('data/geo.json','w'));json.dump(H,open('data/holes2.json','w'));GRN.save('data/greens.json',GQ)
     # quick look
     Z=TOP;gxz=np.gradient(Z,axis=1);gyz=np.gradient(Z,axis=0);sh=np.clip(.62+.5*(gxz*.7-gyz*-.7)/np.sqrt(1+gxz**2+gyz**2),.15,1.2);c=np.interp(Z,[-37,-20,-8,0,10,34],[60,90,120,165,195,240])
     im=np.dstack([c*.9,c,c*.95])*sh[...,None];im[surf==5]=(150,120,60);im[surf==1]=im[surf==1]*.4+np.array((30,80,50));im[surf==2]=np.array((60,170,90))*sh[surf==2][:,None];im[surf==3]=(120,230,160);im[surf==4]=(170,215,235)

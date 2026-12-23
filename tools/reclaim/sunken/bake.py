@@ -42,6 +42,7 @@ def contour(A,x0,y0,st,seed):
 mg=lambda A,cx,cy,r:(A[int((cy-r-Y0)*2):int((cy+r-Y0)*2),int((cx-r-X0)*2):int((cx+r-X0)*2)],int((cx-r-X0)*2)/2+X0,int((cy-r-Y0)*2)/2+Y0)
 dec=lambda c:(.5-mask[...,c].astype(np.float32)/255.)*16   # 0 sand, 1 green, 2 fairway
 DG,DB=dec(1),dec(0)
+sys.path.insert(0,'../../greens');import greens as GRN;GF=json.load(open('data/greens.json'))['flags']
 for h in H:
     n=h['n'];t0=np.array(h['tees'][0],float);g=np.array(h['green'][0][:2],float)
     a,x0,y0=mg(DG,*g,38);gl=max(contour(a,x0,y0,.5,0),key=len)
@@ -49,16 +50,12 @@ for h in H:
     yy,xx=np.mgrid[g[1]-20:g[1]+20:.5,g[0]-20:g[0]+20:.5];xx=xx.ravel();yy=yy.ravel();ins=samp(FG,xx,yy)<-3.4;xx=xx[ins];yy=yy[ins];z=samp(TOP,xx,yy);sl=np.zeros(len(xx))
     for q in np.arange(8)/8*2*np.pi:
         for e in(1.,2.): sl=np.maximum(sl,abs(samp(TOP,xx+e*np.cos(q),yy+e*np.sin(q))-z)/e)
-    ok=np.argsort(sl);ok=ok[sl[ok]<.027] if (sl<.027).sum()>12 else ok[:12];C=np.c_[xx,yy][ok];pins=[C[np.argmin(np.hypot(*(C-g).T))]]
-    while len(pins)<4:
-        d=np.min([np.hypot(*(C-p).T) for p in pins],0);j=np.argmax(d)
-        if d[j]<3.5: break
-        pins.append(C[j])
+    ok=np.argsort(sl);ok=ok[sl[ok]<.027] if (sl<.027).sum()>12 else ok[:12];C=np.c_[xx,yy][ok];pins=GRN.pins(C,GF.get(str(n)),first=g)
     pin=pins[0];u=pin-t0;L=np.hypot(*u);u/=L;base=float(samp(TOP,*t0)[0]);rx,ry=u[1],-u[0]
     toH=lambda x,y:[r2((x-t0[0])*rx+(y-t0[1])*ry),r2(-((x-t0[0])*u[0]+(y-t0[1])*u[1]))]
     ol=lambda q:[toH(*v) for v in q]
     bks=[];seen=[]
-    for grp in h['bk']+([[(w[0],w[1],2.5,2.5,0)] for w in h.get('wells',[])]):
+    for grp in h['bk']+([[(w[0],w[1],2.5,2.5,0)] for w in h.get('wells',[])]+[[(*np.mean(b,0),0,0,0)] for b in h.get('gs',[])]):
         for c in grp:
             a,x0,y0=mg(DB,c[0],c[1],22)
             for q in contour(a,x0,y0,.5,0):

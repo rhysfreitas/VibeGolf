@@ -8,6 +8,7 @@ y away from the player. `at` and `dir` (the way the approach plays) are in the c
   tilt   [which way it falls, per cent]
   form   ['step', [points], rise on its far side], ['ridge', [points], height (negative: a trough), half width],
          ['bowl', x, y, radius, depth], ['crown', x, y, radius, drop]
+         null: the green keeps the surface the course itself gives it (`plain`)
   flags  where the flags go, the main one first
   keep   true: the course's own greenside sand stays and b adds to it
 """
@@ -32,18 +33,18 @@ def _wob(U,V,seed,amp,wl):      # a wandering edge, the same at every resolution
 def _sd(m,R): return edt(~m)*R-edt(m)*R
 class Green:
     def __init__(s,q,south=False,own=None,seed=0):
-        s.q=q;s.at=np.array(q['at'],float);s.u=np.array(q['dir'],float);s.u/=np.hypot(*s.u);s.r=np.array([-s.u[1],s.u[0]] if south else [s.u[1],-s.u[0]])
+        s.plain=q.get('form') is None;s.q=q=dict(q,form=q.get('form') or []);s.at=np.array(q['at'],float);s.u=np.array(q['dir'],float);s.u/=np.hypot(*s.u);s.r=np.array([-s.u[1],s.u[0]] if south else [s.u[1],-s.u[0]])
         R=s.R=.25;U,V=_grid(R);s.U,s.V=U,V
         if q.get('g'): g=_blob(U,V,q['g'])+_wob(U,V,900+seed,.35,13)<0
         else: X,Y=s.world(U,V);d=own(X,Y);L=cv2.connectedComponents((d<0).astype(np.uint8))[1];i=np.argmin(np.where(L>0,np.hypot(U,V),1e9));g=L==L.ravel()[i]
-        s.mid=(U[g].mean(),V[g].mean());dg=_sd(g,R);s.sand=[];al=np.zeros_like(g);dig=np.zeros(U.shape)
+        s.mid=(U[g].mean(),V[g].mean());dg=_sd(g,R);s.sand=[];s.masks=[];al=np.zeros_like(g);dig=np.zeros(U.shape)
         for i,b in enumerate(q.get('b',[])):
             t=math.radians(b[0]);lo,hi=0.,70.
             f=lambda r:s._bunk(b,s.mid[0]+r*math.sin(t),s.mid[1]+r*math.cos(t),seed*31+i)
             for r in np.arange(64,1,-.5):
                 m=f(r)
                 if m.any() and dg[m].min()<=b[1]: break
-            s.sand.append((s.mid[0]+r*math.sin(t),s.mid[1]+r*math.cos(t)));al|=m
+            s.sand.append((s.mid[0]+r*math.sin(t),s.mid[1]+r*math.cos(t)));al|=m;s.masks.append(m)
             if len(b)>6: dig=np.maximum(dig,gf(m.astype(float),4)*b[6])
         g=g&~(cv2.dilate(al.astype(np.uint8),cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(7,7)))>0)
         n,L,st,_=cv2.connectedComponentsWithStats(g.astype(np.uint8));
@@ -76,6 +77,14 @@ class Green:
     def z(s,X,Y): return s._form(*s.local(X,Y))        # height of the putting surface about its own middle
     def flags(s): return [tuple(float(q) for q in s.world(*f)) for f in s.q.get('flags',[])]
     def bunkers(s): return [tuple(float(q) for q in s.world(*c)) for c in s.sand]
+def outline(s,m):
+    c=max(cv2.findContours(m.astype(np.uint8),cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_NONE)[0],key=len)[:,0][::4];return [tuple(float(q) for q in s.world(-W+x*s.R,-W+y*s.R)) for x,y in c]
+def edge(s): return outline(s,s.g)                              # the green the same way
+def polys(s): return [outline(s,m) for m in s.masks]        # each bunker as a ring of points in the course's axes
+def within(p,X,Y,m=1.6):
+    from shapely import contains_xy,Polygon
+    return contains_xy(Polygon(p).buffer(m),X,Y)
+def save(path,GR): json.dump(dict(flags={k:q.flags() for k,q in GR.items()},sand={k:polys(q) for k,q in GR.items()}),open(path,'w'))
 def pins(C,flags,n=4,apart=6.,first=None):
     """the flags nearest the ones asked for among the calm spots C, then the furthest apart"""
     C=np.asarray(C,float);out=[]

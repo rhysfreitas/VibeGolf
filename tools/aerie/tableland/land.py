@@ -65,6 +65,8 @@ for L in range(3):
     layers.append(dict(m=m,T=T,D=D0,t=t0,own=own))
 def samp(A_,x,y):
     x=np.asarray(x,float);r=map_coordinates(A_,[np.atleast_1d(np.asarray(y,float)-Y0),np.atleast_1d(x-X0)],order=1,mode='nearest');return r if x.ndim else r[0]
+import sys;sys.path.insert(0,'../../greens');import greens as GRN
+GD=GRN.load('greens.json');GQ={}
 dF=[np.full((NY,NX),70.,np.float32) for _ in range(2)];dG=[a.copy() for a in dF];dB=[a.copy() for a in dF];dT=[a.copy() for a in dF];dR=[a.copy() for a in dF]
 for h in H: h['L']=1 if h['n']==9 else 0
 # river on the mountain, and on each of the steps
@@ -76,8 +78,13 @@ dP=sd(poolp());dR[0]=np.minimum(dR[0],dP);UO=LineString([(1296,840),(1304,866),(
 for L in(0,1): layers[L]['T']=layers[L]['T']-2.1*ss(1.8,-1.6,dR[L])
 for h in H:                         # tees, greens, fairways, sand
     T=layers[h['L']]['T'];L=h['L'];h['fz']=[]
-    g=greenp(h['green']);g=affinity.scale(g,.84,.84) if g.area>1000 else g;h['gp']=g;d=sd(g);c=A(g.centroid.coords[0]);h['pin']=[float(c[0]),float(c[1])];z=float(samp(gaussian_filter(T,5) if h['n']!=6 else T,*c))+.55;h['gz']=z
-    k=ss(13,1.5,d)*(layers[L]['m']<6);gg=z+h['gs'][0]*(GX-c[0])+h['gs'][1]*(GY-c[1])+.20*n2+.10*np.sin((GX-c[0])*.13+h['n'])*np.cos((GY-c[1])*.12);T[:]=T*(1-k)+gg*k;dG[L]=np.minimum(dG[L],d)
+    g=greenp(h['green']);g=affinity.scale(g,.84,.84) if g.area>1000 else g;q=None
+    if h['n'] in GD:                    # greens.json: the green, its surface and the sand beside it
+        A_=sd(g);q=GQ[h['n']]=GRN.Green(GD[h['n']],own=lambda x,y,A_=A_:samp(A_,np.ravel(x),np.ravel(y)).reshape(np.shape(x)),seed=h['n'])
+        if not q.q.get('keep'): h['bk']=[b for b in h['bk'] if bunkp(b).distance(g)>14]
+        g=Polygon(GRN.edge(q)).buffer(0)
+    h['gp']=g;d=sd(g);c=A(g.centroid.coords[0]);h['pin']=[float(c[0]),float(c[1])];z=float(samp(gaussian_filter(T,5) if h['n']!=6 else T,*c))+.55;h['gz']=z
+    k=(ss(13,1.5,d) if q is None else np.maximum(ss(13,1.5,d),ss(6,2,q.sdb(GX,GY))*(d<16)))*(layers[L]['m']<6);gg=z+q.z(GX,GY) if q is not None else z+h['gs'][0]*(GX-c[0])+h['gs'][1]*(GY-c[1])+.20*n2+.10*np.sin((GX-c[0])*.13+h['n'])*np.cos((GY-c[1])*.12);T[:]=T*(1-k)+gg*k;dG[L]=np.minimum(dG[L],d)
     if h['fw']:
         d=np.maximum(np.minimum.reduce([sd(fairp(f)) for f in h['fw']]),layers[L]['m']+5.5);dF[L]=np.minimum(dF[L],d)
     nx=h['line'][1] if len(h['line'])>1 else h['pin']
@@ -93,8 +100,9 @@ for h in H:                         # tees, greens, fairways, sand
     for it,t in enumerate(h['tees']):
         tip=it==4                                                       # the tips: a bigger pad, 2.6 m up
         u=A(nx,float)-A(t[:2]);u/=np.hypot(*u);q=Polygon([tuple(A(t[:2])+u*a+A([-u[1],u[0]])*b) for a,b in(((-6.2,-5.2),(-6.2,5.2),(6.2,5.2),(6.2,-5.2)) if tip else ((-5,-3.6),(-5,3.6),(3.6,3.6),(3.6,-3.6)))]);d=sd(q);z=float(samp(gaussian_filter(T,3),*t[:2]))+(2.6 if tip else 1.1+BACK.get(h['n'],0)*(it==0)*.2 if it in lip else (2.2,2.6,1.,.6)[it]);k=ss(9.5 if tip else 5.5 if it in lip else 8.,.6,d);T[:]=T*(1-k)+z*k;dT[L]=dT[L] if tip else np.minimum(dT[L],d);h['tz'].append([float(t[0]),float(t[1]),float(np.arctan2(u[1],u[0])),z])
-    for b in h['bk']:
-        d=sd(bunkp(b));dB[L]=np.minimum(dB[L],d);T-=1.7*ss(.3,-2.6,d)-.30*ss(3.5,.6,d)*ss(-.4,.6,d)
+    for b in list(h['bk'])+[Polygon(b).buffer(0) for b in (GRN.polys(q) if q is not None else [])]:
+        d=sd(b if isinstance(b,Polygon) else bunkp(b));dB[L]=np.minimum(dB[L],d);T-=1.7*ss(.3,-2.6,d)-.30*ss(3.5,.6,d)*ss(-.4,.6,d)
+GRN.save('data/greens.json',GQ)
 turf=[np.minimum.reduce([dF[L],dG[L]-3,dT[L]-1]) for L in(0,1)]
 if __name__=='__main__':
     for L in range(3):

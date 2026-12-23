@@ -33,7 +33,12 @@ for d in DK:
     if Polygon(q).exterior.is_ccw is False: q=q[::-1]
     c=np.array(d['c']);n=len(q);zt=d['z']+d['gx']*(q[:,0]-c[0])+d['gy']*(q[:,1]-c[1])
     # top, fine enough to bend
-    add(np.vstack([np.c_[q,zt],[*c,d['z']]]),[[i,(i+1)%n,n] for i in range(n)],7,(1,1,1))
+    if 's' in d:                        # a hung green with a surface of its own
+        a_,b_,w_,h_,v_=d['s'];v_=np.array(v_,float).reshape(h_,w_)/1000;I=[(x,y) for x in np.arange(a_,a_+w_,1.5) for y in np.arange(b_,b_+h_,1.5) if Polygon(q).buffer(-.7).contains(Point(x,y))]
+        E_=np.array([Polygon(q).exterior.interpolate(t).coords[0] for t in np.arange(0,Polygon(q).exterior.length,1.5)]);T_=np.vstack([q,E_,I]);from scipy.spatial import Delaunay;from scipy.ndimage import map_coordinates as mc_
+        zf=lambda x,y:d['z']+d['gx']*(x-c[0])+d['gy']*(y-c[1])+mc_(v_,[y-b_,x-a_],order=1,mode='nearest');f_=Delaunay(T_,qhull_options='QJ').simplices;A_=T_[f_];e1=A_[:,1]-A_[:,0];e2=A_[:,2]-A_[:,0];ar=e1[:,0]*e2[:,1]-e1[:,1]*e2[:,0];f_=np.where(ar[:,None]<0,f_[:,::-1],f_)[(np.abs(ar)>.02)&np.array([Polygon(q).buffer(.01).contains(Point(p)) for p in A_.mean(1)])]
+        nx=-(zf(T_[:,0]+.8,T_[:,1])-zf(T_[:,0]-.8,T_[:,1]))/1.6;ny=-(zf(T_[:,0],T_[:,1]+.8)-zf(T_[:,0],T_[:,1]-.8))/1.6;nn=np.c_[nx,ny,np.ones(len(nx))];add(np.c_[T_,zf(T_[:,0],T_[:,1])],f_,7,(1,1,1),nn/np.linalg.norm(nn,axis=1,keepdims=True))
+    else: add(np.vstack([np.c_[q,zt],[*c,d['z']]]),[[i,(i+1)%n,n] for i in range(n)],7,(1,1,1))
     qo=c+(q-c)*(1+1.0/np.linalg.norm(q-c,axis=1,keepdims=True));k=.62 if d['nm']!='gang' else .9;qb=c+(q-c)*k
     pp=np.vstack([np.c_[q,zt+.02],np.c_[qo,zt+.35],np.c_[qo,zt-1.3],np.c_[qb,zt-d['th']]]);f=[]
     for l in range(3):

@@ -94,6 +94,10 @@ for h in H2:
         c=np.mean([l[:2] for l in b],0);L_=outl(A_['B'],c);
         for q_ in L_:
             if min(np.hypot(p[0]-l[0],p[1]-l[1])-max(l[2],l[3]) for p in q_ for l in b)<1.5 and q_ not in h['bout']: h['bout'].append(q_)
+for h in H2:
+    for b in h['gs']:
+        c=np.mean(b,0);q_=min(outl(LV[h['lev']]['B'],c),key=lambda q:np.hypot(*(np.mean(q,0)-c)))
+        if q_ not in h['bout']: h['bout'].append(q_)
 meta['holes']=H2;json.dump(meta,open('data/raw/meta.json','w'))
 import shutil
 for n in('maskC','maskS'): shutil.copy(f'data/{n}.png','data/raw/')

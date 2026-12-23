@@ -52,14 +52,10 @@ for h in H:
         for q_ in(1.,1.6): sl=np.maximum(sl,np.abs(zf(XY[:,0]+q_*np.cos(a),XY[:,1]+q_*np.sin(a))-zf(XY[:,0],XY[:,1]))/q_)
     okp=XY[sl<.026]
     if len(okp)<4: okp=XY[np.argsort(sl)[:12]]
-    pins=[okp[np.argmin(np.hypot(*(okp-gc).T))]]
-    while len(pins)<4:
-        d=np.min([np.hypot(*(okp-p).T) for p in pins],0);k=np.argmax(d)
-        if d[k]<3.4: break
-        pins.append(okp[k])
+    pins=GRN.pins(okp,GQ[n].flags() if n in GQ else None,first=gc)
     bks=[]
-    for b in h['bk']:
-        c0=np.mean(b,0);bx=np.arange(c0[0]-40,c0[0]+40,.4);by=np.arange(c0[1]-40,c0[1]+40,.4);D=np.full((len(by),len(bx)),9.);pb=bunkp(b)
+    for b in list(h['bk'])+(GRN.polys(GQ[n]) if n in GQ else []):
+        c0=np.mean(b,0);bx=np.arange(c0[0]-40,c0[0]+40,.4);by=np.arange(c0[1]-40,c0[1]+40,.4);D=np.full((len(by),len(bx)),9.);pb=bunkp(b) if b in h['bk'] else Polygon(b).buffer(0)
         from shapely import contains_xy,distance,points
         BX,BY=np.meshgrid(bx,by);D=samp(dB[LY],BX,BY);inb=contains_xy(pb.buffer(3),BX,BY);D=np.where(inb,D,9.)
         for p in loops(D,bx[0],by[0],.4):

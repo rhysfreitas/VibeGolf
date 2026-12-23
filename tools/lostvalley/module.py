@@ -51,6 +51,8 @@ def loops(A,x0,y0,st,lv=0.):
             if np.hypot(*(q-d[-1]))>.7: d.append(q)
         if len(d)>5: o.append(np.array(d))
     return o
+sys.path.insert(0,'../greens');import greens as GRN
+GJ=json.load(open('data/greens.json'))
 CELL=1.5;OC=2.;OUTH=[];FR={};r2=lambda v:round(float(v),2)
 for h in H:
     n=h['n'];t=h['tees'][0];be=np.pi/2-h['tz'][0][2];c,s_=np.cos(be),np.sin(be);base=r2(t[2])
@@ -70,13 +72,9 @@ for h in H:
         for q_ in(1.,1.6): sl=np.maximum(sl,np.abs(zf(XY[:,0]+q_*np.cos(a),XY[:,1]+q_*np.sin(a))-zf(XY[:,0],XY[:,1]))/q_)
     ok=XY[sl<.026]
     if len(ok)<4: ok=XY[np.argsort(sl)[:12]]
-    pins=[ok[np.argmin(np.hypot(*(ok-np.array(h['line'][-1])).T))]]
-    while len(pins)<4:
-        d=np.min([np.hypot(*(ok-p).T) for p in pins],0);k=np.argmax(d)
-        if d[k]<4: break
-        pins.append(ok[k])
+    pins=GRN.pins(ok,GJ['flags'][str(n)])
     bks=[]
-    for b in h['bk']:
+    for b in h['bk']+GJ['sand'][str(n)]:
         bq_=np.array(b);bx=np.arange(bq_[:,0].min()-5,bq_[:,0].max()+5,.4);by=np.arange(bq_[:,1].min()-5,bq_[:,1].max()+5,.4);BX,BY=np.meshgrid(bx,by);D=samp(dB,BX,BY);D=np.where((BX>bq_[:,0].min()-3)&(BX<bq_[:,0].max()+3)&(BY>bq_[:,1].min()-3)&(BY<bq_[:,1].max()+3),D,5.)
         for p in loops(D,bx[0],by[0],.4):
             o=outl(p);cx_,cz_=np.mean(o,0);bks.append(dict(x=r2(cx_),z=r2(cz_),rx=r2(np.ptp([v[0] for v in o])/2),rz=r2(np.ptp([v[1] for v in o])/2),outline=o,keepGround=True,lie='sand'))

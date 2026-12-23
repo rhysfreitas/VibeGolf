@@ -1,6 +1,6 @@
 # The Lost Valley, one place: a tableland of old sandstone cracked along straight joints, and a waterfall that has walked backwards through it.
 # Every time the falls reached a new crack they turned and ran along it, so what is left is straight gorges, wedges, blocks and blades. No golf in here but where turf is.
-import numpy as np, cv2, json
+import numpy as np, cv2, json, sys
 from scipy.ndimage import distance_transform_edt as edt, gaussian_filter, map_coordinates
 from golf import H,SHARD
 X0,X1,Y0,Y1=0,1760,0,1720;NX,NY=X1-X0,Y1-Y0
@@ -59,7 +59,14 @@ def mown(P,amp,wl,seed,m=60,far=80.):                                # golf shap
     finally: GX,GY=RX,RY
 fa=lambda P:7. if max(np.ptp([p[0] for p in P]),np.ptp([p[1] for p in P]))<135 else 11.
 STR=lambda h:h['n']==8                                               # the two that keep their straight edges
-def green_(h,m=50,far=80.): return psd(h['green'],m,far,3) if STR(h) else mown(h['green'],4.,20,300+h['n']*2,m,far)
+def green0(h,m=50,far=80.): return psd(h['green'],m,far,3) if STR(h) else mown(h['green'],4.,20,300+h['n']*2,m,far)
+# each green and the sand beside it: greens.json, drawn by tools/greens/greens.py
+sys.path.insert(0,'../greens');import greens as GRN
+GD=GRN.load('greens.json');GR={};_GS={}
+for h in H:
+    A=None if GD[h['n']].get('g') else green0(h);q=GR[h['n']]=GRN.Green(GD[h['n']],own=A is not None and (lambda x,y,A=A:samp(A,x,y)),seed=h['n']);_GS[h['n']]=np.clip(q.sd(GX,GY),-80,80).astype(np.float32)
+GRN.save('data/greens.json',GR)
+def green_(h,m=50,far=80.): return _GS[h['n']]
 # ---------- turf ----------
 n19=N(19,3,2);n8=N(8,4,2);big=lambda v=80.:np.full((NY,NX),v,np.float32);dF,dG,dT,dB=big(),big(),big(),big()
 for h in H:
@@ -69,6 +76,7 @@ for h in H:
     for t in h['tees']:
         a=np.arctan2(P2[1]-t[1],P2[0]-t[0]);c,q=np.cos(a),np.sin(a);u=(GX-t[0])*c+(GY-t[1])*q;v=-(GX-t[0])*q+(GY-t[1])*c;dT=np.minimum(dT,np.maximum(np.abs(u)-4.4,np.abs(v)-3.4).astype(np.float32));h['tz'].append((t[0],t[1],float(a),t[2]))
     for i_,b in enumerate(h['bk']): dB=np.minimum(dB,psd(b,24,80,1.5)+.5*n8 if STR(h) else mown(b,4.,15,260+10*h['n']+2*i_,24)+.4*n8)
+    dB=np.minimum(dB,GR[h['n']].sdb(GX,GY).astype(np.float32))
 turf=np.minimum(np.minimum(dF-5,dG-5),dT-2.5)
 wide=ss(4,40,turf)
 jag=5.*N(60,9,2)*wide                                                # edges keep their line and wander a little where nobody plays
@@ -152,8 +160,7 @@ lev=np.zeros((NY,NX),np.uint8);lev[gorge>=0]=1;G=low.copy()
 k=(m1<0);G[k]=T1[k];lev[k]=2;k=(m2<0);G[k]=T2[k];lev[k]=3
 def fine(h):
     for q in H:
-        g=q['pin'];r=green_(q);k=1-ss(0,11,r);u=(GX-g[0])*q['gd'][0]+(GY-g[1])*q['gd'][1];w=-(GX-g[0])*q['gd'][1]+(GY-g[1])*q['gd'][0]
-        z=q['gz']+q['gt']*u+q['gs']*w+.22*np.sin(w/6.5+.6)*(1-np.exp(-(np.hypot(u,w)/7)**4))+.28*np.tanh((u-9)/2.2);k=k*(np.abs(h-z)<9);h=h*(1-k)+z*k
+        R_=GR[q['n']];r=green_(q);k=np.maximum(1-ss(1,13,r),(1-ss(1,6,R_.sdb(GX,GY)))*(r<14));z=q['gz']+R_.z(GX,GY);k=k*(np.abs(h-z)<9);h=h*(1-k)+z*k
         for x,y,a,z in q['tz']:
             c,p=np.cos(a),np.sin(a);dd=np.maximum(np.abs((GX-x)*c+(GY-y)*p)-4.4,np.abs(-(GX-x)*p+(GY-y)*c)-3.4);k=ss(max(8.,3.4*abs(z-float(samp(h,x,y)))),.3,dd)*(np.abs(h-z)<19);h=h*(1-k)+z*k   # the land comes up to a tee, not a mound under it
     return h-1.25*ss(.15,-2.4,dB)*(.75+.25*ss(0,-3,dB))+.32*np.exp(-((dB-1.1)/1.)**2)*(dB<4)
