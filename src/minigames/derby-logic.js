@@ -68,20 +68,21 @@ export function cutLanding(pts) {
 export const DERBY = {
   id: 'derby', label: 'The Derby', unit: 'space', units: 'spaces', yd: 140, ringYd: 16, inner: 0.6, dot: 0.25,
   playY: -8, rampZ: -95, slope: 0.14, backZ: -176, tableY: -9, halfW: 2 * LANE + 5,
-  stance: { back: 5.2, up: 1.6, ballAt: 0.975, fov: 46 }, wide: { pos: [-150, 140, 150], look: [32, 10, -130] },
+  stance: { back: 5.2, up: 1.6, ballAt: 0.975, fov: 46 },
 };
 // ---- the Clown: an upright mouth a lane, hit in flight ----
 export const CLOWN = {
   id: 'clown', label: 'Clown Splash', unit: 'puff', units: 'puffs', planeYd: 130, shotYd: 150, mouthY: 14.0, mouthW: 19.5, mouthH: 13,
   K: 1.3, headW: 44.2, headH: 49.4, headY: 19.46, floorY: -15.64, lane: LANE * 1.3,
-  stance: { back: 5.2, up: 1.6, ballAt: 0.953, fov: 56 }, wide: { pos: [-195, 112, 190], look: [32, 24, -92] },
+  stance: { back: 5.2, up: 1.6, ballAt: 0.953, fov: 56 },
 };
 // ---- the Rocket: three pads a lane, filled in order ----
 export const ROCKET = {
   id: 'rocket', label: 'Lift-off', unit: 'pump', units: 'pumps', ladder: [130, 155, 190], per: 4, core: 0.4, tilt: [0.12, 0.17, 0.22],
   groundY: -14, ridgeY: 2, rocketZ: -262 * YD,
-  stance: { back: 5.2, up: 1.6, ballAt: 0.93, fov: 52 }, wide: { pos: [-150, 62, 70], look: [28, 6, -150] },
+  stance: { back: 5.2, up: 1.6, ballAt: 0.93, fov: 52 },
 };
+const KERB = 0.205;   // how far down you can see over Lift-off's kerb, a metre out (the bake's kerb: 10 cm, 1.9 m ahead)
 export const SCENES = [DERBY, CLOWN, ROCKET];
 export const sceneById = id => SCENES.find(s => s.id === id) || DERBY;
 
@@ -109,12 +110,16 @@ export function createSetup(sceneId, { sizes = [1, 1, 1, 1], ladder = null } = {
   } else {
     S.ladder = (ladder || sc.ladder).slice();
     const zs = S.ladder.map(v => -v * YD);
-    // the ground steps up between the pads and again to the launch ridge, so the three pads stack up the view
-    const a = (zs[0] + zs[1]) / 2, b = (zs[1] + zs[2]) / 2, c = Math.max(sc.rocketZ + 26, zs[2] - padYd(S.ladder[2]) * YD * 1.4 - 8), G = sc.groundY;
-    S.steps = [a, b, c];
-    S.hAt = z2 => (z2 > a + 3 ? G : z2 > a - 3 ? ramp(z2, a + 3, a - 3, G, G + 3) : z2 > b + 3 ? G + 3 : z2 > b - 3 ? ramp(z2, b + 3, b - 3, G + 3, G + 9) : z2 > c ? G + 9
-      : z2 > c - 14 ? ramp(z2, c, c - 14, G + 9, G + 16) : z2 > sc.rocketZ - 30 ? G + 16 : z2 > sc.rocketZ - 68 ? ramp(z2, sc.rocketZ - 30, sc.rocketZ - 68, G + 16, G) : G);
-    S.pads = LANE_X.map((x, l) => zs.map((z, s) => { const r = padYd(S.ladder[s]) * YD * S.sizes[l], sl = sc.tilt[s]; return { x, z, r, sl, y: S.hAt(z) + 1.4 + sl * r, stage: s }; }));
+    // the ground is one place, whoever plays: it steps up between where the stock pads stand and again to the launch
+    // ridge. The pads step up the same way between a player's own distances, on drums as tall as that needs.
+    const stair = (z0, z1, z2) => { const a = (z0 + z1) / 2, b = (z1 + z2) / 2; return z => (z > a + 3 ? 0 : z > a - 3 ? ramp(z, a + 3, a - 3, 0, 3) : z > b + 3 ? 3 : z > b - 3 ? ramp(z, b + 3, b - 3, 3, 9) : 9); };
+    const G = sc.groundY, st = sc.ladder.map(v => -v * YD), c = Math.max(sc.rocketZ + 26, st[2] - padYd(sc.ladder[2]) * YD * 1.4 - 8), low = stair(...st), own = stair(...zs);
+    S.hAt = z2 => G + (z2 > c ? low(z2) : z2 > c - 14 ? ramp(z2, c, c - 14, 9, 16) : z2 > sc.rocketZ - 30 ? 16 : z2 > sc.rocketZ - 68 ? ramp(z2, sc.rocketZ - 30, sc.rocketZ - 68, 16, 0) : 0);
+    S.pads = LANE_X.map((x, l) => zs.map((z, s) => { const r = padYd(S.ladder[s]) * YD * S.sizes[l], sl = sc.tilt[s]; let y = G + own(z) + 1.4 + sl * r;
+      for (let k = -1; k <= 1; k += 0.25) y = Math.max(y, S.hAt(z - k * r) + 0.8 - k * r * sl);   // clear of the ground all the way across
+      return { x, z, r, sl, y, stage: s }; }));
+    // a very short hitter's first pad would lie behind the kerb at your feet: lift that lane's three together until its front shows
+    for (const lane of S.pads) { const p = lane[0], up = 1.9 - KERB * (sc.stance.back - p.z - p.r) - (p.y - p.r * p.sl); if (up > 0) for (const q of lane) q.y += up; }
     S.padAt = (x, z2) => { for (const lane of S.pads) for (const p of lane) if (Math.hypot(x - p.x, z2 - p.z) <= p.r) return p; return null; };
     S.groundAt = (x, z2) => { if (z2 > -2 && z2 < 22) return 0; const p = S.padAt(x, z2); return p ? p.y - (z2 - p.z) * p.sl : S.hAt(z2); };
     S.targets = S.pads.map(l => l[0]);

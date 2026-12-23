@@ -11,7 +11,7 @@
 // No DOM is touched at import, so node tests can read the sets and the order.
 
 export const COURSES = ['aerie', 'hollowmere', 'glacier', 'emberfell', 'lostvalley', 'halcyon',
-  'buriedkingdom', 'wreckersreach', 'cloudrest', 'canyon', 'karst', 'fallenking', 'sunken'];
+  'buriedkingdom', 'reach', 'cloudrest', 'canyon', 'karst', 'fallenking', 'sunken'];
 export const PRACTICE = ['practice', 'practice-air-west', 'practice-air-east', 'practice-range', 'practice-drills',
   'practice-putting-course', 'practice-short-game', 'practice-swing-lab'];
 export const GAMES = ['zombies', 'shape-it', 'island-hopper', 'horse', 'shooting-gallery', 'trouble-shooters', 'cannon-duel', 'carnival-derby', 'spot-claim', 'on-a-roll', 'tumble-tower', 'wedge-ladder', 'golf-bowling'];

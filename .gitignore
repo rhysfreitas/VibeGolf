@@ -11,3 +11,8 @@ tools/trouble/bake/tex
 tools/minigames/cannon-duel/bake/out
 tools/minigames/cannon-duel/bake/tex
 tools/minigames/cannon-duel/bake/md
+tools/derby/bake/out
+tools/derby/bake/tex
+tools/derby/bake/ph
+tools/derby/bake/glb
+tools/derby/bake/fonts
