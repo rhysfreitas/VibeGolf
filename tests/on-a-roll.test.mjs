@@ -23,6 +23,19 @@ test('the field: two ledges at deck height, the field 14 m below them in a pit',
   assert.ok((5 / 7) * mx < RL.MU, `steepest ${mx.toFixed(3)}`);
 });
 
+test('the whole floor shows from the tee: nothing in front of a ledge stands in the way of the near rings', () => {
+  for (const seat of [0, 1]) for (const [ex, ey, ez] of [[0, 1.651, 4.5], [0, 1.651, 0]]) {   // the stance's eye, and the projector's
+    for (const L of RL.RINGS) for (let a = 0; a < 6.283; a += 0.4) {
+      const [x, z] = RL.toSeat(seat, L.x + 15 * Math.cos(a), L.d + 15 * Math.sin(a)), g = RL.groundFor(seat), y = g(x, z);
+      for (let t = 0.05; t < 0.97; t += 0.01) { const px = ex + (x - ex) * t, pz = ez + (z - ez) * t; if (pz > -0.5) continue; assert.ok(g(px, pz) < ey + (y - ey) * t + 0.35, `ring ${L.n} from ledge ${seat}: hidden at ${(-pz).toFixed(0)} m`); }
+    }
+  }
+});
+
+test('the two ends are alike: turned round, every ring falls on another, so one set of pictures serves both ledges', () => {
+  RL.RINGS.forEach((L, k) => { const M = RL.RINGS[RL.TWIN[k]]; assert.ok(near(M.x, -L.x) && near(M.d, RL.FAR - L.d)); });
+});
+
 test('the seats: each ledge sees the field straight ahead, and the frames round-trip', () => {
   for (const seat of [0, 1]) {
     const [X, D] = RL.toField(seat, 0, -RL.MID); assert.ok(near(X, 0) && near(D, RL.MID));

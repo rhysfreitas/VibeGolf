@@ -88,8 +88,8 @@ export function deps(name) {
     if (/^derby-/.test(scene || '')) data.push('src/minigames/scenes/derby-plates.js', 'src/world/plate.js', 'src/world/plate-layers.js', 'assets/plates/pf_derby_wide.webp', 'assets/plates/derby/derby.json', 'src/minigames/derby-logic.js');
     // Cannon Duel: its first scene is a picture with depth and a picture a piece (src/world/plate.js, plate-layers.js)
     if (/^duel-/.test(scene || '')) data.push('src/minigames/scenes/duel-plates.js', 'src/minigames/scenes/duel-stage.js', 'src/minigames/scenes/duel-crew.js', 'src/world/plate.js', 'src/world/plate-layers.js', 'assets/plates/duel_forts_wide.webp', 'assets/plates/duel/forts.json', 'src/minigames/duel/scenes.js', 'src/minigames/cannon-duel-logic.js');
-    // On a Roll: the snowfield is built on the duel stage, its ground from the rules
-    if (/^roll-/.test(scene || '')) data.push('src/minigames/scenes/duel-stage.js', 'src/minigames/roll-logic.js');
+    // On a Roll: its first scene is a picture with depth, its rings laid over it
+    if (/^roll-/.test(scene || '')) data.push('src/minigames/scenes/roll-plates.js', 'src/minigames/scenes/duel-stage.js', 'src/world/plate.js', 'src/minigames/roll-logic.js', 'assets/plates/roll_snow_wide.webp', 'assets/plates/roll.json');
     // Tumble Tower: the mine is drawn from the scene data, the builds and the rules (what stands on the landing)
     if (/^tumble-/.test(scene || '')) data.push('src/minigames/tumble/mine.js', 'src/minigames/tumble/builds.js', 'src/minigames/tumble-logic.js', 'src/minigames/scenes/tumble-kit.js', 'assets/plates/tumble/mine_wide.webp');
     // the Shooting Gallery: the camp is a picture with depth, its targets cut-outs of the same render
