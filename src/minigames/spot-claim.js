@@ -37,7 +37,7 @@ const sceneDef = SCENES.find(q => q.id === new URLSearchParams(location.search).
 try { localStorage.setItem(SCENE_KEY, JSON.stringify(sceneDef.id)); } catch (e) { /* private mode */ }
 
 const stage = document.getElementById('stage');
-const world = (await import(sceneDef.draw))[sceneDef.make](stage);
+const world = await (await import(sceneDef.draw))[sceneDef.make](stage);
 const { renderer, scene, camera } = world;
 const STANCE = { back: 4.5, up: 1.6, ballAt: 0.8, fov: 46 };
 const sv = createShotView(world, { tracerColor: '#fff6d8', stance: STANCE });

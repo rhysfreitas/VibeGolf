@@ -91,8 +91,8 @@ export function deps(name) {
     if (/^tumble-/.test(scene || '')) data.push('src/minigames/tumble/mine.js', 'src/minigames/tumble/builds.js', 'src/minigames/tumble-logic.js');
     // Shape It: its first scene is a picture with depth (src/world/plate.js)
     if (id === 'shape-it') data.push('src/world/plate.js', 'assets/plates/bay_wide.webp');
-    // Spot Claim: its first scene is built on the shared spot stage (itself on the duel stage), from the rules' board
-    if (/^spot-/.test(scene || '')) data.push('src/minigames/scenes/spot-stage.js', 'src/minigames/scenes/duel-stage.js', 'src/minigames/spot-logic.js');
+    // Spot Claim: its first scene is a picture with depth and the pictures of its board (src/world/plate.js, spot-plates.js)
+    if (/^spot-/.test(scene || '')) data.push('src/minigames/scenes/spot-plates.js', 'src/minigames/scenes/duel-stage.js', 'src/minigames/spot-logic.js', 'src/world/plate.js', 'assets/plates/spot_table_wide.webp', 'assets/plates/spot_table.json');
     return { files: [mod, ...(scene ? ['src/minigames/scenes/' + scene] : []), ...data], view: 'wide' };
   }
   const shot = name === 'my-game' ? MYGAME_SHOT : (PRACTICE_SHOTS[name] || [])[0];
