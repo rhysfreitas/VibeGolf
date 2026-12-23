@@ -1,0 +1,2 @@
+# What the bake uses, fetched into tex/ and md/ from Poly Haven (CC0).   sh get.sh
+cd "$(dirname "$0")" && mkdir -p tex md out && python3 get.py m:horse_statue_01 h:kloppenheim_06_puresky@4k h:qwantani_dusk_2_puresky@4k t:asphalt_04 t:worn_asphalt t:concrete_pavement_02 t:concrete_floor_worn_001 t:dirt t:gravel_road t:leafy_grass t:withered_grass t:bark_brown_02 t:red_brick_03 t:rough_wood t:wood_planks_grey t:weathered_brown_planks t:weathered_plank_siding t:reed_roof_03 t:corrugated_iron_02

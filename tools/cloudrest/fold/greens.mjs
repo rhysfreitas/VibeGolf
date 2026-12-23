@@ -1,0 +1,9 @@
+// a spread of ordinary swings at each green, from where good drives finish, and what a ball in each green's sand is under
+import fs from 'fs';process.argv[2]='none';const {shoot,SH}=await import('./shots.mjs');
+const H=JSON.parse(fs.readFileSync('data/holes.json'));const h=n=>H.find(q=>q.n==n),yd=m=>Math.round(m/.9144);let sd=5;const rnd=()=>{sd=(sd*1664525+1013904223)%4294967296;return sd/4294967296},gs=()=>Math.sqrt(-2*Math.log(rnd()+1e-9))*Math.cos(6.2832*rnd());
+const AIM={};const J=[[1,'fairway',[-306,290]],[3,'right side',[150,350]],[3,'third, left',[72,238]],[4,'edge',[618,300]],[4,'bay',[582,318]],[5,'left',[424,66]],[5,'right',[446,48]],[6,'tee',null],[6,'2nd tee',1],[7,'ridge tee',null],[7,'east valley',[-108,-272]],[7,'west valley',[-262,-280]],[2,'tee',null],[2,'2nd tee',1],[8,'middle',[-60,-22]],[8,'left edge',[-60,-6]],[9,'left',[128,-300]],[9,'right',[108,-300]]];
+const CL=['dm','w3m','hy','i4','i5','i6','i7','i8','i9','pw','gw','sw'];const N=120;const out=[];
+for(const [n,w,a0] of J){const q=h(n),a=a0==null?q.tees[0]:typeof a0=='number'?q.tees[a0]:a0;for(const p of [q.flag]){let bs=null;for(const c of CL){const r=shoot(a,p,c),v=Math.hypot(r.at[0]-p[0],r.at[1]-p[1])+(r.surf=='green'?0:15)+(r.land=='green'?0:12)+(r.hit?40:0);if(!bs||v<bs[0])bs=[v,c]}
+ const C={},L=[];for(let i=0;i<N;i++){const s=SH[bs[1]],r=shoot(a,p,bs[1],{Speed:s.Speed*(1+.03*gs()-.008),HLA:2.6*gs(),VLA:s.VLA+1.0*gs(),SpinAxis:5*gs()});C[r.surf]=(C[r.surf]||0)+1;if(r.surf=='green')L.push(Math.hypot(r.at[0]-p[0],r.at[1]-p[1]))}
+ L.sort((x,y)=>x-y);const pc=k=>Math.round(100*(C[k]||0)/N);const o={no:q.no,name:q.name,from:w,yd:yd(Math.hypot(a[0]-p[0],a[1]-p[1])),club:bs[1],green:pc('green'),sand:pc('bunker'),gone:pc('water')+pc('cloud'),leave:L.length?yd(L[L.length>>1]):null};out.push(o);console.log(JSON.stringify(o))}}
+fs.writeFileSync('data/greens.json',JSON.stringify(out));

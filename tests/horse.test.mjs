@@ -94,3 +94,20 @@ test('swish: a ball dropping through the rim', () => {
   assert.ok(swish(pts));
   assert.ok(!swish([{ p: [HOOP.x + 3, HOOP.y + 1, HOOP.z] }, { p: [HOOP.x + 3, HOOP.y - 1, HOOP.z] }]));
 });
+
+test('both places: their pictures are there, taken from where you stand, and the ground a ball meets is near enough level wherever a ring can lie', async () => {
+  const fs = await import('node:fs'), { landOf, EYES, STANCE } = await import('../src/minigames/scenes/horse-plates.js'), page = fs.readFileSync(new URL('../src/minigames/horse.js', import.meta.url), 'utf8');
+  assert.ok(page.includes(`stance: { back: ${STANCE.back}, up: ${STANCE.up}, ballAt: ${STANCE.ballAt}, fov: ${STANCE.fov} }`), 'the stance the pictures were taken from');
+  assert.equal(EYES.wide.at[2], STANCE.back);
+  for (const s of ['street', 'farm']) {
+    for (const f of [`gh_${s}_wide.webp`, `gh_${s}_wide_z.png`, `gh_${s}_screen.webp`, `gh_${s}_screen_z.png`]) assert.ok(fs.existsSync(new URL(`../assets/plates/${f}`, import.meta.url)), f);
+    const land = await landOf(s), on = (x, z) => land(x, z);
+    for (const d of DIFFICULTIES) for (const T of TARGETS) for (let a = 0; a < 24; a++) for (const k of [0, 0.4, 1]) {
+      // the street's kerb is 15 cm, and a Beginner's 120 ring reaches 35 cm up onto a lawn: under half a yard on a landing
+      const r = ringR(T, d) * k, y = land(T.px + r * Math.cos(a / 24 * 6.283), T.pz + r * Math.sin(a / 24 * 6.283));
+      assert.ok(Math.abs(y - groundAt(T.px, T.pz)) < 0.4, `${s} ${d.id} ${T.yd}: ${y.toFixed(2)}`);
+    }
+    // the same swing at every ring comes down in the same place as on the rules' own ground
+    for (const T of TARGETS) { const { ball } = solveCall(fsim, CLUBS, T, { ring: T.i, shape: 'any', height: 'any' }), a = landing(full(ball)), b = landing(simulate(ball, { groundAt: (x, z) => (Math.abs(x) < 4 && z > -1.6 ? 0 : on(x, z)), surfaceAt })); assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 0.5, `${s} ${T.yd}`); }
+  }
+});

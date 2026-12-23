@@ -6,7 +6,7 @@
 //                               partner: Rhys, 18 December 2026, once the pit's walls made it playable alone)
 //   Two players                 taking turns, player 1 on ledge A and player 2 on ledge B
 // Endless: the clock starts at 3:00, every ring adds time, the run ends when it runs out (it runs only while someone
-// is over the ball or it is in the air). Rules: roll-logic.js. Scene: scenes/roll-snowfield.js. HUD: the kit.
+// is over the ball or it is in the air). Rules: roll-logic.js. Scenes: scenes/roll-*.js (pictures with depth). HUD: the kit.
 // Scenes (look only): the snowfield, the pinball table, the hamster's tank. Not built yet: friends online in real time
 // (the rooms take turns only).
 
@@ -38,7 +38,7 @@ const NOUN = sceneDef.noun, words = t => t.replace(/snowball/g, NOUN);
 const MAP = { banks: ['#8fa9c9', '#a9c0db', '#c4d5e9'], field: '#e6eef8', ball: '#ffffff', edge: '#33415a' };
 
 const stage = document.getElementById('stage');
-const world = (await import(sceneDef.draw))[sceneDef.make](stage);
+const world = await (await import(sceneDef.draw))[sceneDef.make](stage);
 Object.assign(MAP, world.mapLook || {});
 const { renderer, scene, camera } = world;
 const sv = createShotView(world, { tracerColor: sceneDef.tracer, stance: { back: 4.5, up: 1.6, ballAt: 0.8, fov: 34 } });
@@ -257,7 +257,7 @@ function stepPartner(dt) {
 
 /* ===================== turns ===================== */
 kit.on('start', ({ players, options }) => {
-  G.live = players.length === 1;
+  G.live = players.length === 1; document.documentElement.classList.toggle('roll-two', !G.live);
   const list = players.map(p => ({ name: p.name, blast: p.difficulty.blast }));
   const solo = options.partner === 'none', skill = PARTNERS.find(q => q.id === options.partner) || PARTNERS[1];
   if (G.live && !solo) list.push({ name: RL.PARTNER_NAME, cpu: skill.id, blast: 1 });

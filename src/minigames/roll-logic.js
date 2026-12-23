@@ -16,7 +16,7 @@
 // ledge A, seat 1 ledge B, turned round). Tested in tests/on-a-roll.test.mjs.
 
 export const YD = 0.9144, G = 9.81;
-export const TUNE_V = 3;                   // bump whenever a tuning number below changes (play data)
+export const TUNE_V = 4;                   // bump whenever a tuning number below changes (play data)
 export const MID = 140 * YD;               // a ledge's ball to the field's middle
 export const FAR = 2 * MID;                // ledge A's ball to ledge B's
 export const DROP = 14;                    // the field lies this far below the ledges (Rhys's pick: 14 m, as drawn)
@@ -45,6 +45,9 @@ export const BONUS = 120;                  // seconds a ring adds, shared by tho
 export const BUMPS = [];
 // the rune rings, point-symmetric so both ledges get the same game; ring 1 is the start in the middle
 export const RINGS = [[0, MID], [-46, 100], [44, 96], [-44, FAR - 96], [46, FAR - 100], [-2, FAR - 90], [2, 90]].map(([x, d], i) => ({ n: i + 1, x, d }));
+
+// the ring each one falls on when the field is turned round (what ledge B sees where ledge A sees this one)
+export const TWIN = RINGS.map(L => RINGS.findIndex(M => Math.abs(M.x + L.x) < 1e-6 && Math.abs(M.d - (FAR - L.d)) < 1e-6));
 
 // a player's level: how far their own shots reach the snowball (Beginner bigger, Tour smaller) (Claude's)
 export const DIFFICULTIES = [
@@ -115,10 +118,15 @@ export function snowAt(x, d) {
   const e = sdf(x, d); if (e <= 0) return field(x, d);
   const [W, H] = bankOf(x, d), u = Math.min(1, e / W), k = Math.min(1, TOE * W / H);
   let y = field(x, d) + H * (k * u + (1 - k) * u * u);
-  if (e > W) y += (1.4 * n2(x, d) + 0.8) * sm((e - W) / 30) + (DROP - H) * sm((e - W) / 40);
+  if (e > W) {
+    // in front of each ledge the ground stays down at the rim's height, in place of climbing back to the lip, so the whole
+    // floor shows from the tee (Rhys, 22 December 2026: on a phone the slope hid the bottom of the near rings)
+    const front = sm((150 - Math.abs(x)) / 50) * sm((64 - Math.min(d, FAR - d)) / 18);
+    y += (1.4 * n2(x, d) + 0.8) * sm((e - W) / 30) * (1 - 0.7 * front) + (DROP - H) * sm((e - W) / 40) * (1 - front);
+  }
   for (const [td, s] of [[0, 1], [FAR, -1]]) {
     const k = (d - td) * s;
-    if (k < 5 && Math.abs(x) < 150) { const top = sm((5 - k) / 3.6) * sm((150 - Math.abs(x)) / 30); y = y * (1 - top) + 0; }
+    if (k < 2.6 && Math.abs(x) < 150) { const top = sm((2.6 - k) / 1.4) * sm((150 - Math.abs(x)) / 30); y = y * (1 - top) + 0; }
   }
   return y;
 }
