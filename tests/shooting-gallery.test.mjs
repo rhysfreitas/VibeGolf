@@ -17,8 +17,8 @@ const thru = (t, du = 0, dv = 0) => { // a line from the tee through a point on 
   return line([0, 0.3, 0], far);
 };
 
-test('the camp: 48 targets on seven set pieces, five surprises and one hidden', () => {
-  assert.equal(S.TARGETS.length, 48);
+test('the camp: 36 targets on seven set pieces, five surprises and one hidden', () => {
+  assert.equal(S.TARGETS.length, 36);   // Rhys, 22 December 2026: "50ish targets is a lot"
   assert.deepEqual([...new Set(S.TARGETS.map(t => t.set))].sort(), Object.keys(S.SETS).sort());
   assert.equal(S.TARGETS.filter(t => t.surprise).length, 5);
   assert.deepEqual(S.TARGETS.filter(t => t.hidden).map(t => t.name), ['The shy one']);
@@ -155,8 +155,8 @@ test('the race: claim, steal, lock', () => {
 const W = await import('../src/minigames/gallery/oldwest.js');
 const wsim = b => simulate(b, { groundAt: G.groundFor(W), flightOnly: true });
 
-test('the Old West: 50 targets on seven set pieces, four surprises, one hidden, four ore carts', () => {
-  assert.equal(W.TARGETS.length, 50);
+test('the Old West: 36 targets on seven set pieces, four surprises, one hidden, four ore carts', () => {
+  assert.equal(W.TARGETS.length, 36);
   assert.deepEqual([...new Set(W.TARGETS.map(t => t.set))].sort(), Object.keys(W.SETS).sort());
   assert.equal(Object.keys(W.SETS).length, 7);           // the "every set piece" challenge's goal
   assert.equal(W.TARGETS.filter(t => t.surprise).length, 4);
@@ -169,10 +169,38 @@ test('the Old West: 50 targets on seven set pieces, four surprises, one hidden, 
   assert.ok(range.every(t => t.x > 60 * W.SQUEEZE && t.d > 135));   // the town is squeezed sideways for a projector's view
 });
 
-test('the Old West: a cliff ledge is square-cornered rock, and the trestle’s deck stops a ball', () => {
-  const ledge = W.SLABS.find(s => s.p === 4 && s.y1 === 6.9);
-  assert.equal(G.solidAt(W, ledge.x + ledge.rx * 0.74, 3, -(ledge.d + ledge.rz * 0.74)), 'rock');     // inside the corner an ellipse would miss
-  assert.equal(G.solidAt(W, ledge.x + ledge.rx * 1.2, 3, -ledge.d), null);
+test('the rock the ball hits is the land that is drawn: ledges, the ground, and clear air over them', () => {
+  for (const SC of [S, W]) {
+    assert.equal(SC.LAND.nx * SC.LAND.nd, atob(SC.LAND.data).length);
+    assert.equal(SC.SLABS.length, 0);
+    // most of the drums the land was cut from are still rock under their tops, and open just over them
+    let rock = 0, open = 0, n = 0;
+    for (const s of SC.DRUMS) { if (s.d < 8 || s.d > 225 || Math.abs(s.x) > 95) continue; n++; if (G.solidAt(SC, s.x, Math.max(s.y0, SC.GY) + 0.5 + (s.y1 - Math.max(s.y0, SC.GY)) * 0.3, -s.d)) rock++; if (G.landAt(SC, s.x, s.d) <= s.y1 + 2.5 || SC.DRUMS.some(q => q !== s && q.y1 > s.y1 && G.inSlabXZ(q, s.x, s.d))) open++; }
+    assert.ok(rock / n > 0.9 && open / n > 0.8, `${SC.ID}: ${rock} rock, ${open} open of ${n}`);
+    assert.equal(G.landAt(SC, 500, 50), -Infinity);
+  }
+});
+
+test('every target has its cut-out in both pictures, and stands where it was rendered', async () => {
+  for (const id of ['backwoods', 'oldwest', 'carnival']) {
+    const SC = await import(`../src/minigames/gallery/${id}.js`), { SHEET } = await import(`../src/minigames/gallery/sheet-${id}.js`), lay = G.layout(SC, AM, 0);
+    for (const [eye, E] of [['wide', { z: 4.5, pitch: Math.atan2(1.6, 4.5) - Math.atan(0.9 * Math.tan(23 * Math.PI / 180)) }], ['screen', { z: 0, pitch: 0 }]]) {
+      assert.ok(SHEET[eye], `${id}: no ${eye} pictures`);
+      const cp = Math.cos(E.pitch), sp = Math.sin(E.pitch);
+      for (const t of lay.targets) {
+        const like = /^Duck/.test(t.name) ? 'Duck 1' : /^Ore cart/.test(t.name) ? 'Ore cart 1' : t.name, rec = SHEET[eye][SC.TARGETS.find(q => q.name === like).i];
+        if (t.hidden && !rec) continue;                     // two eyes in the dark, drawn live when they are too small to cut out
+        assert.ok(rec, `${id} ${eye}: no cut-out for ${t.name}`);
+        if (t.moving) { assert.equal(rec.pose.length, 3); continue; }
+        // the dot sits on its prop: its place in the picture is inside the cut-out (a moved target needs a new render)
+        const dy = t.y - 1.6, dz = t.d + E.z, f = dz * cp - dy * sp, a = t.x / f, b = (dy * cp + dz * sp) / f, [x0, y0, x1, y1] = rec.r, m = 0.25 * (y1 - y0);
+        assert.ok(a > x0 - m && a < x1 + m && b > y0 - m && b < y1 + m, `${id} ${eye}: ${t.name} is off its cut-out`);
+      }
+    }
+  }
+});
+
+test('the Old West: the trestle’s deck stops a ball', () => {
   const A = W.TRESTLE.a, B = W.TRESTLE.b, mid = [0, 1, 2].map(k => (A[k] + B[k]) / 2);
   assert.equal(G.solidAt(W, mid[0], mid[1] - 0.4, -mid[2]), 'trestle');
   assert.equal(G.solidAt(W, mid[0], mid[1] + 1, -mid[2]), null);
@@ -230,43 +258,37 @@ test('the Old West: the Ideal swing hits every target, at Amateur and Tour', () 
   }
 });
 
-test('art pass 1: every target in both scenes has a prop (the shy ones apart)', async () => {
-  // gallery-props.js is drawing code, but its table of props is plain data: read the names without loading THREE
-  const src = (await import('node:fs')).readFileSync(new URL('../src/minigames/scenes/gallery-props.js', import.meta.url), 'utf8');
-  for (const id of ['backwoods', 'oldwest', 'carnival']) {
-    const SC = await import(`../src/minigames/gallery/${id}.js`);
-    for (const t of SC.TARGETS) {
-      if (t.hidden) continue;
-      const base = t.name.replace(/ \d+$/, '');
-      assert.ok(src.includes(`'${t.name}'`) || src.includes(`"${t.name}"`) || src.includes(`'${base}`) || src.includes(`"${base}`), `${id}: no prop for ${t.name}`);
-    }
-  }
+test('the credits name every model the pictures are made with', async () => {
+  const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'), C = JSON.parse(rd('assets/credits.json')), B = 'tools/minigames/shooting-gallery/bake/';
+  const src = ['camp.py', 'west.py', 'fair.py'].map(f => rd(B + f)).join('\n');
+  for (const [k, a] of Object.entries(JSON.parse(rd(B + 'assets.json')))) if (new RegExp(`['"]${k}['"]`).test(src)) assert.ok(C.sketchfab.some(m => m.url.endsWith(a.uid) && m.by), `${k}: ${a.name}`);
+  assert.match(rd('index.html'), /href="credits\.html"/);
 });
 
 /* ---------- the Mechanical carnival ---------- */
 const C = await import('../src/minigames/gallery/carnival.js');
 const csim = b => simulate(b, { groundAt: G.groundFor(C), flightOnly: true });
 
-test('the carnival: seven set pieces, four surprises, one hidden target, six shelves stepping up and back', () => {
+test('the carnival: 36 targets, seven set pieces, three surprises, one hidden target, six shelves stepping up and back', () => {
   assert.equal(new Set(C.TARGETS.map(t => t.set)).size, 7);
-  assert.equal(Object.keys(C.SURPRISES).length, 4);
+  assert.equal(Object.keys(C.SURPRISES).length, 3);   // with the shy one, enough for the challenge's three
   for (const n of Object.keys(C.SURPRISES)) assert.ok(C.TARGETS.find(t => t.name === n && t.surprise), n);
   for (const v of Object.values(C.SURPRISES)) if (v.wakes !== 'all') for (const n of v.wakes) assert.ok(C.TARGETS.find(t => t.name === n), n);
   assert.equal(C.TARGETS.filter(t => t.hidden).length, 1);
-  assert.ok(C.TARGETS.length >= 45);
+  assert.equal(C.TARGETS.length, 36);
   const sh = C.BOXES.filter(b => b.id === 'shelf');
   assert.equal(sh.length, 6);
   for (let k = 1; k < 6; k++) assert.ok(sh[k].y1 > sh[k - 1].y1 + 2 && sh[k].d > sh[k - 1].d + 8, `shelf ${k}`);
 });
 
-test('the carnival: the ducks never stop, glide slowly and pay double; four or more are in view', () => {
+test('the carnival: the ducks never stop, glide slowly and pay double; three or more are in view', () => {
   const ducks = C.TARGETS.filter(t => t.ride === 'ducks');
-  assert.equal(ducks.length, 6); assert.equal(C.LIVE, true);
+  assert.equal(ducks.length, 4); assert.equal(C.LIVE, true);
   const still = Math.max(...C.TARGETS.filter(t => !t.moving && t.size === 'M' && t.d <= 80).map(t => t.points));
   for (const t of ducks) assert.ok(t.points > still, `${t.name} ${t.points}`);
   for (let sec = 0; sec < 200; sec += 5) {
     const lay = G.layout(C, AM, sec);
-    assert.ok(lay.targets.filter(t => t.ride === 'ducks' && !t.away).length >= 4, `at ${sec} s`);
+    assert.ok(lay.targets.filter(t => t.ride === 'ducks' && !t.away).length >= 3, `at ${sec} s`);
     for (const t of ducks) { const a = C.place(t, sec), b = C.place(t, sec + 1); if (b.x > a.x) assert.ok(Math.abs(b.x - a.x - 1.2) < 1e-6); }
   }
   // led, a duck is hit near its middle; aimed where it stands now, the ball passes behind it

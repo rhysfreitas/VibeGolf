@@ -6,9 +6,15 @@ __pycache__/
 tools/minigames/on-a-roll/greybox2/out/
 tools/minigames/shape-it/bake/out
 tools/minigames/shape-it/bake/tex
+tools/minigames/shooting-gallery/bake/out
+tools/minigames/shooting-gallery/bake/tex
+tools/minigames/shooting-gallery/bake/lib
 tools/trouble/bake/out
 tools/trouble/bake/tex
 tools/minigames/cannon-duel/bake/out
+tools/minigames/knock-down/bake/out
+tools/minigames/knock-down/bake/tex
+tools/minigames/knock-down/bake/today
 tools/minigames/cannon-duel/bake/tex
 tools/minigames/cannon-duel/bake/md
 tools/derby/bake/out
@@ -20,3 +26,10 @@ tools/minigames/horse/out
 tools/minigames/horse/bake/out
 tools/minigames/horse/bake/tex
 tools/minigames/horse/bake/md
+tools/minigames/spot-claim/bake/out
+tools/minigames/spot-claim/bake/tex
+tools/minigames/spot-claim/bake/lib
+tools/minigames/wedge-ladder/out
+tools/minigames/wedge-ladder/bake/out
+tools/minigames/wedge-ladder/bake/tex
+tools/minigames/wedge-ladder/bake/models

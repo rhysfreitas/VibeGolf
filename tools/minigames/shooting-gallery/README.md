@@ -20,6 +20,10 @@ python3 book2.py
 
 `shoot.mjs` writes its PNGs beside itself; copy them to `out/` under the `greybox-*` names before running `book2.py`. Views: `tee` (add `num=1` for numbers, `fov`, `pitch`, `yaw`), `over`, `aerial`.
 
-## In the game
+## In the game now
+
+**The scenes were redrawn on 22 December 2026 and are rendered by `bake/` (its README).** `west/emit-scene.mjs` would bring back the old 50 targets: don't run it. The rest of this page is the record of how the layouts were first made.
+
+## Before that
 
 Both approved grey-boxes are now the game's scenes, ported rather than redrawn (12 December 2026): the camp is `src/minigames/gallery/backwoods.js` + `src/minigames/scenes/backwoods-camp.js`; the Old West is `src/minigames/gallery/oldwest.js`, **generated** by `node west/emit-scene.mjs` from `west/west.cjs`, + `src/minigames/scenes/oldwest-town.js`. What they share is `src/minigames/scenes/gallery-scene.js`. Any later pass must look at least as good from the tee as `out/greybox-tee.png` and `out/west-greybox-tee.png`.

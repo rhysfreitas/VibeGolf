@@ -1,6 +1,6 @@
 // Shooting Gallery: a booth round the tee and a scene full of targets with glowing dots (claude/brief-shooting-gallery.md).
 // It has scenes to choose from on the start screen (the Backwoods camp, the Old West town; ?scene=<id> picks one,
-// and the pick is remembered): a scene's data is gallery/<id>.js and its drawing scenes/<its file>. Solo: 20 swings, every target pays once and a dot doubles it. Two to four
+// and the pick is remembered): a scene's data is gallery/<id>.js; scenes/gallery-scene.js draws them all. Solo: 20 swings, every target pays once and a dot doubles it. Two to four
 // players in the same room take turns from the one mat, 8 swings each, and race for targets: a hit claims one, the
 // other player's hit steals it, and a hit on the dot takes it and locks it for good. The online race comes later.
 // Rules: gallery-logic.js. Shared drawing: scenes/gallery-scene.js. HUD, turns: the kit.
@@ -13,6 +13,7 @@ import { toolBall } from './aim.js';
 import * as GL from './gallery-logic.js';
 import { createGalleryAudio } from './gallery-audio.js';
 import * as PD from './play-data.js';
+import { createGalleryScene } from './scenes/gallery-scene.js';
 
 const { DIFFICULTIES, CHALLENGES, SOLO_SECONDS, ROOM_SECONDS, TUNE_V, YD } = GL;
 const clockText = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -20,17 +21,17 @@ if (document.fonts) await Promise.race([document.fonts.load('40px "Rye"'), new P
 
 // the scenes: the kit's start screen shows the choice; changing it reloads the page into that scene
 const SCENES = [
-  { id: 'backwoods', label: 'Backwoods camp', data: './gallery/backwoods.js', draw: './scenes/backwoods-camp.js', make: 'createBackwoodsCamp' },
-  { id: 'oldwest', label: 'Old West town', data: './gallery/oldwest.js', draw: './scenes/oldwest-town.js', make: 'createOldWestTown' },
-  { id: 'carnival', label: 'Mechanical carnival', data: './gallery/carnival.js', draw: './scenes/carnival-night.js', make: 'createCarnivalNight' },
+  { id: 'backwoods', label: 'Backwoods camp', data: './gallery/backwoods.js', sheet: './gallery/sheet-backwoods.js' },
+  { id: 'oldwest', label: 'Old West town', data: './gallery/oldwest.js', sheet: './gallery/sheet-oldwest.js' },
+  { id: 'carnival', label: 'Mechanical carnival', data: './gallery/carnival.js', sheet: './gallery/sheet-carnival.js' },
 ];
 const SCENE_KEY = 'vibegolf.mg.shooting-gallery.opt.scene';
 const stored = (() => { try { return JSON.parse(localStorage.getItem(SCENE_KEY)); } catch (e) { return null; } })();
 const sceneDef = SCENES.find(q => q.id === new URLSearchParams(location.search).get('scene')) || SCENES.find(q => q.id === stored) || SCENES[0];
 try { localStorage.setItem(SCENE_KEY, JSON.stringify(sceneDef.id)); } catch (e) { /* private mode */ }
-const SC = await import(sceneDef.data);
+const [SC, { SHEET }] = await Promise.all([import(sceneDef.data), import(sceneDef.sheet)]);
 const stage = document.getElementById('stage');
-const world = (await import(sceneDef.draw))[sceneDef.make](stage, SC);
+const world = createGalleryScene(stage, SC, SHEET);
 const { renderer, scene, camera } = world;
 const physGround = GL.groundFor(SC);
 const sv = createShotView(world, { tracerColor: '#fff1c8', stance: { back: 4.5, up: 1.6, ballAt: 0.95, fov: 46, screenHorizon: 0.64 } });   // on a projector, level 64% of the way down: the targets reach 24 degrees up and 11 down
@@ -89,7 +90,8 @@ function pickTarget(i, { quiet = false, auto = false } = {}) {
   G.aimI = i; G.picked = !auto; world.setAim(G.picked ? i : null);
   const t = T(); kit.aimAt(t.x, t.z);   // the simulated shot's line (test mode only) goes to it either way
   // aimAt sets the club and swing length to land at a spot; a plate is hit in the air, so take the solver's instead
-  const sol = solveNow(kit.tool.settings);
+  // (solved for any club, not the one left in the tool: that kept the first target's club for every later pick)
+  const sol = solveNow(); kit.setClub(sol.club, true);
   if (!kit.tool.autoAim) kit.tool.setShot({ club: sol.club, pct: sol.k * 100 });
   refreshAim(); if (!quiet) kit.sfx.tick();
 }
@@ -224,7 +226,7 @@ kit.on('advance', ({ index }) => {
 function endGame() { G.running = false; kit.finishGame(); }
 function turn(i) {
   const p = G.players[i];
-  G.cur = i; G.diff = p.difficulty; relay(); world.setLive(SC.BOOTH.you);
+  G.cur = i; G.diff = p.difficulty; relay();
   kit.turnTo(i, { sub: G.mode === 'room' ? `${clockText(G.left[i])} left · ${p.difficulty.label}` : null });
   G.shown = clockText(G.left[i]); kit.setShotLabel(G.shown);
   sv.address(false);
@@ -271,12 +273,13 @@ function stepSim(dt) {
 function frame(now) { const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; fitToScreen(); stepSim(dt); renderer.render(scene, camera); requestAnimationFrame(frame); }
 window.__advance = (sec, n) => { for (let i = 0; i < sec * 30; i++) { stepSim(1 / 30); if (n && i % n === 0) renderer.render(scene, camera); } renderer.render(scene, camera); };
 window.__sg = { G, pickTarget, solveNow, T }; window.__kit = kit; window.__world = world;
-// the review tools' wide view (games.mjs, the menu background): out over the camp from just in front of the booth
-window.__widePose = { pos: [3, 9, -6], look: [0, 4, -95] };
+// the review tools' wide view (games.mjs, the menu background): a picture is only right from its own eye
+Object.defineProperty(window, '__widePose', { get: () => { const p = camera.position, d = camera.getWorldDirection(new THREE.Vector3()); return { pos: p.toArray(), look: p.clone().addScaledVector(d, 100).toArray() }; } });
 
+await world.ready.catch(e => console.warn('Shooting Gallery: a picture did not load', e)); // the place is in before the first frame
 resize();
 sv.address(false);
-G.lay = GL.layout(SC, DIFFICULTIES[1]); world.setLayout(G.lay); world.setLive(SC.BOOTH.you); signs();
+G.lay = GL.layout(SC, DIFFICULTIES[1]); world.setLayout(G.lay); signs();
 kit.showStart();
 requestAnimationFrame(t => { last = t; frame(t); });
 

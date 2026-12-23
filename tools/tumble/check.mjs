@@ -57,7 +57,7 @@ for (const [W, H] of sizes) {
   if (views.includes('creature')) {      // a portrait of the scene's creature: the camera 9 m in front of the first one on the build
     await ready(pg); await pg.addStyleTag({ content: 'body > *:not(#stage){visibility:hidden!important}' });
     await pg.evaluate(() => { const C = __tt.G.cur, o = C.view.meshes.find((m, i) => C.S.pieces[i].m === 'goblin'), p = new THREE.Vector3(); o.getWorldPosition(p); __world.mark(null);
-      window.__pose = { pos: [p.x - 3.5, p.y + 1.8, p.z + 9], look: [p.x, p.y + 0.2, p.z], fov: 24 }; __advance(0.1); });
+      window.__pose = { pos: [p.x - 3.5, p.y + 1.8, p.z + 9], look: [p.x, p.y + 0.2, p.z], fov: 24, glide: 1 }; __advance(0.1); });
     await pg.screenshot({ path: name('creature') }); }
   if (views.includes('clean')) { await ready(pg); await pg.addStyleTag({ content: 'body > *:not(#stage){visibility:hidden!important}' }); await pg.evaluate(() => { __world.mark(null); __advance(0); }); await pg.screenshot({ path: name('clean') }); }
   if (views.includes('wide')) { await pg.evaluate(() => { const R = __world.renderer, o = R.render.bind(R); R.render = (s, cam) => { cam.position.set(...__widePose.pos); cam.fov = __widePose.fov; cam.updateProjectionMatrix(); cam.lookAt(...__widePose.look); o(s, cam); }; __advance(0); }); await pg.screenshot({ path: name('wide') }); }

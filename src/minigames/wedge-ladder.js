@@ -1,26 +1,37 @@
-// Wedge Ladder — climb a ladder of carry distances with your wedges, on a vintage airstrip at sunrise.
-// Rules: wedge-logic.js. Scene: scenes/airfield.js. HUD, turns, scoring feedback: the shared kit.
+// Wedge Ladder — climb a ladder of carry distances with your wedges. Two places to choose from on the start screen
+// (?scene=airfield|temple, remembered; look only, so bests are shared): an airstrip at sunrise and an autumn temple court.
+// Rules: wedge-logic.js. Scenes: scenes/airfield.js, scenes/temple-court.js on scenes/wedge-stage.js. HUD, turns: the kit.
 
 import { simulate } from '../physics.js';
 import { createKit } from './kit.js';
-import { createAirfield } from './scenes/airfield.js';
+import { STANCE } from './scenes/wedge-stage.js';
 import { createShotView } from '../world/shot-view.js';
 import { solveShot, makeToolShot } from './aim.js';
 import { YD, SHOTS, CLUBS, DIFFICULTIES, CHALLENGES, judge, step, points, TUNE_V } from './wedge-logic.js';
 import * as PD from './play-data.js';
 
 const stage = document.getElementById('stage');
-const world = createAirfield(stage);
+const SCENES = [
+  { id: 'airfield', label: 'Airfield', draw: './scenes/airfield.js', make: 'createAirfield', strip: 'runway', tracer: '#fff3c4' },
+  { id: 'temple', label: 'Temple Court', draw: './scenes/temple-court.js', make: 'createTempleCourt', strip: 'court', tracer: '#2a6cf0' },
+];
+const SCENE_KEY = 'vibegolf.mg.wedge-ladder.opt.scene';
+const stored = (() => { try { return JSON.parse(localStorage.getItem(SCENE_KEY)); } catch (e) { return null; } })();
+const sceneDef = SCENES.find(q => q.id === new URLSearchParams(location.search).get('scene')) || SCENES.find(q => q.id === stored) || SCENES[0];
+try { localStorage.setItem(SCENE_KEY, JSON.stringify(sceneDef.id)); } catch (e) { /* private mode */ }
+const world = (await import(sceneDef.draw))[sceneDef.make](stage);
+await world.ready.catch(e => console.warn('Wedge Ladder: a picture did not load', e)); // the place is in before the first frame
 const { renderer, scene, camera, groundAt, surfaceAt } = world;
-const sv = createShotView(world, { tracerColor: '#fff3c4', stance: { back: 8, up: 4.5, ballAt: 0.92, fov: 36 } });
+const sv = createShotView(world, { tracerColor: sceneDef.tracer, stance: STANCE });
 
 const kit = createKit({
   id: 'wedge-ladder', title: 'Wedge Ladder', accent: '#f2c31a', shotsPerPlayer: SHOTS, idealShot: true, clubs: CLUBS, tune: TUNE_V, logic: new URL('./wedge-logic.js', import.meta.url),
-  blurb: 'Climb the ladder of landing zones down the runway. Land in the lit zone to climb a rung, miss and you drop one.',
+  blurb: `Climb the ladder of landing zones down the ${sceneDef.strip}. Land in the lit zone to climb a rung, miss and you drop one.`,
+  options: [{ id: 'scene', label: 'Scene', def: sceneDef.id, choices: SCENES.map(q => ({ id: q.id, label: q.label })) }],
   rules: [
     'Land your ball in the <b>lit zone</b> to climb to the next rung. Miss and you drop one.',
     'Landing within about a yard of the number is a <b>PERFECT</b>, worth double. Higher rungs are worth more, and the top rung pays a bonus every time you hold it.',
-    'Distance is the carry to where the ball first lands, measured straight down the runway (it\'s flat, so these are true carries).',
+    `Distance is the carry to where the ball first lands, measured straight down the ${sceneDef.strip} (it's flat, so these are true carries).`,
     `${SHOTS} shots each. Climbs in a row build a streak up to <b>×4</b>. Difficulty sets the rungs and how wide each zone is.`,
   ],
   difficulties: DIFFICULTIES, challenges: CHALLENGES,
@@ -127,7 +138,7 @@ function resolve() {
   const sign = j.off > 0 ? '+' : '';
   kit.showResult(`
     <div class="top"><span class="lbl">${p.name} · ${shot.src}</span><span class="pts ${pts ? '' : 'zero'}">${pts ? '+' + pts : '0'}</span></div>
-    <div class="items"><span><b>${j.yd.toFixed(1)} yd</b> carry · ${sign}${j.off.toFixed(1)} yd ${j.off > 0 ? 'long' : 'short'}${j.onRunway ? '' : ' · off the runway'}</span>
+    <div class="items"><span><b>${j.yd.toFixed(1)} yd</b> carry · ${sign}${j.off.toFixed(1)} yd ${j.off > 0 ? 'long' : 'short'}${j.onRunway ? '' : ` · off the ${sceneDef.strip}`}</span>
       <span>${j.inBand ? (mv.held ? `Held the top · ${d.rungs[p.rung]} yd` : `Up to ${d.rungs[p.rung]} yd`) : mv.dropped ? `Down to ${d.rungs[p.rung]} yd` : `Still on ${d.rungs[p.rung]} yd`}</span></div>
     <div class="meta"><span>Target <b>${d.rungs[before]}</b> ±${d.band}</span><span>Best <b>${d.rungs[p.best]}</b> yd</span></div>`);
   renderBoard(p.rung);
@@ -148,10 +159,19 @@ if (window.visualViewport) visualViewport.addEventListener('resize', refit);
 function stepFrame(dt) { clock += dt; sv.update(dt); world.animate(clock, dt); }
 function frame(now) { const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; fitToScreen(); stepFrame(dt); renderer.render(scene, camera); requestAnimationFrame(frame); }
 window.__advance = (sec, n) => { for (let i = 0; i < sec * 30; i++) { stepFrame(1 / 30); if (n && i % n === 0) renderer.render(scene, camera); } renderer.render(scene, camera); };
-window.__kit = kit; window.__world = world;
+window.__kit = kit; window.__world = world; window.__wl = { launch, ideal: () => toolShot(rungTarget(), { club: sol.club, clubAuto: true, pct: 100, traj: 'normal', axis: 0, axisAuto: true, ideal: true }).ball };
+// the review tools' wide view (games.mjs, the menu background): the scene is a picture from the tee, so it is the tee's view
+Object.defineProperty(window, '__widePose', { get: () => { const p = camera.position, d = camera.getWorldDirection(new THREE.Vector3()); return { pos: p.toArray(), look: p.clone().addScaledVector(d, 100).toArray() }; } });
 
 resize();
 sv.address(false);
 world.setBands(DIFFICULTIES[0], 0, 0);
 kit.showStart();
 requestAnimationFrame(t => { last = t; frame(t); });
+
+// a tap on the other scene on the start screen: remember it and reload into it
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-opt="scene"]'); if (!b || b.dataset.val === sceneDef.id) return;
+  try { localStorage.setItem(SCENE_KEY, JSON.stringify(b.dataset.val)); } catch (err) { /* private mode */ }
+  const u = new URL(location.href); u.searchParams.set('scene', b.dataset.val); location.replace(u);
+}, true);
