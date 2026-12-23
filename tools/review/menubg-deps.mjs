@@ -81,8 +81,8 @@ export function deps(name) {
     // Trouble Shooters: its first scene's data (src/minigames/trouble/<scene>.js), the shared ground, the shared drawing and its picture
     const tdata = (read(mod).match(/data: '\.\/(trouble\/[\w-]+\.js)'/) || [])[1];
     if (tdata) data.push('src/minigames/' + tdata, 'src/minigames/trouble/ground.js', 'src/minigames/scenes/trouble-scene.js', 'src/minigames/scenes/trouble-fx.js', 'src/world/plate.js', 'assets/plates/ts_greenkeeper_wide.webp');
-    // Carnival Derby: its first scene is built on the shared derby stage
-    if (/^derby-/.test(scene || '')) data.push('src/minigames/scenes/derby-stage.js', 'src/minigames/derby-logic.js');
+    // Photo Finish: its first scene is a picture with depth and a picture a part
+    if (/^derby-/.test(scene || '')) data.push('src/minigames/scenes/derby-plates.js', 'src/world/plate.js', 'src/world/plate-layers.js', 'assets/plates/pf_derby_wide.webp', 'assets/plates/derby/derby.json', 'src/minigames/derby-logic.js');
     // Cannon Duel: its first scene is a picture with depth and a picture a piece (src/world/plate.js, plate-layers.js)
     if (/^duel-/.test(scene || '')) data.push('src/minigames/scenes/duel-plates.js', 'src/minigames/scenes/duel-stage.js', 'src/minigames/scenes/duel-crew.js', 'src/world/plate.js', 'src/world/plate-layers.js', 'assets/plates/duel_forts_wide.webp', 'assets/plates/duel/forts.json', 'src/minigames/duel/scenes.js', 'src/minigames/cannon-duel-logic.js');
     // On a Roll: the snowfield is built on the duel stage, its ground from the rules

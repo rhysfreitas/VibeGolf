@@ -1,6 +1,7 @@
 // Carnival Derby: the rules (src/minigames/derby-logic.js) for its three scenes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { simulate } from '../src/physics.js';
 import { CLUBS } from '../src/minigames/shape-it-logic.js';
 import { toolBall, amateurMiss } from '../src/minigames/aim.js';
@@ -15,7 +16,7 @@ const res = (o = {}) => ({ hit: true, gain: 1, best: false, ...o });
 
 test('carnival derby: every scene has four lanes, the player in the lane straight ahead', () => {
   assert.equal(DL.LANE_X[DL.SEATS[0]], 0);
-  for (const sc of DL.SCENES) { const S = DL.createSetup(sc.id, {}); assert.equal(S.targets ? S.targets.length : S.pads.length, 4, sc.id); assert.ok(sc.stance && sc.wide && sc.unit, sc.id); }
+  for (const sc of DL.SCENES) { const S = DL.createSetup(sc.id, {}); assert.equal(S.targets ? S.targets.length : S.pads.length, 4, sc.id); assert.ok(sc.stance && sc.unit, sc.id); }
 });
 
 test('carnival derby: the Ideal swing scores in every scene and stage, at every difficulty', () => {
@@ -98,4 +99,25 @@ test('carnival derby: a cut flight ends where the ball stopped', () => {
   const pts = F([{ t: 0, p: [0, 0, 0] }, { t: 1, p: [0, 10, -50] }, { t: 2, p: [0, 12, -100] }, { t: 3, p: [0, 0, -150] }]);
   const c = DL.crossAt(pts, -75); assert.ok(Math.abs(c.t - 1.5) < 1e-9); assert.ok(Math.abs(c.y - 11) < 1e-9);
   const cut = DL.cutAt(pts, { t: c.t, p: c.p }); assert.equal(cut.length, 4); assert.deepEqual(cut[2].p, c.p); assert.equal(cut[3].phase, 'rest');
+});
+
+test('carnival derby: the launch site is one place for every player, and every pad stands clear of it', () => {
+  const stock = DL.createSetup('rocket', {});
+  for (const f of [0.4, 0.55, 0.75, 1, 1.1]) for (const d of DL.DIFFICULTIES) {
+    const S = DL.createSetup('rocket', { sizes: [1, d.s, 1, 1], ladder: DL.ladderFor(f) });
+    for (let z = 0; z > -300; z -= 7) assert.equal(S.hAt(z), stock.hAt(z), `ground at ${z} for ${f}`);
+    for (const p of S.pads[1]) for (const k of [-1, -0.5, 0, 0.5, 1]) assert.ok(p.y - k * p.r * p.sl > S.hAt(p.z + k * p.r) + 0.5, `pad ${p.stage} at ${f}, ${d.id}`);
+    const p = S.pads[1][0]; assert.ok((1.6 - (p.y - p.r * p.sl)) / (5.2 - p.z - p.r) < 0.211, `the first pad shows over the kerb at ${f}, ${d.id}`);
+  }
+});
+
+test('carnival derby: every part the scenes ask for was baked, with its depth', () => {
+  const dir = new URL('../assets/plates/', import.meta.url), has = f => fs.existsSync(new URL(f, dir));
+  const want = { derby: ['r0_a', 'r1_b', 'r1_a', 'r1_p', 'r1_t', 'r2_a', 'r3_a'], clown: ['c_b', 'c_a', 'c_p', 'c_t', 'b0_a', 'b1_a', 'b2_a', 'b3_a'], rocket: [0, 1, 2, 3].flatMap(i => [`rk${i}_a`, `rk${i}_f`, `tk${i}_a`]) };
+  for (const [s, parts] of Object.entries(want)) {
+    const M = JSON.parse(fs.readFileSync(new URL(`derby/${s}.json`, dir), 'utf8'));
+    for (const p of parts) assert.ok(M.layers[p] && has(`derby/${s}_${p}_wide.webp`) && has(`derby/${s}_${p}_wide_z.png`), `${s} ${p}`);
+    for (const e of ['wide', 'screen']) assert.ok(has(`pf_${s}_${e}.webp`) && has(`pf_${s}_${e}_z.png`), `${s} ${e}`);
+  }
+  for (const f of ['derby_horses', 'rocket_pads', 'rocket_drum']) assert.ok(has(`derby/${f}.webp`), f);
 });

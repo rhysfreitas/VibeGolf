@@ -43,7 +43,8 @@ const scale = (() => { try { return testMode() || window.__lowq ? { factor: 1, s
 const ladder = SC.id === 'rocket' ? DL.ladderFor(scale.factor) : null;
 
 const stage = document.getElementById('stage');
-const world = (await import(sceneDef.draw))[sceneDef.make](stage, { ladder });
+const world = await (await import(sceneDef.draw))[sceneDef.make](stage, { ladder });   // the place's pictures are in before the first frame
+await Promise.resolve(world.ready).catch(e => console.warn('Photo Finish: a picture did not load', e));
 const { renderer, scene, camera } = world;
 const sv = createShotView(world, { tracerColor: SC.id === 'clown' ? '#d9f1ff' : '#fff1c8', stance: SC.stance });
 
@@ -237,7 +238,7 @@ function stepSim(dt) {
 function frame(now) { const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; fitToScreen(); stepSim(dt); renderer.render(scene, camera); requestAnimationFrame(frame); }
 window.__advance = (sec, n) => { for (let i = 0; i < sec * 30; i++) { stepSim(1 / 30); if (n && i % n === 0) renderer.render(scene, camera); } renderer.render(scene, camera); };
 window.__cd = { G, DL, SC, launch, solveNow, sv, end: () => endRace() }; window.__kit = kit; window.__world = world;
-window.__widePose = SC.wide;      // the review tools' wide view (games.mjs, the menu background)
+window.__widePose = world.wide;      // the review tools' wide view (games.mjs, the menu background)
 
 resize(); sv.address(false);
 // the start screen shows the scene mid-race

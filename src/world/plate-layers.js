@@ -4,6 +4,7 @@
 //
 //   const L = await loadLayers('assets/plates/duel/', 'forts', { eyes, eye });
 //   const m = L.mesh('keep', { pivot: [x, y, z] });     m.scale / m.rotation turn about the pivot; m.visible switches it
+//                                                       o.clip: drawn only up to that height over the pivot
 //   L.meta                                              what else the bake wrote down (flags, crew ...)
 //
 // <place>.json: { layers: { name: { wide: { box: [left, right, bottom, top] as shares of the eye's picture, d: metres } } } }
@@ -22,7 +23,7 @@ export async function loadLayers(dir, place, { eyes, eye }) {
     if (L[e].mip) { c.generateMipmaps = true; c.minFilter = THREE.LinearMipmapLinearFilter; c.anisotropy = 4; }
     pics[n] = { c, z, e, ...L[e] };
   }));
-  function mesh(name, { pivot = [0, 0, 0], swing = null, order = null, near = 1 } = {}) {
+  function mesh(name, { pivot = [0, 0, 0], swing = null, order = null, near = 1, clip = null } = {}) {
     const p = pics[name], g = new THREE.BufferGeometry();
     if (!p) { const none = new THREE.Group(); none.position.set(...pivot); return none; }
     const E = eyes[p.e], S = E.span, cs = Math.cos(E.pitch), sn = Math.sin(E.pitch), pos = [], uv = [];
@@ -34,10 +35,11 @@ export async function loadLayers(dir, place, { eyes, eye }) {
     const mat = new THREE.ShaderMaterial({
       alphaToCoverage: true, fog: false,   // soft edges by coverage, not blending: parts cut into one another in any order without a rim
       toneMapped: false, side: THREE.DoubleSide,
-      uniforms: { uNear: { value: near }, uC: { value: p.c }, uZ: { value: p.z }, uD: { value: p.d }, uTime: layerTime, uSwing: { value: new THREE.Vector4(...(swing || [0, 0, 1, 0])) }, uW: { value: (S[1] - S[0]) * (p.box[1] - p.box[0]) * p.d } },
-      vertexShader: 'varying vec2 vUv; varying vec3 vW; varying vec2 vPz; void main(){ vUv = uv; vPz = vec2(projectionMatrix[2][2], projectionMatrix[3][2]); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: `uniform sampler2D uC, uZ; uniform float uD, uTime, uW, uNear; uniform vec4 uSwing; varying vec2 vUv; varying vec3 vW; varying vec2 vPz;
+      uniforms: { uClip: { value: clip == null ? 1e6 : clip }, uNear: { value: near }, uC: { value: p.c }, uZ: { value: p.z }, uD: { value: p.d }, uTime: layerTime, uSwing: { value: new THREE.Vector4(...(swing || [0, 0, 1, 0])) }, uW: { value: (S[1] - S[0]) * (p.box[1] - p.box[0]) * p.d } },
+      vertexShader: 'varying vec2 vUv; varying vec3 vW; varying float vY; varying vec2 vPz; void main(){ vUv = uv; vY = position.y; vPz = vec2(projectionMatrix[2][2], projectionMatrix[3][2]); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `uniform sampler2D uC, uZ; uniform float uD, uTime, uW, uNear, uClip; uniform vec4 uSwing; varying vec2 vUv; varying vec3 vW; varying float vY; varying vec2 vPz;
         void main(){
+          if (vY > uClip) discard;   // only up to a height over its pivot (a rocket frosted as far as it is fuelled)
           vec2 q = vUv;
           if (uSwing.w > 0.0) { // hung on a line: x from -uSwing.z to uSwing.z, uSwing.x high at its ends, sagging uSwing.y
             float t = vW.x / uSwing.z, drop = max(0.0, uSwing.x - uSwing.y * (1.0 - t * t) - vW.y);
