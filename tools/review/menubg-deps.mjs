@@ -88,7 +88,7 @@ export function deps(name) {
     // On a Roll: the snowfield is built on the duel stage, its ground from the rules
     if (/^roll-/.test(scene || '')) data.push('src/minigames/scenes/duel-stage.js', 'src/minigames/roll-logic.js');
     // Tumble Tower: the mine is drawn from the scene data, the builds and the rules (what stands on the landing)
-    if (/^tumble-/.test(scene || '')) data.push('src/minigames/tumble/mine.js', 'src/minigames/tumble/builds.js', 'src/minigames/tumble-logic.js');
+    if (/^tumble-/.test(scene || '')) data.push('src/minigames/tumble/mine.js', 'src/minigames/tumble/builds.js', 'src/minigames/tumble-logic.js', 'src/minigames/scenes/tumble-kit.js', 'assets/plates/tumble/mine_wide.webp');
     // Shape It: its first scene is a picture with depth (src/world/plate.js)
     if (id === 'shape-it') data.push('src/world/plate.js', 'assets/plates/bay_wide.webp');
     // Spot Claim: its first scene is a picture with depth and the pictures of its board (src/world/plate.js, spot-plates.js)

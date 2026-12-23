@@ -2,6 +2,7 @@
 import bpy,math,random,numpy as np,sys
 from mathutils import Vector,Matrix
 from paths import TEX,OUT
+TURF=[[[.16,.22,.05]],[[.035,.135,.028]]] # the hitting mat's blades: the odd dry one, the rest (a place may set its own)
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc=bpy.context.scene;sc.render.engine='CYCLES';c=sc.cycles;c.device='CPU';c.use_denoising=True
@@ -123,7 +124,7 @@ def hitmat():
     """the mat you hit from: a rubber tray and tufted turf, blade by blade"""
     r=np.random.default_rng(4);n=230000;x=r.uniform(-.77,.77,n);f=r.uniform(-.95,.65,n);a=r.uniform(0,6.283,n);h=r.uniform(.010,.017,n);w=.0021;ln=r.uniform(.001,.008,n);b=r.uniform(0,6.283,n)
     v=np.stack([np.stack([x-w*np.cos(a),f-w*np.sin(a),0*x+.006],1),np.stack([x+w*np.cos(a),f+w*np.sin(a),0*x+.006],1),np.stack([x+ln*np.cos(b),f+ln*np.sin(b),h+.006],1)],1).reshape(-1,3);k=r.uniform(.6,1.25,n)[:,None]
-    m=N('turf');at=m.n('Attribute');at.attribute_name='col';T1=m.bsdf(at.outputs[0],.55);mesh('turf',v,np.arange(3*n).reshape(n,3),T1,col=np.where(r.random(n)[:,None]<.12,[[.16,.22,.05]],[[.035,.135,.028]])*k)
+    m=N('turf');at=m.n('Attribute');at.attribute_name='col';T1=m.bsdf(at.outputs[0],.55);mesh('turf',v,np.arange(3*n).reshape(n,3),T1,col=np.where(r.random(n)[:,None]<.12,*TURF)*k)
     q=B();q.box(T(0,-.15,0),1.60,1.66,.012,(.012,.02,.012));[q.box(T(s*.80,-.15,0),.045,1.70,.021,(.02,.02,.022)) for s in(-1,1)];[q.box(T(0,y,0),1.645,.045,.021,(.02,.02,.022)) for y in(-.98,.68)];m2=N('rub');at=m2.n('Attribute');at.attribute_name='col';q.obj('tray',m2.bsdf(at.outputs[0],.75));T1.pass_index=m2.m.pass_index=9 # pack.py lifts the mat a little
 
 
