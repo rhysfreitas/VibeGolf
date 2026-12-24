@@ -1,6 +1,5 @@
-// Island Hopper: what its two rendered scenes share, the Lotus Pond and the Glowwood (23 December 2026, Rhys: "can we
-// think of a second scene for it?"; he saw drafts of three and took both of these, with today's Sky Islands kept as it
-// is, scenes/sky-islands.js). The rules slide the world so you always stand in the same spot, so all that never comes
+// Island Hopper: what its three places share, the Sky Islands, the Lotus Pond and the Glowwood (23 December 2026, Rhys:
+// "can we think of a second scene for it?"; he took two, then had the Sky Islands redrawn to match). The rules slide the world so you always stand in the same spot, so all that never comes
 // near is a picture with depth, one an eye (tools/minigames/island-hopper/bake/, README there; src/world/plate.js), and
 // all you hop between is live: a leaf or a cap built to the very ground the rules have (island-logic.js), a few
 // flowers or mushrooms round it, all in the picture's own light, haze and film (AIR here and air.py there: the same
@@ -123,7 +122,7 @@ export async function createHopPlates(container, o) {
     const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, depthTest: false, transparent: true, toneMapped: false, fog: false })); s.renderOrder = 8; return s;
   }
 
-  /* ---------- up, down and along: the same calls as scenes/sky-islands.js ---------- */
+  /* ---------- up, down and along: what the page calls ---------- */
   const chain = new THREE.Group(); scene.add(chain); const origin = new THREE.Vector3(), islands = []; let D = null;
   const keep = new Set(), free = g => g.traverse(m => { if (m.isInstancedMesh) { m.dispose(); if (!keep.has(m.geometry)) m.geometry.dispose(); return; } if (m.geometry && !keep.has(m.geometry)) m.geometry.dispose(); if (m.isSprite) { m.material.map.dispose(); m.material.dispose(); } else if (m.material && m.material.userData.own) m.material.dispose(); });
   // the page takes the pad and the label off the one you landed on, so they are remembered here

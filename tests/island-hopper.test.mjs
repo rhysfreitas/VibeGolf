@@ -92,12 +92,18 @@ test('the pictures keep out of the cone the next ones stand in', () => {
 });
 test('the live light and the bake use the same air', () => {
   const py = read('tools/minigames/island-hopper/bake/air.py');
-  for (const k of ['lotus', 'glow']) {
+  for (const k of ['sky', 'lotus', 'glow']) {
     const a = py.slice(py.indexOf(k + '=dict(')).split('\n')[0], js = read(`src/minigames/scenes/hop-${k}.js`).match(/air: \{(.*)\}/)[1];
     const nums = (t, n) => (t.match(new RegExp(`\\b${n}[=:] ?[\\[(]?([-\\d., ]+)`))[1].match(/-?\d*\.?\d+/g) || []).map(Number);
     for (const n of ['hz', 'up', 'sg', 'd0', 'L', 'low', 'h0', 'hh']) assert.deepEqual(nums(js, n), nums(a, n), `${k} ${n}`);
   }
 });
-test('both places have their pictures, one an eye', () => {
-  for (const k of ['lotus', 'glow']) for (const e of ['wide', 'screen']) for (const f of ['.webp', '_z.png']) assert.ok(fs.existsSync(new URL(`../assets/plates/ih_${k}_${e}${f}`, import.meta.url)), `ih_${k}_${e}${f}`);
+test('every place has its pictures, one an eye', () => {
+  for (const k of ['sky', 'lotus', 'glow']) for (const e of ['wide', 'screen']) for (const f of ['.webp', '_z.png']) assert.ok(fs.existsSync(new URL(`../assets/plates/ih_${k}_${e}${f}`, import.meta.url)), `ih_${k}_${e}${f}`);
+});
+test('the sky islands have their rock and what grows on them', () => {
+  for (const f of ['ih_rock.bin', 'ih_grow.webp', 'ih_turf.webp', 'ih_stone.webp']) assert.ok(fs.existsSync(new URL(`../assets/plates/${f}`, import.meta.url)), f);
+  const b = fs.readFileSync(new URL('../assets/plates/ih_rock.bin', import.meta.url)); let at = 4; const n = b.readUInt32LE(0); assert.equal(n, 7);
+  for (let i = 0; i < n; i++) { const nv = b.readUInt32LE(at), nt = b.readUInt32LE(at + 4); at += 12 + nv * 16; for (let k = 0; k < nt * 3; k += 97) assert.ok(b.readUInt16LE(at + k * 2) < nv); at += Math.ceil(nt * 6 / 4) * 4; }
+  assert.equal(at, b.length);
 });

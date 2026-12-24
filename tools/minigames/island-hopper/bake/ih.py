@@ -47,5 +47,19 @@ def each(s,n=99):
         if i<n:r.append(proto([o],s+str(i)))
         else:bpy.data.objects.remove(o)
     return r
+def rockisle(name,I,D,mat,vox=.4,bed=2.6,blk=(8.,3.6),taper=.18,lean=(0,0),hill=None,hang=1.,wild=1.):
+    """a piece of a broken tableland: beds that stand proud or cut back, blocks that came off along the joints, a ragged root"""
+    from skimage.measure import marching_cubes
+    x,d,y,r,s=I;g=np.random.default_rng(int(s*1000));R=r*1.22;up=3. if hill is None else hill[0];ax=np.arange(-R,R,vox,dtype=np.float32);az=np.arange(-D*1.12,up+vox,vox,dtype=np.float32)
+    X,Dn=np.meshgrid(ax,ax,indexing='ij');th=np.arctan2(-Dn,X);rho=np.hypot(X,Dn);Re=r*wob(th,s)
+    def cel(sz,seed):
+        q=np.random.default_rng(seed);m=int((2*R/sz)**2*1.3)+4;P=q.uniform(-R,R,(m,2));T_=cKD(P);o=q.uniform(-1,1,m);k=T_.query(np.c_[(X+1.2*N2(X+s*90,Dn,14,2)).ravel(),(Dn+1.2*N3(X+s*90,Dn,14,2)).ravel()])[1].reshape(X.shape);return o[k].astype(np.float32)
+    c1,c2=cel(blk[0]*r/20,int(s*77)),cel(blk[1]*r/20,int(s*131));t2=np.maximum(top(X+x,Dn+d,I)[0]-y,-3.) if hill is None else hill[1](X,Dn,rho/Re)
+    n1=N1(X+s*70,Dn,26*r/20,3);e=Re-rho;fr=clip(e/Re,0,1);Bt=D*(.10+.95*fr**.62)*(1-.20*wild+.30*wild*c1+.12*wild*c2*hang)+D*.05*n1;F=np.empty((len(ax),len(ax),len(az)),np.float32);bh=np.random.default_rng(int(s*999)).uniform(0,1,400);tilt=.05*X+.03*Dn
+    for k,z in enumerate(az):
+        h=-z;hh=max(h,0);bi=(h+tilt+.8*N3(X+z*.7,Dn,22,2))/bed;ib=np.floor(bi).astype(int)%400;u=bi-np.floor(bi);b=bh[ib]*(1-ss(.8,1,u))+bh[(ib+1)%400]*ss(.8,1,u)
+        w=ss(.6,3.5,h);ins=w*(taper*hh**.92+1.9*b+.95*(1+c2)*.9+.8*(1+c1))-(.35*np.sin(th*31+s)+.5)*ss(2.2,.7,h)*ss(-.6,.6,h)
+        sx=X-lean[0]*hh;f=e-ins+(np.hypot(X,Dn)-np.hypot(sx,Dn-lean[1]*hh))+.55*N2(X+1.7*z+s*50,Dn-1.1*z,5.5,3)*w;F[:,:,k]=np.minimum(np.minimum(f,(Bt-h)*.55),(t2-z))
+    F[0]=F[-1]=-1;F[:,0]=F[:,-1]=-1;F[:,:,0]=F[:,:,-1]=-1;v,f,_,_=marching_cubes(F,0,spacing=(vox,)*3);v=v+[-R+x,-R+d,az[0]+y];o=mesh(name,v.astype(np.float32),f[:,::-1].astype(np.int32),mat,True);return o
 def tone(x,ex=1.):
     x=np.maximum(x*ex,0);a,b,c,d,e=2.0,.03,1.9,.59,.12;y=np.clip((x*(a*x+b))/(x*(c*x+d)+e),0,1);return np.where(y<.0031,12.92*y,1.055*y**(1/2.4)-.055)

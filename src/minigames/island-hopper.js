@@ -1,8 +1,8 @@
 // Island Hopper — hop island to island above the clouds without falling in.
 // Rules: island-logic.js. HUD, turns, scoring feedback: the shared kit (survival-run mode).
 // Three places to choose from on the start screen (?scene=sky|lotus|glow, remembered; look only, bests shared): the Sky
-// Islands (scenes/sky-islands.js, as it was), the Lotus Pond and the Glowwood (scenes/hop-lotus.js, hop-glow.js over
-// hop-plates.js: 23 December 2026, Rhys's picks from three drafts, "Keep today's scene" for the islands).
+// Islands, the Lotus Pond and the Glowwood (scenes/hop-sky.js, hop-lotus.js, hop-glow.js over hop-plates.js: 23 December
+// 2026, Rhys's picks; the Sky Islands redrawn to match the other two the same evening, on his word).
 
 import { simulate } from '../physics.js';
 import { createKit } from './kit.js';
@@ -12,7 +12,7 @@ import { YD, LIVES, VOID_Y, DIFFICULTIES, CHALLENGES, BANDS, band, startIsland, 
 import * as PD from './play-data.js';
 
 const SCENES = [
-  { id: 'sky', label: 'Sky Islands', draw: './scenes/sky-islands.js', make: 'createSkyIslands', one: 'island', many: 'islands', over: 'above the clouds', takes: 'the clouds take', into: 'the clouds', tracer: '#fff3c4' },
+  { id: 'sky', label: 'Sky Islands', draw: './scenes/hop-sky.js', make: 'createSkyIslands', one: 'island', many: 'islands', over: 'above the clouds', takes: 'the clouds take', into: 'the clouds', tracer: '#fff3c4' },
   { id: 'lotus', label: 'The Lotus Pond', draw: './scenes/hop-lotus.js', make: 'createLotusPond', one: 'leaf', many: 'leaves', over: 'across a misty pond', takes: 'the pond takes', into: 'the pond', tracer: '#fffbe8' },
   { id: 'glow', label: 'The Glowwood', draw: './scenes/hop-glow.js', make: 'createGlowwood', one: 'mushroom', many: 'mushrooms', over: 'through the wood at night', takes: 'the dark takes', into: 'the dark', tracer: '#fff3c4' },
 ];

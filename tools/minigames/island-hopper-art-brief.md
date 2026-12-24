@@ -8,7 +8,7 @@ cloud, pale quartz-sandstone islands banded amber, wind-bent pines, cumulus stan
 
 **Today.** The islands are pale, unlit white cliffs with a smooth grey tint; the start island is a big smooth
 green dome that fills the bottom of the view; the sky and the cloud sea are one grey-white. None of the Aerie's
-art pass reaches it (the scene is its own file, `sky-islands.js`).
+art pass reaches it (the scene is its own file, `sky-islands.js`; redrawn on 23 December 2026 as `hop-sky.js`, this one is in git before that date).
 
 **What it needs.** The Aerie's light preset, its rock shading (bands, fractures, darker undersides), its pines
 and cloud banks, a mown tee on the start island with a rim of rock, the targets' islands with fairway, rough
