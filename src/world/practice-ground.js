@@ -22,6 +22,8 @@ import { createShortTable } from './short-table.js';
 import { valleyH, coreDist, BOX } from './valley-land.js';
 import { createValley, skyMaterial, SET } from './valley.js';
 import { buildAcademy, DECK } from './academy.js';
+import { createFacility, lc } from './facility.js';
+import { BURN } from '../putting/course-ground.js';
 
 const YD = 0.9144;
 export const STATIONS = { tee: [0, 0], lab: [64, -0.4], short: [SGT.SITE.x, SGT.SITE.z], putt: [DG.SITE.x, DG.SITE.z], course: [-146, -8] };
@@ -202,7 +204,7 @@ export function createPracticeGround(stage, opts = {}) {
   { // a dusky environment so glossy things pick up the glow ahead and the blue above
     const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene();
     es.background = new THREE.Color(0x56629a);
-    const glow = new THREE.Mesh(new THREE.SphereGeometry(10, 16, 8), new THREE.MeshBasicMaterial({ color: 0xb07a68, side: THREE.BackSide }));
+    const glow = new THREE.Mesh(new THREE.SphereGeometry(10, 16, 8), new THREE.MeshBasicMaterial({ color: 0x94807a, side: THREE.BackSide }));
     glow.position.set(0, -6, -4); es.add(glow);
     scene.environment = pm.fromScene(es, 0.04).texture;
   }
@@ -334,16 +336,16 @@ export function createPracticeGround(stage, opts = {}) {
           vec4 g = uG[i]; float d;
           if (g.w > 0.0) d = (length((p - g.xy) / vec2(g.z, g.w)) - 1.0) * g.z; else d = length(p - g.xy) - g.z;
           if (d > 6.0) continue;
-          col = mix(col, lin(vec3(0.25, 0.395, 0.185)) * (0.92 + 0.16*fine) * (0.9 + 0.2*blades), 1.0 - smoothstep(0.8, 2.2, d));
-          float chk = abs(step(0.5, fract((p.x - g.x) / 3.2)) - step(0.5, fract((p.y - g.y) / 3.2)));
+          col = mix(col, lin(vec3(0.25, 0.395, 0.185)) * (0.92 + 0.16*fine) * (0.9 + 0.2*blades), 1.0 - smoothstep(0.9, 1.7, d + (vn(p * 0.35) - 0.5) * 2.2));
+          vec2 gq = (p - g.xy) * mat2(0.7071, -0.7071, 0.7071, 0.7071); float chk = mix(abs(smoothstep(-0.3, 0.3, sin(gq.x * 3.3)) - smoothstep(-0.3, 0.3, sin(gq.y * 3.3))), smoothstep(-0.4, 0.4, sin(gq.x * 1.1)), smoothstep(30.0, 80.0, camD));
           col = mix(col, mix(lin(vec3(0.30, 0.465, 0.225)), lin(vec3(0.34, 0.515, 0.26)), chk) * (0.95 + 0.1*vn(p*0.9)) * (0.93 + 0.14*blades), 1.0 - smoothstep(-0.2, 0.2, d));
         }
         // bunkers: pale sand with a darker grass lip
         for (int i = 0; i < ${bU.length}; i++) {
-          vec4 b = uB[i]; float d = length((p - b.xy) / b.zw);
+          vec4 b = uB[i]; vec2 bq = (p - b.xy) / b.zw; float ba = atan(bq.y, bq.x), d = length(bq) * (1.0 + 0.05 * sin(ba * 3.0 + float(i) * 2.1) + 0.035 * sin(ba * 5.0 + float(i)));
           if (d > 1.6) continue;
           col *= 1.0 - 0.25 * (1.0 - smoothstep(0.0, 0.18, abs(d - 1.08)));
-          col = mix(col, lin(vec3(0.70, 0.63, 0.49)) * (0.9 + 0.12*fine + 0.06*vn(p*7.0)) * (0.92 + 0.1 * smoothstep(0.3, 1.0, d)), 1.0 - smoothstep(0.92, 1.03, d));
+          col = mix(col, lin(vec3(0.70, 0.63, 0.49)) * (0.9 + 0.12*fine + 0.06*vn(p*7.0)) * (0.92 + 0.1 * smoothstep(0.3, 1.0, d)) * (1.0 - 0.42 * smoothstep(0.68, 1.0, d) * smoothstep(-0.5, 0.7, bq.y)) * (1.0 - 0.10 * smoothstep(0.2, 0.9, sin(length(p - b.xy) * 16.0)) * (1.0 - smoothstep(18.0, 45.0, camD))), 1.0 - smoothstep(0.96, 1.02, d));
         }
         col = mix(col, lin(vec3(0.62, 0.65, 0.67)), inB(p, uLab, 0.05));
         // floodlight pools on dusk-dim turf; the paths in concrete pavers; the street lamps' warm pools
@@ -356,12 +358,12 @@ export function createPracticeGround(stage, opts = {}) {
           vec2 q = vec2(p.x + step(0.5, fract(p.y / 1.2)) * 0.3, p.y);
           vec2 sl = floor(q / 0.6), f = fract(q / 0.6);
           float joint = 1.0 - smoothstep(0.0, 0.05, min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)));
-          vec3 pav = lin(vec3(0.47, 0.45, 0.41)) * (0.9 + 0.14 * h21(sl)) * (0.94 + 0.1 * fine) * (1.0 - 0.28 * joint * (1.0 - smoothstep(10.0, 40.0, camD)));
-          pav = mix(pav, lin(vec3(0.58, 0.56, 0.52)), smoothstep(-0.3, -0.2, pd) * 0.7);
+          vec3 pav = lin(vec3(0.50, 0.465, 0.40)) * (0.9 + 0.14 * h21(sl)) * (0.94 + 0.1 * fine) * (1.0 - 0.28 * joint * (1.0 - smoothstep(10.0, 40.0, camD)));
+          pav = mix(pav, lin(vec3(0.60, 0.565, 0.50)), smoothstep(-0.3, -0.2, pd) * 0.7);
           col = mix(col * (1.0 - 0.18 * smoothstep(0.6, 0.0, pd)), pav, 1.0 - smoothstep(-0.04, 0.04, pd));
         }
         float cd = length(p - uCart.xy) / uCart.z; L += uCart.w * exp(-cd*cd*1.6);
-        col *= (max(clamp(L, 0.0, 1.25) - 0.17, 0.0) * vec3(0.86, 0.82, 0.74) + vec3(0.44, 0.48, 0.60)) * (inMap ? lm.a : 1.0) + vec3(1.0, 0.66, 0.36) * min(W, 1.0) * 0.9;
+        col *= (max(clamp(L, 0.0, 1.25) - 0.17, 0.0) * vec3(0.86, 0.82, 0.74) + vec3(0.47, 0.49, 0.56)) * (inMap ? lm.a : 1.0) + vec3(1.0, 0.66, 0.36) * min(W, 1.0) * 0.9;
         diffuseColor.rgb = col;`);
     };
     const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.userData.keep = true; root.add(mesh);
@@ -417,25 +419,24 @@ export function createPracticeGround(stage, opts = {}) {
   }
   const mat4 = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(sx, sy, sz));
 
+  const FAC = createFacility({ add, M, BASIC, canvasTex, mergeGeos, mat4, glow, root });   // the buildings and kit, close up (facility.js)
+
   /* ---------- light masts: slim poles, gridded LED heads aimed at their pools, faint beams, moths ---------- */
   const ledTex = canvasTex(128, 64, (g) => {
     g.fillStyle = '#20252c'; g.fillRect(0, 0, 128, 64);
     for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) {
-      const x = 6 + i * 20, y = 5 + j * 19, gr = g.createRadialGradient(x + 8, y + 8, 1, x + 8, y + 8, 10);
+      const x = 5 + i * 20, y = 4 + j * 20, gr = g.createRadialGradient(x + 8, y + 8, 1, x + 8, y + 8, 10);
       gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.55, '#fff3d8'); gr.addColorStop(1, '#c9b38a'); g.fillStyle = gr; g.fillRect(x, y, 16, 16);
     }
   });
   const HEADS = [];
   function buildTowers() {
-    const pole = M(0x6b7682, { metalness: 0.6, roughness: 0.4 }), frame = M(0x22282f, { metalness: 0.5 }), lamp = BASIC(0xffffff, { map: ledTex.t });
     const beams = [];
     for (const t of TOWERS) {
       const [x, z] = t, hgt = x < -100 ? 20 : 26, y = G(x, z), top = y + hgt + 0.6;
-      add(new THREE.CylinderGeometry(0.22, 0.42, hgt, 10), pole, x, y + hgt / 2, z);
-      add(new THREE.BoxGeometry(5.6, 0.18, 0.18), pole, x, top - 1.5, z, { ry: Math.atan2(...aimOf(t).map((v, i) => v - [x, z][i])) });
+      FAC.mast(x, y, z, hgt);
       const [tx, tz] = aimOf(t), ry = Math.atan2(tx - x, tz - z), dist = Math.hypot(tx - x, tz - z), tilt = Math.atan2(hgt, dist);
-      const fr = new THREE.Mesh(new THREE.BoxGeometry(5.2, 2.2, 0.4), frame); fr.position.set(x, top, z); fr.rotation.set(0, 0, 0); fr.rotation.order = 'YXZ'; fr.rotation.y = ry; fr.rotation.x = tilt * 0.9; fr.castShadow = true; root.add(fr);
-      const l = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 2.0), lamp); l.position.z = 0.21; fr.add(l);
+      FAC.floodHead(x, top, z, ry, tilt * 0.9);
       const gp = new THREE.Vector3(0, 0, 1.2).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry);
       glow(x + gp.x, top, z + gp.z, 18, 0xffe9c4, 0.55);
       HEADS.push([x + gp.x, top, z + gp.z]);
@@ -473,10 +474,11 @@ export function createPracticeGround(stage, opts = {}) {
   /* ---------- target greens: flags, glow rings (they flash when a ball lands), yardage signs ---------- */
   const flags = [], signs = [], rings = [];
   function signTexture(text, sub, bg = '#0e2236', fg = '#f6c25b') {
-    return canvasTex(256, 160, (g) => {
-      g.fillStyle = bg; g.fillRect(0, 0, 256, 160); g.strokeStyle = fg; g.lineWidth = 6; g.strokeRect(8, 8, 240, 144);
-      g.fillStyle = fg; g.textAlign = 'center'; g.font = `700 86px ${FONT}`; g.fillText(text, 128, 102);
-      if (sub) { g.font = `600 22px ${FONT}`; g.fillText(sub, 128, 136); }
+    return canvasTex(512, 320, (g) => {
+      const q = g.createLinearGradient(0, 0, 0, 320); q.addColorStop(0, '#17324a'); q.addColorStop(1, bg); g.fillStyle = q; g.fillRect(0, 0, 512, 320);
+      g.fillStyle = fg; g.fillRect(0, 300, 512, 20); g.fillStyle = 'rgba(255,255,255,0.10)'; g.fillRect(0, 0, 512, 4);
+      g.fillStyle = '#fff4dc'; g.textAlign = 'center'; g.font = `700 208px ${FONT}`; g.fillText(text, 256, sub ? 206 : 236);
+      if (sub) { g.fillStyle = fg; g.font = `600 46px ${FONT}`; g.fillText(sub.split('').join(' '), 256, 268); }
     }).t;
   }
   function buildGreens() {
@@ -495,15 +497,15 @@ export function createPracticeGround(stage, opts = {}) {
       ring.userData = { g, base: 0, hit: -10, keep: true }; ring.visible = false; rings.push(ring);
       if (!g.pod) { // a lit yardage sign beside the green, facing the tee
         const side = g.x >= 0 ? 1 : -1, bx = g.x + side * (g.r + 5), bz = g.z + 2, by = G(bx, bz);
-        const b = add(new THREE.PlaneGeometry(2.4, 1.5), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, map: signTexture(String(g.yd), 'YARDS') }), bx, by + 1.5, bz, { ry: Math.atan2(-bx, -bz) + Math.PI });
+        const b = add(new THREE.PlaneGeometry(2.4, 1.5), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, map: signTexture(String(g.yd), 'YARDS') }), bx, by + 1.5, bz, { ry: Math.atan2(-bx, -bz), cast: false });
         b.userData.keep = true; signs.push({ board: b, text: String(g.yd) });
-        add(new THREE.BoxGeometry(0.08, 1.0, 0.08), M(0x2a2f36), bx, by + 0.4, bz);
+        FAC.board(bx, by, bz, 2.4, 1.5, 1.5, Math.atan2(-bx, -bz));
       }
     }
     // distance boards along the driving fairway
     for (const yd of [200, 250, 300]) for (const x of [-46, 58]) {
       const z = -yd * YD, y = G(x, z);
-      add(new THREE.BoxGeometry(0.18, 3.4, 0.18), M(0x2a2f36), x - 2.6, y + 1.7, z); add(new THREE.BoxGeometry(0.18, 3.4, 0.18), M(0x2a2f36), x + 2.6, y + 1.7, z);
+      FAC.board(x, y, z, 7, 4.4, 4.6, 0);
       const b = add(new THREE.PlaneGeometry(7, 4.4), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, map: signTexture(String(yd), 'YARDS') }), x, y + 4.6, z);
       b.userData.keep = true; signs.push({ board: b, text: String(yd) });
       glow(x, y + 4.6, z + 0.5, 14, 0xffd28a, 0.3);
@@ -538,23 +540,22 @@ export function createPracticeGround(stage, opts = {}) {
   const screen = canvasTex(1024, 470, () => {});
   function drawScreen(cells) {
     const g = screen.cv.getContext('2d'), W = 1024, H = 470;
-    g.fillStyle = '#04070d'; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#0b1a33'; g.fillRect(14, 14, W - 28, H - 28);
-    g.textAlign = 'center';
-    g.fillStyle = '#7fb4ff'; g.font = `600 30px ${FONT}`; g.fillText('PRACTICE GROUND  ·  LAST SHOT', W / 2, 62);
+    const q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, '#12355c'); q.addColorStop(0.5, '#0b2140'); q.addColorStop(1, '#071429'); g.fillStyle = q; g.fillRect(0, 0, W, H);
+    g.fillStyle = 'rgba(8,18,36,0.65)'; g.fillRect(0, 0, W, 84); g.fillStyle = '#4fa3ff'; g.fillRect(0, 84, W, 4);
+    g.textAlign = 'left'; g.fillStyle = '#ffffff'; g.font = `700 42px ${FONT}`; g.fillText('PRACTICE GROUND', 34, 57);
+    g.textAlign = 'right'; g.fillStyle = '#9cc9ff'; g.font = `600 34px ${FONT}`; g.fillText('LAST SHOT', W - 34, 55); g.textAlign = 'center';
     cells.forEach(([k, v, u], i) => {
-      const cx = W * (i + 0.5) / cells.length;
-      g.fillStyle = '#9cc3ff'; g.font = `600 34px ${FONT}`; g.fillText(k, cx, 150);
-      g.fillStyle = '#ffffff'; g.font = `700 112px ${FONT}`; g.fillText(v, cx, 300, W / cells.length - 24);
-      g.fillStyle = '#9cc3ff'; g.font = `600 30px ${FONT}`; g.fillText(u, cx, 360);
+      const cw = (W - 48) / cells.length, x0 = 24 + i * cw, cx = x0 + cw / 2;
+      g.fillStyle = 'rgba(120,180,255,0.10)'; g.fillRect(x0 + 8, 112, cw - 16, 330); g.fillStyle = 'rgba(120,180,255,0.35)'; g.fillRect(x0 + 8, 112, cw - 16, 3);
+      g.fillStyle = '#a9d0ff'; g.font = `600 36px ${FONT}`; g.fillText(k, cx, 172);
+      if (v === '—') { g.fillStyle = 'rgba(255,255,255,0.45)'; g.fillRect(cx - 34, 276, 68, 8); } else { g.fillStyle = '#ffffff'; g.font = `700 118px ${FONT}`; g.fillText(v, cx, 318, cw - 34); }
+      g.fillStyle = '#7fb4ff'; g.font = `600 32px ${FONT}`; g.fillText(u, cx, 398);
     });
-    g.fillStyle = '#1f6fd8'; g.fillRect(14, H - 40, W - 28, 6);
     screen.t.needsUpdate = true;
   }
   function buildScreen() {
     const { x, z, w, h, y0 } = SCREEN, y = G(x, z);
-    for (const dx of [-w / 2 + 6, w / 2 - 6]) add(new THREE.BoxGeometry(1.2, y0, 1.2), M(0x39414b, { metalness: 0.5 }), x + dx, y + y0 / 2, z - 0.8);
-    add(new THREE.BoxGeometry(w + 1.6, h + 1.6, 1.0), M(0x14181e, { metalness: 0.4 }), x, y + y0 + h / 2, z - 0.6);
+    FAC.screenFrame({ x, y, z, w, h, y0 });
     const s = add(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, map: screen.t }), x, y + y0 + h / 2, z, { cast: false });
     s.userData.keep = true;
     sprite(x, y + y0 + h / 2, z + 4, 110, 0x4f8cff, 0.2);
@@ -585,25 +586,14 @@ export function createPracticeGround(stage, opts = {}) {
     for (let i = -15; i <= 14; i++) {
       const x = i * 3.2; if (x > 46) continue;
       if (i !== 0) add(new THREE.BoxGeometry(1.6, 0.03, 1.6), matMat, x, 0.015, 0.45, { cast: false, recv: true });
-      if (i !== 0 && i !== -1) { add(new THREE.BoxGeometry(0.06, 0.8, 1.2), divMat, x - 1.6, 0.4, 2.9); add(new THREE.BoxGeometry(0.08, 0.04, 1.2), capMat, x - 1.6, 0.81, 2.9, { cast: false }); }
+      if (i !== 0 && i !== -1) { FAC.divider(x - 1.6, 2.9, i + 15); }
+      if ([-12, -9, -4, 3, 7, 12].includes(i)) FAC.bag(x - 1.15, 0, 2.5, 0.4 * Math.sin(i * 7), [0x7d2b2b, 0x2c3138, 0x24513c, 0xe3e0d6, 0x1c2a45, 0x54402c][Math.abs(i) % 6], [0xe9e6dc, 0xd8b26a, 0x23272c][Math.abs(i) % 3]);
       if (i !== 0 && R() < 0.22) pyramid(x - 1.05, 1.0, balls);
     }
     // your bay: a pyramid beside the tilting tee, a bag on its stand (the alignment sticks lie on the deck: buildBay)
     pyramid(-1.75, 0.95, balls);
-    { // the bag on its stand, right of the mat, leaning back
-      const bx = -2.3, bz = 2.3, lean = -0.3, parts = [], sh = [];
-      const bag = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.12, 0.9, 14), M(0xffffff, { map: bagTex.t, roughness: 0.6 }));
-      bag.position.set(bx, 0.52, bz); bag.rotation.x = lean; bag.castShadow = true; root.add(bag);
-      for (const s of [-1, 1]) parts.push({ geo: new THREE.CylinderGeometry(0.008, 0.008, 0.8, 5), m: mat4(bx + s * 0.13, 0.36, bz - 0.2, 0.42, 0, s * 0.08) });
-      for (let k = 0; k < 9; k++) {           // shafts and heads above the bag's mouth
-        const a = k / 9 * 6.283, rx = Math.cos(a) * 0.07, rz = Math.sin(a) * 0.07, up = 0.28 + (k % 3) * 0.06;
-        const top = new THREE.Vector3(rx, 0.45 + up, rz).applyAxisAngle(new THREE.Vector3(1, 0, 0), lean).add(new THREE.Vector3(bx, 0.52, bz));
-        sh.push({ geo: new THREE.CylinderGeometry(0.006, 0.006, up + 0.1, 5), m: mat4(top.x, top.y - up * 0.5, top.z, lean) });
-        parts.push({ geo: new THREE.BoxGeometry(k < 3 ? 0.07 : 0.05, k < 3 ? 0.06 : 0.04, k < 3 ? 0.11 : 0.03), m: mat4(top.x, top.y + 0.02, top.z, lean, a) });
-      }
-      const p = new THREE.Mesh(mergeGeos(parts), M(0x2c3036, { metalness: 0.6, roughness: 0.35 })); p.castShadow = true; root.add(p);
-      const s = new THREE.Mesh(mergeGeos(sh), M(0x9aa2aa, { metalness: 0.8, roughness: 0.3 })); root.add(s);
-    }
+    FAC.bag(-2.3, 0, 2.35, 0.25);
+    for (const x of [-41, -28, -15, 13, 26, 39]) FAC.bench(x, 0, 14.4, 0);
     const bm = new THREE.Mesh(mergeGeos(balls), ballMat); bm.castShadow = true; root.add(bm);
     buildAcademy({ add, M, BASIC, canvasTex, glow });
   }
@@ -857,62 +847,8 @@ export function createPracticeGround(stage, opts = {}) {
   /* ---------- the Swing Lab ---------- */
   const lab = {};
   function buildLab() {
-    const { x0, x1, z0, z1, h, hb } = LAB, cx = (x0 + x1) / 2, bx = STATIONS.lab[0], bz = STATIONS.lab[1];
-    const frame = M(0xe9edf0, { roughness: 0.35, metalness: 0.2 }), dark = M(0x20262c, { roughness: 0.5 });
-    const glass = new THREE.MeshStandardMaterial({ color: 0x9fd4ec, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
-    // floor and grid
-    const floorTex = canvasTex(512, 512, (g) => { g.fillStyle = '#5d646b'; g.fillRect(0, 0, 512, 512); g.strokeStyle = 'rgba(220,235,245,0.18)'; g.lineWidth = 2; for (let i = 0; i <= 512; i += 64) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(512, i); g.stroke(); } });
-    floorTex.t.wrapS = floorTex.t.wrapT = THREE.RepeatWrapping; floorTex.t.repeat.set((x1 - x0) / 4, (z0 - z1) / 4);
-    add(new THREE.PlaneGeometry(x1 - x0, z0 - z1).rotateX(-Math.PI / 2), M(0xffffff, { map: floorTex.t, roughness: 0.35, metalness: 0.1 }), cx, 0.012, (z0 + z1) / 2, { cast: false, recv: true });
-    // target line on the floor, lit
-    add(new THREE.PlaneGeometry(0.05, z0 - z1 - 1).rotateX(-Math.PI / 2), BASIC(0x6fd2ff), bx, 0.016, (bz + 1.4 + z1) / 2 - 0.3, { cast: false });
-    // the pressure mat: glows warm under each foot (redrawn by the coach later)
-    const mat = canvasTex(256, 256, (g) => {
-      g.fillStyle = '#0d2230'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#3fa9d6'; g.lineWidth = 4; g.strokeRect(4, 4, 248, 248);
-      for (const [fx, fy, s] of [[80, 92, 1.0], [80, 168, 0.8]]) { const gr = g.createRadialGradient(fx, fy, 2, fx, fy, 44 * s); gr.addColorStop(0, 'rgba(255,220,120,1)'); gr.addColorStop(0.5, 'rgba(255,140,40,0.75)'); gr.addColorStop(1, 'rgba(255,90,30,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(fx, fy, 30 * s, 46 * s, 0, 0, 7); g.fill(); }
-    });
-    const pm = add(new THREE.PlaneGeometry(1.9, 1.9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, map: mat.t }), bx - 0.75, 0.018, bz, { cast: false });
-    pm.userData.keep = true;
-    add(new THREE.BoxGeometry(1.5, 0.03, 1.5), M(0x2f5f2c, { roughness: 0.95 }), bx, 0.02, bz + 0.05, { cast: false, recv: true });
-    // the canted roof: 3.6 m at the back, 7.5 m at the open front
-    const L = z0 - z1, rise = h - hb, ang = Math.atan2(rise, L), len = Math.hypot(L, rise);
-    const roof = add(new THREE.BoxGeometry(x1 - x0 + 0.6, 0.35, len + 0.4), dark, cx, (h + hb) / 2 + 0.18, (z0 + z1) / 2);
-    roof.rotation.x = ang;
-    const soffit = add(new THREE.PlaneGeometry(x1 - x0 - 0.4, len - 0.4), M(0xdfe5ea, { roughness: 0.6, emissive: new THREE.Color(0x30353a) }), cx, (h + hb) / 2 - 0.02, (z0 + z1) / 2, { cast: false });
-    soffit.rotation.x = Math.PI / 2 + ang;
-    for (let k = 0; k < 3; k++) { // light strips across the ceiling
-      const t = 0.2 + k * 0.3, zz = z0 - L * t, yy = hb + rise * t - 0.06;
-      const s = add(new THREE.PlaneGeometry(x1 - x0 - 1.2, 0.22), BASIC(0xf4fbff), cx, yy, zz, { cast: false }); s.rotation.x = Math.PI / 2 + ang;
-    }
-    // back wall, side glass, the front posts and lip
-    add(new THREE.BoxGeometry(x1 - x0, hb, 0.25), M(0x2a3138, { roughness: 0.7 }), cx, hb / 2, z0);
-    add(new THREE.PlaneGeometry(x1 - x0 - 1.0, 1.0), BASIC(0xbfe8ff, { transparent: true, opacity: 0.85 }), cx, 2.0, z0 - 0.14, { cast: false });   // a wall of light strips behind you
-    for (const x of [x0, x1]) {
-      const shape = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(L, 0), new THREE.Vector2(L, h), new THREE.Vector2(0, hb)]);
-      const sg = new THREE.ShapeGeometry(shape); sg.rotateY(Math.PI / 2);
-      const side = new THREE.Mesh(sg, glass); side.position.set(x, 0, z0); side.userData.keep = true; root.add(side);
-      add(new THREE.BoxGeometry(0.36, h, 0.36), frame, x, h / 2, z1);
-      for (let k = 1; k < 4; k++) { const zz = z0 - L * k / 4; add(new THREE.BoxGeometry(0.1, hb + rise * k / 4, 0.1), frame, x, (hb + rise * k / 4) / 2, zz); }
-    }
-    add(new THREE.BoxGeometry(x1 - x0 + 0.36, 0.4, 0.4), frame, cx, h - 0.2, z1);
-    // a horseshoe of truss round the sides and back at 3.4 m, open toward the target, with cameras
-    const pts = [];
-    for (let a = -30; a <= 210; a += 5) pts.push(new THREE.Vector3(bx + 4.6 * Math.cos(a * Math.PI / 180), 3.4, bz + 4.6 * Math.sin(a * Math.PI / 180)));
-    add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, 0.09, 6), M(0x9aa3ab, { metalness: 0.7, roughness: 0.3 }), 0, 0, 0);
-    const camMat = M(0x1a1e22, { metalness: 0.5 }), led = BASIC(0x4fe0ff);
-    const camAt = (x, y, z, ry) => { const c = add(new THREE.BoxGeometry(0.22, 0.16, 0.3), camMat, x, y, z, { ry }); const l = new THREE.Mesh(new THREE.CircleGeometry(0.04, 12), led); l.position.set(0, 0, 0.152); c.add(l); return c; };
-    for (const a of [-30, 15, 60, 120, 165, 210]) { const r = a * Math.PI / 180, x = bx + 4.6 * Math.cos(r), z = bz + 4.6 * Math.sin(r); const c = camAt(x, 3.22, z, Math.atan2(bx - x, bz - z)); c.rotation.x = 0.35; add(new THREE.CylinderGeometry(0.02, 0.02, 3.4 + 2), M(0x9aa3ab), x, 3.4 + 1, z, { cast: false }); }
-    for (const x of [x0 + 0.3, x1 - 0.3]) for (const y of [1.1, 2.9]) camAt(x, y, z1 + 0.25, Math.atan2(bx - x, bz - z1));
-    // monitors on stands (the coach's screen sits where the right-hand one is)
-    for (const sx of [-1, 1]) {
-      const mx = bx + sx * 3.1, mz = bz - 2.8;
-      add(new THREE.CylinderGeometry(0.04, 0.04, 1.2), M(0x8a939b, { metalness: 0.6 }), mx, 0.6, mz);
-      add(new THREE.BoxGeometry(0.6, 0.03, 0.4), M(0x22282e), mx, 0.015, mz);
-      const tv = add(new THREE.BoxGeometry(1.5, 0.86, 0.06), M(0x111418), mx, 1.62, mz, { ry: sx * -0.45 });
-      const sc = canvasTex(256, 148, (g) => { g.fillStyle = '#071425'; g.fillRect(0, 0, 256, 148); g.strokeStyle = '#2f7fd8'; g.lineWidth = 3; g.beginPath(); for (let i = 0; i < 256; i += 4) g.lineTo(i, 100 - 60 * Math.sin(i / 50) * Math.exp(-i / 300)); g.stroke(); g.fillStyle = '#9cc3ff'; g.font = `600 18px ${FONT}`; g.fillText(sx < 0 ? 'FACE · PATH' : 'P1 → P10', 12, 26); });
-      const s = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 0.78), BASIC(0xffffff, { map: sc.t })); s.position.z = 0.032; tv.add(s);
-    }
-    const pl = new THREE.PointLight(0xe8f4ff, 1.4, 16, 2); pl.position.set(cx, 4.2, bz - 0.5); root.add(pl);
+    const { x0, x1, z1 } = LAB, cx = (x0 + x1) / 2, bx = STATIONS.lab[0], bz = STATIONS.lab[1], { mat } = FAC.swingLab(LAB, bx, bz);
+    const pl = new THREE.PointLight(0xffecd2, 1.1, 15, 2); pl.position.set(cx, 4.2, bz - 0.5); root.add(pl);
     sprite(cx, 4.5, z1 + 1, 10, 0xd8f0ff, 0.25);
     lab.mat = mat;
   }
@@ -935,8 +871,7 @@ export function createPracticeGround(stage, opts = {}) {
 
   /* ---------- the short-game area ---------- */
   function buildShortGame() {
-    const hedge = M(0x1f3a20, { roughness: 1 }), up = BASIC(0xffd9a0);
-    for (let z = -60; z > -232; z -= 4) { add(new THREE.BoxGeometry(1.4, 1.2, 4.1), hedge, HEDGE_X, 0.6, z - 2, { recv: true }); if (Math.round(z) % 12 === 0) { add(new THREE.BoxGeometry(0.2, 0.08, 0.2), up, HEDGE_X + 0.9, 0.04, z - 2, { cast: false }); glow(HEDGE_X + 0.9, 0.5, z - 2, 2.2, 0xffd9a0, 0.5); } }
+    FAC.hedge(HEDGE_X, -60, -232, 1.4, 1.25, G);
     // (the old tee's lie plaques came off with the turntable: the tee is scenery now)
     buildDrums();
     // small pole lights over the pods
@@ -988,7 +923,7 @@ export function createPracticeGround(stage, opts = {}) {
   // stand with a towel), and benches and a bin along the path down the strip's east side. Drawn only at the station.
   function buildShortGear() {
     const ball = new THREE.IcosahedronGeometry(0.0214, 1), tray = new THREE.CylinderGeometry(0.2, 0.26, 0.06, 4).rotateY(Math.PI / 4);
-    const trays = [], balls = [], bags = [], irons = [], heads = [], towels = [], wood = [], frames = [];
+    const trays = [], balls = [], sgT = [], sgM = [], frames = [];
     for (const d of DRUMS) {
       const y = G(d.x, d.z);
       // the tray of balls left of the drum and a little ahead (so it shows above the controls), the bag behind it
@@ -997,37 +932,16 @@ export function createPracticeGround(stage, opts = {}) {
       for (let l = 0; l < 4; l++) { const k = 4 - l; for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) balls.push({ geo: ball, m: mat4(px + (i - (k - 1) / 2) * 0.043, y + 0.08 + l * 0.035, pz + (j - (k - 1) / 2) * 0.043) }); }
       // the bag on its stand behind it, leaning back, a few heads showing, a white towel hung off its side
       const bx = d.x - 2.5, bz = d.z - 2.6, lean = -0.3, by = y + 0.52;
-      bags.push({ geo: new THREE.CylinderGeometry(0.13, 0.12, 0.9, 14), m: mat4(bx, by, bz, lean) });
-      for (const sd of [-1, 1]) irons.push({ geo: new THREE.CylinderGeometry(0.008, 0.008, 0.8, 5), m: mat4(bx + sd * 0.13, y + 0.36, bz - 0.2, 0.42, 0, sd * 0.08) });
-      for (let k = 0; k < 7; k++) {
-        const a = k / 7 * 6.283, up = 0.28 + (k % 3) * 0.06;
-        const top = new THREE.Vector3(Math.cos(a) * 0.07, 0.45 + up, Math.sin(a) * 0.07).applyAxisAngle(new THREE.Vector3(1, 0, 0), lean).add(new THREE.Vector3(bx, by, bz));
-        irons.push({ geo: new THREE.CylinderGeometry(0.006, 0.006, up + 0.1, 5), m: mat4(top.x, top.y - up * 0.5, top.z, lean) });
-        heads.push({ geo: new THREE.BoxGeometry(k < 3 ? 0.07 : 0.05, k < 3 ? 0.06 : 0.04, k < 3 ? 0.11 : 0.03), m: mat4(top.x, top.y + 0.02, top.z, lean, a) });
-      }
-      towels.push({ geo: new THREE.BoxGeometry(0.02, 0.36, 0.22), m: mat4(bx + 0.14, by + 0.18, bz - 0.12, lean) });
+      void lean; void by; FAC.bag(bx, y, bz, 0.3 * Math.sin(d.yd), [0x1c2a45, 0x7d2b2b, 0x24513c, 0x2c3138, 0xe3e0d6][DRUMS.indexOf(d) % 5], 0xe9e6dc, sgT, sgM);
     }
     // benches on the path's east side facing the strip, and a bin between them
-    const bench = (bx, bz) => {
-      for (let k = 0; k < 4; k++) wood.push({ geo: new THREE.BoxGeometry(0.09, 0.035, 1.9), m: mat4(bx + 0.15 - k * 0.105, G(bx, bz) + 0.45, bz) });
-      for (let k = 0; k < 3; k++) wood.push({ geo: new THREE.BoxGeometry(0.03, 0.08, 1.9), m: mat4(bx + 0.29, G(bx, bz) + 0.62 + k * 0.11, bz, 0, 0, 0.18) });
-      for (const dz of [-0.8, 0.8]) {
-        const gy = G(bx, bz);
-        frames.push({ geo: new THREE.BoxGeometry(0.05, 0.45, 0.05), m: mat4(bx - 0.13, gy + 0.22, bz + dz) });
-        frames.push({ geo: new THREE.BoxGeometry(0.05, 0.86, 0.05), m: mat4(bx + 0.24, gy + 0.43, bz + dz, 0, 0, 0.12) });
-        frames.push({ geo: new THREE.BoxGeometry(0.44, 0.04, 0.05), m: mat4(bx + 0.02, gy + 0.42, bz + dz) });
-      }
-    };
+    const bench = (bx, bz) => FAC.bench(bx, G(bx, bz), bz, Math.PI / 2, sgT, sgM);
     bench(-110.6, -111); bench(-110.6, -141); bench(-110.6, -158);
     { const x = -110.9, z = -126, gy = G(x, z); frames.push({ geo: new THREE.CylinderGeometry(0.24, 0.21, 0.8, 14, 1, true), m: mat4(x, gy + 0.4, z) }, { geo: new THREE.CylinderGeometry(0.255, 0.255, 0.05, 14), m: mat4(x, gy + 0.82, z) }); }
     const mesh = (list, mat, cast = true) => { const m = new THREE.Mesh(mergeGeos(list), mat); m.castShadow = cast; m.receiveShadow = true; drumSet.add(m); };
     mesh(trays, M(0x1f3d2a, { roughness: 0.6 }), false);
     mesh(balls, M(0xf2f2ee, { roughness: 0.35 }));
-    mesh(bags, M(0xffffff, { map: bagTex.t, roughness: 0.6 }));
-    mesh(irons, M(0x9aa2aa, { metalness: 0.8, roughness: 0.3 }), false);
-    mesh(heads, M(0x2c3036, { metalness: 0.6, roughness: 0.35 }));
-    mesh(towels, M(0xeeeee6, { roughness: 0.95 }));
-    mesh(wood, M(0x7a5636, { roughness: 0.7 }));
+    mesh(sgT, FAC.matt); mesh(sgM, FAC.metal);
     mesh(frames, M(0x23272b, { metalness: 0.6, roughness: 0.45 }));
   }
   function poseDrum(i, angle) { if (drums[i]) drums[i].g.rotation.z = (angle || 0) * Math.PI / 180; }
@@ -1061,6 +975,8 @@ export function createPracticeGround(stage, opts = {}) {
     band(7000, RANGE.x1 + 5, RANGE.x1 + 30, -330, -24); band(1500, -78, -68, -58, -20); band(2200, -172, -153, -222, -76);
     band(4200, 84, 165, -62, 40, (x, z) => { const e = DG.edgeDist(x - DG.SITE.x, z - DG.SITE.z); return e < -(DG.COLLAR + 7) && e > -30; });
     band(3600, CB.x0 - 6, CB.x1, CB.z0 - 4, CB.z1 + 6, (x, z) => !inCourse(x, z) || CG.edgeAt(x, z) < CB.bank[1] - 1.5); band(1600, -60, 78, -364, -334);
+    for (let i = 0; i < CB.burn.length - 1; i++) { const [ax, az] = CB.burn[i], [bx, bz] = CB.burn[i + 1]; for (let k = 0; k < 5; k++) { const t = R(), s = R() < 0.5 ? -1 : 1, o = BURN.half + 0.5 + R() * 0.9; if (fbm(ax / 7 + 3, az / 7) < 0.46) continue; tufts.push([ax + (bx - ax) * t + s * o * 0.5, az + (bz - az) * t + s * o, 0.4 + R() * 0.45, R()]); } }
+    for (const [x0, x1, z0, z1, n] of [[58.2, 59.2, -4, 6, 70], [74.3, 75.4, -1, 6, 60]]) for (let i = 0; i < n; i++) tufts.push([x0 + R() * (x1 - x0), z0 + R() * (z1 - z0), 0.5 + R() * 0.45, R()]);
     V.tufts(tufts);
     for (const [x, y, z, sz, c, op, b] of V.glows) glow(x, y, z, sz, c, op, b);
     // the trees' own shade on the ground, in the light map's spare channel
@@ -1153,6 +1069,7 @@ export function createPracticeGround(stage, opts = {}) {
   deck = createDrillsDeck({ root, M, BASIC, padY: PAD_Y, coarse, glsl: GLSL_NOISE, glow, floods });
   const course = createPuttingCourse({ root, glsl: GLSL_NOISE, lmap, lbox, uOff, coarse });
   shortT = createShortTable({ root, coarse, glsl: GLSL_NOISE, lmap, lbox, uOff });
+  FAC.burnStones(CB.burn, BURN.half, CG.heightAt); FAC.finish(ledTex.t);
   buildGlows();
   mergeStatic();
   moveCart(0); movePlane(0);

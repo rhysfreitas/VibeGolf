@@ -251,7 +251,7 @@ export function createValley({ root, uOff, uTime, lmap, lbox, G, clear, pool, co
         vec4 w = modelMatrix * vec4(aA.xyz + q, 1.0); vP = w.xyz; vY = position.y; vT = aT; vUv = vec2((floor(aT.x * 3.99) + uv.x) / 4.0, uv.y); gl_Position = projectionMatrix * viewMatrix * w; }`,
       `varying vec2 vUv, vT; varying vec3 vP; varying float vY; uniform sampler2D uD; ${COMMON}
       void main(){ vec4 t = texture2D(uD, vUv); if (t.a < 0.35) discard; vec3 al = pow(t.rgb, vec3(2.2)) * mix(vec3(0.9,1.0,0.8), vec3(1.25,1.08,0.80), fract(vT.x * 7.3)) * 0.62;
-        vec3 c = al * (0.35 + 0.75 * vY) * (vec3(0.62,0.66,0.78) + vec3(1.0,0.92,0.78) * vT.y); gl_FragColor = vec4(air(fin(c), vP, cameraPosition), 1.0); }`, { side: THREE.DoubleSide });
+        vec3 c = al * (0.35 + 0.75 * vY) * (vec3(0.62,0.66,0.78) + vec3(1.0,0.92,0.78) * vT.y * 0.45); gl_FragColor = vec4(air(fin(c), vP, cameraPosition), 1.0); }`, { side: THREE.DoubleSide });
     const m = new THREE.Mesh(g, mt); m.frustumCulled = false; group.add(m);
   }
   return { group, tufts, glows: group.userData.glows, near };

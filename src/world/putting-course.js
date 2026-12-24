@@ -69,7 +69,7 @@ export function createPuttingCourse({ root, glsl = '', lmap = null, lbox = null,
       vec3 fr = lin(vec3(0.19, 0.35, 0.14)) * (0.86 + 0.2 * fine) * (0.86 + 0.28 * mix(0.5, vn(p * 29.0), nearF));
       float st = smoothstep(-0.6, 0.6, sin(p.x * 0.42 + 0.3 * sin(p.y * 0.05)));
       vec3 ro = mix(lin(vec3(0.215, 0.335, 0.16)), lin(vec3(0.255, 0.385, 0.19)), st * 0.7) * (0.9 + 0.16 * mid) * (0.88 + 0.24 * grain);
-      vec3 rb = lin(vec3(0.225, 0.30, 0.145)) * 1.12 * (0.72 + 0.42 * mid) * (0.85 + 0.3 * fine) * (0.82 + 0.36 * grain);
+      vec3 rb = lin(vec3(0.225, 0.30, 0.145)) * 1.75 * (0.72 + 0.42 * mid) * (0.85 + 0.3 * fine) * (0.82 + 0.36 * grain);
       vec3 col = mix(rb, ro, smoothstep(-6.5, -5.0, vEdge));
       col = mix(col, fr, smoothstep(-1.62, -1.38, vEdge));
       col = mix(col, g, smoothstep(-0.08, 0.08, vEdge));
@@ -87,11 +87,11 @@ export function createPuttingCourse({ root, glsl = '', lmap = null, lbox = null,
         vec2 q = vec2(p.x + step(0.5, fract(p.y / 1.2)) * 0.3, p.y);
         vec2 sl = floor(q / 0.6), f = fract(q / 0.6);
         float joint = 1.0 - smoothstep(0.0, 0.05, min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)));
-        vec3 pav = lin(vec3(0.47, 0.45, 0.41)) * (0.9 + 0.14 * h21(sl)) * (0.94 + 0.1 * fine) * (1.0 - 0.28 * joint * (1.0 - smoothstep(10.0, 40.0, camD)));
-        pav = mix(pav, lin(vec3(0.58, 0.56, 0.52)), smoothstep(-0.3, -0.2, pd) * 0.7);
+        vec3 pav = lin(vec3(0.50, 0.465, 0.40)) * (0.9 + 0.14 * h21(sl)) * (0.94 + 0.1 * fine) * (1.0 - 0.28 * joint * (1.0 - smoothstep(10.0, 40.0, camD)));
+        pav = mix(pav, lin(vec3(0.60, 0.565, 0.50)), smoothstep(-0.3, -0.2, pd) * 0.7);
         col = mix(col * (1.0 - 0.18 * smoothstep(0.6, 0.0, pd)), pav, 1.0 - smoothstep(-0.04, 0.04, pd));
       }
-      col *= max(clamp(L, 0.0, 1.25) - 0.17, 0.0) * vec3(0.86, 0.82, 0.74) + vec3(0.44, 0.48, 0.60) + vec3(1.0, 0.66, 0.36) * min(Wl, 1.0) * 0.9;
+      col *= max(clamp(L, 0.0, 1.25) - 0.17, 0.0) * vec3(0.86, 0.82, 0.74) + vec3(0.47, 0.49, 0.56) + vec3(1.0, 0.66, 0.36) * min(Wl, 1.0) * 0.9;
       diffuseColor.rgb = col;`);
   };
   const far = new THREE.Mesh(gridGeo(2), mat); far.receiveShadow = true; group.add(far);
@@ -112,9 +112,9 @@ export function createPuttingCourse({ root, glsl = '', lmap = null, lbox = null,
       if (k) { const o = (k - 1) * 2; I.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); }
     }
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); wg.setIndex(I); wg.computeVertexNormals();
-    const water = new THREE.Mesh(wg, new THREE.MeshStandardMaterial({ color: 0x1d3a44, roughness: 0.08, metalness: 0.2, envMapIntensity: 1.2, side: THREE.DoubleSide }));
+    const water = new THREE.Mesh(wg, new THREE.MeshStandardMaterial({ color: 0x04090b, roughness: 0.12, metalness: 0.1, envMapIntensity: 0.7, side: THREE.DoubleSide }));
     water.receiveShadow = true; group.add(water);
-    const timber = new THREE.MeshStandardMaterial({ color: 0x6d5236, roughness: 0.8 }), rail = new THREE.MeshStandardMaterial({ color: 0x4e3b28, roughness: 0.8 });
+    const timber = new THREE.MeshStandardMaterial({ color: 0x42270f, roughness: 0.8 }), rail = new THREE.MeshStandardMaterial({ color: 0x2c1a0b, roughness: 0.8 });
     for (const [bx, bz] of F.bridges) {
       // across the nearest stretch, level with the higher bank
       let best = null;
