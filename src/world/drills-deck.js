@@ -187,12 +187,6 @@ export function createDrillsDeck({ root, M, BASIC, padY = 0, coarse = false, gls
     const gear = new THREE.Group(); gear.position.set(SX, 0, SZ); root.add(gear);
     const wood = new THREE.MeshStandardMaterial({ color: 0x7a5636, roughness: 0.7 }), iron = new THREE.MeshStandardMaterial({ color: 0x23272b, metalness: 0.6, roughness: 0.45 });
     const box = (w, h, d, mat, x, y, z, ry = 0, rx = 0, rz = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, padY + y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; gear.add(m); return m; };
-    for (const bz of [1.6, 6.2]) {                                    // a bench: slatted seat and back on two iron frames
-      const bx = -32.4;
-      for (let k = 0; k < 4; k++) box(0.09, 0.035, 1.9, wood, bx - 0.15 + k * 0.105, 0.45, bz);
-      for (let k = 0; k < 3; k++) box(0.03, 0.08, 1.9, wood, bx - 0.29, 0.62 + k * 0.11, bz, 0, 0, -0.18);
-      for (const dz of [-0.8, 0.8]) { box(0.05, 0.45, 0.05, iron, bx + 0.13, 0.22, bz + dz); box(0.05, 0.86, 0.05, iron, bx - 0.24, 0.43, bz + dz, 0, 0, -0.12); box(0.44, 0.04, 0.05, iron, bx - 0.02, 0.42, bz + dz); }
-    }
     // a putter rack: a low frame with four putters standing in it, alignment sticks leaning on its end
     const rx = -28.7, rz = 8.6;
     box(0.06, 0.8, 0.06, iron, rx, 0.4, rz - 0.5); box(0.06, 0.8, 0.06, iron, rx, 0.4, rz + 0.5); box(0.06, 0.05, 1.06, iron, rx, 0.78, rz); box(0.3, 0.04, 1.06, iron, rx + 0.05, 0.06, rz);

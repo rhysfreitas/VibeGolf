@@ -226,7 +226,8 @@ export function createPracticeGround(stage, opts = {}) {
   ];
   const uOff = { value: new THREE.Vector2() };
   const cartPool = new THREE.Vector4(0, 0, 1, 0);
-  const lampL = (x, z) => { let W = 0; for (const [lx, lz] of LAMPS) { const d2 = ((x - lx) ** 2 + (z - lz) ** 2) / 49; if (d2 < 9) W += 0.75 * Math.exp(-d2 * 1.6); } return Math.min(W, 1.25); };
+  const SPILL = [[64, -8.5, 0.55, 26], [57.5, 1, 0.3, 16], [64, 8.5, 0.4, 7], [70.7, -2.5, 0.4, 8], [70.7, 15, 0.35, 8]];   // light spilling out of the Swing Lab onto the lawn
+  const lampL = (x, z) => { let W = 0; for (const [lx, lz] of LAMPS) { const d2 = ((x - lx) ** 2 + (z - lz) ** 2) / 49; if (d2 < 9) W += 0.75 * Math.exp(-d2 * 1.6); } for (const [lx, lz, k, q] of SPILL) W += k * Math.exp(-((x - lx) ** 2 + (z - lz) ** 2) / q); return Math.min(W, 1.25); };
   const poolL = (x, z) => { let L = 0.17; for (const [px, pz, r, w] of POOLS) { const d = Math.hypot(x - px, z - pz) / r; L += w * Math.exp(-d * d * 1.6); } return Math.min(L, 1.25); };
   let lmap = null, lbox = null;
   function buildGround() {
@@ -290,7 +291,7 @@ export function createPracticeGround(stage, opts = {}) {
         float mown = max(max(inB(pw, uRange, 1.5), inB(pw, uSG, 1.5)), inB(p, uTee, 0.4));
         vec3 col = mix(rough, fair, mown);
         // the short game: rough either side of the hitting strip (a shade darker than the campus's), and on the mounds
-        col = mix(col, rough * 0.88, inB(p, uStripR, 0.4) * (1.0 - inB(p, uStrip, 0.2)));
+        col = mix(col, rough * 0.88, inB(p + (vn(p * 0.23) - 0.5) * 1.6, uStripR, 0.7) * (1.0 - inB(p + (vn(p * 0.31 + 7.0) - 0.5) * 0.9, uStrip, 0.35)));
         #ifdef MOUND
         col = mix(col, rough * 0.92, smoothstep(0.06, 0.4, vMound));
         #endif
@@ -337,7 +338,7 @@ export function createPracticeGround(stage, opts = {}) {
           if (g.w > 0.0) d = (length((p - g.xy) / vec2(g.z, g.w)) - 1.0) * g.z; else d = length(p - g.xy) - g.z;
           if (d > 6.0) continue;
           col = mix(col, lin(vec3(0.25, 0.395, 0.185)) * (0.92 + 0.16*fine) * (0.9 + 0.2*blades), 1.0 - smoothstep(0.9, 1.7, d + (vn(p * 0.35) - 0.5) * 2.2));
-          vec2 gq = (p - g.xy) * mat2(0.7071, -0.7071, 0.7071, 0.7071); float chk = mix(abs(smoothstep(-0.3, 0.3, sin(gq.x * 3.3)) - smoothstep(-0.3, 0.3, sin(gq.y * 3.3))), smoothstep(-0.4, 0.4, sin(gq.x * 1.1)), smoothstep(30.0, 80.0, camD));
+          vec2 gq = (p - g.xy) * mat2(0.7071, -0.7071, 0.7071, 0.7071); float chk = mix(abs(smoothstep(-0.3, 0.3, sin(gq.x * 5.6)) - smoothstep(-0.3, 0.3, sin(gq.y * 5.6))), smoothstep(-0.4, 0.4, sin(gq.x * 1.1)), smoothstep(30.0, 80.0, camD));
           col = mix(col, mix(lin(vec3(0.30, 0.465, 0.225)), lin(vec3(0.34, 0.515, 0.26)), chk) * (0.95 + 0.1*vn(p*0.9)) * (0.93 + 0.14*blades), 1.0 - smoothstep(-0.2, 0.2, d));
         }
         // bunkers: pale sand with a darker grass lip
@@ -587,7 +588,7 @@ export function createPracticeGround(stage, opts = {}) {
       const x = i * 3.2; if (x > 46) continue;
       if (i !== 0) add(new THREE.BoxGeometry(1.6, 0.03, 1.6), matMat, x, 0.015, 0.45, { cast: false, recv: true });
       if (i !== 0 && i !== -1) { FAC.divider(x - 1.6, 2.9, i + 15); }
-      if ([-12, -9, -4, 3, 7, 12].includes(i)) FAC.bag(x - 1.15, 0, 2.5, 0.4 * Math.sin(i * 7), [0x7d2b2b, 0x2c3138, 0x24513c, 0xe3e0d6, 0x1c2a45, 0x54402c][Math.abs(i) % 6], [0xe9e6dc, 0xd8b26a, 0x23272c][Math.abs(i) % 3]);
+      if ([-12, -9, -4, 3, 7, 12].includes(i)) FAC.bag(x - 1.15, 0, 2.5, 0.4 * Math.sin(i * 7), [0xa33d3a, 0x59616a, 0x3c7a5b, 0xdedacd, 0x46597a, 0x7d6448][Math.abs(i) % 6], [0xe9e6dc, 0xd8b26a, 0x23272c][Math.abs(i) % 3]);
       if (i !== 0 && R() < 0.22) pyramid(x - 1.05, 1.0, balls);
     }
     // your bay: a pyramid beside the tilting tee, a bag on its stand (the alignment sticks lie on the deck: buildBay)
@@ -830,7 +831,7 @@ export function createPracticeGround(stage, opts = {}) {
     for (const fl of flags) {
       fl.rotation.set(0, yaw, -droop);
       const p = fl.geometry.attributes.position, b = fl.userData.base, ph = fl.userData.phase;
-      for (let i = 0; i < p.count; i++) { const x = b[i * 3]; p.setZ(i, (Math.sin(x * 9 - clock * rate + ph) * 0.07 * x + Math.sin(x * 4 + clock * 2.3 + ph) * 0.035 * x) * amp); }
+      for (let i = 0; i < p.count; i++) { const x = b[i * 3], hang = droop / 1.42 * Math.min(1, x * 3.2), y0 = b[i * 3 + 1]; p.setY(i, y0 * (1 - 0.6 * hang) + 0.03 * hang); p.setZ(i, Math.sin(y0 * 24 + ph + x * 3) * 0.045 * hang + (Math.sin(x * 9 - clock * rate + ph) * 0.07 * x + Math.sin(x * 4 + clock * 2.3 + ph) * 0.035 * x) * amp); }
       p.needsUpdate = true; fl.geometry.computeVertexNormals();
     }
   }
@@ -932,7 +933,7 @@ export function createPracticeGround(stage, opts = {}) {
       for (let l = 0; l < 4; l++) { const k = 4 - l; for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) balls.push({ geo: ball, m: mat4(px + (i - (k - 1) / 2) * 0.043, y + 0.08 + l * 0.035, pz + (j - (k - 1) / 2) * 0.043) }); }
       // the bag on its stand behind it, leaning back, a few heads showing, a white towel hung off its side
       const bx = d.x - 2.5, bz = d.z - 2.6, lean = -0.3, by = y + 0.52;
-      void lean; void by; FAC.bag(bx, y, bz, 0.3 * Math.sin(d.yd), [0x1c2a45, 0x7d2b2b, 0x24513c, 0x2c3138, 0xe3e0d6][DRUMS.indexOf(d) % 5], 0xe9e6dc, sgT, sgM);
+      void lean; void by; FAC.bag(bx, y, bz, 0.3 * Math.sin(d.yd), [0x46597a, 0xa33d3a, 0x3c7a5b, 0x59616a, 0xdedacd][DRUMS.indexOf(d) % 5], 0xe9e6dc, sgT, sgM);
     }
     // benches on the path's east side facing the strip, and a bin between them
     const bench = (bx, bz) => FAC.bench(bx, G(bx, bz), bz, Math.PI / 2, sgT, sgM);
@@ -1069,6 +1070,7 @@ export function createPracticeGround(stage, opts = {}) {
   deck = createDrillsDeck({ root, M, BASIC, padY: PAD_Y, coarse, glsl: GLSL_NOISE, glow, floods });
   const course = createPuttingCourse({ root, glsl: GLSL_NOISE, lmap, lbox, uOff, coarse });
   shortT = createShortTable({ root, coarse, glsl: GLSL_NOISE, lmap, lbox, uOff });
+  for (const bz of [1.6, 6.2]) FAC.bench(STATIONS.putt[0] - 32.4, PAD_Y, STATIONS.putt[1] + bz, -Math.PI / 2);
   FAC.burnStones(CB.burn, BURN.half, CG.heightAt); FAC.finish(ledTex.t);
   buildGlows();
   mergeStatic();

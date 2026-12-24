@@ -16,7 +16,10 @@ export function createFacility({ add, M, BASIC, canvasTex, mergeGeos, mat4, glow
   const MM = [], TT = [];                                                   // what each gathers, built once by finish()
   const put = (list, geo, m, hex) => list.push({ geo, m, color: C(hex) });
   const at = (P, m) => new THREE.Matrix4().multiplyMatrices(P, m);
-  const mesh = (list, mt, parent = root, cast = true) => { if (!list.length) return; const m = new THREE.Mesh(mergeGeos(list), mt); m.castShadow = cast; m.receiveShadow = true; m.userData.keep = true; parent.add(m); };
+  const mesh = (list, mt, parent = root, cast = true, cell = 0) => {            // cell: split by ground square, so what's off screen isn't drawn
+    const parts = new Map(); for (const it of list) { const e = it.m.elements, k = cell ? `${Math.floor(e[12] / cell)},${Math.floor(e[14] / cell)}` : ''; if (!parts.has(k)) parts.set(k, []); parts.get(k).push(it); }
+    for (const l of parts.values()) { const m = new THREE.Mesh(mergeGeos(l), mt); m.castShadow = cast; m.receiveShadow = true; m.userData.keep = true; parent.add(m); }
+  };
 
   /* textures */
   const wrap = c => { c.t.wrapS = c.t.wrapT = THREE.RepeatWrapping; c.t.anisotropy = 8; return c.t; };
@@ -24,28 +27,28 @@ export function createFacility({ add, M, BASIC, canvasTex, mergeGeos, mat4, glow
     for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '255,215,160' : '20,8,0'},${0.03 + R() * 0.13})`; g.fillRect(i * w, 0, w, 512); for (let k = 0; k < 26; k++) { g.fillStyle = `rgba(30,14,4,${0.03 + R() * 0.07})`; g.fillRect(i * w + R() * w, 0, 0.6 + R(), 512); } g.fillStyle = 'rgba(12,6,2,0.8)'; g.fillRect(i * w, 0, gap, 512); } }));
   const oak = boards('#9a6b43', 16, 3), slats = boards('#7d5434', 32, 9, 6);
   const stone = wrap(canvasTex(512, 256, g => { const R = rng(8); g.fillStyle = '#4c4943'; g.fillRect(0, 0, 512, 256); for (let y = 0; y < 256; y += 16) for (let x = -(R() * 40); x < 512;) { const w = 24 + R() * 60, v = 104 + R() * 58; g.fillStyle = `rgb(${v + 5},${v},${v - 9})`; g.fillRect(x + 1, y + 1, w - 2, 14); g.fillStyle = 'rgba(255,250,235,0.12)'; g.fillRect(x + 1, y + 1, w - 2, 2); x += w; } }));
-  const tile = wrap(canvasTex(512, 512, g => { const R = rng(14); g.fillStyle = '#4a4e52'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 5000; i++) { g.fillStyle = R() < 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.05)'; const r = 1 + R() * 9; g.beginPath(); g.ellipse(R() * 512, R() * 512, r, r * 0.6, R() * 3, 0, 7); g.fill(); } for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { g.fillStyle = `rgba(${R() < 0.5 ? '255,255,255' : '0,0,0'},0.05)`; g.fillRect(i * 256, j * 256, 256, 256); } g.fillStyle = 'rgba(12,14,16,0.75)'; for (const k of [0, 256]) { g.fillRect(k, 0, 2, 512); g.fillRect(0, k, 512, 2); } }));
+  const tile = wrap(canvasTex(512, 512, g => { const R = rng(14); g.fillStyle = '#85827a'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 5000; i++) { g.fillStyle = R() < 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.05)'; const r = 1 + R() * 9; g.beginPath(); g.ellipse(R() * 512, R() * 512, r, r * 0.6, R() * 3, 0, 7); g.fill(); } for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { g.fillStyle = `rgba(${R() < 0.5 ? '255,255,255' : '0,0,0'},0.05)`; g.fillRect(i * 256, j * 256, 256, 256); } g.fillStyle = 'rgba(12,14,16,0.75)'; for (const k of [0, 256]) { g.fillRect(k, 0, 2, 512); g.fillRect(0, k, 512, 2); } }));
   const turfT = wrap(canvasTex(512, 512, g => { const R = rng(31); g.fillStyle = '#3d7236'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 26000; i++) { g.fillStyle = R() < 0.5 ? 'rgba(12,36,12,0.22)' : 'rgba(140,190,105,0.18)'; g.fillRect(R() * 512, R() * 512, 1.2, 2 + R() * 5); } }));
   const rep = (t, u, v) => { const c = t.clone(); c.needsUpdate = true; c.repeat.set(u, v); return c; };
 
   /* a stand bag: an oval body with pockets, collar, strap and legs, irons and three covered woods */
-  function bag(x, y, z, ry, hue = 0x1c2a45, trim = 0xe9e6dc, T = TT, S = MM) {
+  function bag(x, y, z, ry, hue = 0x46597a, trim = 0xe9e6dc, T = TT, S = MM) {
     const P = new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationY(ry)), B = at(P, mat4(0, 0.02, 0.06, -0.3)), b = (g, m, c) => put(T, g, at(B, m), c), s = (g, m, c) => put(S, g, at(B, m), c);
-    b(CYL(0.128, 0.115, 0.82, 20), mat4(0, 0.41, 0, 0, 0, 0, 1.08, 1, 0.92), hue); b(CYL(0.137, 0.137, 0.055, 20), mat4(0, 0.83, 0, 0, 0, 0, 1.08, 1, 0.92), 0x15181c); b(CYL(0.122, 0.128, 0.06, 20), mat4(0, 0.03, 0, 0, 0, 0, 1.08, 1, 0.94), 0x15181c);
+    b(CYL(0.128, 0.115, 0.82, 14), mat4(0, 0.41, 0, 0, 0, 0, 1.08, 1, 0.92), hue); b(CYL(0.137, 0.137, 0.055, 14), mat4(0, 0.83, 0, 0, 0, 0, 1.08, 1, 0.92), 0x15181c); b(CYL(0.122, 0.128, 0.06, 14), mat4(0, 0.03, 0, 0, 0, 0, 1.08, 1, 0.94), 0x15181c);
     b(CYL(0.1, 0.1, 0.001, 16), mat4(0, 0.859, 0), 0x050607);
-    b(new THREE.SphereGeometry(0.1, 14, 10), mat4(0, 0.25, -0.115, 0, 0, 0, 1.05, 1.75, 0.55), hue); b(BOX(0.13, 0.012, 0.012), mat4(0, 0.37, -0.163, 0.35), trim);
-    b(new THREE.SphereGeometry(0.075, 12, 9), mat4(0, 0.56, -0.115, 0, 0, 0, 1.05, 1.3, 0.5), hue); b(new THREE.SphereGeometry(0.1, 12, 10), mat4(0.12, 0.4, 0.02, 0, 0, 0, 0.5, 2.5, 0.85), hue);
-    for (const yy of [0.69, 0.715]) b(CYL(0.1295, 0.1295, 0.014, 20), mat4(0, yy, 0, 0, 0, 0, 1.08, 1, 0.92), yy > 0.7 ? 0xb8443a : trim);
+    b(new THREE.SphereGeometry(0.1, 11, 7), mat4(0, 0.25, -0.115, 0, 0, 0, 1.05, 1.75, 0.55), hue); b(BOX(0.13, 0.012, 0.012), mat4(0, 0.37, -0.163, 0.35), trim);
+    b(new THREE.SphereGeometry(0.075, 10, 7), mat4(0, 0.56, -0.115, 0, 0, 0, 1.05, 1.3, 0.5), hue); b(new THREE.SphereGeometry(0.1, 10, 7), mat4(0.12, 0.4, 0.02, 0, 0, 0, 0.5, 2.5, 0.85), hue);
+    for (const yy of [0.69, 0.715]) b(CYL(0.1295, 0.1295, 0.014, 14), mat4(0, yy, 0, 0, 0, 0, 1.08, 1, 0.92), yy > 0.7 ? 0xb8443a : trim);
     b(new THREE.TorusGeometry(0.2, 0.017, 6, 20, 2.5), mat4(-0.115, 0.5, 0.02, 0, Math.PI / 2, 0, 1, 1.15, 1).multiply(mat4(0, 0, 0, 0, 0, 0.32)), 0x23272c);
-    b(BOX(0.012, 0.36, 0.2), mat4(0.158, 0.63, 0.07, 0, 0.1), 0xe8e8e0);
+    b(BOX(0.014, 0.3, 0.12), mat4(0.153, 0.64, 0.05, 0, 0.1), 0xc9c6ba); b(BOX(0.015, 0.03, 0.121), mat4(0.153, 0.53, 0.05, 0, 0.1), hue);
     for (const k of [-1, 1]) { const a = V(k * 0.07, 0.82, -0.03), e = V(k * 0.24, 0.02, -0.52), m = a.clone().add(e).multiplyScalar(0.5), d = e.clone().sub(a); put(S, CYL(0.007, 0.007, d.length(), 6), at(P, new THREE.Matrix4().compose(m, new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.clone().normalize()), V(1, 1, 1))), 0x2a2e33); put(T, new THREE.SphereGeometry(0.016, 6, 5), at(P, mat4(e.x, e.y, e.z)), 0x111315); }
     for (let k = 0; k < 9; k++) { const a = k * 0.72 + 0.2, r = 0.066, ex = Math.cos(a) * r, ez = Math.sin(a) * r * 0.8, up = 0.24 + (k % 4) * 0.035; s(CYL(0.0048, 0.0048, up, 5), mat4(ex, 0.85 + up / 2, ez), 0xc9d0d6); s(BOX(0.026, 0.05, 0.075), mat4(ex, 0.86 + up, ez + 0.024, 0.55, a * 0.7), 0xb8c0c7); s(CYL(0.0075, 0.0065, 0.05, 6), mat4(ex, 0.845 + up, ez), 0x7e868d); }
-    [[-0.045, 0.5, 0.05, 1], [0.05, 0.44, 0.055, 0.86], [0, 0.4, -0.01, 0.76]].forEach(([ex, up, ez, k], i) => { b(new THREE.SphereGeometry(0.062, 14, 10), mat4(ex, 0.86 + up, ez + 0.03, 0.4, i, 0, k, 0.95 * k, 1.35 * k), [0x23314f, 0xb8443a, 0xd9d6cb][i]); b(CYL(0.02 * k, 0.026 * k, 0.24, 9), mat4(ex, 0.75 + up, ez + 0.012), [0x23314f, 0xb8443a, 0xd9d6cb][i]); b(CYL(0.0275 * k, 0.0275 * k, 0.03, 9), mat4(ex, 0.7 + up, ez + 0.012), [0xe9e6dc, 0x23272c, 0x23314f][i]); });
+    [[-0.045, 0.5, 0.05, 1], [0.05, 0.44, 0.055, 0.86], [0, 0.4, -0.01, 0.76]].forEach(([ex, up, ez, k], i) => { b(new THREE.SphereGeometry(0.062, 11, 7), mat4(ex, 0.86 + up, ez + 0.03, 0.4, i, 0, k, 0.95 * k, 1.35 * k), [0x46597a, 0xb8443a, 0xd9d6cb][i]); b(CYL(0.02 * k, 0.026 * k, 0.24, 9), mat4(ex, 0.75 + up, ez + 0.012), [0x46597a, 0xb8443a, 0xd9d6cb][i]); b(CYL(0.0275 * k, 0.0275 * k, 0.03, 9), mat4(ex, 0.7 + up, ez + 0.012), [0xe9e6dc, 0x23272c, 0x46597a][i]); });
   }
   /* a bench facing -z before ry: timber slats on two steel frames */
   function bench(x, y, z, ry, T = TT, S = MM) {
     const P = new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationY(ry));
-    for (let k = 0; k < 5; k++) put(T, BOX(1.9, 0.04, 0.075), at(P, mat4(0, 0.45, -0.17 + k * 0.088)), 0xa37448); for (let k = 0; k < 4; k++) put(T, BOX(1.9, 0.07, 0.03), at(P, mat4(0, 0.57 + k * 0.095, 0.245 + k * 0.022, -0.2)), 0x9a6b40);
+    for (let k = 0; k < 5; k++) put(T, BOX(1.9, 0.04, 0.075), at(P, mat4(0, 0.45, -0.17 + k * 0.088)), 0x978363); for (let k = 0; k < 4; k++) put(T, BOX(1.9, 0.07, 0.03), at(P, mat4(0, 0.57 + k * 0.095, 0.245 + k * 0.022, -0.2)), 0x8d7a5b);
     for (const s of [-0.75, 0.75]) { for (const [h, w, yy, zz, r] of [[0.44, 0.05, 0.22, -0.16, 0.08], [0.9, 0.05, 0.45, 0.24, -0.16], [0.04, 0.42, 0.41, 0.03, 0], [0.035, 0.42, 0.64, 0.04, 0]]) put(S, BOX(0.045, h, w), at(P, mat4(s, yy, zz, r)), 0x2b2f33); }
   }
 
@@ -54,7 +57,7 @@ export function createFacility({ add, M, BASIC, canvasTex, mergeGeos, mat4, glow
   function divider(x, z, n) {
     for (const dz of [-0.62, 0.62]) put(MM, BOX(0.05, 0.86, 0.05), mat4(x, 0.43, z + dz), 0x30353a);
     put(MM, BOX(0.06, 0.03, 1.32), mat4(x, 0.875, z), 0x30353a); put(MM, BOX(0.16, 0.02, 0.2), mat4(x, 0.01, z - 0.62), 0x30353a); put(MM, BOX(0.16, 0.02, 0.2), mat4(x, 0.01, z + 0.62), 0x30353a);
-    for (let k = 0; k < 6; k++) put(TT, BOX(0.032, 0.105, 1.19), mat4(x, 0.17 + k * 0.125, z), k % 2 ? 0xa0734a : 0x94683f);
+    for (let k = 0; k < 6; k++) put(TT, BOX(0.032, 0.105, 1.19), mat4(x, 0.17 + k * 0.125, z), k % 2 ? 0x9c8b66 : 0x8f7e5b);
     put(TT, BOX(0.2, 0.2, 0.03), mat4(x, 1.0, z + 0.62), 0x1a1f24);
     const g = new THREE.PlaneGeometry(0.17, 0.17), u = g.attributes.uv; for (let i = 0; i < 4; i++) u.setXY(i, ((n % 8) + u.getX(i)) / 8, 1 - ((n >> 3) + 1 - u.getY(i)) / 4);
     add(g, BASIC(0xffffff, { map: nums.t }), x, 1.0, z + 0.637, { cast: false });
@@ -64,14 +67,14 @@ export function createFacility({ add, M, BASIC, canvasTex, mergeGeos, mat4, glow
   const heads = [], lenses = [];
   function floodHead(x, y, z, ry, tilt) {
     const P = mat4(x, y, z, tilt, ry), b = (g, m, c) => put(heads, g, at(P, m), c);
-    for (const yy of [-0.62, 0.62]) b(BOX(5.6, 0.12, 0.12), mat4(0, yy, -0.32), 0x5b636b); for (const xx of [-1.4, 1.4]) b(BOX(0.12, 1.7, 0.12), mat4(xx, 0, -0.36), 0x5b636b);
+    for (const yy of [-0.62, 0.62]) b(BOX(5.6, 0.12, 0.12), mat4(0, yy, -0.32), 0xa9b1b8); for (const xx of [-1.4, 1.4]) b(BOX(0.12, 1.7, 0.12), mat4(xx, 0, -0.36), 0xa9b1b8);
     for (let i = 0; i < 4; i++) for (const yy of [-0.62, 0.62]) { const xx = (i - 1.5) * 1.36;
       b(BOX(1.14, 0.92, 0.2), mat4(xx, yy, 0), 0x24292e); for (let k = 0; k < 5; k++) b(BOX(0.03, 0.8, 0.14), mat4(xx - 0.4 + k * 0.2, yy, -0.16), 0x343a40); b(BOX(1.2, 0.03, 0.42), mat4(xx, yy + 0.47, 0.18), 0x24292e); for (const s of [-1, 1]) b(BOX(0.03, 0.9, 0.3), mat4(xx + s * 0.58, yy, 0.12), 0x24292e);
       lenses.push({ geo: new THREE.PlaneGeometry(1.06, 0.84), m: at(P, mat4(xx, yy, 0.105)) }); }
   }
   function mast(x, y, z, h) {
-    add(CYL(0.62, 0.7, 0.55, 18), M(lc(0xbdb7ab), { roughness: 0.95 }), x, y + 0.24, z); put(MM, CYL(0.36, 0.46, 0.3, 14), mat4(x, y + 0.64, z), 0x59616a);
-    put(MM, CYL(0.17, 0.33, h, 14), mat4(x, y + 0.5 + h / 2, z), 0x7b858e); put(TT, BOX(0.34, 0.6, 0.2), mat4(x, y + 1.7, z + 0.36), 0x3a4148); put(MM, CYL(0.24, 0.24, 0.2, 14), mat4(x, y + h - 1.9, z), 0x59616a);
+    add(CYL(0.62, 0.7, 0.55, 18), M(lc(0xbdb7ab), { roughness: 0.95 }), x, y + 0.24, z); put(MM, CYL(0.36, 0.46, 0.3, 14), mat4(x, y + 0.64, z), 0xa4acb3);
+    put(MM, CYL(0.17, 0.33, h, 14), mat4(x, y + 0.5 + h / 2, z), 0xb0b8be); put(TT, BOX(0.34, 0.6, 0.2), mat4(x, y + 1.7, z + 0.36), 0x3a4148); put(MM, CYL(0.24, 0.24, 0.2, 14), mat4(x, y + h - 1.9, z), 0xa4acb3);
   }
 
   /* the hedge: a clipped green wall with an uneven face, leaves over it, warmed where its uplights stand */
@@ -110,7 +113,7 @@ export function createFacility({ add, M, BASIC, canvasTex, mergeGeos, mat4, glow
   function burnStones(pts, half, H) {
     const R = rng(91), list = [], kinds = [0, 1, 2].map(k => { const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const v = V(p.getX(i), p.getY(i), p.getZ(i)), n = 0.72 + 0.62 * fbm(v.x * 1.3 + k * 9 + v.z, v.y * 1.6 + v.z * 1.1 + k); p.setXYZ(i, v.x * n, v.y * n * 0.62, v.z * n * 0.85); } g.computeVertexNormals(); return g; });
     for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], L = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / L, nz = (bx - ax) / L; for (const s of [-1, 1]) for (let t = R() * 0.7; t < L; t += 0.7 + R() * 1.8) { const o = half + 0.12 + R() * 0.5, x = ax + (bx - ax) * t / L + nx * s * o, z = az + (bz - az) * t / L + nz * s * o, k = 0.16 + R() * R() * 0.5, v = 0x60 + (R() * 0x34 | 0); put(list, kinds[(R() * 3) | 0], mat4(x, H(x, z) + k * 0.12, z, R() * 0.4, R() * 6.3, R() * 0.4, k), (v + 6 << 16) | (v + 2 << 8) | (v - 8)); } }
-    mesh(list, new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.95 }));
+    mesh(list, new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.95 }), root, false, 60);
   }
 
   /* ---------- the Swing Lab: a glass studio under a canted roof, timber and stone like the Academy ---------- */
@@ -151,7 +154,7 @@ export function createFacility({ add, M, BASIC, canvasTex, mergeGeos, mat4, glow
       g.fillStyle = '#ffffff'; g.font = `700 108px ${FONT}`; g.fillText('SWING LAB', 500, 250, 480); g.fillStyle = '#9fd0f5'; g.font = `500 38px ${FONT}`; g.fillText('FACE  ·  PATH  ·  TEMPO', 504, 312, 470); });
     put(TT, BOX(3.24, 1.68, 0.07), mat4(cx, 2.18, zb - 0.02), 0x14181c); add(new THREE.PlaneGeometry(3.12, 1.56), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, map: logo.t }), cx, 2.18, zb - 0.06, { cast: false, ry: Math.PI });
     for (const s of [-1, 1]) for (let j = 0; j < 3; j++) { const sx = cx + s * 2.8, sy = 1.15 + j * 0.62; put(TT, BOX(1.75, 0.045, 0.3), mat4(sx, sy, zb - 0.13), 0xb98a5c); add(BOX(1.7, 0.012, 0.02), BASIC(lc(0xffdca8)), sx, sy - 0.03, zb - 0.26, { cast: false }); }
-    { const R = rng(33), sx = cx + 2.8; for (let j = 0; j < 3; j++) for (let k = 0; k < 8; k++) { const q = R(), px = sx - 0.74 + k * 0.21, py = 1.175 + j * 0.62; if (q < 0.4) put(TT, BOX(0.17, 0.13, 0.17), mat4(px, py + 0.065, zb - 0.13, 0, (R() - 0.5) * 0.3), [0xe9e6dc, 0x23314f, 0xb8443a, 0x3f6f4a][(R() * 4) | 0]); else if (q < 0.7) for (let b = 0; b < 3; b++) put(TT, new THREE.SphereGeometry(0.0214, 9, 7), mat4(px - 0.05 + b * 0.05, py + 0.0214, zb - 0.16), 0xf4f4ee); else put(TT, new THREE.SphereGeometry(0.085, 12, 8, 0, 6.3, 0, 1.6), mat4(px, py, zb - 0.13), [0x23314f, 0xe9e6dc, 0x1a1d20][(R() * 3) | 0]); } }
+    { const R = rng(33), sx = cx + 2.8; for (let j = 0; j < 3; j++) for (let k = 0; k < 8; k++) { const q = R(), px = sx - 0.74 + k * 0.21, py = 1.175 + j * 0.62; if (q < 0.4) put(TT, BOX(0.17, 0.13, 0.17), mat4(px, py + 0.065, zb - 0.13, 0, (R() - 0.5) * 0.3), [0xe9e6dc, 0x46597a, 0xb8443a, 0x3f6f4a][(R() * 4) | 0]); else if (q < 0.7) for (let b = 0; b < 3; b++) put(TT, new THREE.SphereGeometry(0.0214, 7, 5), mat4(px - 0.05 + b * 0.05, py + 0.0214, zb - 0.16), 0xf4f4ee); else put(TT, new THREE.SphereGeometry(0.085, 12, 8, 0, 6.3, 0, 1.6), mat4(px, py, zb - 0.13), [0x46597a, 0xe9e6dc, 0x1a1d20][(R() * 3) | 0]); } }
     for (let j = 0; j < 2; j++) for (let k = 0; k < 9; k++) { const px = cx - 2.8 - 0.72 + k * 0.18, py = 1.175 + j * 0.62; put(MM, CYL(0.006, 0.006, 0.46, 6), mat4(px, py + 0.25, zb - 0.1, -0.12), 0xd2d8dd); put(MM, j ? new THREE.SphereGeometry(0.052, 12, 8) : BOX(0.075, 0.05, 0.026), j ? mat4(px, py + 0.035, zb - 0.16, 0, 0, 0, 1.1, 0.65, 1) : mat4(px, py + 0.03, zb - 0.14, 0, 0.3), j ? 0x1d2024 : 0xb8c0c7); }
     put(TT, BOX(3.2, 0.09, 0.5), mat4(cx, 0.46, zb - 0.32), 0xb98a5c); put(TT, BOX(3.1, 0.09, 0.44), mat4(cx, 0.55, zb - 0.32), 0x3c4147); for (const s of [-1.3, 0, 1.3]) put(TT, BOX(0.09, 0.42, 0.42), mat4(cx + s, 0.21, zb - 0.3), 0x2a2f34);
     // the capture ring: a slim black truss hung from the roof inside the glass, eight cameras on it
@@ -164,9 +167,9 @@ export function createFacility({ add, M, BASIC, canvasTex, mergeGeos, mat4, glow
     for (const a of [-26, 25, 90, 155, 206]) { const r = a * Math.PI / 180, x = bx + (rr + 0.12) * Math.cos(r), z = bz + (rr + 0.12) * Math.sin(r), t = roofAt(z) - 0.05; put(MM, CYL(0.013, 0.013, t - ry - 0.2, 6), mat4(x, (t + ry + 0.2) / 2, z), 0x30353a); }
     // screens on slim stands either side, facing you
     for (const s of [-1, 1]) {
-      const P = mat4(bx + s * 2.95, 0, bz - 3.0, 0, s * -0.5), sc = canvasTex(640, 360, g => { const q = g.createLinearGradient(0, 0, 0, 360); q.addColorStop(0, '#0b1f35'); q.addColorStop(1, '#071322'); g.fillStyle = q; g.fillRect(0, 0, 640, 360); g.fillStyle = '#8fc6f5'; g.font = `600 30px ${FONT}`; g.fillText(s < 0 ? 'FACE AND PATH' : 'SWING POSITIONS', 28, 48); g.strokeStyle = 'rgba(140,190,235,0.25)'; g.lineWidth = 2; g.beginPath(); g.moveTo(28, 66); g.lineTo(612, 66); g.stroke();
+      const P = mat4(bx + s * 2.95, 0, bz - 3.0, 0, s * -0.5), sc = canvasTex(640, 360, g => { const q = g.createLinearGradient(0, 0, 0, 360); q.addColorStop(0, '#0b1f35'); q.addColorStop(1, '#071322'); g.fillStyle = q; g.fillRect(0, 0, 640, 360); g.fillStyle = '#8fc6f5'; g.font = `600 30px ${FONT}`; g.fillText(s < 0 ? 'FACE AND PATH' : 'SWING SEQUENCE', 28, 48); g.strokeStyle = 'rgba(140,190,235,0.25)'; g.lineWidth = 2; g.beginPath(); g.moveTo(28, 66); g.lineTo(612, 66); g.stroke();
         if (s < 0) { g.lineWidth = 3; g.setLineDash([10, 9]); g.strokeStyle = 'rgba(255,255,255,0.5)'; g.beginPath(); g.moveTo(320, 340); g.lineTo(320, 86); g.stroke(); g.setLineDash([]); g.lineWidth = 9; g.strokeStyle = '#52b8ff'; g.beginPath(); g.moveTo(262, 340); g.quadraticCurveTo(318, 230, 352, 92); g.stroke(); g.save(); g.translate(318, 226); g.rotate(0.12); g.fillStyle = '#d7dee4'; g.beginPath(); g.moveTo(-74, -9); g.quadraticCurveTo(-80, 34, -46, 38); g.lineTo(58, 24); g.quadraticCurveTo(68, 6, 62, -9); g.closePath(); g.fill(); g.fillStyle = '#ffd24a'; g.fillRect(-74, -13, 136, 6); g.restore(); g.fillStyle = '#fff'; g.beginPath(); g.arc(322, 192, 14, 0, 7); g.fill(); }
-        else for (let k = 0; k < 5; k++) { const x = 78 + k * 121, a = [0.25, -1.4, -2.6, 0.45, 2.7][k]; g.strokeStyle = '#d5e8f7'; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, 210); g.lineTo(x + 8, 150); g.moveTo(x, 210); g.lineTo(x - 17, 306); g.moveTo(x, 210); g.lineTo(x + 20, 306); g.stroke(); g.fillStyle = '#d5e8f7'; g.beginPath(); g.arc(x + 14, 126, 14, 0, 7); g.fill(); const hx = x + 8 + Math.sin(a) * 40, hy = 156 + Math.cos(a) * 40; g.lineWidth = 7; g.beginPath(); g.moveTo(x + 8, 156); g.lineTo(hx, hy); g.stroke(); g.strokeStyle = '#ffd24a'; g.lineWidth = 4; g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx + Math.sin(a + 0.35) * 74, hy + Math.cos(a + 0.35) * 74); g.stroke(); g.fillStyle = '#7fb4e0'; g.font = `600 22px ${FONT}`; g.fillText('P' + [1, 3, 4, 7, 10][k], x - 14, 344); } });
+        else { g.fillStyle = 'rgba(110,190,255,0.10)'; g.fillRect(404, 84, 60, 220); [['HIPS', '#ff8f5a', 0.50, 74], ['CHEST', '#ffd24a', 0.57, 112], ['ARMS', '#6fe08d', 0.63, 152], ['CLUB', '#58bdff', 0.71, 206]].forEach(([n, c, m, a], k) => { g.strokeStyle = c; g.lineWidth = 7; g.lineJoin = 'round'; g.beginPath(); for (let i = 0; i <= 80; i++) { const t = i / 80, u = (t - m) / (t < m ? 0.15 : 0.11), y = 286 - a * Math.exp(-u * u) + 16 * Math.sin(Math.min(1, t / 0.4) * 3.14); g[i ? 'lineTo' : 'moveTo'](34 + t * 572, y); } g.stroke(); g.fillStyle = c; g.font = `600 26px ${FONT}`; g.fillText(n, 34 + k * 150, 342); }); } });
       put(TT, BOX(1.62, 0.95, 0.045), at(P, mat4(0, 1.62, 0)), 0x15191d); const o = add(new THREE.PlaneGeometry(1.56, 0.88), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, map: sc.t }), 0, 0, 0, { cast: false }); o.geometry.applyMatrix4(at(P, mat4(0, 1.62, 0.025)));
       put(MM, BOX(0.07, 1.2, 0.05), at(P, mat4(0, 0.62, -0.05)), 0x4a5158); put(MM, BOX(0.75, 0.025, 0.45), at(P, mat4(0, 0.025, -0.04)), 0x4a5158);
     }
@@ -174,7 +177,7 @@ export function createFacility({ add, M, BASIC, canvasTex, mergeGeos, mat4, glow
     put(TT, BOX(0.2, 0.11, 0.26), mat4(bx, 0.16, bz + 2.3, 0.1), 0x23282d); put(MM, BOX(0.3, 0.02, 0.05), mat4(bx, 0.03, bz + 2.3), 0x6c757d); put(MM, CYL(0.01, 0.01, 0.1, 6), mat4(bx, 0.08, bz + 2.3), 0x6c757d); add(BOX(0.02, 0.02, 0.005), BASIC(lc(0x59ff8a)), bx + 0.06, 0.18, bz + 2.166, { cast: false });
     bag(bx + 2.7, 0.02, bz + 2.6, -0.5, 0x2c3138, 0xd8b26a);
     put(TT, CYL(0.18, 0.18, 0.05, 20), mat4(bx - 2.7, 0.62, bz + 2.5), 0xb98a5c); for (let k = 0; k < 3; k++) put(MM, CYL(0.013, 0.013, 0.64, 6), mat4(bx - 2.7 + Math.cos(k * 2.09) * 0.14, 0.31, bz + 2.5 + Math.sin(k * 2.09) * 0.14, Math.sin(k * 2.09) * 0.18, 0, -Math.cos(k * 2.09) * 0.18), 0x30353a); put(TT, BOX(0.17, 0.01, 0.24), mat4(bx - 2.7, 0.652, bz + 2.5, 0, 0.4), 0x15191d); add(new THREE.PlaneGeometry(0.155, 0.225).rotateX(-Math.PI / 2), BASIC(lc(0x4f9ede)), bx - 2.7, 0.659, bz + 2.5, { cast: false, ry: 0.4 });
-    { const R = rng(17), px = bx + 1.45, pz = bz + 0.55; put(MM, CYL(0.17, 0.13, 0.16, 16, 1, true), mat4(px, 0.09, pz), 0x4a5158); for (let k = 0; k < 34; k++) { const a = R() * 6.3, r = Math.sqrt(R()) * 0.135; put(TT, new THREE.SphereGeometry(0.0214, 9, 7), mat4(px + Math.cos(a) * r, 0.15 + R() * 0.04 + (0.135 - r) * 0.2, pz + Math.sin(a) * r), 0xf4f4ee); } }
+    { const R = rng(17), px = bx + 1.45, pz = bz + 0.55; put(MM, CYL(0.17, 0.13, 0.16, 16, 1, true), mat4(px, 0.09, pz), 0x4a5158); for (let k = 0; k < 34; k++) { const a = R() * 6.3, r = Math.sqrt(R()) * 0.135; put(TT, new THREE.SphereGeometry(0.0214, 7, 5), mat4(px + Math.cos(a) * r, 0.15 + R() * 0.04 + (0.135 - r) * 0.2, pz + Math.sin(a) * r), 0xf4f4ee); } }
     // the workshop beside it: stone and timber, one lit window each side, the same thin roof
     const ax = x1 + 0.45, aw = 4.6, az0 = z0 - 0.1, az1 = z0 - 6.6, ac = ax + aw / 2, azc = (az0 + az1) / 2, ad = az0 - az1;
     add(BOX(aw, 3.0, ad), stoneM, ac, 1.5, azc, { recv: true }); add(BOX(aw + 1, 0.22, ad + 1), M(lc(0x565d64), { roughness: 0.5, metalness: 0.2 }), ac, 3.12, azc, { recv: true });
@@ -188,7 +191,7 @@ export function createFacility({ add, M, BASIC, canvasTex, mergeGeos, mat4, glow
   }
 
   function finish(ledTex) {
-    mesh(TT, matt); mesh(MM, metal); mesh(heads, matt);
+    mesh(TT, matt, root, true, 90); mesh(MM, metal, root, true, 90); mesh(heads, matt, root, false, 160);
     const l = new THREE.Mesh(mergeGeos(lenses), new THREE.MeshBasicMaterial({ color: 0xffffff, map: ledTex, toneMapped: false })); l.userData.keep = true; root.add(l);
   }
   return { bag, bench, divider, floodHead, mast, hedge, board, screenFrame, burnStones, swingLab, finish, matt, metal, mesh };

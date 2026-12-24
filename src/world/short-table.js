@@ -23,6 +23,19 @@ export function createShortTable({ root, coarse = false, glsl = '', lmap = null,
   /* ---------- the turf: a fine grid over the table, its corners folded onto the frame ---------- */
   const STEP = coarse ? 0.42 : 0.3, RIN = T.R - T.FRAME, N0 = Math.ceil(2 * RIN / STEP);
   const geo = new THREE.PlaneGeometry(N0 * STEP, N0 * STEP, N0, N0); geo.rotateX(-Math.PI / 2);
+  // each bunker has its own fine round patch over the grid (which is sunk under it), so a steep face is a smooth curve
+  const NG = geo.attributes.position.count, PATCH = [];
+  {
+    const KS = [0, 0.15, 0.3, 0.45, 0.58, 0.68, 0.74, 0.79, 0.83, 0.87, 0.9, 0.93, 0.955, 0.98, 1, 1.02, 1.05, 1.1, 1.17, 1.25], SEG = coarse ? 56 : 84, g = geo;
+    const P = Array.from(g.attributes.position.array), I = Array.from(g.index.array);
+    for (const B of T.BUNKERS) {
+      const c = Math.cos(B.rot * Math.PI / 180), sn = Math.sin(B.rot * Math.PI / 180), o = P.length / 3;
+      for (const k of KS) for (let j = 0; j < SEG; j++) { const a = j / SEG * Math.PI * 2, x = Math.cos(a) * k * B.rx, y = Math.sin(a) * k * B.rw, u = B.u + x * c - y * sn, w = B.w + x * sn + y * c; P.push(u, 0, w); PATCH.push([u, w]); }
+      for (let i = 0; i < KS.length - 1; i++) for (let j = 0; j < SEG; j++) { const a = o + i * SEG + j, b = o + i * SEG + (j + 1) % SEG; I.push(a, b, a + SEG, b, b + SEG, a + SEG); }
+    }
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(P.length), 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); geo.setIndex(I);
+  }
+  const sunk = (u, w) => T.BUNKERS.some(B => { const c = Math.cos(B.rot * Math.PI / 180), sn = Math.sin(B.rot * Math.PI / 180), du = u - B.u, dw = w - B.w; return Math.hypot((du * c + dw * sn) / B.rx, (-du * sn + dw * c) / B.rw) < 1.1; });
   const pos = geo.attributes.position, N = pos.count;
   const U = new Float32Array(N), W = new Float32Array(N), base = new Float32Array(N), gk = new Float32Array(N), sh = new Float32Array(N);
   const paintA = new Float32Array(N * 4), paintB = new Float32Array(N * 4);
@@ -45,11 +58,11 @@ export function createShortTable({ root, coarse = false, glsl = '', lmap = null,
   const rake = new Float32Array(N * 2);   // the rake lines: across each bunker's long axis (metres), and how much
   for (let i = 0; i < N; i++) {
     let u = pos.getX(i), w = pos.getZ(i); const r = Math.hypot(u, w);
-    if (r > RIN) { u *= RIN / r; w *= RIN / r; }
+    if (i >= NG) [u, w] = PATCH[i - NG]; else if (r > RIN) { u *= RIN / r; w *= RIN / r; }
     else [u, w] = snapBunker(u, w);
     U[i] = u; W[i] = w; pos.setX(i, u); pos.setZ(i, w);
     const e = T.greenEdge(u, w);
-    base[i] = T.surroundY(u, w) - T.bunkerDip(u, w);
+    base[i] = T.surroundY(u, w) - T.bunkerDip(u, w) + (i >= NG ? 0.004 : sunk(u, w) ? -0.3 : 0);
     gk[i] = e < -T.COLLAR - 0.6 ? 0 : sstep(-T.COLLAR - 0.6, 0, e);
     // paint: A = green, collar, sand, rough · B = run-off, apron, pot wall (sod), -
     const s = T.surfaceLocal(u, w), B = T.bunkerAt(u, w);
@@ -88,15 +101,18 @@ export function createShortTable({ root, coarse = false, glsl = '', lmap = null,
       float clump = fb(p * 0.9) * 0.6 + fb(p * 2.7) * 0.4;
       vec3 rg = lin(vec3(0.12, 0.215, 0.095)) * (0.62 + 0.62 * clump) * (0.8 + 0.4 * mix(0.5, vn(p * 41.0) * 0.6 + vn(p * 97.0) * 0.4, nearF));
       // the sand: white, raked in lines 0.25 m apart across the long axis (smoother on the flashed face), soft far off
-      float rk = smoothstep(-0.2, 0.9, sin(vRake.x * 25.13)) * vRake.y * (1.0 - smoothstep(10.0, 30.0, camD));
+      // the outline and the lines are worked out here, a pixel at a time: between the grid's points they streaked
+      float sandK = 0.0, rkX = 0.0, rkA = 0.0, potK = 0.0;
+      ${T.BUNKERS.map(B => { const r = B.rot * Math.PI / 180, f = x => x.toFixed(4), long = B.rx >= B.rw; return `{ vec2 d = vLoc - vec2(${f(B.u)}, ${f(B.w)}), e = vec2(d.x * ${f(Math.cos(r))} + d.y * ${f(Math.sin(r))}, -d.x * ${f(Math.sin(r))} + d.y * ${f(Math.cos(r))}); float k = length(e / vec2(${f(B.rx)}, ${f(B.rw)})) + (vn(vLoc * 2.3) - 0.5) * 0.035, in1 = 1.0 - smoothstep(0.985, 1.015, k); sandK = max(sandK, ${B.id === 'pot' ? '1.0 - smoothstep(0.75, 0.79, k)' : 'in1'}); ${B.id === 'pot' ? 'potK = in1;' : ''} if (k < 1.2) { rkX = ${long ? 'e.y' : 'e.x'}; rkA = ${B.lip ? '0.4' : '1.0'} * (1.0 - smoothstep(0.78, 0.96, k)); } }`; }).join('\n      ')}
+      float rk = smoothstep(-0.2, 0.9, sin(rkX * 25.13 + 0.5 * vn(vLoc * 3.0))) * rkA * (1.0 - smoothstep(10.0, 30.0, camD));
       vec3 sd = lin(vec3(0.88, 0.85, 0.76)) * (0.92 + 0.08 * fine + 0.05 * vn(p * 7.0)) * (1.0 - 0.1 * rk);
       // the pot's wall: stacked sods 0.12 m a layer, dark bands of soil between them, where the ground is steep
       float steep = 1.0 - smoothstep(0.45, 0.8, vWN.y);
       float lay = fract(vWPos.y * 8.33);
       vec3 sod = mix(lin(vec3(0.15, 0.115, 0.07)), lin(vec3(0.15, 0.27, 0.1)), smoothstep(0.35, 0.5, lay)) * (0.82 + 0.22 * fine);
       col = mix(col, ap, vPB.y); col = mix(col, ro, vPB.x); col = mix(col, rg, vPA.w); col = mix(col, gr, vPA.x);
-      col = mix(col, sd, vPA.z * (1.0 - steep * 0.85));
-      col = mix(col, sod, max(vPB.z, vPA.z * 0.6) * steep);
+      col = mix(col, sd, sandK * (1.0 - steep * 0.85 * potK));
+      col = mix(col, sod, potK * steep);
       // raking: a slope facing west catches a little more light, so a few per cent of fall reads on the green
       float rake = vWN.x * 0.8 + vWN.z * 0.25;
       col *= mix(1.0, clamp(1.0 + 8.0 * rake - 2.0 * (1.0 - vWN.y), 0.55, 1.6), vPA.x);

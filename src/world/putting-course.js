@@ -75,7 +75,8 @@ export function createPuttingCourse({ root, glsl = '', lmap = null, lbox = null,
       col = mix(col, g, smoothstep(-0.08, 0.08, vEdge));
       col *= 1.0 - 0.16 * (1.0 - smoothstep(0.0, 0.09, abs(vEdge + 0.04)));    // a crisp line where the green meets the collar
       // the burn's stone edges (the water is its own sheet)
-      col = mix(col, lin(vec3(0.42, 0.40, 0.36)) * (0.8 + 0.3 * fine), (1.0 - smoothstep(${(BURN.stone - 0.05).toFixed(2)}, ${(BURN.stone + 0.15).toFixed(2)}, vBurn)) * smoothstep(${(BURN.half - 0.2).toFixed(2)}, ${(BURN.half).toFixed(2)}, vBurn));
+      { float e = vBurn + (vn(p * 1.7) - 0.5) * 0.9 + (vn(p * 6.0) - 0.5) * 0.35, pb = vn(p * 9.0) * 0.5 + vn(p * 23.0) * 0.5;
+        col = mix(col, lin(mix(vec3(0.31, 0.29, 0.25), vec3(0.41, 0.385, 0.34), smoothstep(0.3, 0.8, pb))) * (0.75 + 0.4 * fine), 1.0 - smoothstep(${(BURN.half + 0.1).toFixed(2)}, ${(BURN.half + 0.45).toFixed(2)}, e)); }
       // slopes facing west catch more light, slopes facing away less, so the fall reads without the grid
       vec3 n = normalize(vN); float rake = n.x * 0.8 + n.z * 0.25;
       col *= clamp(1.0 + 7.0 * rake - 1.5 * (1.0 - n.y), 0.62, 1.5);
@@ -108,13 +109,25 @@ export function createPuttingCourse({ root, glsl = '', lmap = null, lbox = null,
     for (let k = 0; k < B.length; k++) {
       const a = B[Math.max(0, k - 1)], b = B[Math.min(B.length - 1, k + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       const nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l, r = CG.burnAt(B[k][0], B[k][1]), y = r ? r.y : CG.heightAt(...B[k]) - BURN.under;
-      for (const s of [-1, 1]) P.push(B[k][0] + nx * s * (BURN.half + 0.12), y, B[k][1] + nz * s * (BURN.half + 0.12));
+      for (const s of [-1, 1]) P.push(B[k][0] + nx * s * (BURN.half + 0.3), y, B[k][1] + nz * s * (BURN.half + 0.3));
       if (k) { const o = (k - 1) * 2; I.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); }
     }
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); wg.setIndex(I); wg.computeVertexNormals();
-    const water = new THREE.Mesh(wg, new THREE.MeshStandardMaterial({ color: 0x04090b, roughness: 0.12, metalness: 0.1, envMapIntensity: 0.7, side: THREE.DoubleSide }));
+    const water = new THREE.Mesh(wg, new THREE.ShaderMaterial({ side: THREE.DoubleSide,
+      vertexShader: 'varying vec3 vP, vW; void main() { vP = position; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      // shallow water: its dark stony bed seen from above, the dusk sky off its ripples farther off (finished colour)
+      fragmentShader: `varying vec3 vP, vW; ${glsl}
+        void main() {
+          vec3 V = normalize(cameraPosition - vW); float d = distance(cameraPosition, vW), k = 1.0 - smoothstep(6.0, 60.0, d);
+          vec2 q = vP.xz; float a = vn(q * vec2(2.2, 5.0)) + 0.5 * vn(q * vec2(6.0, 11.0) + 9.0), b = vn(q * vec2(5.0, 2.4) + 31.0) + 0.5 * vn(q * vec2(12.0, 6.0));
+          vec3 n = normalize(vec3((a - 0.75) * 0.10 * (0.2 + k), 1.0, (b - 0.75) * 0.10 * (0.2 + k)));
+          float f = 0.04 + 0.96 * pow(1.0 - clamp(dot(n, V), 0.0, 1.0), 4.0); vec3 r = reflect(-V, n);
+          vec3 sky = mix(vec3(0.50, 0.38, 0.47), vec3(0.22, 0.25, 0.42), smoothstep(0.0, 0.4, abs(r.y)));
+          vec3 bed = mix(vec3(0.075, 0.085, 0.08), vec3(0.13, 0.13, 0.115), smoothstep(0.35, 0.8, vn(q * 3.6)));
+          gl_FragColor = vec4(mix(bed, sky, clamp(f * 1.15 + 0.10, 0.0, 0.92)), 1.0);
+        }` }));
     water.receiveShadow = true; group.add(water);
-    const timber = new THREE.MeshStandardMaterial({ color: 0x42270f, roughness: 0.8 }), rail = new THREE.MeshStandardMaterial({ color: 0x2c1a0b, roughness: 0.8 });
+    const timber = new THREE.MeshStandardMaterial({ color: 0x5a4426, roughness: 0.8 }), rail = new THREE.MeshStandardMaterial({ color: 0x40301c, roughness: 0.8 });
     for (const [bx, bz] of F.bridges) {
       // across the nearest stretch, level with the higher bank
       let best = null;
@@ -124,8 +137,8 @@ export function createPuttingCourse({ root, glsl = '', lmap = null, lbox = null,
       const y = Math.max(CG.heightAt(bx + nx * L / 2, bz + nz * L / 2), CG.heightAt(bx - nx * L / 2, bz - nz * L / 2), wy + 0.5) + 0.12;
       const br = new THREE.Group(); br.position.set(bx, y, bz); br.rotation.y = ang;
       const box = (w, h, d, m, x, yy, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, yy, z); o.castShadow = true; o.receiveShadow = true; br.add(o); };
-      box(1.5, 0.1, L, timber, 0, 0, 0);
-      for (const s of [-1, 1]) { box(0.08, 0.08, L, rail, s * 0.7, 0.9, 0); for (const t of [-0.45, 0, 0.45]) box(0.09, 0.9, 0.09, rail, s * 0.7, 0.45, t * L); }
+      for (let k = 0; k < 31; k++) box(1.5, 0.05, 0.185, timber, 0, 0.03, (k - 15) * 0.2); for (const s of [-0.55, 0.55]) box(0.12, 0.2, L, rail, s, -0.1, 0);
+      for (const s of [-1, 1]) { box(0.12, 0.05, L + 0.2, timber, s * 0.7, 0.93, 0); box(0.05, 0.05, L, rail, s * 0.7, 0.5, 0); for (const t of [-0.45, 0, 0.45]) box(0.09, 0.9, 0.09, rail, s * 0.7, 0.45, t * L); }
       group.add(br);
     }
   }

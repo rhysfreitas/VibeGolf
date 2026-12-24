@@ -59,7 +59,7 @@ const POSES = {
   zLab: [[52, 2.6, -15], [64.5, 2.6, 0], 50], zLabIn: [[61.2, 1.75, 5.2], [65.5, 1.5, -4], 65], zLabBack: [[64.3, 1.8, -4.4], [64, 1.6, 6], 68],
   zBay: [[-4.2, 1.5, 4.2], [0.6, 0.3, 0], 50], zTee: [[9, 1.7, 5.5], [-14, 0.6, 0.5], 50], zSign: [[6, 1.8, -84], [18, 1.2, -92], 45],
   zScreen: [[-22, 5, -285], [12, 20, -338], 55], zMast: [[-58, 5, -34], [-66, 14, -20], 60], zHedge: [[-62, 2, -58], [-68, 0.8, -100], 50],
-  zTerr: [[82, 2.2, 3], [92, 0.6, -9], 55], zBurn: [[-178, 1.2, -66], [-196, -1, -40], 55], zShort: [[-128, 1.8, -118], [-122, 0.4, -128], 55], zGreen: [[14, 2.2, -78], [9, 0, -96], 45],
+  zTerr: [[82, 2.2, 3], [92, 0.6, -9], 55], zBridge: [[-120, 1.6, -64], [-128, -0.6, -73], 55], zBurn: [[-178, 1.2, -66], [-196, -1, -40], 55], zBunk: [[-131.5, 1.5, -166.5], [-136.4, -0.2, -174], 60], zShort: [[-128, 1.8, -118], [-122, 0.4, -128], 55], zGreen: [[14, 2.2, -78], [9, 0, -96], 45],
   pgAcad: [[-84, 7, 8], [-20, 3, 34], 55],
   pgRiver: [[-190, 60, 190], [-260, -10, -300], 58],
   pgTee: [[-24, 9, 11], [24, 8, -170], 58],
@@ -103,6 +103,7 @@ if (views.includes('tee')) {
     return { calls, tris, ms: Math.round((performance.now() - t) / 4), meshes: (() => { let n = 0; __world.scene.traverse(o => { if (o.isMesh || o.isSprite || o.isPoints) n++; }); return n; })() };
   });
   console.log(`tee view: ${cost.calls} draws, ${cost.meshes} objects, ${Math.round(cost.tris / 1000)}k triangles, ${cost.ms} ms a frame (software)`);
+  if (process.env.TOP) console.log(await pg.evaluate(() => { const l = []; __world.scene.traverse(o => { if (!o.isMesh || !o.geometry) return; for (let q = o; q; q = q.parent) if (!q.visible) return; const g = o.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : g.isInstancedBufferGeometry ? (g._maxInstanceCount || g.instanceCount) : 1); g.computeBoundingSphere(); const c = g.boundingSphere.center; l.push([Math.round(n), o.castShadow ? 'S' : '', o.material.type || '', Math.round(c.x) + ',' + Math.round(c.z)].join(' ')); }); return l.sort((a, b) => parseInt(b) - parseInt(a)).slice(0, 16).join('\n'); }));
   const st = await clean(pg); await snap(pg, 'tee'); await st.evaluate(s => s.remove());
 }
 if (views.includes('flight')) {
