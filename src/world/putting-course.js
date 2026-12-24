@@ -59,7 +59,7 @@ export function createPuttingCourse({ root, glsl = '', lmap = null, lbox = null,
       float ua = (p.x + p.y) * 0.7071, ub = (p.x - p.y) * 0.7071;
       float sa = smoothstep(-0.35, 0.35, sin(ua * 5.61)), sb = smoothstep(-0.35, 0.35, sin(ub * 5.61 + 1.1));
       float chk = mix(abs(sa - sb), 0.5, farF);
-      vec3 g = mix(lin(vec3(0.28, 0.48, 0.21)), lin(vec3(0.31, 0.53, 0.235)), chk * 0.6) * (0.95 + 0.07 * fine + 0.04 * mot) * (0.93 + 0.14 * grain);
+      vec3 g = mix(lin(vec3(0.285, 0.44, 0.21)), lin(vec3(0.32, 0.49, 0.24)), chk * 0.6) * (0.95 + 0.07 * fine + 0.04 * mot) * (0.93 + 0.14 * grain);
       for (int i = 0; i < ${cupU.length}; i++) {
         float d = length(p - uCups[i]);
         if (d > 1.6) continue;
@@ -68,8 +68,8 @@ export function createPuttingCourse({ root, glsl = '', lmap = null, lbox = null,
       // the collar, the run-off (mown in broad stripes), the banks' longer grass
       vec3 fr = lin(vec3(0.19, 0.35, 0.14)) * (0.86 + 0.2 * fine) * (0.86 + 0.28 * mix(0.5, vn(p * 29.0), nearF));
       float st = smoothstep(-0.6, 0.6, sin(p.x * 0.42 + 0.3 * sin(p.y * 0.05)));
-      vec3 ro = mix(lin(vec3(0.21, 0.37, 0.16)), lin(vec3(0.25, 0.42, 0.19)), st * 0.7) * (0.9 + 0.16 * mid) * (0.88 + 0.24 * grain);
-      vec3 rb = lin(vec3(0.15, 0.25, 0.10)) * (0.72 + 0.42 * mid) * (0.85 + 0.3 * fine) * (0.82 + 0.36 * grain);
+      vec3 ro = mix(lin(vec3(0.215, 0.335, 0.16)), lin(vec3(0.255, 0.385, 0.19)), st * 0.7) * (0.9 + 0.16 * mid) * (0.88 + 0.24 * grain);
+      vec3 rb = lin(vec3(0.225, 0.30, 0.145)) * 1.12 * (0.72 + 0.42 * mid) * (0.85 + 0.3 * fine) * (0.82 + 0.36 * grain);
       vec3 col = mix(rb, ro, smoothstep(-6.5, -5.0, vEdge));
       col = mix(col, fr, smoothstep(-1.62, -1.38, vEdge));
       col = mix(col, g, smoothstep(-0.08, 0.08, vEdge));
@@ -78,7 +78,7 @@ export function createPuttingCourse({ root, glsl = '', lmap = null, lbox = null,
       col = mix(col, lin(vec3(0.42, 0.40, 0.36)) * (0.8 + 0.3 * fine), (1.0 - smoothstep(${(BURN.stone - 0.05).toFixed(2)}, ${(BURN.stone + 0.15).toFixed(2)}, vBurn)) * smoothstep(${(BURN.half - 0.2).toFixed(2)}, ${(BURN.half).toFixed(2)}, vBurn));
       // slopes facing west catch more light, slopes facing away less, so the fall reads without the grid
       vec3 n = normalize(vN); float rake = n.x * 0.8 + n.z * 0.25;
-      col *= clamp(1.0 + 7.0 * rake - 1.5 * (1.0 - n.y), 0.5, 1.6);
+      col *= clamp(1.0 + 7.0 * rake - 1.5 * (1.0 - n.y), 0.62, 1.5);
       // the campus's light map: the floods' pools, the lamps, the paths (as the campus ground paints them)
       vec2 lu = (p - uLbox.xy) / uLbox.zw;
       vec4 lm = (lu.x > 0.0 && lu.x < 1.0 && lu.y > 0.0 && lu.y < 1.0) ? texture2D(uLmap, lu) : vec4(0.17 / 1.25, 0.0, 1.0, 1.0);
@@ -91,7 +91,7 @@ export function createPuttingCourse({ root, glsl = '', lmap = null, lbox = null,
         pav = mix(pav, lin(vec3(0.58, 0.56, 0.52)), smoothstep(-0.3, -0.2, pd) * 0.7);
         col = mix(col * (1.0 - 0.18 * smoothstep(0.6, 0.0, pd)), pav, 1.0 - smoothstep(-0.04, 0.04, pd));
       }
-      col *= clamp(L, 0.0, 1.25) + vec3(1.0, 0.66, 0.36) * min(Wl, 1.0) * 0.9;
+      col *= max(clamp(L, 0.0, 1.25) - 0.17, 0.0) * vec3(0.86, 0.82, 0.74) + vec3(0.44, 0.48, 0.60) + vec3(1.0, 0.66, 0.36) * min(Wl, 1.0) * 0.9;
       diffuseColor.rgb = col;`);
   };
   const far = new THREE.Mesh(gridGeo(2), mat); far.receiveShadow = true; group.add(far);

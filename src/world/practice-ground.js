@@ -19,6 +19,9 @@ import { courseGround } from '../putting/course-ground.js';
 import { createPuttingCourse } from './putting-course.js';
 import * as SGT from '../short/table.js';
 import { createShortTable } from './short-table.js';
+import { valleyH, coreDist, BOX } from './valley-land.js';
+import { createValley, skyMaterial, SET } from './valley.js';
+import { buildAcademy, DECK } from './academy.js';
 
 const YD = 0.9144;
 export const STATIONS = { tee: [0, 0], lab: [64, -0.4], short: [SGT.SITE.x, SGT.SITE.z], putt: [DG.SITE.x, DG.SITE.z], course: [-146, -8] };
@@ -56,7 +59,7 @@ for (const t of TARGETS) for (const [a, k] of t.bk) {
 }
 const FAIR = { x0: -24, x1: 26, z0: -185 * YD, z1: -330 };
 const TOWERS = [[-66, -20], [-66, -150], [-66, -220], [-66, -290], [89, -20], [94, -95], [94, -170], [94, -245],
-  [-150, -110], [-40, 30], [40, 30],
+  [-150, -110], [-40, 19.8], [40, 30],
   // the short game's own two (its art pass 1, Rhys's pick), behind the turntable either side, aimed at it (pools only)
   [-151, -199, -127, -187, 'short'], [-97, -208, -121, -186, 'short'],
   // the drills green's own two masts (art pass 3, Rhys: "I like the range flood light"), aimed at the green: x, z, aim x, aim z
@@ -118,7 +121,7 @@ function pathDist(x, z) {
 const SCREEN = { x: 10, z: -338, w: 62, h: 27, y0: 10 };
 const GATE = { z: -150 * YD, x: 64 };
 const GREENS = [...TARGETS, ...PODS];
-const SUNSET = [-0.24, -1];                     // where the sun went down: ahead and a little left, behind the city
+const SUNSET = SET;                     // where the sun went down: ahead and a little left, behind the city
 // the grander range (Rhys, 1 December 2026; claude/brief-range-grander.md): the tilting tee at your bay over its pit,
 // the turf carousel under the deck, the wind wall's fan towers down both sides, and one streamer by the tee
 const BAY = { w: 2.4, l: 3.0, pit: 0.75, win: [0.7, 1.0], deckY: 0.045, panY: 0.03, axis: 0.95 };
@@ -136,10 +139,7 @@ export function createPracticeGround(stage, opts = {}) {
   function G0(x, z) {
     let h = 0;
     if (inBox(x, z, RANGE)) h += (fbm(x / 38 + 40, z / 38) - 0.47) * 1.3 * sstep(-50, -100, z);
-    // the west berm begins past the putting course's banks north of the short game (it used to begin at x -160)
-    const side = Math.max(x - (RANGE.x1 + 26), (SG.x0 - 14) + (CB.x0 - 12 - (SG.x0 - 14)) * sstep(-112, -86, z) - x, 0), back = Math.max(RANGE.z1 - 30 - z, 0) * 0.25, front = Math.max(z - 70, 0);
-    const o = Math.hypot(side, back, front);
-    h += sstep(0, 60, o) * (o * 0.08 + 6 * fbm(x / 70, z / 70 + 9) - 1.5);
+    h += valleyH(x, z);                                         // level on the terrace, the valley beyond it
     for (const g of GREENS) { const d = Math.hypot(x - g.x, z - g.z); if (d < g.r + 9) { const w = sstep(g.r + 9, g.r + 1.2, d); h = h * (1 - w) + w * 0.25; } }
     for (let i = 0; i < BUNKERS.length; i++) { const [bx, bz, rx, rz] = BUNKERS[i], e = ((x - bx) / rx) ** 2 + ((z - bz) / rz) ** 2; if (e < 1.3) h -= 0.32 * sstep(1.3, 0.55, e); }
     // the drills green's pad: levelled under the deck and 5 m round it, blending out over 11 m more
@@ -186,57 +186,22 @@ export function createPracticeGround(stage, opts = {}) {
   /* ---------- the afterglow: indigo overhead, a pink-orange band where the sun went down, the earth's shadow behind ---------- */
   {
     const geo = new THREE.SphereGeometry(7000, 64, 32);
-    const mat = new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uSet: { value: new THREE.Vector2(...SUNSET).normalize() } },
-      vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: `varying vec3 vP; uniform vec2 uSet;
-        ${GLSL_NOISE}
-        void main(){
-          vec3 d = normalize(vP); float e = d.y;
-          vec2 hz = normalize(d.xz + 1e-5); float a = dot(hz, uSet);           // 1 toward the sunset, -1 behind
-          float az = atan(d.x, -d.z);
-          float toward = pow(a * 0.5 + 0.5, 2.2);
-          // the blue: indigo at the zenith, softer blue-violet lower down
-          vec3 zen = vec3(0.045,0.065,0.19), mid = vec3(0.17,0.19,0.40), low = vec3(0.34,0.33,0.52);
-          vec3 c = mix(low, mid, smoothstep(0.02, 0.22, e)); c = mix(c, zen, smoothstep(0.2, 0.85, e));
-          // the afterglow band: orange at the horizon, pink, then lavender, strongest toward the sunset
-          vec3 glow = mix(vec3(1.0,0.56,0.30), vec3(0.92,0.46,0.48), smoothstep(0.0, 0.07, e));
-          glow = mix(glow, vec3(0.52,0.42,0.66), smoothstep(0.06, 0.2, e));
-          float band = (1.0 - smoothstep(0.0, 0.26, e)) * (0.25 + 0.75 * toward);
-          c = mix(c, glow, band * 0.9);
-          // behind: the earth's shadow (blue-grey) under the faint pink belt of Venus
-          float behind = pow(max(-a, 0.0), 1.5);
-          c = mix(c, vec3(0.20,0.21,0.34), behind * (1.0 - smoothstep(0.0, 0.07, e)) * 0.8);
-          c += vec3(0.20,0.10,0.14) * behind * exp(-pow((e - 0.1) / 0.04, 2.0)) * 0.7;
-          // thin streaks of cloud low in the glow, lit pink-gold underneath, violet-grey away from it
-          float n = fb(vec2(az * 3.2, e * 34.0)) * 0.7 + fb(vec2(az * 9.0 + 4.0, e * 70.0)) * 0.3;
-          float cl = smoothstep(0.56, 0.74, n) * smoothstep(0.015, 0.05, e) * (1.0 - smoothstep(0.12, 0.24, e));
-          vec3 lit = mix(vec3(0.40,0.30,0.46), vec3(1.0,0.62,0.45), toward);
-          c = mix(c, lit * (0.85 + 0.3 * (1.0 - smoothstep(0.03, 0.15, e))), cl * 0.8);
-          // the city's glow just above the skyline, the first stars high up away from the glow
-          float city = exp(-pow((az + 0.1) / 0.9, 2.0)) * (1.0 - smoothstep(0.0, 0.05, e));
-          c += vec3(0.5,0.28,0.14) * city * 0.25;
-          vec3 q = floor(d * 380.0); float s = step(0.9975, h21(q.xy + q.z * 17.0)) * smoothstep(0.32, 0.7, e) * (1.0 - toward * 0.8);
-          c += vec3(0.8,0.85,1.0) * s * 0.55;
-          if (e < 0.0) c = mix(c, vec3(0.10,0.10,0.16), smoothstep(0.0, -0.05, e));
-          gl_FragColor = vec4(c, 1.0);
-        }`,
-    });
+    const mat = skyMaterial(renderer);
     const sky = new THREE.Mesh(geo, mat); sky.renderOrder = -10; scene.add(sky);
   }
 
   /* ---------- light: the masts behind the tee are the key (shadows fall downrange); the dusk sky fills ---------- */
   const sunDir = new THREE.Vector3(-0.28, 0.74, 0.62).normalize();
-  const sun = new THREE.DirectionalLight(0xffeedd, 0.58);
+  const sun = new THREE.DirectionalLight(0xffeedd, 0.40);
   sun.castShadow = true;
   sun.shadow.mapSize.set(coarse ? 2048 : 4096, coarse ? 2048 : 4096);
   Object.assign(sun.shadow.camera, { left: -95, right: 95, top: 95, bottom: -95, near: 1, far: 900 });
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
   scene.add(sun, sun.target);
-  const hemi = new THREE.HemisphereLight(0x8e8cc4, 0x1a2414, 0.36); scene.add(hemi);
+  const hemi = new THREE.HemisphereLight(0xb4bfe8, 0x444a3a, 0.70); scene.add(hemi);
   { // a dusky environment so glossy things pick up the glow ahead and the blue above
     const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene();
-    es.background = new THREE.Color(0x2c3058);
+    es.background = new THREE.Color(0x56629a);
     const glow = new THREE.Mesh(new THREE.SphereGeometry(10, 16, 8), new THREE.MeshBasicMaterial({ color: 0xb07a68, side: THREE.BackSide }));
     glow.position.set(0, -6, -4); es.add(glow);
     scene.environment = pm.fromScene(es, 0.04).texture;
@@ -266,7 +231,7 @@ export function createPracticeGround(stage, opts = {}) {
     const N = coarse ? 260 : 340;
     const geo = new THREE.PlaneGeometry(2, 2, N, N); geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
-    const mx = u => -30 + 150 * u + 2600 * Math.sign(u) * Math.abs(u) ** 5, mz = u => -140 + 230 * u + 2400 * Math.sign(u) * Math.abs(u) ** 5;
+    const mx = u => (BOX.x0 + BOX.x1) / 2 + (BOX.x1 - BOX.x0) / 2 * u, mz = u => (BOX.z0 + BOX.z1) / 2 + (BOX.z1 - BOX.z0) / 2 * u;
     for (let i = 0; i < pos.count; i++) { const x = mx(pos.getX(i)), z = mz(pos.getZ(i)); pos.setXYZ(i, x, G0(x, z), z); }
     geo.computeVertexNormals();
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, envMapIntensity: 0.3 });
@@ -283,8 +248,9 @@ export function createPracticeGround(stage, opts = {}) {
       ld[k + 2] = Math.round(Math.max(0, Math.min(1, (pathDist(x, z) + 3) / 16)) * 255); ld[k + 3] = 255;
     }
     lmap = new THREE.DataTexture(ld, lw, lh, THREE.RGBAFormat); lbox = new THREE.Vector4(LM.x0, LM.z0, LM.w, LM.h); lmap.magFilter = lmap.minFilter = THREE.LinearFilter; lmap.needsUpdate = true;
+    const turfScan = new THREE.TextureLoader().load('assets/aerie/tex/turf_d.webp'); turfScan.wrapS = turfScan.wrapT = THREE.RepeatWrapping; turfScan.anisotropy = 8;
     mat.onBeforeCompile = sh => {
-      Object.assign(sh.uniforms, { uLmap: { value: lmap }, uLbox: { value: lbox }, uCart: { value: cartPool }, uOff, uG: { value: gU }, uB: { value: bU }, uRange: { value: box(RANGE) }, uTee: { value: box(TEE) }, uGT: { value: box(GT) }, uSG: { value: box(SG_MOWN) }, uSGT: { value: box(SG_TEE) }, uStrip: { value: box(STRIP) }, uStripR: { value: box(STRIP_R) }, uDrum: { value: dU }, uFair: { value: box(FAIR) }, uLab: { value: new THREE.Vector4(LAB.x0, LAB.x1, LAB.z1, LAB.z0) } });
+      Object.assign(sh.uniforms, { uLmap: { value: lmap }, uLbox: { value: lbox }, uCart: { value: cartPool }, uOff, uG: { value: gU }, uB: { value: bU }, uRange: { value: box(RANGE) }, uTee: { value: box(TEE) }, uGT: { value: box(GT) }, uSG: { value: box(SG_MOWN) }, uSGT: { value: box(SG_TEE) }, uStrip: { value: box(STRIP) }, uStripR: { value: box(STRIP_R) }, uDrum: { value: dU }, uFair: { value: box(FAIR) }, uTurf: { value: turfScan }, uLab: { value: new THREE.Vector4(LAB.x0, LAB.x1, LAB.z1, LAB.z0) } });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\n#ifdef MOUND\nattribute float aMound; varying float vMound;\n#endif')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#ifdef MOUND\nvMound = aMound;\n#endif');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
@@ -292,14 +258,14 @@ export function createPracticeGround(stage, opts = {}) {
         #ifdef MOUND
         varying float vMound;
         #endif
-        uniform vec4 uG[${gU.length}]; uniform vec4 uB[${bU.length}]; uniform sampler2D uLmap; uniform vec4 uLbox, uCart;
+        uniform vec4 uG[${gU.length}]; uniform vec4 uB[${bU.length}]; uniform sampler2D uLmap, uTurf; uniform vec4 uLbox, uCart;
         uniform vec4 uRange, uTee, uGT, uSG, uSGT, uStrip, uStripR, uFair, uLab; uniform vec2 uOff; uniform vec4 uDrum[${dU.length}];
         ${GLSL_NOISE}
         float inB(vec2 p, vec4 b, float s){ return smoothstep(b.x - s, b.x + s, p.x) * (1.0 - smoothstep(b.y - s, b.y + s, p.x)) * smoothstep(b.z - s, b.z + s, p.y) * (1.0 - smoothstep(b.w - s, b.w + s, p.y)); }`)
         .replace('#include <map_fragment>', `
         vec2 p = vWPos.xz + uOff;
         if (abs(p.x) < ${PIT[0].toFixed(3)} && abs(p.y) < ${PIT[1].toFixed(3)}) discard;     // the tilting tee's pit
-        if (p.x > ${CB.x0.toFixed(1)} && p.x < ${CB.x1.toFixed(1)} && p.y > ${CB.z0.toFixed(1)} && p.y < ${CB.z1.toFixed(1)}) discard;   // the putting course draws its own
+        if (p.x > ${(CB.x0 + 0.5).toFixed(1)} && p.x < ${(CB.x1 - 0.5).toFixed(1)} && p.y > ${(CB.z0 + 0.5).toFixed(1)} && p.y < ${(CB.z1 - 0.5).toFixed(1)}) discard;   // the putting course draws its own
         if (length(p - vec2(${SGT.SITE.x.toFixed(1)}, ${SGT.SITE.z.toFixed(1)})) < ${(SGT.R + 0.03).toFixed(3)}) discard;   // the short-game table draws its own
         for (int i = 0; i < ${dU.length}; i++) if (abs(p.x - uDrum[i].x) < uDrum[i].z && abs(p.y - uDrum[i].y) < uDrum[i].w) discard;   // the drums' windows
         float camD = length(cameraPosition - vWPos);
@@ -307,11 +273,17 @@ export function createPracticeGround(stage, opts = {}) {
         float fine = mix(fb(p*3.1), 0.5, smoothstep(25.0, 90.0, camD));
         float blades = mix(0.5, vn(p*41.0)*0.6 + vn(p*97.0)*0.4, nearF);
         float mid = fb(p*0.18), big = vn(p*0.035);
-        vec3 rough = lin(vec3(0.15, 0.24, 0.10)) * (0.72 + 0.42*mid) * (0.85 + 0.3*fine) * (0.82 + 0.36*blades);
+        vec3 rough = lin(vec3(0.225, 0.30, 0.145)) * (0.72 + 0.42*mid) * (0.85 + 0.3*fine) * (0.82 + 0.36*blades);
+        // past the first few metres of rough: native grass, straw and olive in drifts
+        vec2 pn = p + (vec2(vn(p*0.05 + 3.0), vn(p*0.05 + 19.0)) - 0.5) * 11.0;
+        float scan = texture2D(uTurf, p / 3.1).g * 0.55 + texture2D(uTurf, p / 13.0).g * 0.45;
+        float keep = max(max(max(inB(pn, vec4(-222.0, -60.0, -80.0, 62.0), 9.0), inB(pn, uRange + vec4(-7.0, 7.0, -7.0, 12.0), 2.5)), inB(pn, vec4(-154.0, -60.0, -222.0, -70.0), 3.0)), inB(pn, vec4(-78.0, 100.0, -20.0, 60.0), 4.0));
+        vec3 nat = mix(lin(vec3(0.33,0.36,0.17)), lin(vec3(0.56,0.49,0.29)), smoothstep(0.34, 0.62, fb(p*0.05 + 5.0))) * (0.55 + 0.75*mid) * (0.7 + 0.6*blades);
+        rough = mix(nat, rough * 1.12, keep) * (0.50 + 1.05 * scan);
         // mowing: stripes across the line every 9 m, a faint diagonal cross-cut, blades and clumps close to
         float st = smoothstep(-0.7, 0.7, sin(p.y * 0.349 + 0.6));
         float cc = smoothstep(-0.4, 0.4, sin((p.x + p.y) * 0.31));
-        vec3 fair = mix(lin(vec3(0.23, 0.38, 0.17)), lin(vec3(0.28, 0.45, 0.21)), st*0.62 + cc*0.14) * (0.9 + 0.16*mid + 0.08*big) * (0.92 + 0.16*fine) * (0.84 + 0.32*blades);
+        vec3 fair = mix(lin(vec3(0.225, 0.345, 0.165)), lin(vec3(0.275, 0.405, 0.205)), st*0.62 + cc*0.14) * (0.9 + 0.16*mid + 0.08*big) * (0.92 + 0.16*fine) * (0.84 + 0.32*blades) * (0.80 + 0.42 * scan) * mix(1.0, 0.62 + 0.80 * texture2D(uTurf, p / 0.9).g, nearF);
         vec2 pw = p + (vec2(vn(p*0.045), vn(p*0.045 + 9.0)) - 0.5) * 9.0;     // the mown edge wanders
         float mown = max(max(inB(pw, uRange, 1.5), inB(pw, uSG, 1.5)), inB(p, uTee, 0.4));
         vec3 col = mix(rough, fair, mown);
@@ -326,7 +298,7 @@ export function createPracticeGround(stage, opts = {}) {
         col *= 1.0 - 0.06 * (1.0 - smoothstep(0.0, 0.03, trk)) * inB(p, uRange, 2.0) * smoothstep(-70.0, -130.0, p.y);
         // tee boxes, and the grass tee in front of the mats with lines of divots where players hit
         float tee = max(max(inB(p, uTee, 0.3), inB(p, uSGT, 0.3)), inB(p, uStrip, 0.2));
-        col = mix(col, lin(vec3(0.27, 0.43, 0.19)) * (0.94 + 0.12*fine) * (0.86 + 0.28*blades), tee);
+        col = mix(col, lin(vec3(0.265, 0.39, 0.19)) * (0.94 + 0.12*fine) * (0.86 + 0.28*blades), tee);
         // the short game's strip: a tee mown in 3 m passes along it, and lines of divots in front of each spot
         float sTee = inB(p, uStrip, 0.2);
         if (sTee > 0.001) {
@@ -346,7 +318,7 @@ export function createPracticeGround(stage, opts = {}) {
         }
         float gt = inB(p, uGT, 0.25);
         if (gt > 0.001) {
-          col = mix(col, lin(vec3(0.27, 0.43, 0.19)) * (0.93 + 0.12*fine) * (0.86 + 0.28*blades), gt);
+          col = mix(col, lin(vec3(0.265, 0.39, 0.19)) * (0.93 + 0.12*fine) * (0.86 + 0.28*blades), gt);
           vec2 cs = vec2(0.25, 0.4), id = floor(p / cs), f = fract(p / cs) - 0.5;
           float row = exp(-pow(mod(p.y + 30.0, 2.3) - 1.15, 2.0) * 2.6);
           float has = step(1.0 - (0.03 + 0.3 * row), h21(id));
@@ -362,16 +334,16 @@ export function createPracticeGround(stage, opts = {}) {
           vec4 g = uG[i]; float d;
           if (g.w > 0.0) d = (length((p - g.xy) / vec2(g.z, g.w)) - 1.0) * g.z; else d = length(p - g.xy) - g.z;
           if (d > 6.0) continue;
-          col = mix(col, lin(vec3(0.25, 0.44, 0.19)) * (0.92 + 0.16*fine) * (0.9 + 0.2*blades), 1.0 - smoothstep(0.8, 2.2, d));
+          col = mix(col, lin(vec3(0.25, 0.395, 0.185)) * (0.92 + 0.16*fine) * (0.9 + 0.2*blades), 1.0 - smoothstep(0.8, 2.2, d));
           float chk = abs(step(0.5, fract((p.x - g.x) / 3.2)) - step(0.5, fract((p.y - g.y) / 3.2)));
-          col = mix(col, mix(lin(vec3(0.29, 0.51, 0.22)), lin(vec3(0.33, 0.56, 0.25)), chk) * (0.95 + 0.1*vn(p*0.9)) * (0.93 + 0.14*blades), 1.0 - smoothstep(-0.2, 0.2, d));
+          col = mix(col, mix(lin(vec3(0.30, 0.465, 0.225)), lin(vec3(0.34, 0.515, 0.26)), chk) * (0.95 + 0.1*vn(p*0.9)) * (0.93 + 0.14*blades), 1.0 - smoothstep(-0.2, 0.2, d));
         }
         // bunkers: pale sand with a darker grass lip
         for (int i = 0; i < ${bU.length}; i++) {
           vec4 b = uB[i]; float d = length((p - b.xy) / b.zw);
           if (d > 1.6) continue;
           col *= 1.0 - 0.25 * (1.0 - smoothstep(0.0, 0.18, abs(d - 1.08)));
-          col = mix(col, lin(vec3(0.80, 0.72, 0.54)) * (0.9 + 0.12*fine + 0.06*vn(p*7.0)) * (0.92 + 0.1 * smoothstep(0.3, 1.0, d)), 1.0 - smoothstep(0.92, 1.03, d));
+          col = mix(col, lin(vec3(0.70, 0.63, 0.49)) * (0.9 + 0.12*fine + 0.06*vn(p*7.0)) * (0.92 + 0.1 * smoothstep(0.3, 1.0, d)), 1.0 - smoothstep(0.92, 1.03, d));
         }
         col = mix(col, lin(vec3(0.62, 0.65, 0.67)), inB(p, uLab, 0.05));
         // floodlight pools on dusk-dim turf; the paths in concrete pavers; the street lamps' warm pools
@@ -389,7 +361,7 @@ export function createPracticeGround(stage, opts = {}) {
           col = mix(col * (1.0 - 0.18 * smoothstep(0.6, 0.0, pd)), pav, 1.0 - smoothstep(-0.04, 0.04, pd));
         }
         float cd = length(p - uCart.xy) / uCart.z; L += uCart.w * exp(-cd*cd*1.6);
-        col *= clamp(L, 0.0, 1.25) + vec3(1.0, 0.66, 0.36) * min(W, 1.0) * 0.9;
+        col *= (max(clamp(L, 0.0, 1.25) - 0.17, 0.0) * vec3(0.86, 0.82, 0.74) + vec3(0.44, 0.48, 0.60)) * (inMap ? lm.a : 1.0) + vec3(1.0, 0.66, 0.36) * min(W, 1.0) * 0.9;
         diffuseColor.rgb = col;`);
     };
     const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.userData.keep = true; root.add(mesh);
@@ -444,59 +416,6 @@ export function createPracticeGround(stage, opts = {}) {
     return out;
   }
   const mat4 = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(sx, sy, sz));
-
-  /* ---------- the city skyline: three depths of towers 2.6 to 4.6 km out, one tall tower with a lit crown ---------- */
-  const facade = canvasTex(256, 256, (g) => {
-    g.fillStyle = '#0c101b'; g.fillRect(0, 0, 256, 256);
-    const R = rng(5);
-    for (let y = 0; y < 16; y++) {
-      const kind = R(), floor = kind < 0.14 ? 'office' : kind < 0.36 ? 'dark' : 'home';
-      for (let x = 0; x < 16; x++) {
-        let on = R();
-        if (floor === 'office') { g.fillStyle = R() < 0.85 ? '#cfe0ff' : '#9fb4d8'; g.globalAlpha = 0.55 + R() * 0.3; }
-        else if (floor === 'dark') { if (on > 0.12) continue; g.fillStyle = '#ffd08a'; g.globalAlpha = 0.6; }
-        else { if (on < 0.58) continue; g.fillStyle = on > 0.9 ? '#ffe6b8' : on > 0.7 ? '#ffd08a' : '#f0aa62'; g.globalAlpha = 0.5 + R() * 0.5; }
-        g.fillRect(x * 16 + 4, y * 16 + 5, 8, 7);
-      }
-    }
-    g.globalAlpha = 1; g.fillStyle = '#ffffff'; g.fillRect(0, 0, 4, 4);       // a white corner for lit bands
-  });
-  facade.t.wrapS = facade.t.wrapT = THREE.RepeatWrapping;
-  function buildSkyline() {
-    const P = [], U = [], C = [], R = rng(11);
-    const solid = (a, b, c, d, col) => { P.push(...a, ...b, ...c, ...a, ...c, ...d); for (let i = 0; i < 6; i++) { U.push(0.006, 0.994); C.push(col, col * 0.95, col * 0.82); } };
-    const quad = (a, b, c, d, u0, uw, vh, col) => { P.push(...a, ...b, ...c, ...a, ...c, ...d); U.push(u0, 0, u0 + uw, 0, u0 + uw, vh, u0, 0, u0 + uw, vh, u0, vh); for (let i = 0; i < 6; i++) C.push(col * 0.5, col * 0.48, col * 0.55); };
-    const tower = (x, w, h, z, d, col) => {
-      const u0 = Math.floor(R() * 16) / 16;
-      quad([x, -5, z], [x + w, -5, z], [x + w, h, z], [x, h, z], u0, w / 54, h / 56, col);       // 16 windows a tile: 3.4 m bays, 3.5 m floors
-      const sx = x + w / 2 < 0 ? x + w : x;                                                       // the side facing the middle of the view
-      quad([sx, -5, z], [sx, -5, z - d], [sx, h, z - d], [sx, h, z], u0 + 0.5, d / 54, h / 56, col * 0.7);
-      if (h > 250 && R() < 0.75) glow(x + w / 2, h + 5, z, 30, 0xff3030, 0.95, 1 + R() * 6);
-      if (h > 180 && R() < 0.35) solid([x, h - 3, z + 0.5], [x + w, h - 3, z + 0.5], [x + w, h, z + 0.5], [x, h, z + 0.5], 1.6);   // a lit crown band
-    };
-    for (const [z0, zr, hk, dim] of [[-4100, 600, 0.8, 0.55], [-3400, 500, 1.0, 0.78], [-2700, 400, 0.75, 1.0]]) {
-      let x = -4200;
-      while (x < 4200) {
-        const w = 50 + R() * 140, core = Math.exp(-(((x + 250) / 1300) ** 2));
-        const h = (50 + R() * 120) * (1 + 3.0 * core * (0.4 + R())) * hk;
-        tower(x, w, h, z0 - R() * zr, 30 + R() * 50, dim * (0.85 + R() * 0.3));
-        x += w + (R() - 0.25) * 40;
-      }
-    }
-    // the landmark: a slender tower left of the screen from the tee, its crown lit, a beacon on the spire
-    const LX = -330, LZ = -3150;
-    for (let k = 0; k < 6; k++) { const w0 = 70 - k * 9, y0 = k * 72, y1 = y0 + 72; quad([LX - w0 / 2, y0 - 5, LZ], [LX + w0 / 2, y0 - 5, LZ], [LX + w0 / 2, y1, LZ], [LX - w0 / 2, y1, LZ], 0.25, w0 / 54, 72 / 56, 0.95); }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
-    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: facade.t, vertexColors: true, fog: false, toneMapped: false }));
-    m.userData.keep = true; root.add(m);
-    // the crown: a ring of light at the top, a lit lantern under the spire, the spire and its beacon
-    const crown = new THREE.Mesh(new THREE.CylinderGeometry(17, 19, 26, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff0d0, fog: false, toneMapped: false, side: THREE.DoubleSide }));
-    crown.position.set(LX, 445, LZ); crown.userData.keep = true; root.add(crown);
-    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 9, 90, 8), new THREE.MeshBasicMaterial({ color: 0x1a2030, fog: false }));
-    spire.position.set(LX, 503, LZ); spire.userData.keep = true; root.add(spire);
-    glow(LX, 445, LZ + 20, 120, 0xffd9a0, 0.5); glow(LX, 552, LZ, 34, 0xff3030, 0.95, 2.2);
-  }
 
   /* ---------- light masts: slim poles, gridded LED heads aimed at their pools, faint beams, moths ---------- */
   const ledTex = canvasTex(128, 64, (g) => {
@@ -655,7 +574,7 @@ export function createPracticeGround(stage, opts = {}) {
   });
   const bagTex = canvasTex(64, 128, (g) => { g.fillStyle = '#16233d'; g.fillRect(0, 0, 64, 128); g.fillStyle = '#e9e6dc'; g.fillRect(0, 28, 64, 10); g.fillRect(0, 96, 64, 5); g.fillStyle = '#c23a33'; g.fillRect(0, 40, 64, 4); });
   function buildTeeLine() {
-    const matMat = M(0xffffff, { map: matTex.t, roughness: 0.95 }), divMat = M(0x1d252c, { roughness: 0.6 }), capMat = M(0x3a434c, { roughness: 0.5 });
+    const matMat = M(0xffffff, { map: matTex.t, roughness: 0.95 }), divMat = M(0x57554e, { roughness: 0.7 }), capMat = M(0xa3a9ad, { metalness: 0.4, roughness: 0.45 });
     const trayMat = M(0x1f3d2a, { roughness: 0.6 }), ballMat = M(0xf2f2ee, { roughness: 0.35 });
     const R = rng(41), ball = new THREE.IcosahedronGeometry(0.0214, 1), tray = new THREE.CylinderGeometry(0.2, 0.26, 0.06, 4).rotateY(Math.PI / 4);
     const pyramid = (x, z, list) => {           // a plastic tray with a pyramid of balls on it
@@ -686,11 +605,7 @@ export function createPracticeGround(stage, opts = {}) {
       const s = new THREE.Mesh(mergeGeos(sh), M(0x9aa2aa, { metalness: 0.8, roughness: 0.3 })); root.add(s);
     }
     const bm = new THREE.Mesh(mergeGeos(balls), ballMat); bm.castShadow = true; root.add(bm);
-    // the Academy behind the tee line (seen from the overview only): dark timber and a band of lit glass
-    add(new THREE.BoxGeometry(60, 9, 22), M(0x262c33, { roughness: 0.5 }), 0, 4.5, 35);
-    add(new THREE.BoxGeometry(56, 3.2, 0.2), BASIC(0xb8875a), 0, 5.4, 23.9, { cast: false });
-    for (let x = -27; x <= 27; x += 2.25) add(new THREE.BoxGeometry(0.14, 3.3, 0.3), M(0x2a2420), x, 5.4, 23.85, { cast: false });
-    add(new THREE.BoxGeometry(64, 0.5, 26), M(0x5a4430, { roughness: 0.8 }), 0, 9.2, 35);
+    buildAcademy({ add, M, BASIC, canvasTex, glow });
   }
 
   /* ---------- the tilting tee: a deck over a pit on four rams, the turf carousel under it, a lit housing ---------- */
@@ -1132,37 +1047,27 @@ export function createPracticeGround(stage, opts = {}) {
     }
   }
 
-  /* ---------- tree belts round the campus: pines and broadleaves in layers, a low belt across the far end ---------- */
-  function buildTrees() {
-    const R = rng(4), spots = [];
-    const put = (x, z, s, kind) => spots.push([x, z, s, kind]);
-    for (let z = 60; z > -330; z -= 7) {
-      put(RANGE.x1 + 34 + R() * 18, z + R() * 5, 0.9 + R() * 0.5, R() < 0.45);
-      put(RANGE.x1 + 58 + R() * 26, z + R() * 5, 1.0 + R() * 0.6, R() < 0.55);
-      if (z < -40) { put(SG.x0 - 22 - R() * 16, z + R() * 5, 0.9 + R() * 0.5, R() < 0.45); put(SG.x0 - 46 - R() * 26, z + R() * 5, 1.0 + R() * 0.6, R() < 0.55); }
-    }
-    for (let z = -40; z < 60; z += 7) put(HEDGE_X - 18 - R() * 30, z, 0.9 + R() * 0.5, R() < 0.5);
-    for (let x = -190; x < 220; x += 11) if (R() < 0.7) put(x + R() * 6, -380 - R() * 50, 0.45 + R() * 0.3, R() < 0.6);
-    // the drills green's clearing: no tree within 9 m of its deck
-    for (let i = spots.length - 1; i >= 0; i--) if (DG.edgeDist(spots[i][0] - DG.SITE.x, spots[i][1] - DG.SITE.z) > -(DG.COLLAR + 9)) spots.splice(i, 1);
-    // nor on the putting course or within 8 m of its banks' top
-    for (let i = spots.length - 1; i >= 0; i--) if (inCourse(spots[i][0], spots[i][1]) && CG.edgeAt(spots[i][0], spots[i][1]) > CB.bank[1] - 8) spots.splice(i, 1);
-    // and none on a path, a lamp or a mast
-    for (let i = spots.length - 1; i >= 0; i--) { const [x, z] = spots[i]; if (pathDist(x, z) < 4 || LAMPS.some(([lx, lz]) => Math.hypot(x - lx, z - lz) < 5) || TOWERS.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < 5)) spots.splice(i, 1); }
-    // a pine: trunk and three cones; a broadleaf: trunk and three lumpy crowns (both about 14 m at scale 1)
-    const pine = mergeGeos([{ geo: new THREE.CylinderGeometry(0.22, 0.3, 4, 6), m: mat4(0, 2, 0) },
-      { geo: new THREE.ConeGeometry(2.6, 5, 8), m: mat4(0, 5.5, 0) }, { geo: new THREE.ConeGeometry(2.0, 4.4, 8), m: mat4(0, 8.4, 0) }, { geo: new THREE.ConeGeometry(1.3, 4, 8), m: mat4(0, 11.4, 0) }]);
-    const broad = mergeGeos([{ geo: new THREE.CylinderGeometry(0.25, 0.35, 5, 6), m: mat4(0, 2.5, 0) },
-      { geo: new THREE.IcosahedronGeometry(3.4, 1), m: mat4(0, 8, 0, 0, 0, 0, 1, 0.85, 1) }, { geo: new THREE.IcosahedronGeometry(2.6, 1), m: mat4(2.2, 9.6, 0.8) }, { geo: new THREE.IcosahedronGeometry(2.4, 1), m: mat4(-1.8, 10.2, -1.0) }]);
-    const mat = M(0xffffff, { roughness: 1 }), mq = new THREE.Matrix4(), c = new THREE.Color();
-    for (const [geo, isPine] of [[pine, true], [broad, false]]) {
-      const list = spots.filter(s => s[3] === isPine), im = new THREE.InstancedMesh(geo, mat, list.length);
-      list.forEach(([x, z, s], i) => {
-        im.setMatrixAt(i, mq.compose(new THREE.Vector3(x, G(x, z) - 0.3, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, R() * 6.28, 0)), new THREE.Vector3(s, s * (0.9 + R() * 0.3), s)));
-        im.setColorAt(i, c.setHSL(isPine ? 0.38 + R() * 0.04 : 0.31 + R() * 0.05, 0.28 + R() * 0.12, isPine ? 0.045 + R() * 0.02 : 0.055 + R() * 0.025));
-      });
-      im.castShadow = true; im.userData.keep = true; root.add(im);
-    }
+  /* ---------- the valley round the campus: its land, river, woods, the city (src/world/valley.js) ---------- */
+  function buildValley() {
+    // where no wild tree stands: the play, 8 m round the putting course's banks and 9 m round the drills green's deck
+    const clear = (x, z) => (x > -74 && x < RANGE.x1 + 14 && z < 74 && z > -366) || (x > SG.x0 - 20 && x < -60 && z < -50 && z > -238)
+      || (inCourse(x, z) && CG.edgeAt(x, z) > CB.bank[1] - 8) || (x > DECK.x0 - 12 && x < DECK.x1 && z > 0 && z < DECK.z1 + 10) || (x < -60 && x > -170 && z > 60 && z < 92)
+      || (Math.abs(x - DG.SITE.x) < 50 && Math.abs(z - DG.SITE.z) < 42 && DG.edgeDist(x - DG.SITE.x, z - DG.SITE.z) > -(DG.COLLAR + 9)) || (x > 84 && x < 142 && z > -8 && z < 40)
+      || pathDist(x, z) < 4 || LAMPS.some(([a, b]) => Math.hypot(x - a, z - b) < 5) || TOWERS.some(([a, b]) => Math.hypot(x - a, z - b) < 6) || FANS.some(([a, b]) => Math.hypot(x - a, z - b) < 10);
+    const V = createValley({ root, uOff, uTime, lmap, lbox, G, clear, pool: (x, z) => Math.max(0, poolL(x, z) - 0.17) + 0.5 * lampL(x, z), coarse });
+    // long native grass where the mowing stops: the range's far side, round the drills green, the hollow's rim, the short game
+    const tufts = [], R = rng(606), keepOff = (x, z) => pathDist(x, z) < 1.2 || TOWERS.some(([a, b]) => Math.hypot(x - a, z - b) < 1.5) || LAMPS.some(([a, b]) => Math.hypot(x - a, z - b) < 1);
+    const band = (n, x0, x1, z0, z1, ok = () => true) => { for (let i = 0; i < n; i++) { const x = x0 + R() * (x1 - x0), z = z0 + R() * (z1 - z0); if (!keepOff(x, z) && ok(x, z) && fbm(x / 9 + 70, z / 9) > 0.50) tufts.push([x, z, 0.45 + R() * 0.55, R()]); } };
+    band(7000, RANGE.x1 + 5, RANGE.x1 + 30, -330, -24); band(1500, -78, -68, -58, -20); band(2200, -172, -153, -222, -76);
+    band(4200, 84, 165, -62, 40, (x, z) => { const e = DG.edgeDist(x - DG.SITE.x, z - DG.SITE.z); return e < -(DG.COLLAR + 7) && e > -30; });
+    band(3600, CB.x0 - 6, CB.x1, CB.z0 - 4, CB.z1 + 6, (x, z) => !inCourse(x, z) || CG.edgeAt(x, z) < CB.bank[1] - 1.5); band(1600, -60, 78, -364, -334);
+    V.tufts(tufts);
+    for (const [x, y, z, sz, c, op, b] of V.glows) glow(x, y, z, sz, c, op, b);
+    // the trees' own shade on the ground, in the light map's spare channel
+    const d = lmap.image.data, W = lmap.image.width, H = lmap.image.height, n = lbox.z / W;
+    for (const [x, z, h] of V.near) { const r = h * 0.42, i0 = Math.floor((x - r - lbox.x) / n), i1 = Math.ceil((x + r - lbox.x) / n), j0 = Math.floor((z - r - lbox.y) / n), j1 = Math.ceil((z + r - lbox.y) / n);
+      for (let j = Math.max(0, j0); j <= Math.min(H - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(W - 1, i1); i++) { const q = Math.hypot(lbox.x + (i + 0.5) * n - x, lbox.y + (j + 0.5) * n - z) / r; if (q < 1) d[(j * W + i) * 4 + 3] *= 1 - 0.5 * (1 - q * q); } }
+    lmap.needsUpdate = true;
   }
 
   /* ---------- the ball picker cart, crawling across the far range with its lamps on ---------- */
@@ -1242,7 +1147,7 @@ export function createPracticeGround(stage, opts = {}) {
     for (const { mat, cast, recv, list } of groups.values()) { const m = new THREE.Mesh(mergeGeos(list), mat); m.castShadow = cast; m.receiveShadow = recv; root.add(m); }
   }
 
-  buildGround(); buildSkyline(); buildTowers(); buildMoths(); buildGreens(); buildBalls(); buildScreen(); buildTeeLine(); buildBay(); buildFans(); buildStreamer(); buildLab(); buildGate(); buildShortGame(); buildLamps(); buildTrees(); buildCart(); buildPlane();
+  buildGround(); buildTowers(); buildMoths(); buildGreens(); buildBalls(); buildScreen(); buildTeeLine(); buildBay(); buildFans(); buildStreamer(); buildLab(); buildGate(); buildShortGame(); buildLamps(); buildValley(); buildCart(); buildPlane();
   // the green's floods are real lights from its two masts' heads (the only lights it has)
   const floods = TOWERS.filter(t => t.length === 4).map(([x, z, tx, tz], i) => ({ pos: [x, G(x, z) + 26.6, z], aim: [tx, tz], k: i === 0 ? 1.45 : 0.7 }));
   deck = createDrillsDeck({ root, M, BASIC, padY: PAD_Y, coarse, glsl: GLSL_NOISE, glow, floods });

@@ -77,13 +77,13 @@ export function createShortTable({ root, coarse = false, glsl = '', lmap = null,
       // out to the far spots (a real green's mowing reads from the fairway), fading to an even sheen past ~100 m
       float ua = (p.x + p.y) * 0.7071, ub = (p.x - p.y) * 0.7071;
       float sa = smoothstep(-0.35, 0.35, sin(ua * 5.61)), sb = smoothstep(-0.35, 0.35, sin(ub * 5.61 + 1.1));
-      vec3 gr = mix(lin(vec3(0.29, 0.5, 0.215)), lin(vec3(0.345, 0.575, 0.255)), mix(abs(sa - sb), 0.5, farF) * 0.8) * (0.95 + 0.07 * fine + 0.04 * mot) * (0.93 + 0.14 * grain);
+      vec3 gr = mix(lin(vec3(0.270, 0.435, 0.198)), lin(vec3(0.321, 0.500, 0.235)), mix(abs(sa - sb), 0.5, farF) * 0.8) * (0.95 + 0.07 * fine + 0.04 * mot) * (0.93 + 0.14 * grain);
       vec3 col = lin(vec3(0.17, 0.32, 0.125)) * (0.86 + 0.2 * fine) * (0.86 + 0.28 * mix(0.5, vn(p * 29.0), nearF));  // the collar
       // the apron mown in 4.5 m passes across the table (they turn with it); the run-off cut short in one direction
       float stp = smoothstep(-0.55, 0.55, sin(p.y * 0.698 + 0.4));
-      vec3 ap = mix(lin(vec3(0.2, 0.36, 0.145)), lin(vec3(0.27, 0.45, 0.195)), stp) * (0.9 + 0.14 * fine) * (0.86 + 0.26 * grain);
+      vec3 ap = mix(lin(vec3(0.2, 0.36, 0.145)), lin(vec3(0.251, 0.392, 0.179)), stp) * (0.9 + 0.14 * fine) * (0.86 + 0.26 * grain);
       float rs = smoothstep(-0.6, 0.6, sin(p.x * 0.9));
-      vec3 ro = mix(lin(vec3(0.25, 0.43, 0.18)), lin(vec3(0.3, 0.5, 0.22)), rs * 0.6) * (0.92 + 0.12 * fine) * (0.9 + 0.2 * grain);
+      vec3 ro = mix(lin(vec3(0.233, 0.374, 0.166)), lin(vec3(0.279, 0.435, 0.202)), rs * 0.6) * (0.92 + 0.12 * fine) * (0.9 + 0.2 * grain);
       // the rough: longer, clumped and darker, a touch bluer
       float clump = fb(p * 0.9) * 0.6 + fb(p * 2.7) * 0.4;
       vec3 rg = lin(vec3(0.12, 0.215, 0.095)) * (0.62 + 0.62 * clump) * (0.8 + 0.4 * mix(0.5, vn(p * 41.0) * 0.6 + vn(p * 97.0) * 0.4, nearF));
@@ -103,7 +103,7 @@ export function createShortTable({ root, coarse = false, glsl = '', lmap = null,
       // the campus floods' pools and the street lamps' warm light, as on the ground round it
       vec2 q = vWPos.xz + uOff, lu = (q - uLbox.xy) / uLbox.zw;
       vec4 lm = texture2D(uLmap, lu);
-      col *= clamp(lm.r * 1.25, 0.0, 1.25) + vec3(1.0, 0.66, 0.36) * min(lm.g * 1.25, 1.0) * 0.9;
+      col *= max(clamp(lm.r * 1.25, 0.0, 1.25) - 0.17, 0.0) * vec3(0.86, 0.82, 0.74) + vec3(0.44, 0.48, 0.60) + vec3(1.0, 0.66, 0.36) * min(lm.g * 1.25, 1.0) * 0.9;
       diffuseColor.rgb = col;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor = mix(roughnessFactor, 0.72, vPB.x); roughnessFactor = mix(roughnessFactor, 0.8, vPA.x); roughnessFactor = mix(roughnessFactor, 1.0, vPA.w);`);

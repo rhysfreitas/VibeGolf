@@ -53,14 +53,14 @@ export function createDrillsDeck({ root, M, BASIC, padY = 0, coarse = false, gls
       float ua = (p.x + p.y) * 0.7071, ub = (p.x - p.y) * 0.7071;
       float sa = smoothstep(-0.35, 0.35, sin(ua * 5.61)), sb = smoothstep(-0.35, 0.35, sin(ub * 5.61 + 1.1));
       float chk = mix(abs(sa - sb), 0.5, farF);                        // light where the passes cross the same way
-      vec3 g = mix(lin(vec3(0.28, 0.48, 0.21)), lin(vec3(0.31, 0.53, 0.235)), chk * 0.6) * (0.95 + 0.07 * fine + 0.04 * mot) * (0.93 + 0.14 * grain);
+      vec3 g = mix(lin(vec3(0.245, 0.375, 0.18)), lin(vec3(0.275, 0.42, 0.205)), chk * 0.6) * (0.95 + 0.07 * fine + 0.04 * mot) * (0.93 + 0.14 * grain);
       for (int i = 0; i < ${DG.CUPS.length}; i++) {                     // a scuffed, paler ring where feet go round the hole
         float d = length(p - uCups[i]);
         float w = smoothstep(0.22, 0.45, d) * (1.0 - smoothstep(0.7, 1.5, d));
         g = mix(g, g * vec3(1.06, 1.04, 0.9), w * (0.55 + 0.45 * vn(p * 9.0 + float(i))));
       }
       // the collar: a longer, darker, coarser cut, its blades catching the light close to
-      vec3 fr = lin(vec3(0.19, 0.35, 0.14)) * (0.86 + 0.2 * fine) * (0.86 + 0.28 * mix(0.5, vn(p * 29.0), nearF));
+      vec3 fr = lin(vec3(0.175, 0.285, 0.13)) * (0.86 + 0.2 * fine) * (0.86 + 0.28 * mix(0.5, vn(p * 29.0), nearF));
       vec3 col = mix(fr, g, smoothstep(-0.08, 0.08, vEdge));
       col *= 1.0 - 0.16 * (1.0 - smoothstep(0.0, 0.09, abs(vEdge + 0.04)));      // a crisp line where the green meets the collar
       // a slope facing west (toward the Swing Lab) catches more light, one facing away less, so a few per cent of fall
