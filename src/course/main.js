@@ -2172,7 +2172,7 @@ function step(dt) {
 /* ---------- the picture: straight to the screen, or through the cave's own passes (cavern-world.js) ---------- */
 function drawScene(dt) {
   if (KING) CYW.mirror(renderer, scene, camera, dt);   // the lake's reflection first
-  if (OWN) OWNW.eye(camera, state.cam === 'map' && state.phase !== 'flight' && state.phase !== 'intro');
+  if (OWN) OWNW.eye(camera, state.cam === 'map' && state.phase !== 'flight' && state.phase !== 'intro', ball);
   if (!CAVE) { renderer.render(scene, camera); return; }
   caveLight(); CW.render(renderer, scene, camera, dt, state.cam === 'map' && state.phase !== 'flight' && state.phase !== 'intro');
 }

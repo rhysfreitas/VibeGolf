@@ -8,6 +8,8 @@ Run in this order (python3 with numpy, scipy, opencv, scikit-image, pillow, embr
 
 1. `python3 sky.py` : the broken moon alone, from `still.py`'s scene (the approved stills' renderer) to `data/moon.npy`. Only when the moon changes.
 2. `python3 tex.py` : the moon, the crystal, the crust and the ground's grain, to `assets/moonfall/*.webp`. Only when they change.
+   `python3 scans.py` : the scanned surfaces (Poly Haven, CC0; fetched into `data/scans/`), to `cliff.webp`, `slate.webp`, `moor.webp`.
+   `python3 clumps.py` : grass and heather clumps, to `clumps.webp` (the heather is drawn there; needs cairocffi).
 3. `python3 bake.py` (70 s; `module` writes only the course module and index) : `src/course/moonfall.js` and the rest of `assets/moonfall/`.
 
 `land.py` is the valley, the pieces (`SH`), the cracks and the golf laid into them (`HL`, `HO`); `words.py` the targets, card words and
@@ -15,7 +17,13 @@ tips tees; `shards.py` the pieces as triangles. `node look.mjs [holes] --v=game,
 to `out/`; `node keel.mjs` flies the 6th. After a bake: `node --test tests/moonfall.test.mjs`, `tools/review/tips.mjs moonfall`,
 `quickplay.mjs moonfall`, `flyover.mjs moonfall --write`, the tile and `menubg.mjs --write`.
 
+`node lie.mjs hole:x,z:lie` renders the player's own view of a ball lying at a spot, to see it isn't lost in the heather.
+
 Traps:
+- **Scans give relief and grain, the shader the colours.** Rock goes on a face the way it stands (`rockOn`: from the side on walls, from above
+  on flat tops). Laid on from above it smears down every wall, as the first build did. Work it out only where it shows (`ns`, `w1`...):
+  that halved what the scans cost.
+- The clumps part round the ball and on the line from it to the eye (`bl`, set in `eye()` in moon-world.js).
 - **A tree stands only where its whole crown is clear of every piece** (`clear` in bake.py: distance to the pieces' surfaces, and nothing
   overhead; none on a skid trail, in a crack or in a boulder). The test walks every pine. Rhys asked for this on 23 December 2026.
 - **The Keel's place is tuned** (`S6`, `CL6` in land.py). Its low edge is on the green side and the floor falls to the pool, so what
