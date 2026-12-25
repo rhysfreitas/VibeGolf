@@ -10,6 +10,8 @@ Run in this order (python3 with numpy, scipy, opencv, scikit-image, pillow, embr
 2. `python3 tex.py` : the moon, the crystal, the crust and the ground's grain, to `assets/moonfall/*.webp`. Only when they change.
    `python3 scans.py` : the scanned surfaces (Poly Haven, CC0; fetched into `data/scans/`), to `cliff.webp`, `slate.webp`, `moor.webp`.
    `python3 clumps.py` : grass and heather clumps, to `clumps.webp` (the heather is drawn there; needs cairocffi).
+   `python3 trees.py` (30 s; needs gcc for `ras.c`) : three spruces grown from scanned fir twigs (Poly Haven, CC0), to `bough.webp` + `trees.json` (near:
+   real boughs) and `tree.webp` (far: the same trees from eight sides and from above, turned to the eye in the shader).
 3. `python3 bake.py` (70 s; `module` writes only the course module and index) : `src/course/moonfall.js` and the rest of `assets/moonfall/`.
 
 `land.py` is the valley, the pieces (`SH`), the cracks and the golf laid into them (`HL`, `HO`); `words.py` the targets, card words and
@@ -20,6 +22,8 @@ to `out/`; `node keel.mjs` flies the 6th. After a bake: `node --test tests/moonf
 `node lie.mjs hole:x,z:lie` renders the player's own view of a ball lying at a spot, to see it isn't lost in the heather.
 
 Traps:
+- **A spruce stays inside .2 * (1 - z)^.75 of its height** (`env` in trees.py): that is the crown `clear` in bake.py and the test keep off the
+  moon's pieces. A wider tree needs both changed and the course baked again.
 - **Scans give relief and grain, the shader the colours.** Rock goes on a face the way it stands (`rockOn`: from the side on walls, from above
   on flat tops). Laid on from above it smears down every wall, as the first build did. Work it out only where it shows (`ns`, `w1`...):
   that halved what the scans cost.

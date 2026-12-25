@@ -15,17 +15,17 @@ export async function initMoon(C) {
   const M = C.M, T3 = THREE, at = f => C.url(f).href;
   const load = (f, set) => new Promise((ok, no) => new T3.TextureLoader().load(at(f), t => { t.flipY = false; set?.(t); ok(t); }, undefined, no));
   const rep = t => { t.wrapS = t.wrapT = T3.RepeatWrapping; t.anisotropy = LOW ? 4 : 8; }, map = t => { t.generateMipmaps = false; t.minFilter = T3.LinearFilter; };
-  const [mb, fb, gr, cr, xt, vn, mo, lt, mw, kd, cl, sl, mr, cp] = await Promise.all([C.bytes('mesh.bin'), C.bytes('far.bin'), load('grain.webp', rep), load('crust.webp', rep), load('crystal.webp', rep), load('vein.webp', rep), load('moon.webp', t => { t.anisotropy = 4; }), load('light.webp', map), load('mown.png', map), load('kind.png', map), load('cliff.webp', rep), load('slate.webp', rep), load('moor.webp', rep), load('clumps.webp', t => { t.anisotropy = 4; })]);
+  const [mb, fb, gr, cr, xt, vn, mo, lt, mw, kd, cl, sl, mr, cp, tt, bt, tr] = await Promise.all([C.bytes('mesh.bin'), C.bytes('far.bin'), load('grain.webp', rep), load('crust.webp', rep), load('crystal.webp', rep), load('vein.webp', rep), load('moon.webp', t => { t.anisotropy = 4; }), load('light.webp', map), load('mown.png', map), load('kind.png', map), load('cliff.webp', rep), load('slate.webp', rep), load('moor.webp', rep), load('clumps.webp', t => { t.anisotropy = 4; }), load('tree.webp', t => { t.anisotropy = 4; }), load('bough.webp', t => { t.anisotropy = 4; }), fetch(at('trees.json')).then(r => r.json())]);
   const noise = (() => { const m = 256, d = new Uint8Array(m * m * 4); let s = 77; for (let i = 0; i < d.length; i++) { s = (s * 16807) % 2147483647; d[i] = s / 2147483647 * 255; } const t = new T3.DataTexture(d, m, m, T3.RGBAFormat); t.minFilter = t.magFilter = T3.LinearFilter; t.wrapS = t.wrapT = T3.RepeatWrapping; t.needsUpdate = true; return t; })();
-  const U = { uN: V(noise), grT: V(gr), crT: V(cr), xtT: V(xt), vnT: V(vn), moonT: V(mo), clT: V(cl), slT: V(sl), moT: V(mr), cpT: V(cp), key: V(new T3.Vector3(...M.key)), moon: V(new T3.Vector3(...M.moon)), cam: V(new T3.Vector3()), bl: V(new T3.Vector3(0, 0, -999)), uT: V(0) };
+  const U = { uN: V(noise), grT: V(gr), crT: V(cr), xtT: V(xt), vnT: V(vn), moonT: V(mo), clT: V(cl), slT: V(sl), moT: V(mr), cpT: V(cp), trT: V(tt), boT: V(bt), key: V(new T3.Vector3(...M.key)), moon: V(new T3.Vector3(...M.moon)), cam: V(new T3.Vector3()), bl: V(new T3.Vector3(0, 0, -999)), uT: V(0) };
   const uni = g => ({ ...U, uG: V(facing(g)), uL: V(null), uM: V(null), uK: V(null), box: V(new T3.Vector4(g.x0, g.y0, g.nx, g.ny)), cell: V(new T3.Vector2(g.cell, g.cell)), cut: V(new T3.Vector4(1e9, 1e9, -1e9, -1e9)) });
   const lib = SH.LIB(LOW), mat = (frag, vert = SH.V0, un = U, x = {}) => { const m = new T3.ShaderMaterial({ glslVersion: T3.GLSL3, uniforms: un, vertexShader: vert, fragmentShader: lib + SH.FIN + frag, side: T3.DoubleSide, ...x }); m.toneMapped = false; return m; };
   const wide = uni(C.wide), own = { ...U, uG: V(null), uL: V(null), uM: V(null), uK: V(null), box: V(new T3.Vector4()), cell: V(new T3.Vector2(1, 0.5)), cut: V(new T3.Vector4(1e9, 1e9, -1e9, -1e9)), tq: V(new T3.Vector2(LOW ? 72 : 124, LOW ? 0.56 : 0.44)) };
   wide.uL.value = lt; wide.uM.value = mw; wide.uK.value = kd;
   const wet = { ...U, env: V(null), envOn: V(0), mO: V(new T3.Vector3()), mA: V(new T3.Vector3()), mB: V(new T3.Vector3()), mN: V(new T3.Vector3()), mR: V(new T3.Vector4()), mE: V(null) };
-  const mats = { own: mat(SH.ground(false), SH.V0, own), wide: mat(SH.ground(false), SH.V0, wide), far: mat(SH.ground(true), SH.VN), shard: mat(SH.shard, SH.VSH), water: mat(SH.water, SH.V0, wet), pine: mat(SH.pine, SH.VPINE), bark: mat(SH.bark, SH.VPINE), stone: mat(SH.stone, SH.VLUMP), chip: mat(SH.chip, SH.VLUMP), tuft: mat(SH.tuft, SH.VTUFT, own), thing: mat(SH.thing, SH.VTH),
+  const mats = { own: mat(SH.ground(false), SH.V0, own), wide: mat(SH.ground(false), SH.V0, wide), far: mat(SH.ground(true), SH.VN), shard: mat(SH.shard, SH.VSH), water: mat(SH.water, SH.V0, wet), pine: mat(SH.pine, SH.VPINE), card: mat(SH.card, SH.VCARD), bark: mat(SH.bark, SH.VPINE), stone: mat(SH.stone, SH.VLUMP), chip: mat(SH.chip, SH.VLUMP), tuft: mat(SH.tuft, SH.VTUFT, own), thing: mat(SH.thing, SH.VTH),
     dome: mat(SH.dome, 'out vec3 vP;out vec3 vN;out vec4 vE;void main(){vN=position;vP=position;vE=vec4(0.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', U, { depthWrite: false }) };
-  D = { C, M, U, own, wide, wet, mb, fb, mats, load, map, geos: shapes() }; D.fixed = fixed();
+  D = { C, M, U, own, wide, wet, mb, fb, mats, load, map, geos: shapes(tr) }; D.fixed = fixed();
   return D;
 }
 // which way the ground faces, how high it is, and whether something lies over open ground there
@@ -40,26 +40,30 @@ function facing(g) {
 }
 
 /* ---------- shapes drawn many times ---------- */
-function shapes() {
+function shapes(TREES) {
   const mk = (P, N, I) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', F(P, 3)); g.setAttribute('normal', F(N, 3)); g.setIndex(I); g.userData.keep = true; return g; };
-  // a spruce, one metre tall: whorls of drooping boughs, each a folded leaf
-  const spruce = (seed, rows, boughs) => {
-    let s = seed; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, P = [], N = [], I = [];
-    for (let j = 0; j < rows; j++) {
-      const z = 0.13 + 0.85 * (j + 0.4 * r()) / rows, R = (0.205 * Math.pow(1 - z, 0.75) + 0.014) * (0.8 + 0.4 * r()), n = Math.max(4, Math.round(boughs * (0.45 + 0.55 * (1 - z)))), a0 = r() * 6.28;
-      for (let i = 0; i < n; i++) { const a = a0 + i / n * 6.283 + (r() - 0.5) * 0.35, c = Math.cos(a), t = Math.sin(a), l = R * (0.72 + 0.45 * r()), dz = -l * (0.28 + 0.30 * r()), w = Math.min(l * 0.46, 0.055) * (9 / boughs) ** 0.6, b = P.length / 3;
-        for (const [u, v, h] of [[0.02, 0, 0.016], [0.58, 1, dz * 0.5 - 0.016], [1, 0, dz], [0.58, -1, dz * 0.5 - 0.016], [0.55, 0, dz * 0.32 + 0.014]]) { P.push(c * l * u - t * w * v, t * l * u + c * w * v, z + h); N.push(c * (0.45 + 0.35 * u) - t * v * 0.5, t * (0.45 + 0.35 * u) + c * v * 0.5, 0.62); }
-        I.push(b, b + 1, b + 4, b + 1, b + 2, b + 4, b + 2, b + 3, b + 4, b + 3, b, b + 4); }
+  // a spruce, one metre tall, grown by tools/moonfall/trees.py: each bough a card from above, folded down its middle and bent as the
+  // bough sags, and one hanging under it (bough.webp)
+  const spruce = T => {
+    const P = [], N = [], Uv = [], I = [];
+    for (const [z0, a, R, up, sag, tip, v] of T) {
+      const c = Math.cos(a), t = Math.sin(a), cu = Math.cos(up * 0.8), su = Math.sin(up), big = R > 0.05, X = big ? [-0.02, 0.36, 0.7, 1.06] : [-0.02, 0.55, 1.06];
+      const at = (x, y, z) => { const o = x * R * cu, q = z0 + R * (su * x - sag * x * x + tip * Math.max(x - 0.55, 0) ** 2 * 2) + z * R * 0.95; P.push(o * c - y * R * t, o * t + y * R * c, q); const h = Math.hypot(P[P.length - 3], P[P.length - 2]) || 1; N.push(P[P.length - 3] / h * 0.8, P[P.length - 2] / h * 0.8, 0.6); };
+      let b = P.length / 3; for (const x of X) for (const y of [-0.54, 0, 0.54]) { at(x, y, -Math.abs(y) * 0.45); Uv.push((v + (x + 0.02) / 1.08) / 4, (0.54 - y) / 1.08 * 2 / 3); }
+      for (let i = 0; i < X.length - 1; i++) for (const k of [0, 1]) { const q = b + i * 3 + k; I.push(q, q + 3, q + 4, q, q + 4, q + 1); }
+      if (R < 0.03) continue; b = P.length / 3; for (const x of X) for (const z of [0.14, -0.4]) { at(x, 0, z); Uv.push((v + (x + 0.02) / 1.08) / 4, 2 / 3 + (0.14 - z) / 0.54 / 3); }
+      for (let i = 0; i < X.length - 1; i++) { const q = b + i * 2; I.push(q, q + 2, q + 3, q, q + 3, q + 1); }
     }
-    return mk(P, N, I);
+    const g = mk(P, N, I); g.setAttribute('aU', F(Uv, 2)); return g;
   };
-  const cone = seed => { let s = seed; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, P = [], N = [], I = []; for (const [z, h, R] of [[0.10, 0.42, 0.170], [0.32, 0.36, 0.135], [0.52, 0.30, 0.100], [0.70, 0.30, 0.062]]) { const b = P.length / 3, a0 = r() * 6; P.push(0, 0, z + h); N.push(0, 0, 1); for (let i = 0; i < 6; i++) { const a = a0 + i / 6 * 6.283, q = R * (i % 2 ? 0.74 : 1.12); P.push(Math.cos(a) * q, Math.sin(a) * q, z + (i % 2 ? 0.02 : -0.025)); N.push(Math.cos(a) * 0.86, Math.sin(a) * 0.86, 0.5); I.push(b, b + 1 + i, b + 1 + (i + 1) % 6); } } return mk(P, N, I); };
+  // the same tree as a picture that turns to face you (tree.webp); the second pair of triangles only fills it out for the flyover check
+  const card = (() => { const g = mk([-0.25, 0, 0, 0.25, 0, 0, 0.25, 0, 0.99, -0.25, 0, 0.99, 0, -0.2, 0, 0, 0.2, 0, 0, 0, 0.99], Array(21).fill(0), [0, 1, 2, 0, 2, 3, 4, 5, 6]); g.setAttribute('aU', F([-1, 0, 1, 0, 1, 1, -1, 1, 9, 9, 9, 9, 9, 9], 2)); return g; })();
   const trunk = (h, r0, r1) => { const P = [], N = [], I = []; for (const [z, r] of [[-0.03, r0], [h, r1]]) for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; P.push(Math.cos(a) * r, Math.sin(a) * r, z + (z > 0.2 ? (i % 3) * 0.02 : 0)); N.push(Math.cos(a), Math.sin(a), 0.1); } for (let i = 0; i < 6; i++) { const j = (i + 1) % 6; I.push(i, j, 6 + j, i, 6 + j, 6 + i); } return mk(P, N, I); };
   const lump = k => { const g = new THREE.BoxGeometry(1.5, 1.5, 1.5, k, k, k), p = g.attributes.position, nz = (x, y, z) => Math.sin(x * 5.1 + y * 3.7) * 0.5 + Math.sin(y * 4.3 + z * 4.9) * 0.5; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), l = Math.hypot(x, y, z) || 1, e = (1 + 0.16 * nz(x, y, z)) * (0.42 + 0.58 / l); p.setXYZ(i, x * e, y * e, z * e + 0.3); } g.deleteAttribute('uv'); g.userData.keep = true; return g; };
   const shardlet = seed => { let s = seed; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, g = new THREE.IcosahedronGeometry(1, 0), p = g.attributes.position, at = new Map(); for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map(v => v.toFixed(2)).join(); if (!at.has(k)) at.set(k, 0.68 + 0.5 * r()); const e = at.get(k); p.setXYZ(i, p.getX(i) * e, p.getY(i) * e, p.getZ(i) * e * 0.9 + 0.25); } g.deleteAttribute('uv'); g.setIndex([...Array(p.count).keys()]); g.userData.keep = true; return g; };
   const tuft = new THREE.InstancedBufferGeometry(), P = [], I = []; for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI + 0.2, c = Math.cos(a) * 0.5, t = Math.sin(a) * 0.5, b = i * 4; P.push(-c, -t, 0, c, t, 0, c, t, 1, -c, -t, 1); I.push(b, b + 1, b + 2, b, b + 2, b + 3); } P.push(-0.34, -0.3, 0.6, 0.34, -0.3, 0.6, 0.34, 0.3, 0.6, -0.34, 0.3, 0.6); I.push(12, 13, 14, 12, 14, 15); // three pictures through one root, and heather's top laid flat, so it is round from above
   const n = LOW ? 72 : 124, id = new Float32Array(n * n); for (let i = 0; i < n * n; i++) id[i] = i; tuft.setAttribute('position', F(P, 3)); tuft.setAttribute('aB', F(P, 3)); tuft.setIndex(I); tuft.setAttribute('aI', new THREE.InstancedBufferAttribute(id, 1)); tuft.instanceCount = n * n; tuft.userData.keep = true;
-  return { near: [spruce(41, 19, 11), spruce(97, 21, 10), spruce(13, 17, 11)], mid: spruce(29, 11, 7), far: cone(7), trunk: trunk(0.5, 0.017, 0.010), stub: trunk(0.45, 0.018, 0.013), rock: lump(3), rockFar: shardlet(5), tuft };
+  return { near: TREES.map(spruce), card, trunk: (g => (g.setAttribute('aU', F(Array(24).fill(1), 2)), g))(trunk(0.9, 0.0135, 0.0022)), stub: trunk(0.45, 0.018, 0.013), rock: lump(3), rockFar: shardlet(5), tuft };
 }
 function copies(geo, L) {   // L: [x, y, z, turn, a, b, c, d, light, light low, sky, glow]
   const g = new THREE.InstancedBufferGeometry(); g.index = geo.index; for (const a in geo.attributes) g.setAttribute(a, geo.attributes[a]);
@@ -187,10 +191,10 @@ export function buildMoon(h, k, { group }) {
   };
   const rows = (kd, fn) => { const P = C.props[kd], out = []; for (let i = 0; i < P.length; i += 13) { const d = near(P[i], P[i + 1]); if (!fn(d, P[i + 4])) continue; const p = [P[i], P[i + 1], P[i + 2], P[i + 3], P[i + 4], P[i + 5], P[i + 10], P[i + 11], P[i + 7], P[i + 12], P[i + 8], P[i + 9]]; p.d = d; p.kind = P[i + 6]; out.push(p); } return out; };
   const blocks = (L, s) => { const m = new Map(); for (const p of L) { const q = Math.floor(p[0] / s) * 97 + Math.floor(p[1] / s); if (!m.has(q)) m.set(q, []); m.get(q).push(p); } return [...m.values()]; };
-  const N1 = LOW ? 34 : 60, N2 = LOW ? 110 : 190, pines = rows('pine', () => true), whole = pines.filter(p => !p.kind);
+  const N1 = LOW ? 34 : 55, N2 = LOW ? 110 : 190, pines = rows('pine', () => true), whole = pines.filter(p => !p.kind);
   geos.near.forEach((q, i) => { for (const L of blocks(whole.filter((p, j) => p.d < N1 && j % 3 === i), 260)) inst(q, L, mats.pine, 'pine'); });
-  for (const L of blocks(whole.filter(p => p.d >= N1 && p.d < N2), 300)) inst(geos.mid, L, mats.pine, 'pine'); for (const L of blocks(whole.filter(p => p.d >= N2), 520)) inst(geos.far, L, mats.pine, 'pine far');
-  for (const L of blocks(whole.filter(p => p.d < N2), 420)) inst(geos.trunk, L, mats.bark, 'trunk'); inst(geos.stub, pines.filter(p => p.kind && p.d < 500), mats.bark, 'trunk');
+  for (const L of blocks(whole.filter(p => p.d >= N1 && p.d < N2), 300)) inst(geos.card, L, mats.card, 'pine'); for (const L of blocks(whole.filter(p => p.d >= N2), 520)) inst(geos.card, L, mats.card, 'pine far');
+  for (const L of blocks(whole.filter(p => p.d < N1), 420)) inst(geos.trunk, L, mats.bark, 'trunk'); inst(geos.stub, pines.filter(p => p.kind && p.d < 500), mats.bark, 'trunk');
   const st = rows('stone', (d, r) => d < 200 || r > 1.6), ch = rows('chip', (d, r) => d < 90 || r > 1.2 && d < 700); for (const L of blocks(st.filter(p => p.d < 90), 420)) inst(geos.rock, L, mats.stone, 'boulder'); for (const L of blocks(st.filter(p => p.d >= 90), 900)) inst(geos.rockFar, L, mats.stone, 'boulder'); for (const L of blocks(ch, 900)) inst(geos.rockFar, L, mats.chip, 'chip');
   const tf = new THREE.Mesh(geos.tuft, mats.tuft); tf.frustumCulled = false; tf.name = 'tufts'; W.add(tf); tris += geos.tuft.instanceCount * geos.tuft.index.count / 3;
   const dome = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16), mats.dome); dome.renderOrder = -9; dome.frustumCulled = false; dome.name = 'dome'; dome.matrixAutoUpdate = false; W.add(dome);
